@@ -45,6 +45,7 @@ class ProfessionalAccessPolicyTest {
     "GET, /api/appointments",
     "GET, /api/appointments/12",
     "GET, /api/appointments/12/messages",
+    "GET, /api/calendar-blocks",
     "POST, /api/appointments",
     "PUT, /api/appointments/12",
     "PATCH, /api/appointments/12/status",
@@ -73,6 +74,14 @@ class ProfessionalAccessPolicyTest {
   @ParameterizedTest
   @CsvSource({
     "GET, /api/appointments/history",
+    "GET, /api/time-off",
+    "POST, /api/time-off",
+    "PUT, /api/time-off/4",
+    "DELETE, /api/time-off/4",
+    "GET, /api/time-off/conflicts",
+    "GET, /api/salon-closures",
+    "POST, /api/salon-closures",
+    "DELETE, /api/salon-closures/4",
     "GET, /api/professionals/page",
     "PUT, /api/professionals/9",
     "POST, /api/professionals/9/grant-access",
@@ -137,6 +146,15 @@ class ProfessionalAccessPolicyTest {
     assertThat(allowed(auth(pin), "PUT", "/api/clients/3/technical-sheet")).isTrue();
     assertThat(allowed(auth(pin), "GET", "/api/clients/3")).isFalse();
     assertThat(allowed(auth(pin), "GET", "/api/clients/3/summary")).isFalse();
+  }
+
+  @Test
+  void pinSession_seesTheCalendarBlocks_butCannotManageAbsences() {
+    FemmeUserPrincipal pin =
+        new FemmeUserPrincipal(3L, 7L, "pro@salon.test", UserRole.PROFESSIONAL, 9L, false, 4L, 1);
+    assertThat(allowed(auth(pin), "GET", "/api/calendar-blocks")).isTrue();
+    assertThat(allowed(auth(pin), "GET", "/api/time-off")).isFalse();
+    assertThat(allowed(auth(pin), "POST", "/api/time-off")).isFalse();
   }
 
   @Test

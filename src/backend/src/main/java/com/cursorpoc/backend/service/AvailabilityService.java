@@ -4,9 +4,13 @@ import com.cursorpoc.backend.config.FemmeTimeProperties;
 import com.cursorpoc.backend.domain.Appointment;
 import com.cursorpoc.backend.domain.Professional;
 import com.cursorpoc.backend.domain.ProfessionalSchedule;
+import com.cursorpoc.backend.domain.ProfessionalTimeOff;
+import com.cursorpoc.backend.domain.SalonClosure;
 import com.cursorpoc.backend.repository.AppointmentRepository;
 import com.cursorpoc.backend.repository.ProfessionalRepository;
 import com.cursorpoc.backend.repository.ProfessionalScheduleRepository;
+import com.cursorpoc.backend.repository.ProfessionalTimeOffRepository;
+import com.cursorpoc.backend.repository.SalonClosureRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -23,10 +27,10 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Free start times per professional for a day, from what the agenda really holds: the
  * professional's weekly working hours ({@link ProfessionalSchedule}), her non-cancelled
- * appointments (same overlap rule as booking, {@link AppointmentConflictChecker}) and «now» when
- * the day is today. Reusable outside the chat. There are no absences or holidays in the data model,
- * so none are considered. A professional with NO working hours loaded at all is reported as such
- * and offered no slots.
+ * appointments (same overlap rule as booking, {@link AppointmentConflictChecker}), her absences and
+ * the closures of the salon (RSV-01) and «now» when the day is today. Reusable outside the chat:
+ * the assistant gets absences and closures for free. A professional with NO working hours loaded at
+ * all is reported as such and offered no slots.
  */
 @Service
 public class AvailabilityService {
@@ -61,12 +65,18 @@ public class AvailabilityService {
   private final AppointmentRepository appointmentRepository;
   private final AppointmentConflictChecker conflictChecker;
   private final FemmeTimeProperties timeProperties;
+  private final ProfessionalTimeOffRepository timeOffRepository;
+  private final SalonClosureRepository closureRepository;
 
   public AvailabilityService(
       ProfessionalRepository professionalRepository,
       ProfessionalScheduleRepository scheduleRepository,
       AppointmentRepository appointmentRepository,
-      FemmeTimeProperties timeProperties) {
+      FemmeTimeProperties timeProperties,
+      ProfessionalTimeOffRepository timeOffRepository,
+      SalonClosureRepository closureRepository) {
+    this.timeOffRepository = timeOffRepository;
+    this.closureRepository = closureRepository;
     this.professionalRepository = professionalRepository;
     this.scheduleRepository = scheduleRepository;
     this.appointmentRepository = appointmentRepository;
@@ -113,6 +123,14 @@ public class AvailabilityService {
       }
     }
 
+    // RSV-01: absences of each professional and closures of the salon that touch this day.
+    Map<Long, List<ProfessionalTimeOff>> away = new HashMap<>();
+    for (ProfessionalTimeOff t :
+        timeOffRepository.findOverlapping(tenantId, dayStart, dayEnd, professionalId)) {
+      away.computeIfAbsent(t.getProfessional().getId(), k -> new ArrayList<>()).add(t);
+    }
+    List<SalonClosure> closures = closureRepository.findOverlapping(tenantId, dayStart, dayEnd);
+
     List<ProfessionalSlots> out = new ArrayList<>();
     for (Professional p : professionals) {
       List<ProfessionalSchedule> all = schedules.getOrDefault(p.getId(), List.of());
@@ -133,6 +151,18 @@ public class AvailabilityService {
           Instant start = date.atTime(time).atZone(zone).toInstant();
           Instant end = start.plus(Duration.ofMinutes(durationMinutes));
           if (start.isBefore(now) || !matches(part, time)) {
+            continue;
+          }
+          if (closures.stream()
+                  .anyMatch(
+                      c ->
+                          AppointmentConflictChecker.intervalsOverlap(
+                              start, end, c.getStartAt(), c.getEndAt()))
+              || away.getOrDefault(p.getId(), List.of()).stream()
+                  .anyMatch(
+                      t ->
+                          AppointmentConflictChecker.intervalsOverlap(
+                              start, end, t.getStartAt(), t.getEndAt()))) {
             continue;
           }
           boolean taken =

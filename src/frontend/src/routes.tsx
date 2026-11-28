@@ -43,6 +43,7 @@ import ActivatePage from "./pages/ActivatePage";
 import PublicBookingPage from "./pages/PublicBookingPage";
 import SharedDevicePage from "./pages/SharedDevicePage";
 import SharedDevicesSettingsPage from "./pages/settings/SharedDevicesSettingsPage";
+import TimeOffSettingsPage from "./pages/settings/TimeOffSettingsPage";
 import { SHARED_DEVICE_PATH } from "./auth/sharedDevice";
 import { NotInPinSessionRoute } from "./auth/NotInPinSessionRoute";
 import ImpersonatePage from "./pages/ImpersonatePage";
@@ -158,6 +159,7 @@ export function AppRoutes() {
             <Route path="sifen" element={<SifenCertificatesPage />} />
             <Route path="audit" element={<AuditSettingsPage />} />
             <Route path="devices" element={<SharedDevicesSettingsPage />} />
+            <Route path="time-off" element={<TimeOffSettingsPage />} />
           </Route>
         </Route>
       </Route>

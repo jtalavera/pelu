@@ -24,6 +24,62 @@
     }
   },
   "femme": {
+    "timeOff": {
+      "lead": "Enter each professional's vacations, leave and training, and the days the whole salon is closed. No appointments are offered in those times, neither from online booking nor from the assistant. Existing appointments are never touched automatically.",
+      "absencesTitle": "Professionals' time off",
+      "absencesEmpty": "No time off entered.",
+      "newAbsence": "New time off",
+      "closuresTitle": "Salon closures",
+      "closuresEmpty": "No closures entered.",
+      "newClosure": "New closure",
+      "wholeSalon": "Whole salon",
+      "allDayTag": "All day",
+      "range": "{{from}} – {{to}}",
+      "edit": "Edit",
+      "delete": "Delete",
+      "saved": "Saved.",
+      "deleted": "Deleted.",
+      "reason": {
+        "VACATION": "Vacation",
+        "LEAVE": "Leave",
+        "TRAINING": "Training",
+        "OTHER": "Other"
+      },
+      "form": {
+        "titleNewAbsence": "New time off",
+        "titleEditAbsence": "Edit time off",
+        "titleNewClosure": "New salon closure",
+        "titleEditClosure": "Edit salon closure",
+        "professional": "Professional",
+        "selectProfessional": "Choose a professional",
+        "allDay": "All day",
+        "startDate": "From (day)",
+        "endDate": "Until (day, included)",
+        "start": "Start",
+        "end": "End",
+        "reason": "Reason",
+        "note": "Note (optional)",
+        "notePlaceholder": "For example: trip to Encarnación",
+        "save": "Save",
+        "saving": "Saving…",
+        "cancel": "Cancel",
+        "errorProfessional": "Choose the professional who will be away.",
+        "errorDates": "Fill in the dates. Example: 15/12/2026.",
+        "errorEndBeforeStart": "The end must be after the start. Example: from 15/12/2026 to 20/12/2026."
+      },
+      "conflicts": {
+        "title": "{{count}} appointment(s) fall in that period",
+        "intro": "No appointment is cancelled or moved on its own. You can review them in the calendar to reschedule or cancel them, or save now and deal with them later.",
+        "item": "{{when}} · {{who}} · {{service}} ({{professional}})",
+        "review": "Review in the calendar",
+        "saveAnyway": "Save anyway"
+      },
+      "deleteConfirm": {
+        "title": "Delete?",
+        "absence": "The professional becomes available again in that period.",
+        "closure": "The salon becomes available again in that period."
+      }
+    },
     "publicBooking": {
       "documentTitle": "Book an appointment",
       "loading": "Loading…",
@@ -2436,7 +2492,8 @@
       "tabFeatureFlags": "Feature flags",
       "tabSifen": "SIFEN",
       "tabAudit": "Audit",
-      "tabSharedDevices": "Shared devices"
+      "tabSharedDevices": "Shared devices",
+      "tabTimeOff": "Time off & closures"
     },
     "sifenSettings": {
       "intro": "The certificate signs your electronic invoices; the CSC and number voiding keep them valid with the tax authority.",
@@ -3758,6 +3815,13 @@
       }
     },
     "apiErrors": {
+      "TIME_OFF_END_BEFORE_START": "The end must be after the start. Example: from 15/12/2026 to 20/12/2026.",
+      "TIME_OFF_RANGE_TOO_LONG": "The period cannot be longer than a year.",
+      "TIME_OFF_OVERLAP": "There is already time off or a closure that overlaps that period. Edit the existing one or choose other dates.",
+      "TIME_OFF_REASON_INVALID": "Choose a reason from the list.",
+      "TIME_OFF_NOTE_TOO_LONG": "The note can have up to 300 characters.",
+      "TIME_OFF_NOT_FOUND": "That time off or closure no longer exists. Refresh the page.",
+      "PROFESSIONAL_REQUIRED": "Choose the professional who will be away.",
       "ASSISTANT_SPEECH_UNAVAILABLE": "Dictation is not available right now. You can type your message.",
       "ASSISTANT_DRAFT_INVALID_PRICE": "That price is not valid. Enter a whole amount greater than zero, for example 50.000.",
       "ASSISTANT_DRAFT_INVALID_LINE": "That item is no longer in the draft. Check the card.",
@@ -4808,6 +4872,16 @@
       }
     },
     "tour": {
+      "timeOffSettings": {
+        "absences": {
+          "title": "Time off",
+          "content": "Enter each professional's vacations, leave and training here. No appointments are offered in those times."
+        },
+        "closures": {
+          "title": "Salon closures",
+          "content": "Days the whole salon is closed (holidays, renovations). They affect every professional."
+        }
+      },
       "helpButton": {
         "label": "Tour",
         "aria": "Start guided tour"

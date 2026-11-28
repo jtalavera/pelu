@@ -8,7 +8,8 @@ Este documento recoge lo que ya está construido y las decisiones que no se ven 
 | Incremento | Estado |
 | ---------- | ------ |
 | **A0** esqueleto | Implementado: flag `ONLINE_BOOKING`, `BookingAccess`, `booking_settings` (V113), ruta pública `/r/:slug`, `api/publicBooking.ts` |
-| A1 (RSV-01) bloqueos y cierres | Pendiente |
+| **A1a** (RSV-01) bloqueos y cierres: API, disponibilidad y pantalla de gestión | Implementado (V114, Configuración → Ausencias y cierres) |
+| A1b (RSV-01) bloqueos y cierres en el calendario | Pendiente: sombreado, botón «Bloquear horario» y la confirmación al agendar sobre un bloqueo |
 | A2 (RSV-02) configuración | Pendiente (hoy la dirección y «Aceptar reservas» se fijan solo con el endpoint de soporte e2e) |
 | A3 (RSV-03 y 04) página con horarios | Pendiente |
 | A4 (RSV-05) reserva completa | Pendiente |
@@ -33,6 +34,27 @@ Este documento recoge lo que ya está construido y las decisiones que no se ven 
   conoce la sesión. En A0 muestra el nombre del salón («Muy pronto vas a poder reservar…») o la página neutra.
 - **Soporte e2e**: `POST /api/admin/booking-test-support/settings` (solo con `femme.data-init.enabled=true`) fija dirección y
   «Aceptar reservas» del salón de quien llama, hasta que exista la pantalla de A2.
+
+## Piezas de A1a (ausencias y cierres)
+
+- **Tablas** `professional_time_off` y `salon_closures` (V114): intervalos `[start_at, end_at)` en instantes; los días completos se
+  convierten con la zona del salón al guardar (el fin de «hasta el 20» es el 21 a las 00:00). `all_day` solo indica cómo mostrarlos.
+  Motivos: `VACATION`, `LEAVE`, `TRAINING`, `OTHER`; nota de hasta 300 caracteres.
+- **API** (solo la administradora): `GET|POST /api/time-off`, `PUT|DELETE /api/time-off/{id}`, lo mismo en
+  `/api/salon-closures`, y `GET /api/time-off/conflicts` (los turnos todavía por atender que el período pisaría; sin `professionalId` =
+  todo el salón). **No se cancela ni se mueve ningún turno**: se listan antes de guardar y la administradora decide.
+- **Validaciones**: fin posterior al inicio (`TIME_OFF_END_BEFORE_START`), máximo un año (`TIME_OFF_RANGE_TOO_LONG`), motivo válido
+  (`TIME_OFF_REASON_INVALID`), nota (`TIME_OFF_NOTE_TOO_LONG`) y **sin solapamientos** de la misma profesional o entre cierres
+  (`409 TIME_OFF_OVERLAP`): se rechaza, nunca se unifica solo. Bloques que solo se tocan (uno termina donde empieza otro) no se solapan.
+- **Disponibilidad**: `AvailabilityService.forDay` descarta los horarios que se pisan con una ausencia de la profesional o con un
+  cierre. Como el asistente usa el mismo servicio, los respeta sin cambios propios, y la reserva pública (A3) lo heredará. El backend
+  **no** impide que el personal agende sobre un bloqueo (criterio 5): esa confirmación es de la pantalla (A1b).
+- **`GET /api/calendar-blocks?from&to`**: los bloqueos del rango visible. La administradora recibe todos con su motivo; la
+  profesional (también en un dispositivo compartido) solo los suyos y los cierres, **sin motivo ni nota** («No disponible»).
+- **Pantalla** Configuración → «Ausencias y cierres» (solo administradora, con tour guiado): alta, edición y baja; antes de guardar
+  muestra los turnos afectados con «Revisar en el calendario» o «Guardar igual».
+- **Sin flag**: no depende de `ONLINE_BOOKING` (las ausencias también mejoran el asistente y la agenda).
+- El reinicio de datos de demo (`SeedResetService`) borra primero estas tablas (tienen FK a las profesionales).
 
 ## Migraciones de la pista A
 

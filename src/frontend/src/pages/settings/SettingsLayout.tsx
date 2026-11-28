@@ -23,6 +23,12 @@ export default function SettingsLayout() {
     { id: "taxes", path: "/app/settings/taxes", label: t("femme.settings.tabTaxes"), visible: true },
     { id: "audit", path: "/app/settings/audit", label: t("femme.settings.tabAudit"), visible: isTenantAdmin },
     {
+      id: "time-off",
+      path: "/app/settings/time-off",
+      label: t("femme.settings.tabTimeOff"),
+      visible: isTenantAdmin,
+    },
+    {
       id: "devices",
       path: "/app/settings/devices",
       label: t("femme.settings.tabSharedDevices"),

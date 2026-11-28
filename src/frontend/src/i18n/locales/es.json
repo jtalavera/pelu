@@ -24,6 +24,62 @@
     }
   },
   "femme": {
+    "timeOff": {
+      "lead": "Cargá las vacaciones, licencias y capacitaciones de cada profesional y los días en que el salón cierra. En esos horarios no se ofrecen turnos desde la reserva online ni desde el asistente. Los turnos que ya existen no se tocan solos.",
+      "absencesTitle": "Ausencias de profesionales",
+      "absencesEmpty": "No hay ausencias cargadas.",
+      "newAbsence": "Nueva ausencia",
+      "closuresTitle": "Cierres del salón",
+      "closuresEmpty": "No hay cierres cargados.",
+      "newClosure": "Nuevo cierre",
+      "wholeSalon": "Todo el salón",
+      "allDayTag": "Todo el día",
+      "range": "{{from}} – {{to}}",
+      "edit": "Editar",
+      "delete": "Eliminar",
+      "saved": "Guardado.",
+      "deleted": "Eliminado.",
+      "reason": {
+        "VACATION": "Vacaciones",
+        "LEAVE": "Licencia",
+        "TRAINING": "Capacitación",
+        "OTHER": "Otro"
+      },
+      "form": {
+        "titleNewAbsence": "Nueva ausencia",
+        "titleEditAbsence": "Editar ausencia",
+        "titleNewClosure": "Nuevo cierre del salón",
+        "titleEditClosure": "Editar cierre del salón",
+        "professional": "Profesional",
+        "selectProfessional": "Elegí una profesional",
+        "allDay": "Todo el día",
+        "startDate": "Desde (día)",
+        "endDate": "Hasta (día, incluido)",
+        "start": "Inicio",
+        "end": "Fin",
+        "reason": "Motivo",
+        "note": "Nota (opcional)",
+        "notePlaceholder": "Por ejemplo: viaje a Encarnación",
+        "save": "Guardar",
+        "saving": "Guardando…",
+        "cancel": "Cancelar",
+        "errorProfessional": "Elegí la profesional que se ausenta.",
+        "errorDates": "Completá las fechas. Ejemplo: 15/12/2026.",
+        "errorEndBeforeStart": "El fin tiene que ser posterior al inicio. Ejemplo: del 15/12/2026 al 20/12/2026."
+      },
+      "conflicts": {
+        "title": "Hay {{count}} turno(s) en ese período",
+        "intro": "No se cancela ni se mueve ningún turno por tu cuenta. Podés revisarlos en el calendario para reprogramarlos o cancelarlos, o guardar y resolverlos después.",
+        "item": "{{when}} · {{who}} · {{service}} ({{professional}})",
+        "review": "Revisar en el calendario",
+        "saveAnyway": "Guardar igual"
+      },
+      "deleteConfirm": {
+        "title": "¿Eliminar?",
+        "absence": "La profesional vuelve a estar disponible en ese período.",
+        "closure": "El salón vuelve a estar disponible en ese período."
+      }
+    },
     "publicBooking": {
       "documentTitle": "Reservar turno",
       "loading": "Cargando…",
@@ -2436,7 +2492,8 @@
       "tabFeatureFlags": "Funcionalidades",
       "tabSifen": "SIFEN",
       "tabAudit": "Auditoría",
-      "tabSharedDevices": "Dispositivos compartidos"
+      "tabSharedDevices": "Dispositivos compartidos",
+      "tabTimeOff": "Ausencias y cierres"
     },
     "sifenSettings": {
       "intro": "El certificado firma tus facturas electrónicas; el CSC y la inutilización de numeración las mantienen válidas ante la SET.",
@@ -3758,6 +3815,13 @@
       }
     },
     "apiErrors": {
+      "TIME_OFF_END_BEFORE_START": "El fin tiene que ser posterior al inicio. Ejemplo: del 15/12/2026 al 20/12/2026.",
+      "TIME_OFF_RANGE_TOO_LONG": "El período no puede superar un año.",
+      "TIME_OFF_OVERLAP": "Ya hay una ausencia o un cierre cargado que se superpone con ese período. Editá el existente o elegí otras fechas.",
+      "TIME_OFF_REASON_INVALID": "Elegí un motivo de la lista.",
+      "TIME_OFF_NOTE_TOO_LONG": "La nota puede tener hasta 300 caracteres.",
+      "TIME_OFF_NOT_FOUND": "Esa ausencia o cierre ya no existe. Actualizá la pantalla.",
+      "PROFESSIONAL_REQUIRED": "Elegí la profesional que se ausenta.",
       "ASSISTANT_SPEECH_UNAVAILABLE": "El dictado no está disponible en este momento. Podés escribir tu mensaje.",
       "ASSISTANT_DRAFT_INVALID_PRICE": "Ese precio no es válido. Ingresá un monto entero mayor a cero, por ejemplo 50.000.",
       "ASSISTANT_DRAFT_INVALID_LINE": "Ese ítem ya no está en el borrador. Revisá la tarjeta.",
@@ -4808,6 +4872,16 @@
       }
     },
     "tour": {
+      "timeOffSettings": {
+        "absences": {
+          "title": "Ausencias",
+          "content": "Cargá acá las vacaciones, licencias y capacitaciones de cada profesional. En esos horarios no se ofrecen turnos."
+        },
+        "closures": {
+          "title": "Cierres del salón",
+          "content": "Los días en que todo el salón cierra (feriados, refacciones). Afectan a todas las profesionales."
+        }
+      },
       "helpButton": {
         "label": "Tour",
         "aria": "Iniciar recorrido guiado"
