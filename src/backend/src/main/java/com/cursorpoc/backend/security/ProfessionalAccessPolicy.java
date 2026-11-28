@@ -43,6 +43,8 @@ public final class ProfessionalAccessPolicy
           PATHS.matcher(HttpMethod.GET, "/api/appointments/{id:\\d+}"),
           // HU-WAP-07: whether a notice went out (the controller hides the phone and the details).
           PATHS.matcher(HttpMethod.GET, "/api/appointments/{id:\\d+}/messages"),
+          // RSV-01: what the calendar shades (own absences and closures, as «not available»).
+          PATHS.matcher(HttpMethod.GET, "/api/calendar-blocks"),
           PATHS.matcher(HttpMethod.POST, "/api/appointments"),
           PATHS.matcher(HttpMethod.PUT, "/api/appointments/{id:\\d+}"),
           PATHS.matcher(HttpMethod.PATCH, "/api/appointments/{id:\\d+}/status"),
@@ -80,6 +82,7 @@ public final class ProfessionalAccessPolicy
           PATHS.matcher(HttpMethod.GET, "/api/appointments"),
           PATHS.matcher(HttpMethod.GET, "/api/appointments/{id:\\d+}"),
           PATHS.matcher(HttpMethod.GET, "/api/appointments/{id:\\d+}/messages"),
+          PATHS.matcher(HttpMethod.GET, "/api/calendar-blocks"),
           PATHS.matcher(HttpMethod.POST, "/api/appointments"),
           PATHS.matcher(HttpMethod.PUT, "/api/appointments/{id:\\d+}"),
           PATHS.matcher(HttpMethod.PATCH, "/api/appointments/{id:\\d+}/status"),

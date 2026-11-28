@@ -15,6 +15,30 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
   Optional<Appointment> findByIdAndTenant_Id(Long id, Long tenantId);
 
+  /**
+   * RSV-01 criterio 6: the turnos still to be attended (not cancelled, completed or no-show) that
+   * share time with {@code [from, to)} — the ones a new absence or closure would fall on. Of one
+   * professional, or of the whole salon when {@code professionalId} is null.
+   */
+  @Query(
+      """
+      SELECT a FROM Appointment a
+      JOIN FETCH a.professional
+      JOIN FETCH a.salonService
+      LEFT JOIN FETCH a.client
+      WHERE a.tenant.id = :tenantId
+      AND a.status IN :statuses
+      AND a.startAt < :to AND a.endAt > :from
+      AND (:professionalId IS NULL OR a.professional.id = :professionalId)
+      ORDER BY a.startAt ASC, a.id ASC
+      """)
+  List<Appointment> findOpenOverlapping(
+      @Param("tenantId") Long tenantId,
+      @Param("from") Instant from,
+      @Param("to") Instant to,
+      @Param("professionalId") Long professionalId,
+      @Param("statuses") java.util.Collection<AppointmentStatus> statuses);
+
   @Query(
       """
       SELECT COUNT(a) FROM Appointment a WHERE a.tenant.id = :tenantId

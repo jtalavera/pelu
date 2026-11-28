@@ -11,10 +11,14 @@ import com.cursorpoc.backend.config.FemmeTimeProperties;
 import com.cursorpoc.backend.domain.Appointment;
 import com.cursorpoc.backend.domain.Professional;
 import com.cursorpoc.backend.domain.ProfessionalSchedule;
+import com.cursorpoc.backend.domain.ProfessionalTimeOff;
+import com.cursorpoc.backend.domain.SalonClosure;
 import com.cursorpoc.backend.domain.enums.AppointmentStatus;
 import com.cursorpoc.backend.repository.AppointmentRepository;
 import com.cursorpoc.backend.repository.ProfessionalRepository;
 import com.cursorpoc.backend.repository.ProfessionalScheduleRepository;
+import com.cursorpoc.backend.repository.ProfessionalTimeOffRepository;
+import com.cursorpoc.backend.repository.SalonClosureRepository;
 import com.cursorpoc.backend.service.AvailabilityService.DayPart;
 import com.cursorpoc.backend.service.AvailabilityService.ProfessionalSlots;
 import java.time.Duration;
@@ -40,8 +44,10 @@ class AvailabilityServiceTest {
   private final AppointmentRepository appointments = mock(AppointmentRepository.class);
   private final FemmeTimeProperties time = new FemmeTimeProperties();
   private final ZoneId zone = time.zoneId();
+  private final ProfessionalTimeOffRepository timeOff = mock(ProfessionalTimeOffRepository.class);
+  private final SalonClosureRepository closures = mock(SalonClosureRepository.class);
   private final AvailabilityService service =
-      new AvailabilityService(professionals, schedules, appointments, time);
+      new AvailabilityService(professionals, schedules, appointments, time, timeOff, closures);
 
   private Professional ana;
   private Professional beto;
@@ -103,7 +109,79 @@ class AvailabilityServiceTest {
     return service.forDay(TENANT, MONDAY, minutes, pro, part, Instant.EPOCH, max);
   }
 
+  private ProfessionalTimeOff away(Professional p, String from, String to) {
+    ProfessionalTimeOff t = new ProfessionalTimeOff();
+    t.setProfessional(p);
+    t.setStartAt(at(from));
+    t.setEndAt(at(to));
+    return t;
+  }
+
+  private SalonClosure closed(String from, String to) {
+    SalonClosure c = new SalonClosure();
+    c.setStartAt(at(from));
+    c.setEndAt(at(to));
+    return c;
+  }
+
   // ---------------------------------------------------------------------------------------------
+
+  @Test
+  void anAbsenceRemovesOnlyThatProfessionalsSlotsInsideIt() {
+    when(timeOff.findOverlapping(eq(TENANT), any(), any(), any()))
+        .thenReturn(List.of(away(ana, "10:00", "11:00")));
+
+    List<ProfessionalSlots> all = day(30, null, DayPart.ANY, 50);
+
+    assertThat(times(all, 1)).doesNotContain("10:00", "10:30").contains("09:30", "11:00");
+    assertThat(times(all, 2)).containsExactly("09:00", "09:30"); // Beto is not away
+  }
+
+  @Test
+  void anAbsenceThatStartsInsideTheServiceBlocksIt() {
+    when(timeOff.findOverlapping(eq(TENANT), any(), any(), any()))
+        .thenReturn(List.of(away(ana, "10:30", "11:00")));
+
+    // A 60-minute service starting 10:00 would run into the absence at 10:30.
+    assertThat(times(day(60, 1L, DayPart.ANY, 50), 1)).doesNotContain("10:00", "10:30");
+  }
+
+  @Test
+  void anAllDayAbsenceLeavesTheProfessionalWithNoSlotsButStillWithHours() {
+    when(timeOff.findOverlapping(eq(TENANT), any(), any(), any()))
+        .thenReturn(List.of(away(ana, "00:00", "23:59")));
+
+    List<ProfessionalSlots> all = day(30, null, DayPart.ANY, 50);
+
+    assertThat(times(all, 1)).isEmpty();
+    assertThat(
+            all.stream()
+                .filter(p -> p.professionalId() == 1)
+                .findFirst()
+                .orElseThrow()
+                .hasSchedule())
+        .isTrue();
+    assertThat(times(all, 2)).isNotEmpty();
+  }
+
+  @Test
+  void aClosureRemovesTheSlotsOfEveryProfessional() {
+    when(closures.findOverlapping(eq(TENANT), any(), any()))
+        .thenReturn(List.of(closed("09:00", "10:00")));
+
+    List<ProfessionalSlots> all = day(30, null, DayPart.ANY, 50);
+
+    assertThat(times(all, 1)).doesNotContain("09:00", "09:30").contains("10:00");
+    assertThat(times(all, 2)).isEmpty(); // Beto only works 09:00–10:00
+  }
+
+  @Test
+  void aBlockEndingExactlyWhereASlotStartsDoesNotBlockIt() {
+    when(timeOff.findOverlapping(eq(TENANT), any(), any(), any()))
+        .thenReturn(List.of(away(ana, "09:00", "10:00")));
+
+    assertThat(times(day(30, 1L, DayPart.ANY, 50), 1)).contains("10:00").doesNotContain("09:30");
+  }
 
   @Test
   void slotsFollowTheWorkingBlocks_everyThirtyMinutes_andTheServiceMustFitInsideThem() {

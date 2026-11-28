@@ -21,6 +21,8 @@ import com.cursorpoc.backend.repository.ProfessionalActivationTokenRepository;
 import com.cursorpoc.backend.repository.ProfessionalPinLockRepository;
 import com.cursorpoc.backend.repository.ProfessionalRepository;
 import com.cursorpoc.backend.repository.ProfessionalScheduleRepository;
+import com.cursorpoc.backend.repository.ProfessionalTimeOffRepository;
+import com.cursorpoc.backend.repository.SalonClosureRepository;
 import com.cursorpoc.backend.repository.SalonServiceRepository;
 import com.cursorpoc.backend.repository.ServiceCategoryRepository;
 import com.cursorpoc.backend.repository.ServiceRecordRepository;
@@ -78,6 +80,8 @@ public class SeedResetService {
   private final InvoiceLateTipRepository invoiceLateTipRepository;
   private final SifenNumberVoidingEventRepository sifenNumberVoidingEventRepository;
   private final SifenCertificateRepository sifenCertificateRepository;
+  private final ProfessionalTimeOffRepository professionalTimeOffRepository;
+  private final SalonClosureRepository salonClosureRepository;
   private final FemmeDataInitializer femmeDataInitializer;
 
   public SeedResetService(
@@ -107,7 +111,11 @@ public class SeedResetService {
       InvoiceLateTipRepository invoiceLateTipRepository,
       SifenNumberVoidingEventRepository sifenNumberVoidingEventRepository,
       SifenCertificateRepository sifenCertificateRepository,
+      ProfessionalTimeOffRepository professionalTimeOffRepository,
+      SalonClosureRepository salonClosureRepository,
       FemmeDataInitializer femmeDataInitializer) {
+    this.professionalTimeOffRepository = professionalTimeOffRepository;
+    this.salonClosureRepository = salonClosureRepository;
     this.tenantRepository = tenantRepository;
     this.appUserRepository = appUserRepository;
     this.businessProfileRepository = businessProfileRepository;
@@ -196,6 +204,13 @@ public class SeedResetService {
     log.info("Deleted {} professional_pin_locks", deletedPinLocks);
     long deletedDevices = sharedDeviceRepository.deleteByTenant_Id(DEMO_TENANT_ID);
     log.info("Deleted {} shared_devices", deletedDevices);
+
+    // RSV-01: absences reference professionals (FK), so they go first; closures belong to the
+    // tenant.
+    long deletedTimeOff = professionalTimeOffRepository.deleteByTenant_Id(DEMO_TENANT_ID);
+    log.info("Deleted {} professional_time_off", deletedTimeOff);
+    long deletedClosures = salonClosureRepository.deleteByTenant_Id(DEMO_TENANT_ID);
+    log.info("Deleted {} salon_closures", deletedClosures);
 
     long deletedSchedules =
         professionalScheduleRepository.deleteByProfessional_Tenant_Id(DEMO_TENANT_ID);

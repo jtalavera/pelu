@@ -108,6 +108,9 @@ class SeedResetServiceTest {
             invoiceLateTipRepository,
             sifenNumberVoidingEventRepository,
             sifenCertificateRepository,
+            org.mockito.Mockito.mock(
+                com.cursorpoc.backend.repository.ProfessionalTimeOffRepository.class),
+            org.mockito.Mockito.mock(com.cursorpoc.backend.repository.SalonClosureRepository.class),
             femmeDataInitializer);
 
     Tenant tenant = new Tenant();
