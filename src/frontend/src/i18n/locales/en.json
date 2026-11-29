@@ -46,6 +46,9 @@
         "OTHER": "Other"
       },
       "form": {
+        "appliesTo": "Applies to",
+        "appliesToProfessional": "One professional",
+        "appliesToSalon": "Whole salon",
         "titleNewAbsence": "New time off",
         "titleEditAbsence": "Edit time off",
         "titleNewClosure": "New salon closure",
@@ -4444,6 +4447,25 @@
       }
     },
     "calendar": {
+      "blocks": {
+        "title": "Time off and closures",
+        "wholeSalon": "Whole salon",
+        "professional": "Professional",
+        "unavailable": "Not available",
+        "allDay": "all day",
+        "blockTime": "Block time",
+        "saved": "Block saved.",
+        "confirm": {
+          "title": "Time not available",
+          "absence": "This professional is marked away: {{reason}}.",
+          "absenceNoReason": "This professional is marked as not available at that time.",
+          "closure": "The salon is marked closed: {{reason}}.",
+          "closureNoReason": "The salon is marked as not available at that time.",
+          "question": "Book anyway?",
+          "confirm": "Book anyway",
+          "cancel": "Go back"
+        }
+      },
       "views": { "label": "View", "day": "Day", "week": "Week" },
       "search": {
         "label": "Search client or service",
@@ -4929,6 +4951,7 @@
         "occupancy": { "title": "Occupancy", "content": "Shows how full your schedule is today as a percentage of available time slots." }
       },
       "calendar": {
+        "blockTime": { "title": "Block time", "content": "Enter a professional's time off or a salon closure from here. Those times stop being offered and show shaded in the agenda." },
         "header": { "title": "Calendar header", "content": "Shows the current week range and navigation controls to move between weeks." },
         "profFilter": { "title": "Professional filter", "content": "Filter the calendar to see only the appointments of a specific stylist." },
         "today": { "title": "Today button", "content": "Jump back to today's schedule instantly." },

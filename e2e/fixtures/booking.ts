@@ -137,3 +137,33 @@ export async function calendarBlocksApi(
     reason?: string;
   }>;
 }
+
+/** A professional with system access: created, invited, activated and logged in. */
+export async function createProfessionalWithLogin(
+  request: APIRequestContext,
+  adminToken: string,
+  fullName: string,
+  email: string,
+  apiBase: string = API_BASE,
+): Promise<{ id: number; email: string; password: string; token: string }> {
+  const created = await request.post(`${apiBase}/api/professionals`, {
+    headers: authHeaders(adminToken),
+    data: { fullName, email, systemAccessAllowed: true },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const pro = (await created.json()) as { id: number };
+  const grant = await request.post(`${apiBase}/api/professionals/${pro.id}/grant-access`, {
+    headers: authHeaders(adminToken),
+  });
+  expect(grant.ok(), await grant.text()).toBeTruthy();
+  const { rawToken } = (await grant.json()) as { rawToken: string };
+  const password = "Prof-Pass-2026!";
+  const act = await request.post(`${apiBase}/api/auth/activate`, {
+    data: { token: rawToken, password, confirmPassword: password },
+  });
+  expect(act.ok(), await act.text()).toBeTruthy();
+  const login = await request.post(`${apiBase}/api/auth/login`, { data: { email, password } });
+  expect(login.ok(), await login.text()).toBeTruthy();
+  const token = ((await login.json()) as { accessToken: string }).accessToken;
+  return { id: pro.id, email, password, token };
+}

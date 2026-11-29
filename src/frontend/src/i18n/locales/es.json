@@ -46,6 +46,9 @@
         "OTHER": "Otro"
       },
       "form": {
+        "appliesTo": "Aplica a",
+        "appliesToProfessional": "Una profesional",
+        "appliesToSalon": "Todo el salón",
         "titleNewAbsence": "Nueva ausencia",
         "titleEditAbsence": "Editar ausencia",
         "titleNewClosure": "Nuevo cierre del salón",
@@ -4444,6 +4447,25 @@
       }
     },
     "calendar": {
+      "blocks": {
+        "title": "Ausencias y cierres",
+        "wholeSalon": "Todo el salón",
+        "professional": "Profesional",
+        "unavailable": "No disponible",
+        "allDay": "todo el día",
+        "blockTime": "Bloquear horario",
+        "saved": "Bloqueo guardado.",
+        "confirm": {
+          "title": "Horario no disponible",
+          "absence": "Esta profesional figura ausente: {{reason}}.",
+          "absenceNoReason": "Esta profesional figura como no disponible en ese horario.",
+          "closure": "El salón figura cerrado: {{reason}}.",
+          "closureNoReason": "El salón figura como no disponible en ese horario.",
+          "question": "¿Agendar igual?",
+          "confirm": "Agendar igual",
+          "cancel": "Volver"
+        }
+      },
       "views": { "label": "Vista", "day": "Día", "week": "Semana" },
       "search": {
         "label": "Buscar cliente o servicio",
@@ -4929,6 +4951,7 @@
         "occupancy": { "title": "Ocupación", "content": "Muestra qué tan llena está tu agenda hoy como porcentaje del tiempo disponible." }
       },
       "calendar": {
+        "blockTime": { "title": "Bloquear horario", "content": "Cargá desde acá una ausencia de una profesional o el cierre del salón. Esos horarios dejan de ofrecerse y se ven sombreados en la agenda." },
         "header": { "title": "Encabezado del calendario", "content": "Muestra el rango de la semana actual y los controles para navegar entre semanas." },
         "profFilter": { "title": "Filtro de profesional", "content": "Filtrá el calendario para ver solo los turnos de un estilista específico." },
         "today": { "title": "Botón de hoy", "content": "Volvé instantáneamente al día de hoy." },
