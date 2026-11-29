@@ -38,8 +38,8 @@ IF COL_LENGTH('booking_settings', 'wa_show_salon_phone') IS NULL
   ALTER TABLE booking_settings ADD wa_show_salon_phone BIT NULL;
 
 -- What can be booked online. Off by default: nothing is offered until the administrator chooses.
-IF COL_LENGTH('salon_services', 'bookable_online') IS NULL
-  ALTER TABLE salon_services ADD bookable_online BIT NOT NULL CONSTRAINT df_salon_services_bookable DEFAULT 0;
+IF COL_LENGTH('services', 'bookable_online') IS NULL
+  ALTER TABLE services ADD bookable_online BIT NOT NULL CONSTRAINT df_services_bookable DEFAULT 0;
 IF COL_LENGTH('professionals', 'bookable_online') IS NULL
   ALTER TABLE professionals ADD bookable_online BIT NOT NULL CONSTRAINT df_professionals_bookable DEFAULT 0;
 
@@ -53,7 +53,7 @@ BEGIN
     service_id      BIGINT NOT NULL,
     CONSTRAINT fk_bps_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id),
     CONSTRAINT fk_bps_professional FOREIGN KEY (professional_id) REFERENCES professionals(id),
-    CONSTRAINT fk_bps_service FOREIGN KEY (service_id) REFERENCES salon_services(id),
+    CONSTRAINT fk_bps_service FOREIGN KEY (service_id) REFERENCES services(id),
     CONSTRAINT uq_bps_professional_service UNIQUE (professional_id, service_id)
   );
   EXEC('CREATE INDEX ix_bps_tenant ON booking_professional_services(tenant_id)');
