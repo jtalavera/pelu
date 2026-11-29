@@ -109,6 +109,8 @@ class SeedResetServiceTest {
             sifenNumberVoidingEventRepository,
             sifenCertificateRepository,
             org.mockito.Mockito.mock(
+                com.cursorpoc.backend.repository.BookingProfessionalServiceRepository.class),
+            org.mockito.Mockito.mock(
                 com.cursorpoc.backend.repository.ProfessionalTimeOffRepository.class),
             org.mockito.Mockito.mock(com.cursorpoc.backend.repository.SalonClosureRepository.class),
             femmeDataInitializer);

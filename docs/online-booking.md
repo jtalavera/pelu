@@ -10,7 +10,8 @@ Este documento recoge lo que ya está construido y las decisiones que no se ven 
 | **A0** esqueleto | Implementado: flag `ONLINE_BOOKING`, `BookingAccess`, `booking_settings` (V113), ruta pública `/r/:slug`, `api/publicBooking.ts` |
 | **A1a** (RSV-01) bloqueos y cierres: API, disponibilidad y pantalla de gestión | Implementado (V114, Configuración → Ausencias y cierres) |
 | **A1b** (RSV-01) bloqueos y cierres en el calendario | Implementado: aviso y sombreado, botón «Bloquear horario» y la confirmación «¿Agendar igual?» |
-| A2 (RSV-02) configuración | Pendiente (hoy la dirección y «Aceptar reservas» se fijan solo con el endpoint de soporte e2e) |
+| **A2a** (RSV-02) configuración: API | Implementado (V115, `/api/booking/settings` y `/api/booking/catalog`) |
+| A2b (RSV-02) pantalla «Reservas online» | Pendiente (hoy la dirección y «Aceptar reservas» solo se tocan por API) |
 | A3 (RSV-03 y 04) página con horarios | Pendiente |
 | A4 (RSV-05) reserva completa | Pendiente |
 | A5 (RSV-06) gestión por enlace | Pendiente |
@@ -70,6 +71,32 @@ Este documento recoge lo que ya está construido y las decisiones que no se ven 
 
 - **Sin flag**: no depende de `ONLINE_BOOKING` (las ausencias también mejoran el asistente y la agenda).
 - El reinicio de datos de demo (`SeedResetService`) borra primero estas tablas (tienen FK a las profesionales).
+
+## Piezas de A2a (configuración de la reserva online)
+
+- **`booking_settings` (V115)**: bienvenida (300), mostrar dirección y teléfono (ocultos por defecto), anticipación mínima (2 h), horizonte
+  (30 días), paso (15/30/60, 30), máximo de turnos futuros por celular (3), «Cualquiera» (apagado), aprobación manual (por defecto, D3) con
+  horas para responder (4), plazo de cancelación (12 h) con texto de política, email de avisos (por defecto el del negocio) y los cuatro
+  interruptores de WhatsApp. Los de WhatsApp son **nulos hasta que la administradora los toca**: sin elección rige el valor de plataforma
+  (apagado en producción, encendido en test/e2e).
+- **Qué se reserva**: `salon_services.bookable_online`, `professionals.bookable_online` y `booking_professional_services` (qué servicios
+  hace cada profesional; el modelo no tenía esa relación). Solo servicios activos de tipo `SERVICE` (nunca productos).
+- **API** (solo administradora, con `ONLINE_BOOKING`, si no `403 ONLINE_BOOKING_DISABLED`): `GET|PUT /api/booking/settings` (cada campo es
+  opcional: `null` lo deja como está; un texto vacío lo borra) y `GET|PUT /api/booking/catalog` (reemplaza todo lo reservable).
+- **Dirección**: `BOOKING_SLUG_INVALID` (400) y `BOOKING_SLUG_TAKEN` (409, único en toda la plataforma; lo respalda el índice único filtrado
+  de V113). Reglas fuera de rango: `BOOKING_MIN_NOTICE_INVALID`, `…_HORIZON_…`, `…_STEP_…`, `…_MAX_FUTURE_…`, `…_EXPIRY_…`, `…_CANCEL_DEADLINE_…`.
+- **Completitud (criterio 13)**: no se activa sin dirección (`SLUG`), un servicio reservable (`SERVICE`), una profesional reservable que lo
+  haga (`PROFESSIONAL`) y con horario cargado (`SCHEDULE`): `409 BOOKING_NOT_READY` y `readiness.missing` lo dice. Con las reservas abiertas
+  tampoco se puede vaciar lo reservable. Sin el secreto de enlaces: `409 BOOKING_NOT_CONFIGURED`.
+- **WhatsApp (criterios 11 y 12)**: la respuesta trae cuántas clientas tienen consentimiento. Sin el flag `WHATSAPP_REMINDERS` los interruptores se
+  rechazan (`403 WHATSAPP_REMINDERS_DISABLED`); encender uno con WhatsApp sin configurar en la plataforma da `409 WHATSAPP_NOT_CONFIGURED`;
+  el teléfono del salón en los mensajes exige uno cargado en el negocio (`409 BOOKING_SALON_PHONE_MISSING`).
+- **Los interruptores ahora mandan**: `TenantBookingMessagingSettings` (el que usa todo el canal de C2–C4) lee lo que guardó el salón; un
+  override de test gana sobre eso y, sin elección, rige el valor de plataforma.
+- **Plazo de cancelación (RSV-02 criterio 8)**: `DeadlineCancellationPolicy` usa las horas del salón (12 por defecto, 0–168) para **todos** los
+  turnos, incluida la cancelación por WhatsApp (C4); un salón sin configurar usa el plazo provisional de plataforma.
+- `SeedResetService` borra `booking_professional_services` antes que profesionales y servicios (FK).
+- Soporte e2e: `DELETE /api/admin/booking-test-support/settings` vuelve al salón a «sin configurar».
 
 ## Migraciones de la pista A
 

@@ -23,4 +23,7 @@ public interface BookingMessagingSettings {
    * criterio 10). {@code BAJA} / {@code ALTA} are attended regardless.
    */
   boolean buttonRepliesEnabled(long tenantId);
+
+  /** The salon's «incluir mi teléfono en los mensajes» (RSV-02, criterio 12), OFF by default. */
+  boolean showSalonPhone(long tenantId);
 }
