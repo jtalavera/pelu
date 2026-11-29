@@ -27,6 +27,13 @@ export const calendarSteps: FemmeTourStepDef[] = [
     placement: "bottom",
   },
   {
+    target: "[data-tour='calendar-block-time']",
+    titleKey: "femme.tour.calendar.blockTime.title",
+    contentKey: "femme.tour.calendar.blockTime.content",
+    placement: "bottom-end",
+    roles: ["ADMIN"],
+  },
+  {
     target: "[data-tour='calendar-new-appointment']",
     titleKey: "femme.tour.calendar.newAppointment.title",
     contentKey: "femme.tour.calendar.newAppointment.content",

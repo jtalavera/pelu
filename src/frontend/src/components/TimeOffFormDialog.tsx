@@ -25,8 +25,14 @@ type Props = {
   entry: TimeOffEntry | null;
   professionals: TimeOffProfessional[];
   onClose: () => void;
-  /** Saves the block; rejects with the server's error. */
-  onSave: (input: TimeOffInput) => Promise<void>;
+  /** Saves the block (`kind` is what was finally chosen); rejects with the server's error. */
+  onSave: (input: TimeOffInput, kind: "absence" | "closure") => Promise<void>;
+  /** From the calendar: let her choose between one professional and the whole salon. */
+  allowKindSwitch?: boolean;
+  /** `yyyy-MM-dd` the new block starts on (default: today). */
+  initialDate?: string;
+  /** The professional preselected for a new absence. */
+  initialProfessionalId?: number | null;
 };
 
 const NOTE_MAX = 300;
@@ -36,9 +42,20 @@ const NOTE_MAX = 300;
  * would fall on are listed (criterio 6): nothing is cancelled for her, she either goes to the
  * calendar to deal with each one or saves the block and leaves them as they are.
  */
-export function TimeOffFormDialog({ open, kind, entry, professionals, onClose, onSave }: Props) {
+export function TimeOffFormDialog({
+  open,
+  kind: initialKind,
+  entry,
+  professionals,
+  onClose,
+  onSave,
+  allowKindSwitch = false,
+  initialDate,
+  initialProfessionalId = null,
+}: Props) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const [kind, setKind] = useState<"absence" | "closure">(initialKind);
 
   const [professionalId, setProfessionalId] = useState("");
   const [allDay, setAllDay] = useState(true);
@@ -57,6 +74,7 @@ export function TimeOffFormDialog({ open, kind, entry, professionals, onClose, o
     setErrors({});
     setConflicts(null);
     setBusy(false);
+    setKind(initialKind);
     if (entry) {
       setProfessionalId(entry.professionalId != null ? String(entry.professionalId) : "");
       setAllDay(entry.allDay);
@@ -75,8 +93,8 @@ export function TimeOffFormDialog({ open, kind, entry, professionals, onClose, o
         setEndDate("");
       }
     } else {
-      const today = toLocalYmd(new Date());
-      setProfessionalId("");
+      const today = initialDate ?? toLocalYmd(new Date());
+      setProfessionalId(initialProfessionalId != null ? String(initialProfessionalId) : "");
       setAllDay(true);
       setStartDate(today);
       setEndDate(today);
@@ -85,7 +103,7 @@ export function TimeOffFormDialog({ open, kind, entry, professionals, onClose, o
       setReason("VACATION");
       setNote("");
     }
-  }, [open, entry]);
+  }, [open, entry, initialKind, initialDate, initialProfessionalId]);
 
   function buildInput(): TimeOffInput | null {
     const next: typeof errors = {};
@@ -128,7 +146,7 @@ export function TimeOffFormDialog({ open, kind, entry, professionals, onClose, o
           return; // she decides: review them in the calendar, or save anyway
         }
       }
-      await onSave(input);
+      await onSave(input, kind);
     } catch (err) {
       setErrors({ other: translateApiError(err, t, "femme.apiErrors.GENERIC") });
     } finally {
@@ -141,7 +159,7 @@ export function TimeOffFormDialog({ open, kind, entry, professionals, onClose, o
     if (!input) return;
     setBusy(true);
     try {
-      await onSave(input);
+      await onSave(input, kind);
     } catch (err) {
       setErrors({ other: translateApiError(err, t, "femme.apiErrors.GENERIC") });
     } finally {
@@ -152,7 +170,10 @@ export function TimeOffFormDialog({ open, kind, entry, professionals, onClose, o
   function reviewInCalendar() {
     const first = conflicts?.[0];
     onClose();
-    navigate("/app/calendar", { state: { selectedDate: first ? first.startAt : undefined } });
+    // The calendar reads the day as yyyy-MM-dd (local), not as an instant.
+    navigate("/app/calendar", {
+      state: { selectedDate: first ? toLocalYmd(new Date(first.startAt)) : undefined },
+    });
   }
 
   const dateFmt = (iso: string) =>
@@ -173,6 +194,23 @@ export function TimeOffFormDialog({ open, kind, entry, professionals, onClose, o
   return (
     <Modal open={open} onClose={onClose} title={title}>
       <form onSubmit={submit} className="flex min-w-0 flex-col gap-4" data-testid="time-off-form" noValidate>
+        {allowKindSwitch && !entry ? (
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="time-off-kind">{t("femme.timeOff.form.appliesTo")}</Label>
+            <Select
+              id="time-off-kind"
+              value={kind}
+              onChange={(e) => {
+                setKind(e.target.value as "absence" | "closure");
+                setConflicts(null);
+              }}
+            >
+              <option value="absence">{t("femme.timeOff.form.appliesToProfessional")}</option>
+              <option value="closure">{t("femme.timeOff.form.appliesToSalon")}</option>
+            </Select>
+          </div>
+        ) : null}
+
         {kind === "absence" ? (
           <div className="flex flex-col gap-1">
             <Label htmlFor="time-off-professional">{t("femme.timeOff.form.professional")}</Label>

@@ -27,6 +27,7 @@ import {
   addDays,
   calendarBlocksApi,
   createClosureApi,
+  createProfessionalWithLogin,
   createTimeOffApi,
   deleteClosureApi,
   deleteTimeOffApi,
@@ -39,10 +40,10 @@ import {
 //  1 bloqueo por profesional ....... pantalla Configuración → Ausencias y cierres: todo el día y por horas, motivo y nota
 //  2 cierre del salón .............. varios días de una vez
 //  3 disponibilidad ................ AvailabilityService (que usa el asistente) deja de ofrecer esos horarios
-//  4 calendario .................... PENDIENTE: llega con A1b (sombreado en el calendario); el backend ya entrega
-//                                    los bloqueos del rango (calendar-blocks) con motivo solo para la administradora
-//  5 agenda manual ................. PENDIENTE (A1b): confirmación al agendar sobre un bloqueo; el backend no bloquea
-//                                    al personal (se comprueba acá con la API)
+//  4 calendario .................... en rsv-01b-bloqueos-en-calendario.spec.ts (sombreado y «No disponible»); acá, lo que
+//                                    entrega el backend (calendar-blocks): motivo solo para la administradora
+//  5 agenda manual ................. la confirmación «¿Agendar igual?» está en rsv-01b; acá, que el backend no bloquea
+//                                    al personal (se comprueba con la API)
 //  6 turnos existentes ............. se listan antes de guardar y no se cancela nada
 //  7 permisos ...................... solo la administradora gestiona; la profesional ve los suyos sin motivo
 //  8 validaciones .................. fin posterior al inicio, máximo un año, sin solapamientos
@@ -354,19 +355,8 @@ test.describe("HU-RSV-01 · Ausencias y cierres", () => {
 
   test("AC7: la profesional ve sus ausencias y los cierres sin motivo, y no puede gestionarlos", async ({ request }) => {
     const email = `aus-${SUFFIX}-${++n}@example.com`;
-    const created = await request.post(`${API_BASE}/api/professionals`, {
-      headers: authHeaders(token),
-      data: { fullName: `E2E Perm ${SUFFIX}`, email, systemAccessAllowed: true },
-    });
-    expect(created.ok(), await created.text()).toBeTruthy();
-    const pro = (await created.json()) as { id: number };
-    const grant = await request.post(`${API_BASE}/api/professionals/${pro.id}/grant-access`, { headers: authHeaders(token) });
-    const { rawToken } = (await grant.json()) as { rawToken: string };
-    const password = "Prof-Pass-2026!";
-    const act = await request.post(`${API_BASE}/api/auth/activate`, { data: { token: rawToken, password, confirmPassword: password } });
-    expect(act.ok(), await act.text()).toBeTruthy();
-    const login = await request.post(`${API_BASE}/api/auth/login`, { data: { email, password } });
-    const proToken = ((await login.json()) as { accessToken: string }).accessToken;
+    const pro = await createProfessionalWithLogin(request, token, `E2E Perm ${SUFFIX}`, email);
+    const proToken = pro.token;
 
     const mine = await createTimeOffApi(request, token, { professionalId: pro.id, reason: "VACATION", ...day(addDays(FAR, 70)) });
     const others = await newProfessional(request);

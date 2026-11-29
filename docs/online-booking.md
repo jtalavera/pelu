@@ -9,7 +9,7 @@ Este documento recoge lo que ya está construido y las decisiones que no se ven 
 | ---------- | ------ |
 | **A0** esqueleto | Implementado: flag `ONLINE_BOOKING`, `BookingAccess`, `booking_settings` (V113), ruta pública `/r/:slug`, `api/publicBooking.ts` |
 | **A1a** (RSV-01) bloqueos y cierres: API, disponibilidad y pantalla de gestión | Implementado (V114, Configuración → Ausencias y cierres) |
-| A1b (RSV-01) bloqueos y cierres en el calendario | Pendiente: sombreado, botón «Bloquear horario» y la confirmación al agendar sobre un bloqueo |
+| **A1b** (RSV-01) bloqueos y cierres en el calendario | Implementado: aviso y sombreado, botón «Bloquear horario» y la confirmación «¿Agendar igual?» |
 | A2 (RSV-02) configuración | Pendiente (hoy la dirección y «Aceptar reservas» se fijan solo con el endpoint de soporte e2e) |
 | A3 (RSV-03 y 04) página con horarios | Pendiente |
 | A4 (RSV-05) reserva completa | Pendiente |
@@ -53,6 +53,21 @@ Este documento recoge lo que ya está construido y las decisiones que no se ven 
   profesional (también en un dispositivo compartido) solo los suyos y los cierres, **sin motivo ni nota** («No disponible»).
 - **Pantalla** Configuración → «Ausencias y cierres» (solo administradora, con tour guiado): alta, edición y baja; antes de guardar
   muestra los turnos afectados con «Revisar en el calendario» o «Guardar igual».
+## Piezas de A1b (bloqueos en el calendario)
+
+- **Aviso «Ausencias y cierres»** sobre la agenda (día o semana): quién, qué y cuándo, con el motivo para la administradora y
+  «No disponible» para la profesional (el servidor no le manda el motivo). Con una profesional elegida en el filtro se ven sus
+  ausencias y los cierres; sin filtro, todo el período.
+- **Sombreado** en las columnas de la semana: los cierres siempre, y las ausencias solo al filtrar por esa profesional (una columna
+  mezcla a todas y no se puede sombrear por una sola). El sombreado no intercepta clics: el personal puede agendar encima.
+- **«Bloquear horario»** (solo administradora, nunca en un dispositivo compartido): abre el mismo formulario de la pantalla de
+  gestión, con el día de la agenda y la profesional filtrada; permite elegir «Una profesional» o «Todo el salón».
+- **«¿Agendar igual?»** (criterio 5): al guardar un turno nuevo o editado, el formulario consulta los bloqueos del horario elegido y,
+  si la profesional figura ausente o el salón cerrado, pide confirmar. «Volver» no agenda. Si no se pueden leer los bloqueos, no
+  se interrumpe la reserva. Lo hace la pantalla; el backend sigue sin bloquear al personal.
+- Un tour guiado de «Bloquear horario» en la agenda (solo administradora).
+- La lógica de qué aplica y dónde se sombrea está en `lib/calendarBlocks.ts` (con tests).
+
 - **Sin flag**: no depende de `ONLINE_BOOKING` (las ausencias también mejoran el asistente y la agenda).
 - El reinicio de datos de demo (`SeedResetService`) borra primero estas tablas (tienen FK a las profesionales).
 
