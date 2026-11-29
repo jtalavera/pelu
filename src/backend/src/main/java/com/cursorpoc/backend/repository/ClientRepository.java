@@ -74,4 +74,10 @@ public interface ClientRepository extends JpaRepository<Client, Long> {
 
   /** HU-69: active clients with a birthday on file (dashboard alerts). */
   List<Client> findByTenant_IdAndActiveTrueAndBirthdayMonthIsNotNull(Long tenantId);
+
+  /** RSV-02 criterio 11: how many clients of the salon agreed to receive WhatsApp. */
+  long countByTenant_IdAndWhatsappOptInTrue(Long tenantId);
+
+  /** The salon's real (non-generic) active clients. */
+  long countByTenant_IdAndActiveTrueAndGenericFalse(Long tenantId);
 }

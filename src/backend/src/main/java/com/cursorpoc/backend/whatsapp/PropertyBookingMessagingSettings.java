@@ -40,6 +40,25 @@ public class PropertyBookingMessagingSettings implements BookingMessagingSetting
     return reminderOverrides.getOrDefault(tenantId, remindersDefaultEnabled);
   }
 
+  /** Platform default of «incluir mi teléfono en los mensajes» (OFF). */
+  @Override
+  public boolean showSalonPhone(long tenantId) {
+    return false;
+  }
+
+  /** The in-memory test override of the notices switch, if one was set for this salon. */
+  java.util.Optional<Boolean> noticesOverride(long tenantId) {
+    return java.util.Optional.ofNullable(overrides.get(tenantId));
+  }
+
+  java.util.Optional<Boolean> remindersOverride(long tenantId) {
+    return java.util.Optional.ofNullable(reminderOverrides.get(tenantId));
+  }
+
+  java.util.Optional<Boolean> buttonRepliesOverride(long tenantId) {
+    return java.util.Optional.ofNullable(buttonOverrides.get(tenantId));
+  }
+
   @Override
   public boolean buttonRepliesEnabled(long tenantId) {
     return buttonOverrides.getOrDefault(tenantId, buttonRepliesDefaultEnabled);

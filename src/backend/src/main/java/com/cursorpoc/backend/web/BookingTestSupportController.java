@@ -38,6 +38,19 @@ public class BookingTestSupportController {
     this.tenants = tenants;
   }
 
+  /**
+   * Back to «never configured»: removes the caller's salon row (the next read shows the defaults).
+   */
+  @org.springframework.web.bind.annotation.DeleteMapping("/settings")
+  @Transactional
+  public Map<String, Object> reset(@AuthenticationPrincipal FemmeUserPrincipal p) {
+    if (p == null || !p.hasTenant()) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "FORBIDDEN");
+    }
+    settings.findByTenantId(p.getTenantId()).ifPresent(settings::delete);
+    return Map.of("ok", true);
+  }
+
   @PostMapping("/settings")
   @Transactional
   public Map<String, Object> set(

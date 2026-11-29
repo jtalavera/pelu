@@ -167,3 +167,93 @@ export async function createProfessionalWithLogin(
   const token = ((await login.json()) as { accessToken: string }).accessToken;
   return { id: pro.id, email, password, token };
 }
+
+// ── RSV-02: «Reservas online» configuration ───────────────────────────────────────────────────
+
+export type BookingSettingsApi = {
+  slug: string | null;
+  publicUrl: string | null;
+  acceptingBookings: boolean;
+  serverConfigured: boolean;
+  readiness: { ready: boolean; missing: string[] };
+  welcomeMessage: string | null;
+  showAddress: boolean;
+  showPhone: boolean;
+  minNoticeHours: number;
+  horizonDays: number;
+  stepMinutes: number;
+  maxFutureAppointments: number;
+  allowAnyProfessional: boolean;
+  requireApproval: boolean;
+  approvalExpiryHours: number;
+  cancelDeadlineHours: number;
+  cancelPolicyText: string | null;
+  notifyEmail: string | null;
+  defaultNotifyEmail: string | null;
+  whatsapp: {
+    available: boolean;
+    platformConfigured: boolean;
+    bookingConfirmations: boolean;
+    reminders: boolean;
+    replyButtons: boolean;
+    showSalonPhone: boolean;
+    salonPhoneAvailable: boolean;
+    consentCount: number;
+    clientCount: number;
+  };
+};
+
+export type BookingCatalogApi = {
+  services: Array<{ id: number; name: string; categoryName: string | null; durationMinutes: number; bookable: boolean }>;
+  professionals: Array<{ id: number; name: string; bookable: boolean; serviceIds: number[]; hasSchedule: boolean }>;
+};
+
+export async function getBookingSettingsApi(
+  request: APIRequestContext,
+  token: string,
+  apiBase: string = API_BASE,
+) {
+  return request.get(`${apiBase}/api/booking/settings`, { headers: authHeaders(token) });
+}
+
+/** PUT with only the fields to change (everything else is left as it is). */
+export async function putBookingSettingsApi(
+  request: APIRequestContext,
+  token: string,
+  changes: Record<string, unknown>,
+  apiBase: string = API_BASE,
+) {
+  return request.put(`${apiBase}/api/booking/settings`, { headers: authHeaders(token), data: changes });
+}
+
+export async function getBookingCatalogApi(
+  request: APIRequestContext,
+  token: string,
+  apiBase: string = API_BASE,
+) {
+  return request.get(`${apiBase}/api/booking/catalog`, { headers: authHeaders(token) });
+}
+
+export async function putBookingCatalogApi(
+  request: APIRequestContext,
+  token: string,
+  body: {
+    serviceIds: number[];
+    professionals: Array<{ id: number; bookable: boolean; serviceIds: number[] }>;
+  },
+  apiBase: string = API_BASE,
+) {
+  return request.put(`${apiBase}/api/booking/catalog`, { headers: authHeaders(token), data: body });
+}
+
+/** The salon back to «never configured» (e2e support): the settings row is removed. */
+export async function resetBookingSettings(
+  request: APIRequestContext,
+  token: string,
+  apiBase: string = API_BASE,
+) {
+  const res = await request.delete(`${apiBase}/api/admin/booking-test-support/settings`, {
+    headers: authHeaders(token),
+  });
+  expect(res.ok(), await res.text()).toBeTruthy();
+}

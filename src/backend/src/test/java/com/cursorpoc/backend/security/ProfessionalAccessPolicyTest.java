@@ -74,6 +74,10 @@ class ProfessionalAccessPolicyTest {
   @ParameterizedTest
   @CsvSource({
     "GET, /api/appointments/history",
+    "GET, /api/booking/settings",
+    "PUT, /api/booking/settings",
+    "GET, /api/booking/catalog",
+    "PUT, /api/booking/catalog",
     "GET, /api/time-off",
     "POST, /api/time-off",
     "PUT, /api/time-off/4",
