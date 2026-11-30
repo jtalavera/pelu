@@ -11,7 +11,7 @@ Este documento recoge lo que ya está construido y las decisiones que no se ven 
 | **A1a** (RSV-01) bloqueos y cierres: API, disponibilidad y pantalla de gestión | Implementado (V114, Configuración → Ausencias y cierres) |
 | **A1b** (RSV-01) bloqueos y cierres en el calendario | Implementado: aviso y sombreado, botón «Bloquear horario» y la confirmación «¿Agendar igual?» |
 | **A2a** (RSV-02) configuración: API | Implementado (V115, `/api/booking/settings` y `/api/booking/catalog`) |
-| A2b (RSV-02) pantalla «Reservas online» | Pendiente (hoy la dirección y «Aceptar reservas» solo se tocan por API) |
+| **A2b** (RSV-02) pantalla «Reservas online» | Implementada: Configuración → «Reservas online» (administradora, con el flag `ONLINE_BOOKING`) |
 | **A3a** (RSV-03 y 04) catálogo y horarios públicos: API | Implementado (V121, `GET /api/public/booking/{slug}`, `…/availability`, `…/availability/day`) |
 | A3b (RSV-03 y 04) pantalla pública `/r/:slug` | Pendiente |
 | A4 (RSV-05) reserva completa | Pendiente |
@@ -98,6 +98,24 @@ Este documento recoge lo que ya está construido y las decisiones que no se ven 
   turnos, incluida la cancelación por WhatsApp (C4); un salón sin configurar usa el plazo provisional de plataforma.
 - `SeedResetService` borra `booking_professional_services` antes que profesionales y servicios (FK).
 - Soporte e2e: `DELETE /api/admin/booking-test-support/settings` vuelve al salón a «sin configurar».
+
+## Piezas de A2b (pantalla «Reservas online»)
+
+- **Pestaña** en el menú «Más» de Configuración, solo para la administradora y solo con el flag `ONLINE_BOOKING` (sin él no existe, RT-01).
+  Ruta `/app/settings/booking`; con tour guiado de cuatro pasos.
+- **Aceptar reservas**: el interruptor se habilita cuando todo está en su lugar; si no, la pantalla lista qué falta (`SLUG`, `SERVICE`,
+  `PROFESSIONAL`, `SCHEDULE`). Sin el secreto de enlaces del servidor, avisa que no se puede activar.
+- **Qué se reserva**: casilla por servicio; por profesional, casilla «reservable» y un selector múltiple de los servicios que hace, con el
+  atajo «Todos». Desmarcar un servicio lo quita de lo que hace cada profesional. Avisa de la profesional sin horario cargado. Se guarda
+  con su propio botón (`PUT /api/booking/catalog`).
+- **Tu enlace**: dirección con validación inmediata (formato y ejemplo), enlace para copiar y abrir, y aviso al cambiarla de que el
+  enlace anterior deja de funcionar.
+- **Reglas, aprobación, cancelación, presentación y avisos**: un solo formulario («Guardar cambios») con límites y ejemplos en cada
+  error; con aprobación automática no se pide el plazo para responder.
+- **WhatsApp**: solo con `WHATSAPP_REMINDERS`; cuántas clientas dieron consentimiento; los cuatro interruptores (el del teléfono
+  deshabilitado sin teléfono en el negocio); deshabilitada con el motivo cuando la plataforma no tiene WhatsApp configurado. Guardar la
+  pantalla escribe valores explícitos en los interruptores (dejan de ser «sin elegir»).
+- Nada de esto se ve para la profesional: el servidor responde 403 y la pestaña no se muestra.
 
 ## Migraciones de la pista A
 

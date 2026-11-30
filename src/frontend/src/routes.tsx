@@ -44,6 +44,7 @@ import PublicBookingPage from "./pages/PublicBookingPage";
 import SharedDevicePage from "./pages/SharedDevicePage";
 import SharedDevicesSettingsPage from "./pages/settings/SharedDevicesSettingsPage";
 import TimeOffSettingsPage from "./pages/settings/TimeOffSettingsPage";
+import BookingSettingsPage from "./pages/settings/BookingSettingsPage";
 import { SHARED_DEVICE_PATH } from "./auth/sharedDevice";
 import { NotInPinSessionRoute } from "./auth/NotInPinSessionRoute";
 import ImpersonatePage from "./pages/ImpersonatePage";
@@ -160,6 +161,7 @@ export function AppRoutes() {
             <Route path="audit" element={<AuditSettingsPage />} />
             <Route path="devices" element={<SharedDevicesSettingsPage />} />
             <Route path="time-off" element={<TimeOffSettingsPage />} />
+            <Route path="booking" element={<BookingSettingsPage />} />
           </Route>
         </Route>
       </Route>
