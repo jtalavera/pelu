@@ -24,6 +24,112 @@
     }
   },
   "femme": {
+    "booking": {
+      "lead": "Set up how your clients book on their own: your address, what can be booked, the rules and how you are notified. While «Accept bookings» is off, nobody can book from your link.",
+      "saving": "Saving…",
+      "save": "Save changes",
+      "saved": "Changes saved.",
+      "accepting": {
+        "label": "Accept bookings",
+        "on": "Your page is open: clients can book.",
+        "off": "Your page is closed: nobody can book.",
+        "missingTitle": "To accept bookings you still need:",
+        "missing": {
+          "SLUG": "Choose your page address (below, in «Your link»).",
+          "SERVICE": "Mark at least one bookable service.",
+          "PROFESSIONAL": "Mark at least one bookable professional and the services she does.",
+          "SCHEDULE": "Enter that professional's working hours (Catalog → Professionals)."
+        }
+      },
+      "catalog": {
+        "title": "What can be booked",
+        "lead": "Choose the services you offer and which professionals can be picked, with the services each one does. Whatever you do not mark is not offered.",
+        "servicesTitle": "Services",
+        "noServices": "You have no active services yet. Add them in the Catalog.",
+        "minutes": "{{count}} min",
+        "professionalsTitle": "Professionals",
+        "noProfessionals": "You have no active professionals yet. Add them in the Catalog.",
+        "noSchedule": "No working hours entered: she will have no times to offer.",
+        "doesServices": "Services she does",
+        "pickServices": "Choose services",
+        "filterServices": "Search service",
+        "noMatches": "No results",
+        "servicesSelected": "{count} service(s)",
+        "allServices": "All",
+        "save": "Save what can be booked",
+        "saved": "Saved."
+      },
+      "link": {
+        "title": "Your link",
+        "lead": "This is the address you will share on Instagram, WhatsApp or in the salon.",
+        "slug": "Your page address",
+        "slugPlaceholder": "salon-bella",
+        "slugHint": "3 to 40 characters: lower-case letters, numbers and hyphens. Example: salon-bella.",
+        "changeWarning": "If you change the address, the previous link stops working.",
+        "url": "Your link",
+        "copy": "Copy",
+        "copied": "Copied!",
+        "open": "Open"
+      },
+      "rules": {
+        "title": "Booking rules",
+        "minNotice": "Minimum notice (hours)",
+        "horizon": "How many days ahead (days)",
+        "step": "Gap between times",
+        "stepOption": "Every {{minutes}} minutes",
+        "maxFuture": "Maximum future appointments per phone",
+        "anyProfessional": "Allow «Any»",
+        "anyProfessionalHint": "The client may skip choosing a professional and a free one is assigned."
+      },
+      "approval": {
+        "title": "Approval",
+        "manual": "Approve manually",
+        "manualHint": "Every new booking stays pending until you approve it.",
+        "auto": "Confirm automatically",
+        "autoHint": "The booking is confirmed right away.",
+        "expiry": "Hours to answer before the request expires"
+      },
+      "cancel": {
+        "title": "Cancellation by the client",
+        "lead": "It applies to every appointment of the salon, also when the client cancels by replying on WhatsApp.",
+        "deadline": "Hours before the appointment to cancel or reschedule alone",
+        "policy": "Cancellation policy (optional)"
+      },
+      "presentation": {
+        "title": "Presentation and notices",
+        "welcome": "Welcome message (optional)",
+        "welcomeCount": "{{count}} of 300 characters",
+        "showAddress": "Show the business address on the page",
+        "showPhone": "Show the business phone on the page",
+        "notifyEmail": "Email for booking notices",
+        "notifyEmailPlaceholder": "notices@mybusiness.com",
+        "notifyEmailHint": "It gets new bookings and cancellations. If you leave it empty, your business contact email is used."
+      },
+      "whatsapp": {
+        "title": "WhatsApp messages to the client",
+        "lead": "Choose which notices reach her on WhatsApp. They only go to clients who gave their consent; everyone else gets them by email.",
+        "platformNotConfigured": "WhatsApp is not set up on the platform.",
+        "consent": "{{count}} of {{total}} clients gave their consent to receive WhatsApp.",
+        "confirmations": "Booking confirmations",
+        "confirmationsHint": "Notifies when a booking is confirmed, pending, rejected or cancelled.",
+        "reminders": "Appointment reminders",
+        "remindersHint": "Reminder of the appointment, for every appointment of the salon.",
+        "replyButtons": "Button replies",
+        "replyButtonsHint": "The client can confirm or cancel by tapping a button on the reminder.",
+        "showPhone": "Include the business phone in the messages",
+        "showPhoneHint": "The phone of your business profile is shown.",
+        "showPhoneMissing": "Enter the phone in Settings → Business to be able to turn it on."
+      },
+      "errors": {
+        "slug": "The address must be 3 to 40 characters: lower-case letters, numbers and hyphens. Example: salon-bella.",
+        "minNotice": "Enter a whole number of hours between 0 and 168. Example: 2.",
+        "horizon": "Enter a whole number of days between 1 and 365. Example: 30.",
+        "maxFuture": "Enter a whole number between 1 and 20. Example: 3.",
+        "expiry": "Enter a whole number of hours between 1 and 72. Example: 4.",
+        "deadline": "Enter a whole number of hours between 0 and 168. Example: 12.",
+        "email": "Enter a valid email. Example: notices@mybusiness.com."
+      }
+    },
     "timeOff": {
       "lead": "Enter each professional's vacations, leave and training, and the days the whole salon is closed. No appointments are offered in those times, neither from online booking nor from the assistant. Existing appointments are never touched automatically.",
       "absencesTitle": "Professionals' time off",
@@ -2496,7 +2602,8 @@
       "tabSifen": "SIFEN",
       "tabAudit": "Audit",
       "tabSharedDevices": "Shared devices",
-      "tabTimeOff": "Time off & closures"
+      "tabTimeOff": "Time off & closures",
+      "tabBooking": "Online booking"
     },
     "sifenSettings": {
       "intro": "The certificate signs your electronic invoices; the CSC and number voiding keep them valid with the tax authority.",
@@ -3818,6 +3925,24 @@
       }
     },
     "apiErrors": {
+      "BOOKING_SLUG_INVALID": "The address must be 3 to 40 characters: lower-case letters, numbers and hyphens, and cannot be a reserved word. Example: salon-bella.",
+      "BOOKING_SLUG_TAKEN": "That address is already used by another salon. Try another one.",
+      "BOOKING_NOT_READY": "Bookings cannot be accepted yet: check what is missing above.",
+      "BOOKING_NOT_CONFIGURED": "Bookings cannot be turned on: a server setting is missing. Contact support.",
+      "BOOKING_SERVICE_INVALID": "One of the chosen services no longer exists or is not an active service. Refresh the page.",
+      "BOOKING_PROFESSIONAL_NO_SERVICES": "Every bookable professional must do at least one service. Choose which.",
+      "BOOKING_PROFESSIONAL_SERVICE_INVALID": "A professional cannot do a service that is not marked as bookable.",
+      "BOOKING_MIN_NOTICE_INVALID": "The minimum notice must be 0 to 168 hours. Example: 2.",
+      "BOOKING_HORIZON_INVALID": "The days ahead must be 1 to 365. Example: 30.",
+      "BOOKING_STEP_INVALID": "The gap between times must be 15, 30 or 60 minutes.",
+      "BOOKING_MAX_FUTURE_INVALID": "The maximum future appointments must be 1 to 20. Example: 3.",
+      "BOOKING_EXPIRY_INVALID": "The hours to answer must be 1 to 72. Example: 4.",
+      "BOOKING_CANCEL_DEADLINE_INVALID": "The cancellation deadline must be 0 to 168 hours. Example: 12.",
+      "BOOKING_WELCOME_TOO_LONG": "The welcome message can have up to 300 characters.",
+      "BOOKING_POLICY_TOO_LONG": "The cancellation policy can have up to 500 characters.",
+      "BOOKING_NOTIFY_EMAIL_INVALID": "Enter a valid email for the notices. Example: notices@mybusiness.com.",
+      "BOOKING_SALON_PHONE_MISSING": "Your business has no phone entered. Enter it in Settings → Business.",
+      "WHATSAPP_NOT_CONFIGURED": "WhatsApp is not set up on the platform.",
       "TIME_OFF_END_BEFORE_START": "The end must be after the start. Example: from 15/12/2026 to 20/12/2026.",
       "TIME_OFF_RANGE_TOO_LONG": "The period cannot be longer than a year.",
       "TIME_OFF_OVERLAP": "There is already time off or a closure that overlaps that period. Edit the existing one or choose other dates.",
@@ -4894,6 +5019,24 @@
       }
     },
     "tour": {
+      "bookingSettings": {
+        "accepting": {
+          "title": "Accept bookings",
+          "content": "This switch opens and closes your booking page. If something is missing to open it, it tells you what."
+        },
+        "catalog": {
+          "title": "What can be booked",
+          "content": "Mark the services you offer and the professionals who can be picked, with the services each one does."
+        },
+        "link": {
+          "title": "Your link",
+          "content": "Choose your page address and copy the link to share it."
+        },
+        "rules": {
+          "title": "Rules",
+          "content": "How much notice is needed, how many days ahead can be booked and how many minutes apart the times are."
+        }
+      },
       "timeOffSettings": {
         "absences": {
           "title": "Time off",

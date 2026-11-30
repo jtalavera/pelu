@@ -27,7 +27,7 @@ import {
 } from "../fixtures/booking";
 import { WHATSAPP_FLAG, createClientApi, enableWhatsAppFlags, restoreWhatsAppFlags, setConsentApi } from "../fixtures/whatsapp";
 
-// HU-RSV-02 · Configurar la reserva online (A2a: API; la pantalla llega con A2b)
+// HU-RSV-02 · Configurar la reserva online (A2a: API)
 // requirements/user_stories/Especificacion_Reserva_Online_y_Ficha_Tecnica.md
 //
 // Cobertura por criterio:
@@ -49,7 +49,7 @@ import { WHATSAPP_FLAG, createClientApi, enableWhatsAppFlags, restoreWhatsAppFla
 //                               «WhatsApp no está configurado» se prueban solo con tests de unidad (BookingConfigTest)
 // 15 dependencia de flags ..... sin ONLINE_BOOKING la configuración responde 403 ONLINE_BOOKING_DISABLED
 //
-// La pantalla (A2b) tendrá su propio spec; acá se prueba lo que el servidor garantiza.
+// La pantalla tiene su propio spec (rsv-02b-pantalla-reservas-online.spec.ts); acá se prueba lo que el servidor garantiza.
 
 test.describe.configure({ mode: "serial" });
 
