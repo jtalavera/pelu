@@ -1,0 +1,52 @@
+package com.cursorpoc.backend.booking;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import java.util.List;
+
+/**
+ * RT-03: the whitelist of what the public booking page may receive. No ids of clients, no prices or
+ * commissions, no contact data of professionals. A field that is not needed is simply absent.
+ */
+public final class PublicBookingDtos {
+
+  private PublicBookingDtos() {}
+
+  public record ProfessionalItem(long id, String name) {}
+
+  public record ServiceItem(long id, String name, List<ProfessionalItem> professionals) {}
+
+  public record CategoryItem(String name, List<ServiceItem> services) {}
+
+  /** {@code address}/{@code phone} are absent unless the salon chose to show them. */
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  public record Catalog(
+      boolean available,
+      String businessName,
+      String welcomeMessage,
+      String address,
+      String phone,
+      Boolean anyProfessionalAllowed,
+      Integer horizonDays,
+      List<CategoryItem> categories) {}
+
+  /** A free start time; {@code startAt} is an ISO instant, {@code time} the salon's local HH:mm. */
+  public record SlotItem(
+      String date, String time, String startAt, long professionalId, String professionalName) {}
+
+  public record DayItem(String date, int freeSlots) {}
+
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  public record Days(boolean available, List<DayItem> days, SlotItem earliest) {}
+
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  public record DaySlots(
+      boolean available, String date, List<SlotItem> slots, SlotItem nextWithSlots) {}
+
+  /** The one answer for every salon that is not open (RT-01). */
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  public record Unavailable(boolean available) {
+    public static Unavailable instance() {
+      return new Unavailable(false);
+    }
+  }
+}

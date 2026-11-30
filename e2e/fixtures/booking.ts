@@ -45,6 +45,37 @@ export async function getPublicBooking(
   return request.get(`${apiBase}/api/public/booking/${encodeURIComponent(slug)}`);
 }
 
+export type PublicSlot = { date: string; time: string; startAt: string; professionalId: number; professionalName: string };
+
+/** `GET …/availability` as a stranger: days of a range with their free times. */
+export async function getPublicDays(
+  request: APIRequestContext,
+  slug: string,
+  q: { serviceId: number; professionalId?: number | null; from: string; to: string },
+  apiBase: string = API_BASE,
+) {
+  const p = new URLSearchParams({ serviceId: String(q.serviceId), from: q.from, to: q.to });
+  if (q.professionalId != null) p.set("professionalId", String(q.professionalId));
+  return request.get(`${apiBase}/api/public/booking/${encodeURIComponent(slug)}/availability?${p}`);
+}
+
+/** `GET …/availability/day` as a stranger: the free times of one day. */
+export async function getPublicDay(
+  request: APIRequestContext,
+  slug: string,
+  q: { serviceId: number; professionalId?: number | null; date: string },
+  apiBase: string = API_BASE,
+) {
+  const p = new URLSearchParams({ serviceId: String(q.serviceId), date: q.date });
+  if (q.professionalId != null) p.set("professionalId", String(q.professionalId));
+  return request.get(`${apiBase}/api/public/booking/${encodeURIComponent(slug)}/availability/day?${p}`);
+}
+
+/** Today's date in the salon's time zone (`yyyy-MM-dd`). */
+export function salonToday(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Asuncion" }).format(new Date());
+}
+
 // ── RSV-01: absences and closures ─────────────────────────────────────────────────────────────
 
 export type TimeOffApi = {

@@ -227,7 +227,7 @@ Aplican a todas las historias de esta especificación (se verifican en la revisi
 14. **Errores** — `SLOT_NO_LONGER_AVAILABLE`, `BOOKING_LIMIT_REACHED`, `OTP_INVALID`, `OTP_EXPIRED`, `OTP_ATTEMPTS_EXCEEDED`, `OTP_CHANNEL_UNAVAILABLE`, `RATE_LIMITED`.
 
 ### Notas
-- **Migración:** `appointments.source`, `appointments.contact_phone/contact_email/contact_whatsapp_opt_in`, `booking_otp` (canal, hash, intentos, vencimiento), `booking_rate_events`; el valor `RESERVA_ONLINE` en `ClientAcquisitionChannel` (columna `VARCHAR`, no requiere cambio de esquema; **sí** hay que agregarlo a selectores y traducciones del front).
+- **Migración:** `appointments.source`, `appointments.contact_phone/contact_email/contact_whatsapp_opt_in`, `booking_otp` (canal, hash, intentos, vencimiento) (`booking_rate_events` ya existe desde A3a, V121); el valor `RESERVA_ONLINE` en `ClientAcquisitionChannel` (columna `VARCHAR`, no requiere cambio de esquema; **sí** hay que agregarlo a selectores y traducciones del front).
 - **Plantilla del código:** de autenticación, definida por Meta (HU-WAP-02). El envío del código es **síncrono** con tiempo de espera corto (la clienta está esperando) y no pasa por la cola de reintentos.
 - **E2E:** con WhatsApp y email deshabilitados el código no sale a ningún lado; se necesita un controlador de soporte que exponga el último código y los mensajes «enviados», habilitado **por propiedad** igual que `AssistantDraftTestSupportController` (`@ConditionalOnProperty femme.data-init.enabled=true`). **Debe quedar deshabilitado en producción**, y conviene una prueba que lo verifique.
 - **Prueba de concurrencia:** dos confirmaciones simultáneas al mismo horario → exactamente una gana.
@@ -655,7 +655,8 @@ Texto base de ejemplo (`pelu_turno_confirmado`): «Hola {{1}}, tu turno en {{2}}
 | **V117** | `service_categories.technical_template`, `technical_entries` |
 | **V118** | `client_allergy_profile`, `client_patch_tests`, `salon_services.requires_patch_test`, `technical_settings` |
 | **V119** | `appointments`: `source`, `manage_token_version`, `contact_phone`, `contact_email`, `contact_whatsapp_opt_in` (A4; `client_confirmed_at` ya existe desde C4) |
-| **V120** | `booking_otp`, `booking_rate_events` (A4) |
+| **V120** | `booking_otp` (A4) |
+| **V121** | `booking_rate_events` (límite de tasa de la API pública; A4 la reutiliza para los códigos) — **hecho en A3a** |
 | **V123** | `whatsapp_usage_daily`, configuración de topes |
 | **V124** | *(libre: las columnas de WhatsApp de `booking_settings` ya entraron en V115)* |
 
@@ -725,7 +726,7 @@ Tres pistas. A y B son **independientes** y pueden avanzar en paralelo; C es la 
 | **A0** | Flag, `BookingAccess`, `booking_settings`, matcher público, `publicBooking.ts` — **implementado** (ver `docs/online-booking.md`) | Esqueleto detrás del flag |
 | **A1** | HU-RSV-01 — **implementado** (A1a: API, disponibilidad y pantalla de gestión; A1b: calendario); ver `docs/online-booking.md` | Bloqueos y cierres en el calendario |
 | **A2** | HU-RSV-02 — **implementado** (A2a: API y reglas; A2b: pantalla «Reservas online»); ver `docs/online-booking.md` | Configuración completa |
-| **A3** | HU-RSV-03 y 04 | Página pública que **muestra** horarios reales (todavía no reserva) |
+| **A3** | HU-RSV-03 y 04 — **A3a implementado** (API: catálogo y horarios, límite de tasa; sin precio, duración ni fotos por ahora); **A3b pendiente** (la pantalla); ver `docs/online-booking.md` | Página pública que **muestra** horarios reales (todavía no reserva) |
 | **A4** | HU-RSV-05 | Reserva completa. **Puede salir con verificación por email** si las plantillas todavía no fueron aprobadas, y sumar WhatsApp al terminar C0 sin cambiar la historia |
 | **A5** | HU-RSV-06 | Gestión del turno por enlace |
 | **A6** | HU-RSV-07 y 10 | Aprobación, avisos al salón, QR y origen |

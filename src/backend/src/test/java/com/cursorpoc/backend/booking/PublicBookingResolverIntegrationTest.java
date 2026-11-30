@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
@@ -76,28 +77,35 @@ class PublicBookingResolverIntegrationTest {
     return settings.save(s);
   }
 
-  private PublicBookingController.PublicBookingInfoResponse ask(String s) {
-    var response = controller.info(s);
+  private Object ask(String s) {
+    var response = controller.info(s, new MockHttpServletRequest());
     assertThat(response.getStatusCode().value()).isEqualTo(200);
     assertThat(response.getHeaders().getCacheControl()).contains("no-store");
     return response.getBody();
   }
 
-  private static final PublicBookingController.PublicBookingInfoResponse NEUTRAL =
-      new PublicBookingController.PublicBookingInfoResponse(false, null);
+  private static boolean isOpen(Object body) {
+    return body instanceof PublicBookingDtos.Catalog c && c.available();
+  }
+
+  private static final Object NEUTRAL = PublicBookingDtos.Unavailable.instance();
 
   @Test
   void anOpenSalonShowsOnlyItsName() {
     salon(slug, true);
-    var body = ask(slug);
+    var body = (PublicBookingDtos.Catalog) ask(slug);
     assertThat(body.available()).isTrue();
     assertThat(body.businessName()).isEqualTo(tenant.getName());
+    // Nothing to book yet: no categories, no address or phone (not shown by default).
+    assertThat(body.categories()).isEmpty();
+    assertThat(body.address()).isNull();
+    assertThat(body.phone()).isNull();
   }
 
   @Test
   void theSlugIsCaseInsensitive() {
     salon(slug, true);
-    assertThat(ask(slug.toUpperCase()).available()).isTrue();
+    assertThat(isOpen(ask(slug.toUpperCase()))).isTrue();
   }
 
   @Test
@@ -118,7 +126,7 @@ class PublicBookingResolverIntegrationTest {
     setFlag(false);
     assertThat(ask(slug)).isEqualTo(NEUTRAL);
     setFlag(true);
-    assertThat(ask(slug).available()).isTrue();
+    assertThat(isOpen(ask(slug))).isTrue();
 
     // suspended salon
     tenant.setStatus(TenantStatus.SUSPENDED);
@@ -139,7 +147,8 @@ class PublicBookingResolverIntegrationTest {
     o.setAcceptingBookings(true);
     settings.save(o);
 
-    assertThat(ask(slug).businessName()).isEqualTo(tenant.getName());
-    assertThat(ask(otherSlug).businessName()).isEqualTo(other.getName());
+    assertThat(((PublicBookingDtos.Catalog) ask(slug)).businessName()).isEqualTo(tenant.getName());
+    assertThat(((PublicBookingDtos.Catalog) ask(otherSlug)).businessName())
+        .isEqualTo(other.getName());
   }
 }

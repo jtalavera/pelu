@@ -1,0 +1,155 @@
+import { expect, test, type APIRequestContext } from "@playwright/test";
+
+import { putProfessionalSchedules, setTenantFeatureFlag } from "../../fixtures/api";
+import { workingWeek } from "../../fixtures/assistant";
+import {
+  NEUTRAL_PUBLIC_BOOKING,
+  ONLINE_BOOKING_FLAG,
+  addDays,
+  createClosureApi,
+  deleteClosureApi,
+  getPublicBooking,
+  getPublicDay,
+  getPublicDays,
+  putBookingCatalogApi,
+  putBookingSettingsApi,
+  resetBookingSettings,
+  salonToday,
+  setBookingFlagGlobally,
+  uniqueSlug,
+} from "../../fixtures/booking";
+import { getMtWorld, mtLoginToken } from "../../fixtures/mt/world";
+
+/**
+ * mt-reservas-publico — RSV-03/04 (RT-02, RT-03): the public catalog and the free times of one salon
+ * never mix with another's.
+ *
+ *  Two salons (A and B): the mt world's third tenant is suspended by design and cannot log in.
+ *
+ *  1. Each address lists only its own salon's services and professionals (even with services that
+ *     share a name across the two salons).
+ *  2. Another salon's service or professional is simply not found under this address.
+ *  3. A closure of A empties A's free times and leaves B's untouched.
+ *  4. Turning B's flag off makes only B's times neutral.
+ */
+
+test.describe.configure({ mode: "serial" });
+
+const world = getMtWorld();
+const MT_API = process.env.MT_API_BASE ?? "http://127.0.0.1:8081";
+
+test.describe("mt-reservas-publico · aislamiento del catálogo y los horarios públicos", () => {
+  let tokenA: string;
+  let tokenB: string;
+  let slugA: string;
+  let slugB: string;
+  let tomorrow: string;
+  const serviceA = world.tenantA.catalog.serviceIds[0];
+  const serviceB = world.tenantB.catalog.serviceIds[0];
+  const professionalA = world.tenantA.professionalIds[0];
+  const professionalB = world.tenantB.professionalIds[0];
+
+  const freeTimes = async (request: APIRequestContext, slug: string, serviceId: number, professionalId: number) => {
+    const res = await getPublicDay(request, slug, { serviceId, professionalId, date: tomorrow }, MT_API);
+    expect(res.status(), await res.text()).toBe(200);
+    return ((await res.json()) as { slots: unknown[] }).slots.length;
+  };
+
+  async function configure(request: APIRequestContext, token: string, slug: string, serviceId: number, professionalId: number) {
+    await putProfessionalSchedules(request, token, professionalId, workingWeek());
+    const catalog = await putBookingCatalogApi(request, token, {
+      serviceIds: [serviceId],
+      professionals: [{ id: professionalId, bookable: true, serviceIds: [serviceId] }],
+    });
+    expect(catalog.ok(), await catalog.text()).toBeTruthy();
+    const res = await putBookingSettingsApi(request, token, { slug, minNoticeHours: 0, horizonDays: 30, acceptingBookings: true });
+    expect(res.ok(), await res.text()).toBeTruthy();
+  }
+
+  test.beforeAll(async ({ request }) => {
+    await setBookingFlagGlobally(request, true);
+    for (const t of [world.tenantA, world.tenantB]) {
+      await setTenantFeatureFlag(request, t.id, ONLINE_BOOKING_FLAG, true);
+    }
+    tokenA = await mtLoginToken(request, world.tenantA);
+    tokenB = await mtLoginToken(request, world.tenantB);
+    await resetBookingSettings(request, tokenA);
+    await resetBookingSettings(request, tokenB);
+    slugA = uniqueSlug("mt-pub-a");
+    slugB = uniqueSlug("mt-pub-b");
+    tomorrow = addDays(salonToday(), 1);
+    await configure(request, tokenA, slugA, serviceA, professionalA);
+    await configure(request, tokenB, slugB, serviceB, professionalB);
+  });
+
+  test.afterAll(async ({ request }) => {
+    for (const [token, tenant] of [
+      [tokenA, world.tenantA],
+      [tokenB, world.tenantB],
+    ] as const) {
+      await resetBookingSettings(request, token);
+      await putBookingCatalogApi(request, token, { serviceIds: [], professionals: [] });
+      await setTenantFeatureFlag(request, tenant.id, ONLINE_BOOKING_FLAG, true);
+    }
+    await setBookingFlagGlobally(request, false);
+  });
+
+  test("cada dirección lista solo los servicios y profesionales de su propio salón", async ({ request }) => {
+    const idsOf = async (slug: string) => {
+      const body = (await (await getPublicBooking(request, slug, MT_API)).json()) as {
+        categories: Array<{ services: Array<{ id: number; professionals: Array<{ id: number }> }> }>;
+      };
+      const services = body.categories.flatMap((c) => c.services);
+      return { services: services.map((s) => s.id), professionals: services.flatMap((s) => s.professionals.map((p) => p.id)) };
+    };
+    const a = await idsOf(slugA);
+    const b = await idsOf(slugB);
+    expect(a.services).toEqual([serviceA]);
+    expect(a.professionals).toEqual([professionalA]);
+    expect(b.services).toEqual([serviceB]);
+    expect(b.professionals).toEqual([professionalB]);
+  });
+
+  test("el servicio o la profesional de otro salón no existen bajo esta dirección", async ({ request }) => {
+    const otherService = await getPublicDay(request, slugA, { serviceId: serviceB, professionalId: professionalA, date: tomorrow }, MT_API);
+    expect(otherService.status()).toBe(404);
+    expect(await otherService.text()).toContain("BOOKING_SERVICE_NOT_FOUND");
+
+    const otherProfessional = await getPublicDays(
+      request,
+      slugA,
+      { serviceId: serviceA, professionalId: professionalB, from: tomorrow, to: tomorrow },
+      MT_API,
+    );
+    expect(otherProfessional.status()).toBe(404);
+    expect(await otherProfessional.text()).toContain("BOOKING_PROFESSIONAL_NOT_FOUND");
+  });
+
+  test("un cierre del salón A vacía sus horarios y no toca los de B", async ({ request }) => {
+    const beforeB = await freeTimes(request, slugB, serviceB, professionalB);
+    expect(beforeB).toBeGreaterThan(0);
+    expect(await freeTimes(request, slugA, serviceA, professionalA)).toBeGreaterThan(0);
+
+    const closure = await createClosureApi(
+      request,
+      tokenA,
+      { allDay: true, startDate: tomorrow, endDate: tomorrow, reason: "OTHER" },
+      MT_API,
+    );
+    try {
+      expect(await freeTimes(request, slugA, serviceA, professionalA)).toBe(0);
+      expect(await freeTimes(request, slugB, serviceB, professionalB)).toBe(beforeB);
+    } finally {
+      await deleteClosureApi(request, tokenA, closure.id, MT_API);
+    }
+  });
+
+  test("apagar el flag de B vuelve neutros solo los horarios de B", async ({ request }) => {
+    await setTenantFeatureFlag(request, world.tenantB.id, ONLINE_BOOKING_FLAG, false);
+    const neutral = await getPublicDay(request, slugB, { serviceId: serviceB, professionalId: professionalB, date: tomorrow }, MT_API);
+    expect(await neutral.json()).toEqual(NEUTRAL_PUBLIC_BOOKING);
+    expect(await freeTimes(request, slugA, serviceA, professionalA)).toBeGreaterThan(0);
+    await setTenantFeatureFlag(request, world.tenantB.id, ONLINE_BOOKING_FLAG, true);
+    expect(await freeTimes(request, slugB, serviceB, professionalB)).toBeGreaterThan(0);
+  });
+});

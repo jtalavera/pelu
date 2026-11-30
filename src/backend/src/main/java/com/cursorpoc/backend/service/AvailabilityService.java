@@ -17,10 +17,14 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -97,86 +101,17 @@ public class AvailabilityService {
       DayPart part,
       Instant now,
       int maxPerProfessional) {
-    ZoneId zone = timeProperties.zoneId();
-    List<Professional> professionals =
-        professionalRepository.findByTenant_IdOrderByFullNameAsc(tenantId).stream()
-            .filter(Professional::isActive)
-            .filter(p -> professionalId == null || p.getId().equals(professionalId))
-            .toList();
-    if (professionals.isEmpty()) {
-      return List.of();
-    }
-    List<Long> ids = professionals.stream().map(Professional::getId).toList();
-    Map<Long, List<ProfessionalSchedule>> schedules = new HashMap<>();
-    for (ProfessionalSchedule s :
-        scheduleRepository.findByProfessionalIdInOrderByDayOfWeekAscIdAsc(ids)) {
-      schedules.computeIfAbsent(s.getProfessional().getId(), k -> new ArrayList<>()).add(s);
-    }
-    Instant dayStart = date.atStartOfDay(zone).toInstant();
-    Instant dayEnd = date.plusDays(1).atStartOfDay(zone).toInstant();
-    Map<Long, List<Appointment>> busy = new HashMap<>();
-    for (Appointment a :
-        appointmentRepository.findInRangeFiltered(
-            tenantId, dayStart, dayEnd, professionalId, null)) {
-      if (AppointmentConflictChecker.blocks(a.getStatus())) {
-        busy.computeIfAbsent(a.getProfessional().getId(), k -> new ArrayList<>()).add(a);
-      }
-    }
-
-    // RSV-01: absences of each professional and closures of the salon that touch this day.
-    Map<Long, List<ProfessionalTimeOff>> away = new HashMap<>();
-    for (ProfessionalTimeOff t :
-        timeOffRepository.findOverlapping(tenantId, dayStart, dayEnd, professionalId)) {
-      away.computeIfAbsent(t.getProfessional().getId(), k -> new ArrayList<>()).add(t);
-    }
-    List<SalonClosure> closures = closureRepository.findOverlapping(tenantId, dayStart, dayEnd);
-
+    Loaded data =
+        load(tenantId, date, date, professionalId == null ? null : Set.of(professionalId));
     List<ProfessionalSlots> out = new ArrayList<>();
-    for (Professional p : professionals) {
-      List<ProfessionalSchedule> all = schedules.getOrDefault(p.getId(), List.of());
+    for (Professional p : data.professionals()) {
+      List<ProfessionalSchedule> all = data.schedules().getOrDefault(p.getId(), List.of());
       if (all.isEmpty()) {
         out.add(new ProfessionalSlots(p.getId(), p.getDisplayName(), false, List.of()));
         continue;
       }
-      List<Slot> slots = new ArrayList<>();
-      for (ProfessionalSchedule block : all) {
-        if (block.getDayOfWeek() != date.getDayOfWeek().getValue()) {
-          continue;
-        }
-        int endMinute = block.getEndTime().toSecondOfDay() / 60;
-        for (int m = block.getStartTime().toSecondOfDay() / 60;
-            m + durationMinutes <= endMinute;
-            m += STEP_MINUTES) {
-          LocalTime time = LocalTime.ofSecondOfDay(m * 60L);
-          Instant start = date.atTime(time).atZone(zone).toInstant();
-          Instant end = start.plus(Duration.ofMinutes(durationMinutes));
-          if (start.isBefore(now) || !matches(part, time)) {
-            continue;
-          }
-          if (closures.stream()
-                  .anyMatch(
-                      c ->
-                          AppointmentConflictChecker.intervalsOverlap(
-                              start, end, c.getStartAt(), c.getEndAt()))
-              || away.getOrDefault(p.getId(), List.of()).stream()
-                  .anyMatch(
-                      t ->
-                          AppointmentConflictChecker.intervalsOverlap(
-                              start, end, t.getStartAt(), t.getEndAt()))) {
-            continue;
-          }
-          boolean taken =
-              busy.getOrDefault(p.getId(), List.of()).stream()
-                  .anyMatch(
-                      a ->
-                          AppointmentConflictChecker.intervalsOverlap(
-                              start, end, a.getStartAt(), a.getEndAt()));
-          if (!taken) {
-            slots.add(new Slot(time, start));
-          }
-        }
-      }
-      slots.sort((a, b) -> a.startAt().compareTo(b.startAt()));
+      List<Slot> slots =
+          slotsOf(data, p, date, durationMinutes, STEP_MINUTES, part, now, Integer.MAX_VALUE);
       out.add(
           new ProfessionalSlots(
               p.getId(),
@@ -185,6 +120,187 @@ public class AvailabilityService {
               slots.size() > maxPerProfessional ? slots.subList(0, maxPerProfessional) : slots));
     }
     return out;
+  }
+
+  /** One free start time of a day and who would attend it. */
+  public record RangeSlot(
+      LocalDate date,
+      LocalTime time,
+      Instant startAt,
+      long professionalId,
+      String professionalName) {}
+
+  /**
+   * RSV-04: every free start time from {@code from} to {@code to} (both included) for a service
+   * lasting {@code durationMinutes}, on a grid of {@code stepMinutes}, none before {@code
+   * notBefore} (now plus the minimum notice). Appointments, absences and closures of the whole
+   * range are read ONCE, not once per day. {@code allowedProfessionalIds} restricts the candidates
+   * (the professionals enabled for the service); {@code null} means every active one.
+   *
+   * <p>When {@code anyProfessional} is true each start time appears once, assigned to the free
+   * professional with the fewest appointments that day (ties: the lowest id, decision D6).
+   * Otherwise it appears once per free professional.
+   */
+  @Transactional(readOnly = true)
+  public List<RangeSlot> forRange(
+      long tenantId,
+      LocalDate from,
+      LocalDate to,
+      int durationMinutes,
+      int stepMinutes,
+      Set<Long> allowedProfessionalIds,
+      boolean anyProfessional,
+      Instant notBefore) {
+    if (allowedProfessionalIds != null && allowedProfessionalIds.isEmpty()) {
+      return List.of();
+    }
+    Loaded data = load(tenantId, from, to, allowedProfessionalIds);
+    List<RangeSlot> out = new ArrayList<>();
+    for (LocalDate day = from; !day.isAfter(to); day = day.plusDays(1)) {
+      Map<Instant, List<RangeSlot>> byStart = new TreeMap<>();
+      for (Professional p : data.professionals()) {
+        for (Slot s :
+            slotsOf(
+                data,
+                p,
+                day,
+                durationMinutes,
+                stepMinutes,
+                DayPart.ANY,
+                notBefore,
+                Integer.MAX_VALUE)) {
+          byStart
+              .computeIfAbsent(s.startAt(), k -> new ArrayList<>())
+              .add(new RangeSlot(day, s.time(), s.startAt(), p.getId(), p.getDisplayName()));
+        }
+      }
+      for (List<RangeSlot> same : byStart.values()) {
+        if (!anyProfessional) {
+          same.sort(Comparator.comparingLong(RangeSlot::professionalId));
+          out.addAll(same);
+          continue;
+        }
+        RangeSlot best = null;
+        int bestLoad = Integer.MAX_VALUE;
+        for (RangeSlot c : same) {
+          int load = data.appointmentsOn(c.professionalId(), day, timeProperties.zoneId());
+          if (load < bestLoad || (load == bestLoad && c.professionalId() < best.professionalId())) {
+            best = c;
+            bestLoad = load;
+          }
+        }
+        out.add(best);
+      }
+    }
+    return out;
+  }
+
+  private record Loaded(
+      List<Professional> professionals,
+      Map<Long, List<ProfessionalSchedule>> schedules,
+      Map<Long, List<Appointment>> busy,
+      Map<Long, List<ProfessionalTimeOff>> away,
+      List<SalonClosure> closures) {
+
+    int appointmentsOn(long professionalId, LocalDate day, ZoneId zone) {
+      return (int)
+          busy.getOrDefault(professionalId, List.of()).stream()
+              .filter(a -> a.getStartAt().atZone(zone).toLocalDate().equals(day))
+              .count();
+    }
+  }
+
+  /** Reads, once, everything the slot rules need for {@code [from, to]}. */
+  private Loaded load(long tenantId, LocalDate from, LocalDate to, Set<Long> onlyIds) {
+    ZoneId zone = timeProperties.zoneId();
+    List<Professional> professionals =
+        professionalRepository.findByTenant_IdOrderByFullNameAsc(tenantId).stream()
+            .filter(Professional::isActive)
+            .filter(p -> onlyIds == null || onlyIds.contains(p.getId()))
+            .toList();
+    Map<Long, List<ProfessionalSchedule>> schedules = new HashMap<>();
+    Map<Long, List<Appointment>> busy = new HashMap<>();
+    Map<Long, List<ProfessionalTimeOff>> away = new HashMap<>();
+    List<SalonClosure> closures = List.of();
+    if (!professionals.isEmpty()) {
+      List<Long> ids = professionals.stream().map(Professional::getId).toList();
+      for (ProfessionalSchedule s :
+          scheduleRepository.findByProfessionalIdInOrderByDayOfWeekAscIdAsc(ids)) {
+        schedules.computeIfAbsent(s.getProfessional().getId(), k -> new ArrayList<>()).add(s);
+      }
+      Instant rangeStart = from.atStartOfDay(zone).toInstant();
+      Instant rangeEnd = to.plusDays(1).atStartOfDay(zone).toInstant();
+      Set<Long> wanted = new HashSet<>(ids);
+      for (Appointment a :
+          appointmentRepository.findInRangeFiltered(tenantId, rangeStart, rangeEnd, null, null)) {
+        if (AppointmentConflictChecker.blocks(a.getStatus())
+            && wanted.contains(a.getProfessional().getId())) {
+          busy.computeIfAbsent(a.getProfessional().getId(), k -> new ArrayList<>()).add(a);
+        }
+      }
+      // RSV-01: absences of each professional and closures of the salon that touch the range.
+      for (ProfessionalTimeOff t :
+          timeOffRepository.findOverlapping(tenantId, rangeStart, rangeEnd, null)) {
+        if (wanted.contains(t.getProfessional().getId())) {
+          away.computeIfAbsent(t.getProfessional().getId(), k -> new ArrayList<>()).add(t);
+        }
+      }
+      closures = closureRepository.findOverlapping(tenantId, rangeStart, rangeEnd);
+    }
+    return new Loaded(professionals, schedules, busy, away, closures);
+  }
+
+  /** Free start times of one professional on one day, from already loaded data. */
+  private List<Slot> slotsOf(
+      Loaded data,
+      Professional p,
+      LocalDate date,
+      int durationMinutes,
+      int stepMinutes,
+      DayPart part,
+      Instant notBefore,
+      int max) {
+    ZoneId zone = timeProperties.zoneId();
+    List<Slot> slots = new ArrayList<>();
+    for (ProfessionalSchedule block : data.schedules().getOrDefault(p.getId(), List.of())) {
+      if (block.getDayOfWeek() != date.getDayOfWeek().getValue()) {
+        continue;
+      }
+      int endMinute = block.getEndTime().toSecondOfDay() / 60;
+      for (int m = block.getStartTime().toSecondOfDay() / 60;
+          m + durationMinutes <= endMinute;
+          m += stepMinutes) {
+        LocalTime time = LocalTime.ofSecondOfDay(m * 60L);
+        Instant start = date.atTime(time).atZone(zone).toInstant();
+        Instant end = start.plus(Duration.ofMinutes(durationMinutes));
+        if (start.isBefore(notBefore) || !matches(part, time)) {
+          continue;
+        }
+        boolean closed =
+            data.closures().stream()
+                .anyMatch(
+                    c ->
+                        AppointmentConflictChecker.intervalsOverlap(
+                            start, end, c.getStartAt(), c.getEndAt()));
+        boolean off =
+            data.away().getOrDefault(p.getId(), List.of()).stream()
+                .anyMatch(
+                    t ->
+                        AppointmentConflictChecker.intervalsOverlap(
+                            start, end, t.getStartAt(), t.getEndAt()));
+        boolean taken =
+            data.busy().getOrDefault(p.getId(), List.of()).stream()
+                .anyMatch(
+                    a ->
+                        AppointmentConflictChecker.intervalsOverlap(
+                            start, end, a.getStartAt(), a.getEndAt()));
+        if (!closed && !off && !taken) {
+          slots.add(new Slot(time, start));
+        }
+      }
+    }
+    slots.sort((a, b) -> a.startAt().compareTo(b.startAt()));
+    return slots.size() > max ? slots.subList(0, max) : slots;
   }
 
   /** The first day after {@code after} (within {@code daysAhead}) that has any free slot. */
