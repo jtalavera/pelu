@@ -80,4 +80,21 @@ public interface ClientRepository extends JpaRepository<Client, Long> {
 
   /** The salon's real (non-generic) active clients. */
   long countByTenant_IdAndActiveTrueAndGenericFalse(Long tenantId);
+
+  /** RSV-05: active, non-generic clients with this email (case-insensitive). */
+  @Query(
+      "SELECT c FROM Client c WHERE c.tenant.id = :tenantId AND c.active = true"
+          + " AND c.generic = false AND c.email IS NOT NULL AND LOWER(c.email) = LOWER(:email)")
+  List<Client> findActiveByEmail(@Param("tenantId") Long tenantId, @Param("email") String email);
+
+  /**
+   * RSV-05: active clients whose phone, stripped of spaces, dashes, parentheses and «+», ends with
+   * {@code tail} (the last digits of the normalized phone). The caller compares the full number.
+   */
+  @Query(
+      "SELECT c FROM Client c WHERE c.tenant.id = :tenantId AND c.active = true"
+          + " AND c.generic = false AND c.phone IS NOT NULL"
+          + " AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(c.phone, ' ', ''), '-', ''), '(', ''),"
+          + " ')', ''), '+', '') LIKE CONCAT('%', :tail)")
+  List<Client> findActiveByPhoneTail(@Param("tenantId") Long tenantId, @Param("tail") String tail);
 }

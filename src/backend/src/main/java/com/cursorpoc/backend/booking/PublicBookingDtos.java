@@ -53,4 +53,26 @@ public final class PublicBookingDtos {
       return new Unavailable(false);
     }
   }
+
+  /** RSV-05: a code was sent. Never says whether the phone or email were known (criterio 13). */
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  public record OtpSent(
+      boolean available, String channel, Integer expiresInSeconds, Integer resendAfterSeconds) {}
+
+  /**
+   * RSV-05: the booking that was made. No internal ids (no way to enumerate turnos); {@code status}
+   * is {@code CONFIRMED} or {@code PENDING} (waiting for the salon's approval). {@code address}
+   * only when the salon shows it.
+   */
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  public record Booked(
+      boolean available,
+      String status,
+      String businessName,
+      String serviceName,
+      String professionalName,
+      String date,
+      String time,
+      String startAt,
+      String address) {}
 }

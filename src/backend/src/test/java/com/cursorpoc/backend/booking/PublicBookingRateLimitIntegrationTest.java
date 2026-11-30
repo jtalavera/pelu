@@ -76,7 +76,7 @@ class PublicBookingRateLimitIntegrationTest {
 
     events.save(
         new com.cursorpoc.backend.domain.BookingRateEvent(
-            "IP", "old", Instant.now().minusSeconds(7200)));
+            "IP", "old", Instant.now().minusSeconds(26 * 3600)));
     limiter.purge();
     assertThat(events.findAll()).extracting("keyHash").doesNotContain("old");
   }

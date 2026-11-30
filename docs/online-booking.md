@@ -14,7 +14,8 @@ Este documento recoge lo que ya está construido y las decisiones que no se ven 
 | **A2b** (RSV-02) pantalla «Reservas online» | Implementada: Configuración → «Reservas online» (administradora, con el flag `ONLINE_BOOKING`) |
 | **A3a** (RSV-03 y 04) catálogo y horarios públicos: API | Implementado (V121, `GET /api/public/booking/{slug}`, `…/availability`, `…/availability/day`) |
 | **A3b** (RSV-03 y 04) pantalla pública `/r/:slug` | Implementada: servicio → profesional → día → horario, «Lo antes posible», es/en y claro/oscuro (todavía no reserva: eso es A4) |
-| A4 (RSV-05) reserva completa | Pendiente |
+| **A4a** (RSV-05) reserva con código: API | Implementado (V119, V120, `POST …/otp`, `POST …/confirm`) |
+| A4b (RSV-05) formulario, código y pantalla de éxito | Pendiente |
 | A5 (RSV-06) gestión por enlace | Pendiente |
 | A6 (RSV-07 y 10) aprobación, QR y origen | Pendiente |
 
@@ -165,3 +166,40 @@ configuración completa y servicios reservables (A2), **V121** el límite de tas
 - **Pendiente a propósito**: fotos de profesionales, logo, precio y duración, y el *skin* del salón (el skin hoy se carga con sesión; la página pública usa el tema base).
 - **Pruebas**: Vitest (`PublicBookingPicker`, `PublicBookingPage`, `publicBookingDates`), `rsv-a3b-pagina-publica.spec.ts` y el caso de pantalla de `mt-reservas-publico`.
 - **Observación**: el proveedor global de recorridos (`TourProvider`) llama a `/api/me/tour-state` al montar si la visitante tiene sesión; no es de esta página y se deja como está.
+
+## Piezas de A4a (reserva con código de verificación: API)
+
+- **Migraciones**: **V119** `appointments` suma `source` (`STAFF`/`ONLINE`/`ASSISTANT`, los existentes `STAFF`), `contact_phone`, `contact_email`,
+  `contact_whatsapp_opt_in`, `manage_token_version` (para A5) y `booking_note` (nota de la clienta, máx. 200, no viaja en mensajes; el spec no
+  nombraba la columna). **V120** `booking_otp` (hash del código, del celular y del email; intentos; vencimiento; uso). `RESERVA_ONLINE` entra a
+  `ClientAcquisitionChannel` y a su selector/traducciones. El asistente ahora crea sus turnos con `source=ASSISTANT`.
+- **`POST /api/public/booking/{slug}/otp`** `{phone, email?, channel: WHATSAPP|EMAIL, website}`: normaliza el celular (`+595…`), crea un código de 6 dígitos
+  (vence a los 10 min; solo se guarda su HMAC) y lo envía **síncrono** por WhatsApp (`WhatsAppSender.sendVerificationCode`, plantilla de autenticación) o por
+  email. Responde `{available, channel, expiresInSeconds, resendAfterSeconds}`. Si el canal no puede enviar: 409 `OTP_CHANNEL_UNAVAILABLE` (y no queda nada
+  guardado). Límites: espera de reenvío de 60 s, 3 códigos por hora por celular y por email, tope por IP por hora y tope diario por salón (propiedades
+  `app.femme.booking.otp.*`), todo en base de datos; 429 `RATE_LIMITED`. El campo trampa `website` responde éxito sin enviar ni crear nada.
+- **`POST …/confirm`** `{serviceId, professionalId?, startAt, fullName, phone, email?, note?, whatsappOptIn, termsAccepted, code, website}`:
+  `PublicBookingConfirmService` valida el formulario y el código (5 intentos; el conteo de errores sobrevive al error) y `OnlineBookingBooker` hace,
+  en **una transacción** y con **bloqueo de fila de la profesional** (`lockByIdAndTenant`, D5): límite de turnos futuros por celular
+  (`BOOKING_LIMIT_REACHED`), revalidación del horario con las mismas reglas que la disponibilidad (`PublicBookingService.slotAt`: anticipación, horizonte,
+  ausencias, cierres, turnos, profesional habilitada, servicio reservable; «Cualquiera» por D6) y, si ya no está libre, 409 `SLOT_NO_LONGER_AVAILABLE`
+  con los tres horarios más cercanos (el código **no** se gasta). Después vincula o crea la clienta (D2: coinciden contacto verificado —celular o
+  email según el canal— **y** nombre normalizado; no se toca su ficha; si no, clienta nueva con canal `RESERVA_ONLINE`), guarda el turno con
+  **su propio contacto**, estado `PENDING`/`CONFIRMED` según «requiere aprobación», origen `ONLINE`, consume el código y encola el aviso.
+  La respuesta es un resumen sin ids. El alta queda en `audit_log` (`appointments`/`create`, fuente `ONLINE_BOOKING`).
+- **Consentimiento de WhatsApp**: la casilla solo vale si el celular se verificó con un código de **WhatsApp**; si se verificó por email se ignora (no se
+  puede mandar WhatsApp a un número que nadie comprobó).
+- **Aviso de confirmación** (`OnlineBookingNotices`): con enlace de gestión (A5) va por `BookingNotifier` (WhatsApp con consentimiento; si no, el respaldo por
+  email). **Hasta A5 no hay enlace** y las plantillas tienen botón con enlace, así que el aviso es un **email de texto plano** si dejó email, y si no solo
+  tiene la pantalla de éxito (como los recordatorios, el WhatsApp de la reserva queda inerte en producción hasta A5). Un aviso fallido nunca deshace el turno.
+- **Privacidad (criterio 13)**: nada revela si el celular, el email o el nombre existían; un código pedido para un celular desconocido da la misma
+  respuesta que uno equivocado. Los logs llevan `tenantId` y nunca el código, el celular ni el email.
+- **Soporte e2e**: `GET /api/admin/booking-test-support/otp?phone=` devuelve el último código «enviado» (bean `InMemoryBookingOtpTap`, solo con
+  `femme.data-init.enabled=true`; `WhatsAppProductionDefaultsTest` verifica que no existe en producción). El e2e acorta la espera de reenvío a 2 s.
+- **Fuera de A4a**: el formulario y la pantalla de éxito (`.ics`, aviso «Guardá estos datos») son A4b; el enlace de gestión es A5; los topes diarios de
+  WhatsApp de HU-WAP-08 son C5 (por ahora solo hay un tope diario de códigos por salón).
+- **Pruebas**: `PublicBookingConfirmIntegrationTest` (códigos, límites, vencimiento, intentos, revalidaciones, vínculo de clienta, carrera de dos
+  confirmaciones), `rsv-a4a-reserva-con-codigo.spec.ts` y el caso nuevo de `mt-reservas-publico`.
+- **Atención (RT-07)**: con el email deshabilitado, `EmailService` solo escribe en el log el cuerpo del mensaje, que para el código de verificación **incluye el código**.
+  Es el comportamiento de desarrollo/e2e; en producción el email debe estar habilitado (`app.femme.email.enabled=true`) y conviene confirmarlo antes de ofrecer
+  la verificación por email.

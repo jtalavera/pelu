@@ -28,6 +28,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -176,6 +177,50 @@ public class PublicBookingService {
               .orElse(null);
     }
     return new PublicBookingDtos.DaySlots(true, date.toString(), slots, next);
+  }
+
+  // ── Confirmation support (RSV-05) ──────────────────────────────────────────────────────────
+
+  /**
+   * The free slot that starts exactly at {@code startAt} for this service and professional
+   * («Cualquiera» when {@code professionalId} is null: the assigned one comes back). Everything the
+   * server must re-check before taking a time — minimum notice, horizon, blocks, closures, existing
+   * turnos, the professional doing the service, both still bookable — is decided here. Invalid
+   * service or professional: 404, as in the availability calls.
+   */
+  @Transactional(readOnly = true)
+  public Optional<RangeSlot> slotAt(
+      OpenSalon salon, long serviceId, Long professionalId, Instant startAt) {
+    Query q = query(salon, serviceId, professionalId);
+    LocalDate date = startAt.atZone(timeProperties.zoneId()).toLocalDate();
+    if (date.isBefore(q.today) || date.isAfter(q.lastDate)) {
+      return Optional.empty();
+    }
+    return slots(q, date, date).stream().filter(s -> s.startAt().equals(startAt)).findFirst();
+  }
+
+  /** The {@code n} free times closest to {@code around}, earliest first (for a lost slot). */
+  @Transactional(readOnly = true)
+  public List<RangeSlot> nearest(
+      OpenSalon salon, long serviceId, Long professionalId, Instant around, int n) {
+    Query q = query(salon, serviceId, professionalId);
+    return slots(q, q.today, q.lastDate).stream()
+        .sorted(
+            Comparator.comparingLong(
+                s -> Math.abs(Duration.between(around, s.startAt()).toSeconds())))
+        .limit(n)
+        .sorted(Comparator.comparing(RangeSlot::startAt))
+        .toList();
+  }
+
+  /** The service as the confirmation needs it, or 404 when it is not offered online. */
+  @Transactional(readOnly = true)
+  public SalonService bookableService(OpenSalon salon, long serviceId) {
+    return bookableServices(salon.tenantId()).stream()
+        .filter(sv -> sv.getId().equals(serviceId))
+        .findFirst()
+        .orElseThrow(
+            () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "BOOKING_SERVICE_NOT_FOUND"));
   }
 
   // ── Internals ──────────────────────────────────────────────────────────────────────────────

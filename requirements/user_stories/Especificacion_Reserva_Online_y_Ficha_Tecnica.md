@@ -221,7 +221,7 @@ Aplican a todas las historias de esta especificación (se verifican en la revisi
 8. **Vincular o crear clienta (D2)** — Si coinciden el contacto verificado (celular normalizado o email) **y** el nombre normalizado con una clienta activa del tenant, el turno se vincula a ella y **no se modifica ningún dato suyo**. En cualquier otro caso se crea una clienta nueva (`ClientService.create`) con canal de adquisición `RESERVA_ONLINE` (o el del enlace, RSV-10); a la nueva se le copian celular, email y consentimiento (con fecha y origen `ONLINE_BOOKING`).
 9. **Contacto propio del turno** — El turno online guarda **su propio contacto de reserva**: celular verificado, email si lo hay y consentimiento (`appointments.contact_phone`, `contact_email`, `contact_whatsapp_opt_in`). Todos los mensajes de **ese** turno van a ese contacto, aunque la clienta vinculada tenga otro celular en su ficha. Así no se modifican datos de una clienta existente y no se manda un aviso a un número que la persona no verificó.
 10. **Turno** — Se crea con estado según RSV-02 (`PENDING` o `CONFIRMED`) y origen `ONLINE` (`appointments.source`: `STAFF`, `ONLINE`, `ASSISTANT`; los existentes quedan `STAFF`). Sin usuario creador. El flujo de personal (`AppointmentService.create`) no cambia.
-11. **Pantalla de éxito** — Resumen (servicio, profesional, fecha, hora, dirección si es visible), estado («Confirmado» o «Pendiente de aprobación»), botón «Agregar a mi calendario» (`.ics`) y el enlace de gestión **visible y copiable**. Si no dio consentimiento ni email, la pantalla avisa «Guardá este enlace: es la única forma de ver o cambiar tu turno» y no se le promete ningún mensaje.
+11. **Pantalla de éxito** — *(A4b; el enlace de gestión llega con A5: hasta entonces la pantalla avisa «Guardá estos datos» y el criterio queda parcial)* — Resumen (servicio, profesional, fecha, hora, dirección si es visible), estado («Confirmado» o «Pendiente de aprobación»), botón «Agregar a mi calendario» (`.ics`) y el enlace de gestión **visible y copiable**. Si no dio consentimiento ni email, la pantalla avisa «Guardá este enlace: es la única forma de ver o cambiar tu turno» y no se le promete ningún mensaje.
 12. **Mensaje de confirmación** — Con consentimiento: WhatsApp con la plantilla de confirmación o de pendiente (HU-WAP-04), con botón al enlace de gestión. Sin consentimiento y con email: email de texto plano con el mismo contenido. Si WhatsApp falla, respaldo por email (HU-WAP-07).
 13. **Privacidad** — Nunca se informa si el celular, el email o el nombre ya existían; las respuestas de código incorrecto, vencido o agotado no filtran datos.
 14. **Errores** — `SLOT_NO_LONGER_AVAILABLE`, `BOOKING_LIMIT_REACHED`, `OTP_INVALID`, `OTP_EXPIRED`, `OTP_ATTEMPTS_EXCEEDED`, `OTP_CHANNEL_UNAVAILABLE`, `RATE_LIMITED`.
@@ -654,8 +654,8 @@ Texto base de ejemplo (`pelu_turno_confirmado`): «Hola {{1}}, tu turno en {{2}}
 | **V116** | Flag `TECHNICAL_RECORD` |
 | **V117** | `service_categories.technical_template`, `technical_entries` |
 | **V118** | `client_allergy_profile`, `client_patch_tests`, `salon_services.requires_patch_test`, `technical_settings` |
-| **V119** | `appointments`: `source`, `manage_token_version`, `contact_phone`, `contact_email`, `contact_whatsapp_opt_in` (A4; `client_confirmed_at` ya existe desde C4) |
-| **V120** | `booking_otp` (A4) |
+| **V119** | `appointments`: `source`, `manage_token_version`, `contact_phone`, `contact_email`, `contact_whatsapp_opt_in`, `booking_note` (A4; `client_confirmed_at` ya existe desde C4) — **hecho en A4a** |
+| **V120** | `booking_otp` (A4) — **hecho en A4a** |
 | **V121** | `booking_rate_events` (límite de tasa de la API pública; A4 la reutiliza para los códigos) — **hecho en A3a** |
 | **V123** | `whatsapp_usage_daily`, configuración de topes |
 | **V124** | *(libre: las columnas de WhatsApp de `booking_settings` ya entraron en V115)* |
@@ -727,7 +727,7 @@ Tres pistas. A y B son **independientes** y pueden avanzar en paralelo; C es la 
 | **A1** | HU-RSV-01 — **implementado** (A1a: API, disponibilidad y pantalla de gestión; A1b: calendario); ver `docs/online-booking.md` | Bloqueos y cierres en el calendario |
 | **A2** | HU-RSV-02 — **implementado** (A2a: API y reglas; A2b: pantalla «Reservas online»); ver `docs/online-booking.md` | Configuración completa |
 | **A3** | HU-RSV-03 y 04 — **implementado** (A3a: API, catálogo, horarios y límite de tasa; A3b: pantalla pública; sin precio, duración, fotos, logo ni skin por ahora); ver `docs/online-booking.md` | Página pública que **muestra** horarios reales (todavía no reserva) |
-| **A4** | HU-RSV-05 | Reserva completa. **Puede salir con verificación por email** si las plantillas todavía no fueron aprobadas, y sumar WhatsApp al terminar C0 sin cambiar la historia |
+| **A4** | HU-RSV-05 — **A4a implementado** (API: código de verificación y confirmación); **A4b pendiente** (formulario y pantalla de éxito); ver `docs/online-booking.md` | Reserva completa. **Puede salir con verificación por email** si las plantillas todavía no fueron aprobadas, y sumar WhatsApp al terminar C0 sin cambiar la historia |
 | **A5** | HU-RSV-06 | Gestión del turno por enlace |
 | **A6** | HU-RSV-07 y 10 | Aprobación, avisos al salón, QR y origen |
 

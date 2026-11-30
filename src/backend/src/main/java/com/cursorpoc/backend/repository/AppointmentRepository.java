@@ -178,4 +178,14 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
   long deleteByTenant_Id(Long tenantId);
 
   boolean existsByClient_Id(Long clientId);
+
+  /** RSV-05: the future, still active turnos booked online with this verified phone. */
+  @Query(
+      "SELECT COUNT(a) FROM Appointment a WHERE a.tenant.id = :tenantId"
+          + " AND a.contactPhone = :phone AND a.startAt > :now AND a.status IN (:statuses)")
+  long countFutureByContactPhone(
+      @Param("tenantId") Long tenantId,
+      @Param("phone") String phone,
+      @Param("now") Instant now,
+      @Param("statuses") List<AppointmentStatus> statuses);
 }

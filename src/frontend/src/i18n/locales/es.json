@@ -3672,6 +3672,7 @@
           "GOOGLE": "Google",
           "RECOMENDACION": "Recomendación de otra cliente",
           "PASO_POR_EL_LOCAL": "Pasó por el local",
+          "RESERVA_ONLINE": "Reserva online",
           "OTRO": "Otro"
         },
         "otherLabel": "Detalle (opcional)",

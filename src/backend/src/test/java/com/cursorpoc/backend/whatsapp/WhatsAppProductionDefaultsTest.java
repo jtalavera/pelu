@@ -43,6 +43,13 @@ class WhatsAppProductionDefaultsTest {
     assertThat(context.getBeanNamesForType(FakeFallbackEmailSender.class)).isEmpty();
     assertThat(context.getBean(FallbackEmailSender.class)).isInstanceOf(EmailFallbackSender.class);
     assertThat(context.getBeanNamesForType(WhatsAppTestSupportController.class)).isEmpty();
+    // RSV-05: the way to read the verification code and its support endpoint are e2e only.
+    assertThat(context.getBeanNamesForType(com.cursorpoc.backend.booking.BookingOtpTap.class))
+        .isEmpty();
+    assertThat(
+            context.getBeanNamesForType(
+                com.cursorpoc.backend.web.BookingTestSupportController.class))
+        .isEmpty();
   }
 
   @Test

@@ -79,6 +79,7 @@ test.describe("HU-69 · Cumpleaños y cómo nos conoció", () => {
       "Google",
       "Referred by another client",
       "Walked by the salon",
+      "Online booking",
       "Other",
     ]);
     // AC10: the detail only appears with "Other".
