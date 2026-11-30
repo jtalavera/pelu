@@ -76,6 +76,70 @@ export function salonToday(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Asuncion" }).format(new Date());
 }
 
+// ── RSV-05: the verification code and the confirmation ───────────────────────────────────────
+
+/** `POST …/otp` as a stranger (no credentials). `extra` can carry the honeypot `website`. */
+export async function requestOtp(
+  request: APIRequestContext,
+  slug: string,
+  body: { phone: string; email?: string | null; channel?: "WHATSAPP" | "EMAIL"; website?: string },
+  apiBase: string = API_BASE,
+) {
+  return request.post(`${apiBase}/api/public/booking/${encodeURIComponent(slug)}/otp`, { data: body });
+}
+
+export type ConfirmBody = {
+  serviceId: number;
+  professionalId?: number | null;
+  startAt: string;
+  fullName: string;
+  phone: string;
+  email?: string | null;
+  note?: string | null;
+  whatsappOptIn?: boolean;
+  termsAccepted?: boolean;
+  code: string;
+  website?: string;
+};
+
+/** `POST …/confirm` as a stranger. Terms are accepted unless the test says otherwise. */
+export async function confirmBooking(
+  request: APIRequestContext,
+  slug: string,
+  body: ConfirmBody,
+  apiBase: string = API_BASE,
+) {
+  return request.post(`${apiBase}/api/public/booking/${encodeURIComponent(slug)}/confirm`, {
+    data: { termsAccepted: true, whatsappOptIn: false, ...body },
+  });
+}
+
+/** e2e support: the last code «sent» to a phone of the caller's salon (nothing leaves the server). */
+export async function lastOtp(
+  request: APIRequestContext,
+  token: string,
+  phone: string,
+  apiBase: string = API_BASE,
+): Promise<{ code: string; channel: string }> {
+  const res = await request.get(`${apiBase}/api/admin/booking-test-support/otp?phone=${encodeURIComponent(phone)}`, {
+    headers: authHeaders(token),
+  });
+  expect(res.ok(), await res.text()).toBeTruthy();
+  return (await res.json()) as { code: string; channel: string };
+}
+
+const usedPhones = new Set<string>();
+/** A mobile phone no other test uses, written the usual way (`0981 123 456`). */
+export function uniquePhone(): string {
+  for (;;) {
+    const digits = String(100000 + Math.floor(Math.random() * 900000));
+    if (!usedPhones.has(digits)) {
+      usedPhones.add(digits);
+      return `0981 ${digits.slice(0, 3)} ${digits.slice(3)}`;
+    }
+  }
+}
+
 // ── RSV-01: absences and closures ─────────────────────────────────────────────────────────────
 
 export type TimeOffApi = {

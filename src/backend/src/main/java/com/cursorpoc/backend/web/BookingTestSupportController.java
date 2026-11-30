@@ -31,11 +31,37 @@ public class BookingTestSupportController {
 
   private final BookingSettingsRepository settings;
   private final TenantRepository tenants;
+  private final com.cursorpoc.backend.booking.InMemoryBookingOtpTap otpTap;
 
   public BookingTestSupportController(
-      BookingSettingsRepository settings, TenantRepository tenants) {
+      BookingSettingsRepository settings,
+      TenantRepository tenants,
+      com.cursorpoc.backend.booking.InMemoryBookingOtpTap otpTap) {
     this.settings = settings;
     this.tenants = tenants;
+    this.otpTap = otpTap;
+  }
+
+  /**
+   * RSV-05 e2e: the last verification code «sent» to a phone of the caller's salon (nothing leaves
+   * the server with WhatsApp and email off).
+   */
+  @org.springframework.web.bind.annotation.GetMapping("/otp")
+  public Map<String, Object> lastOtp(
+      @AuthenticationPrincipal FemmeUserPrincipal p,
+      @org.springframework.web.bind.annotation.RequestParam String phone) {
+    if (p == null || !p.hasTenant()) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "FORBIDDEN");
+    }
+    String e164 =
+        com.cursorpoc.backend.util.PhoneNumberNormalizer.normalize(phone)
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_PHONE"));
+    var sent =
+        otpTap
+            .last(p.getTenantId(), e164)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "OTP_NOT_FOUND"));
+    return Map.of("code", sent.code(), "channel", sent.channel());
   }
 
   /**

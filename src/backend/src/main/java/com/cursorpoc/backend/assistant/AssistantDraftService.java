@@ -356,7 +356,11 @@ public class AssistantDraftService {
     try {
       // Still bookable now? (inactive professional/service, slot taken meanwhile)
       appointmentDrafts.revalidate(tenantId, payload, Instant.now());
-      appointment = appointmentService.create(tenantId, appointmentDrafts.toRequest(payload));
+      appointment =
+          appointmentService.create(
+              tenantId,
+              appointmentDrafts.toRequest(payload),
+              com.cursorpoc.backend.domain.enums.AppointmentSource.ASSISTANT);
     } catch (AssistantTools.ToolException e) {
       throw refused(e, claimed);
     } catch (ResponseStatusException e) {

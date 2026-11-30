@@ -8,5 +8,7 @@ public enum ClientAcquisitionChannel {
   GOOGLE,
   RECOMENDACION,
   PASO_POR_EL_LOCAL,
-  OTRO
+  OTRO,
+  /** RSV-05: the client booked through the salon's public page. */
+  RESERVA_ONLINE
 }

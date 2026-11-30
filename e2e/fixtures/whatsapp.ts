@@ -289,6 +289,7 @@ export type ClientDto = {
   whatsappOptIn: boolean;
   whatsappOptInAt: string | null;
   whatsappOptInSource: string | null;
+  acquisitionChannel?: string | null;
 };
 
 export async function createClientApi(

@@ -8,6 +8,7 @@ import com.cursorpoc.backend.domain.Professional;
 import com.cursorpoc.backend.domain.SalonService;
 import com.cursorpoc.backend.domain.ServiceRecord;
 import com.cursorpoc.backend.domain.Tenant;
+import com.cursorpoc.backend.domain.enums.AppointmentSource;
 import com.cursorpoc.backend.domain.enums.AppointmentStatus;
 import com.cursorpoc.backend.domain.enums.InvoiceStatus;
 import com.cursorpoc.backend.domain.enums.ServiceRecordStatus;
@@ -130,6 +131,15 @@ public class AppointmentService {
 
   @Transactional
   public AppointmentResponse create(long tenantId, AppointmentCreateRequest request) {
+    return create(tenantId, request, AppointmentSource.STAFF);
+  }
+
+  /**
+   * Same as {@link #create(long, AppointmentCreateRequest)}, recording where the turno came from.
+   */
+  @Transactional
+  public AppointmentResponse create(
+      long tenantId, AppointmentCreateRequest request, AppointmentSource source) {
     Tenant tenant = loadTenantOrThrow(tenantId);
     Professional professional = loadProfessionalOrThrow(tenantId, request.professionalId());
     SalonService service = loadServiceOrThrow(tenantId, request.serviceId());
@@ -154,6 +164,7 @@ public class AppointmentService {
     appointment.setStartAt(startAt);
     appointment.setEndAt(endAt);
     appointment.setStatus(AppointmentStatus.PENDING);
+    appointment.setSource(source);
 
     appointmentRepository.save(appointment);
     businessMetrics.appointmentCreated(tenantId, professional.getId(), service.getId());

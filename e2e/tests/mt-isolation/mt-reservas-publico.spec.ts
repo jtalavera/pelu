@@ -1,21 +1,25 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
-import { putProfessionalSchedules, setTenantFeatureFlag } from "../../fixtures/api";
+import { authHeaders, putProfessionalSchedules, setTenantFeatureFlag } from "../../fixtures/api";
 import { workingWeek } from "../../fixtures/assistant";
 import {
   NEUTRAL_PUBLIC_BOOKING,
   ONLINE_BOOKING_FLAG,
   addDays,
+  confirmBooking,
   createClosureApi,
   deleteClosureApi,
   getPublicBooking,
   getPublicDay,
   getPublicDays,
+  lastOtp,
+  requestOtp,
   putBookingCatalogApi,
   putBookingSettingsApi,
   resetBookingSettings,
   salonToday,
   setBookingFlagGlobally,
+  uniquePhone,
   uniqueSlug,
 } from "../../fixtures/booking";
 import { getMtWorld, mtLoginToken } from "../../fixtures/mt/world";
@@ -32,6 +36,8 @@ import { getMtWorld, mtLoginToken } from "../../fixtures/mt/world";
  *  3. A closure of A empties A's free times and leaves B's untouched.
  *  4. Turning B's flag off makes only B's times neutral.
  *  5. The public SCREEN of each address shows only its own salon's services.
+ *  6. A verification code belongs to the salon that sent it: it does not open a booking in another one,
+ *     and a booking made at A's address exists only in A.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -160,6 +166,32 @@ test.describe("mt-reservas-publico · aislamiento del catálogo y los horarios p
     await expect(page.getByTestId(`public-booking-service-${serviceA}`)).toHaveCount(0);
     await expect(page.getByTestId("public-booking-picker")).toContainText(nameB);
     expect(await page.getByTestId("public-booking-name").innerText()).not.toBe(nameOfA);
+  });
+
+  test("un código es del salón que lo envió y un turno reservado en A existe solo en A", async ({ request }) => {
+    const phone = uniquePhone();
+    const email = "clienta-mt@example.com";
+    const sent = await requestOtp(request, slugA, { phone, channel: "EMAIL", email }, MT_API);
+    expect(sent.status(), await sent.text()).toBe(200);
+    const { code } = await lastOtp(request, tokenA, phone, MT_API);
+    const slotsRes = await getPublicDay(request, slugA, { serviceId: serviceA, professionalId: professionalA, date: tomorrow }, MT_API);
+    const slot = ((await slotsRes.json()) as { slots: Array<{ startAt: string }> }).slots[0];
+    const body = { serviceId: serviceA, professionalId: professionalA, startAt: slot.startAt, fullName: "Clienta Multi", phone, email, code };
+
+    // B has no code for this phone: the code of A is worthless there (and B's service is not A's).
+    const atB = await confirmBooking(request, slugB, { ...body, serviceId: serviceB, professionalId: professionalB }, MT_API);
+    expect(atB.status()).toBe(400);
+    expect(await atB.text()).toContain("OTP_INVALID");
+
+    const atA = await confirmBooking(request, slugA, body, MT_API);
+    expect(atA.status(), await atA.text()).toBe(200);
+
+    const agenda = async (token: string) => {
+      const res = await request.get(`${MT_API}/api/appointments?from=${tomorrow}T00:00:00Z&to=${addDays(tomorrow, 2)}T00:00:00Z`, { headers: authHeaders(token) });
+      return (await res.json()) as Array<{ clientName: string }>;
+    };
+    expect((await agenda(tokenA)).some((a) => a.clientName === "CLIENTA MULTI")).toBe(true);
+    expect((await agenda(tokenB)).some((a) => a.clientName === "CLIENTA MULTI")).toBe(false);
   });
 
   test("apagar el flag de B vuelve neutros solo los horarios de B", async ({ request }) => {

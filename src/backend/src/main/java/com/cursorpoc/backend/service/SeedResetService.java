@@ -8,6 +8,7 @@ import com.cursorpoc.backend.repository.AppUserActivationTokenRepository;
 import com.cursorpoc.backend.repository.AppUserRepository;
 import com.cursorpoc.backend.repository.AppUserTourStateRepository;
 import com.cursorpoc.backend.repository.AppointmentRepository;
+import com.cursorpoc.backend.repository.BookingOtpRepository;
 import com.cursorpoc.backend.repository.BookingProfessionalServiceRepository;
 import com.cursorpoc.backend.repository.BusinessProfileRepository;
 import com.cursorpoc.backend.repository.CashMovementRepository;
@@ -84,6 +85,7 @@ public class SeedResetService {
   private final BookingProfessionalServiceRepository bookingProfessionalServiceRepository;
   private final ProfessionalTimeOffRepository professionalTimeOffRepository;
   private final SalonClosureRepository salonClosureRepository;
+  private final BookingOtpRepository bookingOtpRepository;
   private final FemmeDataInitializer femmeDataInitializer;
 
   public SeedResetService(
@@ -116,10 +118,12 @@ public class SeedResetService {
       BookingProfessionalServiceRepository bookingProfessionalServiceRepository,
       ProfessionalTimeOffRepository professionalTimeOffRepository,
       SalonClosureRepository salonClosureRepository,
+      BookingOtpRepository bookingOtpRepository,
       FemmeDataInitializer femmeDataInitializer) {
     this.bookingProfessionalServiceRepository = bookingProfessionalServiceRepository;
     this.professionalTimeOffRepository = professionalTimeOffRepository;
     this.salonClosureRepository = salonClosureRepository;
+    this.bookingOtpRepository = bookingOtpRepository;
     this.tenantRepository = tenantRepository;
     this.appUserRepository = appUserRepository;
     this.businessProfileRepository = businessProfileRepository;
@@ -220,6 +224,10 @@ public class SeedResetService {
     log.info("Deleted {} professional_time_off", deletedTimeOff);
     long deletedClosures = salonClosureRepository.deleteByTenant_Id(DEMO_TENANT_ID);
     log.info("Deleted {} salon_closures", deletedClosures);
+
+    // RSV-05: verification codes belong to the tenant (FK).
+    long deletedOtps = bookingOtpRepository.deleteByTenantId(DEMO_TENANT_ID);
+    log.info("Deleted {} booking_otp", deletedOtps);
 
     long deletedSchedules =
         professionalScheduleRepository.deleteByProfessional_Tenant_Id(DEMO_TENANT_ID);

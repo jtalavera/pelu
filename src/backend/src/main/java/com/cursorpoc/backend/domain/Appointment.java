@@ -1,5 +1,6 @@
 package com.cursorpoc.backend.domain;
 
+import com.cursorpoc.backend.domain.enums.AppointmentSource;
 import com.cursorpoc.backend.domain.enums.AppointmentStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -175,5 +176,77 @@ public class Appointment {
 
   public void setReminderSentAt(Instant reminderSentAt) {
     this.reminderSentAt = reminderSentAt;
+  }
+
+  /** V119: where the turno was created. Existing turnos are {@code STAFF}. */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "source", nullable = false, length = 16)
+  private AppointmentSource source = AppointmentSource.STAFF;
+
+  /** V119 (online booking): the VERIFIED phone of the person who booked, E.164. */
+  @Column(name = "contact_phone", length = 32)
+  private String contactPhone;
+
+  @Column(name = "contact_email", length = 200)
+  private String contactEmail;
+
+  /** The consent box of the booking form: messages of THIS turno may go over WhatsApp. */
+  @Column(name = "contact_whatsapp_opt_in", nullable = false)
+  private boolean contactWhatsappOptIn;
+
+  /** Bumped to invalidate the management links of this turno (A5). */
+  @Column(name = "manage_token_version", nullable = false)
+  private int manageTokenVersion;
+
+  /** Optional note of the person who booked online (max 200). Never sent in messages. */
+  @Column(name = "booking_note", length = 200)
+  private String bookingNote;
+
+  public AppointmentSource getSource() {
+    return source;
+  }
+
+  public void setSource(AppointmentSource source) {
+    this.source = source;
+  }
+
+  public String getContactPhone() {
+    return contactPhone;
+  }
+
+  public void setContactPhone(String contactPhone) {
+    this.contactPhone = contactPhone;
+  }
+
+  public String getContactEmail() {
+    return contactEmail;
+  }
+
+  public void setContactEmail(String contactEmail) {
+    this.contactEmail = contactEmail;
+  }
+
+  public boolean isContactWhatsappOptIn() {
+    return contactWhatsappOptIn;
+  }
+
+  public void setContactWhatsappOptIn(boolean contactWhatsappOptIn) {
+    this.contactWhatsappOptIn = contactWhatsappOptIn;
+  }
+
+  public int getManageTokenVersion() {
+    return manageTokenVersion;
+  }
+
+  public void setManageTokenVersion(int manageTokenVersion) {
+    this.manageTokenVersion = manageTokenVersion;
+  }
+
+  public String getBookingNote() {
+    return bookingNote;
+  }
+
+  public void setBookingNote(String bookingNote) {
+    this.bookingNote = bookingNote;
   }
 }

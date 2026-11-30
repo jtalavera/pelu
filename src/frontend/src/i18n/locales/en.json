@@ -3672,6 +3672,7 @@
           "GOOGLE": "Google",
           "RECOMENDACION": "Referred by another client",
           "PASO_POR_EL_LOCAL": "Walked by the salon",
+          "RESERVA_ONLINE": "Online booking",
           "OTRO": "Other"
         },
         "otherLabel": "Details (optional)",
