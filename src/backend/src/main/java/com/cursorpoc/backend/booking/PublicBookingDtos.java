@@ -17,7 +17,10 @@ public final class PublicBookingDtos {
 
   public record CategoryItem(String name, List<ServiceItem> services) {}
 
-  /** {@code address}/{@code phone} are absent unless the salon chose to show them. */
+  /**
+   * {@code address}/{@code phone} are absent unless the salon chose to show them. {@code today} is
+   * the salon's local date (RT-06), so the page never depends on the visitor's clock or time zone.
+   */
   @JsonInclude(JsonInclude.Include.NON_NULL)
   public record Catalog(
       boolean available,
@@ -27,6 +30,7 @@ public final class PublicBookingDtos {
       String phone,
       Boolean anyProfessionalAllowed,
       Integer horizonDays,
+      String today,
       List<CategoryItem> categories) {}
 
   /** A free start time; {@code startAt} is an ISO instant, {@code time} the salon's local HH:mm. */

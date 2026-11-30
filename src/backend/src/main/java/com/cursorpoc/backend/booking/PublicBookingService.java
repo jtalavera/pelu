@@ -114,6 +114,7 @@ public class PublicBookingService {
         settings.isShowPhone() && profile != null ? blankToNull(profile.getPhone()) : null,
         settings.isAllowAnyProfessional(),
         settings.getHorizonDays(),
+        LocalDate.now(timeProperties.zoneId()).toString(),
         categories);
   }
 

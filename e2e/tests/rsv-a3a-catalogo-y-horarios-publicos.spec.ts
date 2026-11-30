@@ -209,7 +209,7 @@ test.describe("HU-RSV-03/04 · Catálogo y horarios públicos", () => {
   test("RSV-03 AC5: sin dirección ni teléfono ni precios ni duración, salvo que el salón los muestre", async ({ request }) => {
     const raw = await (await getPublicBooking(request, slug)).text();
     const body = JSON.parse(raw) as Record<string, unknown>;
-    expect(Object.keys(body).sort()).toEqual(["anyProfessionalAllowed", "available", "businessName", "categories", "horizonDays"]);
+    expect(Object.keys(body).sort()).toEqual(["anyProfessionalAllowed", "available", "businessName", "categories", "horizonDays", "today"]);
     for (const forbidden of ["price", "duration", "commission", "photo", "logo", "email", "ruc"]) {
       expect(raw.toLowerCase(), forbidden).not.toContain(forbidden);
     }
@@ -222,7 +222,7 @@ test.describe("HU-RSV-03/04 · Catálogo y horarios públicos", () => {
     if (hasAddress) {
       expect(typeof shown.address).toBe("string");
     }
-    expect(Object.keys(shown).every((k) => ["address", "phone", "anyProfessionalAllowed", "available", "businessName", "categories", "horizonDays", "welcomeMessage"].includes(k))).toBe(true);
+    expect(Object.keys(shown).every((k) => ["address", "phone", "anyProfessionalAllowed", "available", "businessName", "categories", "horizonDays", "today", "welcomeMessage"].includes(k))).toBe(true);
     await put(request, { showAddress: false, showPhone: false });
   });
 

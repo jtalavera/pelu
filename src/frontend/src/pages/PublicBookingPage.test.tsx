@@ -34,10 +34,33 @@ describe("PublicBookingPage", () => {
   afterEach(() => cleanup());
 
   it("shows the salon's name when it is open for bookings", async () => {
-    fetchPublicBookingMock.mockResolvedValue({ available: true, businessName: "Salón Bella" });
+    fetchPublicBookingMock.mockResolvedValue({ available: true, businessName: "Salón Bella", categories: [] });
     renderAt("/r/bella");
     expect((await screen.findByTestId("public-booking-name")).textContent).toBe("Salón Bella");
     expect(fetchPublicBookingMock).toHaveBeenCalledWith("bella", expect.anything());
+  });
+
+  it("shows the welcome message, and the address and phone only when the API sends them", async () => {
+    fetchPublicBookingMock.mockResolvedValue({
+      available: true,
+      businessName: "Salón Bella",
+      welcomeMessage: "Bienvenida",
+      address: "Av. Mcal. López 1234",
+      phone: "0981 123 456",
+      categories: [],
+    });
+    renderAt("/r/bella");
+    expect((await screen.findByTestId("public-booking-welcome")).textContent).toBe("Bienvenida");
+    expect(screen.getByTestId("public-booking-address").textContent).toContain("Av. Mcal. López 1234");
+    expect(screen.getByTestId("public-booking-phone").textContent).toContain("0981 123 456");
+  });
+
+  it("offers the language and light/dark toggles", async () => {
+    fetchPublicBookingMock.mockResolvedValue({ available: false });
+    renderAt("/r/nope");
+    await screen.findByTestId("public-booking-unavailable");
+    expect(screen.getByRole("group", { name: "Idioma" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /modo oscuro|oscuro/i })).toBeTruthy();
   });
 
   it("shows the neutral page when the link is not available", async () => {
@@ -50,7 +73,7 @@ describe("PublicBookingPage", () => {
 
   it("offers a retry when the page cannot be loaded", async () => {
     fetchPublicBookingMock.mockRejectedValueOnce(new Error("PUBLIC_BOOKING_500"));
-    fetchPublicBookingMock.mockResolvedValueOnce({ available: true, businessName: "Salón Bella" });
+    fetchPublicBookingMock.mockResolvedValueOnce({ available: true, businessName: "Salón Bella", categories: [] });
     renderAt("/r/bella");
     expect((await screen.findByRole("alert")).textContent).toContain("No pudimos cargar la página");
     await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));

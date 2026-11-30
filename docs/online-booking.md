@@ -13,7 +13,7 @@ Este documento recoge lo que ya está construido y las decisiones que no se ven 
 | **A2a** (RSV-02) configuración: API | Implementado (V115, `/api/booking/settings` y `/api/booking/catalog`) |
 | **A2b** (RSV-02) pantalla «Reservas online» | Implementada: Configuración → «Reservas online» (administradora, con el flag `ONLINE_BOOKING`) |
 | **A3a** (RSV-03 y 04) catálogo y horarios públicos: API | Implementado (V121, `GET /api/public/booking/{slug}`, `…/availability`, `…/availability/day`) |
-| A3b (RSV-03 y 04) pantalla pública `/r/:slug` | Pendiente |
+| **A3b** (RSV-03 y 04) pantalla pública `/r/:slug` | Implementada: servicio → profesional → día → horario, «Lo antes posible», es/en y claro/oscuro (todavía no reserva: eso es A4) |
 | A4 (RSV-05) reserva completa | Pendiente |
 | A5 (RSV-06) gestión por enlace | Pendiente |
 | A6 (RSV-07 y 10) aprobación, QR y origen | Pendiente |
@@ -151,3 +151,17 @@ configuración completa y servicios reservables (A2), **V121** el límite de tas
   El e2e lo tiene en 100000 (todo el e2e comparte una IP); lo prueba JUnit.
 - **Pruebas**: `AvailabilityServiceTest` (forRange), `PublicBookingServiceIntegrationTest`, `PublicBookingRateLimitIntegrationTest`,
   `PublicBookingResolverIntegrationTest`, `rsv-a3a-catalogo-y-horarios-publicos.spec.ts`, `mt-isolation/mt-reservas-publico.spec.ts`.
+
+## Piezas de A3b (pantalla pública)
+
+- **`pages/PublicBookingPage.tsx`** (`/r/:slug`, fuera de `ProtectedRoute`): estados cargando / error con «Reintentar» / neutro (RT-01) / abierto; barra con
+  `LanguageSwitcher` (es/en) y `ThemeToggle` (claro/oscuro); nombre, bienvenida y, solo si el salón los muestra, dirección y teléfono.
+- **`components/PublicBookingPicker.tsx`**: 1 servicio (por categoría, solo el nombre) → 2 profesional («Cualquiera» si el salón lo permite; si hay una sola y no hay
+  «Cualquiera» no se pregunta) → 3 días (ventanas de 14, «Ver más días» hasta el horizonte; los días sin lugar quedan deshabilitados) → 4 horarios, con
+  «Lo antes posible» (`earliest`) y, si un día se llenó, el mensaje con el teléfono del salón y el botón al siguiente día (`nextWithSlots`). Con «Cualquiera» el resumen dice
+  «Te atiende {nombre}» antes de confirmar. El resumen aún no confirma (A4).
+- **`api/publicBooking.ts`**: cliente sin credenciales (`credentials: "omit"`, sin `Authorization`) con `fetchPublicBooking`, `fetchPublicDays`, `fetchPublicDay`.
+- El catálogo trae `today` (fecha local del salón, RT-06): la página no usa el reloj ni la zona horaria de la visitante. Los horarios se muestran tal cual los da el API.
+- **Pendiente a propósito**: fotos de profesionales, logo, precio y duración, y el *skin* del salón (el skin hoy se carga con sesión; la página pública usa el tema base).
+- **Pruebas**: Vitest (`PublicBookingPicker`, `PublicBookingPage`, `publicBookingDates`), `rsv-a3b-pagina-publica.spec.ts` y el caso de pantalla de `mt-reservas-publico`.
+- **Observación**: el proveedor global de recorridos (`TourProvider`) llama a `/api/me/tour-state` al montar si la visitante tiene sesión; no es de esta página y se deja como está.

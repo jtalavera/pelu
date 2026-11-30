@@ -31,6 +31,7 @@ import { getMtWorld, mtLoginToken } from "../../fixtures/mt/world";
  *  2. Another salon's service or professional is simply not found under this address.
  *  3. A closure of A empties A's free times and leaves B's untouched.
  *  4. Turning B's flag off makes only B's times neutral.
+ *  5. The public SCREEN of each address shows only its own salon's services.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -142,6 +143,23 @@ test.describe("mt-reservas-publico · aislamiento del catálogo y los horarios p
     } finally {
       await deleteClosureApi(request, tokenA, closure.id, MT_API);
     }
+  });
+
+  test("la pantalla pública de cada dirección muestra solo los servicios de su salón", async ({ page }) => {
+    const nameA = world.tenantA.catalog.serviceNames[0];
+    const nameB = world.tenantB.catalog.serviceNames[0];
+
+    await page.goto(`/r/${slugA}`);
+    await expect(page.getByTestId(`public-booking-service-${serviceA}`)).toBeVisible();
+    await expect(page.getByTestId(`public-booking-service-${serviceB}`)).toHaveCount(0);
+    await expect(page.getByTestId("public-booking-picker")).toContainText(nameA);
+    const nameOfA = await page.getByTestId("public-booking-name").innerText();
+
+    await page.goto(`/r/${slugB}`);
+    await expect(page.getByTestId(`public-booking-service-${serviceB}`)).toBeVisible();
+    await expect(page.getByTestId(`public-booking-service-${serviceA}`)).toHaveCount(0);
+    await expect(page.getByTestId("public-booking-picker")).toContainText(nameB);
+    expect(await page.getByTestId("public-booking-name").innerText()).not.toBe(nameOfA);
   });
 
   test("apagar el flag de B vuelve neutros solo los horarios de B", async ({ request }) => {
