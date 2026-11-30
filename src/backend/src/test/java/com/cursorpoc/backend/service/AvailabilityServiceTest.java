@@ -349,4 +349,98 @@ class AvailabilityServiceTest {
     assertThat(service.isFree(TENANT, 1L, at("10:00"), 45, null)).isFalse();
     assertThat(service.isFree(TENANT, 1L, at("10:00"), 30, null)).isTrue();
   }
+
+  // ── RSV-04: forRange ────────────────────────────────────────────────────────────────────────
+
+  private static final Instant LONG_AGO = Instant.parse("2000-01-01T00:00:00Z");
+
+  private List<AvailabilityService.RangeSlot> range(
+      int duration, int step, java.util.Set<Long> ids, boolean any, Instant notBefore) {
+    return service.forRange(TENANT, MONDAY, MONDAY, duration, step, ids, any, notBefore);
+  }
+
+  @Test
+  void range_aDurationThatDoesNotFitTheBlockOffersNothing() {
+    // Beto works 09:00-10:00 only: a 90-minute service never fits.
+    assertThat(range(90, 30, java.util.Set.of(2L), false, LONG_AGO)).isEmpty();
+    assertThat(range(60, 30, java.util.Set.of(2L), false, LONG_AGO)).hasSize(1);
+  }
+
+  @Test
+  void range_theStepIsAParameter() {
+    List<String> every15 =
+        range(30, 15, java.util.Set.of(2L), false, LONG_AGO).stream()
+            .map(r -> r.time().toString())
+            .toList();
+    assertThat(every15).containsExactly("09:00", "09:15", "09:30");
+    List<String> every60 =
+        range(30, 60, java.util.Set.of(2L), false, LONG_AGO).stream()
+            .map(r -> r.time().toString())
+            .toList();
+    assertThat(every60).containsExactly("09:00");
+  }
+
+  @Test
+  void range_aPartialBlockRemovesOnlyTheSlotsItTouches() {
+    when(timeOff.findOverlapping(eq(TENANT), any(), any(), any()))
+        .thenReturn(List.of(away(ana, "10:00", "10:30")));
+
+    List<String> times =
+        range(30, 30, java.util.Set.of(1L), false, LONG_AGO).stream()
+            .map(r -> r.time().toString())
+            .toList();
+    assertThat(times).doesNotContain("10:00").contains("09:30", "10:30");
+  }
+
+  @Test
+  void range_theMinimumNoticeCutsEverythingBeforeIt() {
+    List<String> times =
+        range(30, 30, java.util.Set.of(1L), false, at("10:30")).stream()
+            .map(r -> r.time().toString())
+            .toList();
+    assertThat(times).doesNotContain("09:00", "10:00").startsWith("10:30");
+  }
+
+  @Test
+  void range_onlyTheAllowedProfessionalsAreOffered_aDisabledOneNever() {
+    List<AvailabilityService.RangeSlot> onlyBeto =
+        range(30, 30, java.util.Set.of(2L), false, LONG_AGO);
+    assertThat(onlyBeto).allMatch(r -> r.professionalId() == 2L);
+    assertThat(range(30, 30, java.util.Set.of(), true, LONG_AGO)).isEmpty();
+  }
+
+  @Test
+  void range_anyProfessional_assignsTheOneWithFewestAppointmentsThatDay_tieLowestId() {
+    // 09:00: both free and both with 0 appointments -> the lowest id (Ana).
+    List<AvailabilityService.RangeSlot> any =
+        range(30, 30, java.util.Set.of(1L, 2L), true, LONG_AGO);
+    assertThat(any.stream().filter(r -> r.time().toString().equals("09:00")).toList())
+        .singleElement()
+        .satisfies(r -> assertThat(r.professionalId()).isEqualTo(1L));
+
+    // Ana already has an appointment that day (14:00): at 09:00 Beto has fewer -> Beto.
+    when(appointments.findInRangeFiltered(eq(TENANT), any(), any(), any(), any()))
+        .thenReturn(List.of(busy(ana, "14:00", "14:30", AppointmentStatus.CONFIRMED)));
+    List<AvailabilityService.RangeSlot> loaded =
+        range(30, 30, java.util.Set.of(1L, 2L), true, LONG_AGO);
+    assertThat(loaded.stream().filter(r -> r.time().toString().equals("09:00")).toList())
+        .singleElement()
+        .satisfies(r -> assertThat(r.professionalId()).isEqualTo(2L));
+    // Each start time appears once.
+    assertThat(loaded.stream().map(AvailabilityService.RangeSlot::startAt).distinct().count())
+        .isEqualTo(loaded.size());
+  }
+
+  @Test
+  void range_readsAppointmentsAbsencesAndClosuresOnceForTheWholeRange() {
+    service.forRange(
+        TENANT, MONDAY, MONDAY.plusDays(13), 30, 30, java.util.Set.of(1L, 2L), true, LONG_AGO);
+
+    org.mockito.Mockito.verify(appointments, org.mockito.Mockito.times(1))
+        .findInRangeFiltered(eq(TENANT), any(), any(), any(), any());
+    org.mockito.Mockito.verify(timeOff, org.mockito.Mockito.times(1))
+        .findOverlapping(eq(TENANT), any(), any(), any());
+    org.mockito.Mockito.verify(closures, org.mockito.Mockito.times(1))
+        .findOverlapping(eq(TENANT), any(), any());
+  }
 }

@@ -12,7 +12,8 @@ Este documento recoge lo que ya está construido y las decisiones que no se ven 
 | **A1b** (RSV-01) bloqueos y cierres en el calendario | Implementado: aviso y sombreado, botón «Bloquear horario» y la confirmación «¿Agendar igual?» |
 | **A2a** (RSV-02) configuración: API | Implementado (V115, `/api/booking/settings` y `/api/booking/catalog`) |
 | A2b (RSV-02) pantalla «Reservas online» | Pendiente (hoy la dirección y «Aceptar reservas» solo se tocan por API) |
-| A3 (RSV-03 y 04) página con horarios | Pendiente |
+| **A3a** (RSV-03 y 04) catálogo y horarios públicos: API | Implementado (V121, `GET /api/public/booking/{slug}`, `…/availability`, `…/availability/day`) |
+| A3b (RSV-03 y 04) pantalla pública `/r/:slug` | Pendiente |
 | A4 (RSV-05) reserva completa | Pendiente |
 | A5 (RSV-06) gestión por enlace | Pendiente |
 | A6 (RSV-07 y 10) aprobación, QR y origen | Pendiente |
@@ -101,9 +102,34 @@ Este documento recoge lo que ya está construido y las decisiones que no se ven 
 ## Migraciones de la pista A
 
 C4 usó V112, así que la pista A se corrió: **V113** `booking_settings` (A0), **V114** bloqueos y cierres (A1), **V115**
-configuración completa y servicios reservables (A2), y para A4 y A5 los números libres **V119–V122**. B conserva V116–V118.
+configuración completa y servicios reservables (A2), **V121** el límite de tasa (A3a), y para A4 y A5 los números libres **V119–V120** y **V122**. B conserva V116–V118.
 
 ## Pendiente de verificar
 
 - Producción: crear el secreto `app-femme-booking-token-secret` en Key Vault (ver `infrastructure_v2/infrastructure_v2.md`).
 - Con el slug en `booking_settings` ya existe la dirección del salón, pero la clienta todavía no puede reservar: eso llega con A3 y A4.
+
+## Piezas de A3a (catálogo y horarios públicos)
+
+- **API pública** (sin sesión, `permitAll`, siempre `Cache-Control: no-store`): `GET /api/public/booking/{slug}` (catálogo),
+  `GET …/availability?serviceId&professionalId&from&to` (días del rango, máximo 14, con su cantidad de horarios libres y el
+  primer horario libre `earliest` = «lo antes posible») y `GET …/availability/day?serviceId&professionalId&date` (horarios del día;
+  si no hay, `nextWithSlots` con el siguiente día que tenga). Sin `professionalId` es «Cualquiera»: solo si el salón lo permite
+  (si no, 400 `BOOKING_PROFESSIONAL_REQUIRED`) y cada horario trae la profesional asignada (D6: la libre con menos turnos ese día,
+  empate → id menor). Servicio o profesional que no se ofrece: 404 `BOOKING_SERVICE_NOT_FOUND` / `BOOKING_PROFESSIONAL_NOT_FOUND`;
+  rango inválido: 400 `BOOKING_INVALID_RANGE`.
+- **RT-01**: un salón no disponible (dirección inexistente, flag apagado, suspendido, «Aceptar reservas» apagado) responde `{"available":false}`
+  con 200 en los tres endpoints.
+- **RT-03 (lista blanca, `PublicBookingDtos`)**: nombre comercial, bienvenida, dirección y teléfono solo si el salón los muestra, si
+  admite «Cualquiera», el horizonte, y categorías → servicios (`id`, `name`) → profesionales (`id`, `name`: apodo si lo tiene). **Por ahora sin
+  precio, duración, fotos ni logo** (decisión del 30/11/2026; el spec los pedía y se agregan después sin romper nada).
+  Solo servicios activos, reservables y con al menos una profesional activa, reservable y con horario que los haga.
+- **`AvailabilityService.forRange`**: carga turnos, ausencias y cierres **una sola vez** para todo el rango; el paso (`booking_settings.step_minutes`)
+  es parámetro; recibe las profesionales permitidas y el instante mínimo (`ahora + anticipación`). `forDay` (asistente, agenda) usa la misma
+  lógica con paso 30. El horizonte es `hoy + horizon_days` inclusive.
+- **Límite de tasa** (`PublicBookingRateLimiter`, tabla `booking_rate_events`, V121): 60 pedidos por minuto por IP y 600 por salón
+  (`app.femme.booking.rate-limit.per-ip-per-minute` / `per-salon-per-minute`), 429 `RATE_LIMITED`. La IP sale del primer `X-Forwarded-For` y se
+  guarda solo como HMAC (nunca en claro); un cliente puede falsearla, por eso existe el tope por salón. Un job borra lo de más de una hora.
+  El e2e lo tiene en 100000 (todo el e2e comparte una IP); lo prueba JUnit.
+- **Pruebas**: `AvailabilityServiceTest` (forRange), `PublicBookingServiceIntegrationTest`, `PublicBookingRateLimitIntegrationTest`,
+  `PublicBookingResolverIntegrationTest`, `rsv-a3a-catalogo-y-horarios-publicos.spec.ts`, `mt-isolation/mt-reservas-publico.spec.ts`.

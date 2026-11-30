@@ -18,10 +18,10 @@ import {
 //  RT-01 con el flag o el interruptor «Aceptar reservas» apagados, o con una dirección inexistente, la
 //        respuesta es EXACTAMENTE la misma (página y JSON neutros): no se revela cuál es el caso
 //  RT-02 el salón se resuelve solo por la dirección; nada del llamador (sin sesión, sin tenant)
-//  RT-03 la respuesta pública lleva solo lo permitido (disponible y nombre comercial) y no se cachea
+//  RT-03 la respuesta pública lleva solo lo permitido (nombre comercial, catálogo reservable) y no se cachea
 //  RT-05 en celular no hay scroll horizontal
 // El aislamiento entre dos salones está en `mt-isolation/mt-booking.spec.ts`.
-// Pendiente (otros incrementos): servicios y horarios (A3), configuración real (A2).
+// Servicios y horarios públicos (A3a): `rsv-a3a-catalogo-y-horarios-publicos.spec.ts`.
 
 test.describe.configure({ mode: "serial" });
 
@@ -55,7 +55,13 @@ test.describe("RSV A0 · Página pública de reservas", () => {
     expect(res.status()).toBe(200);
     expect(res.headers()["cache-control"]).toContain("no-store");
     const body = (await res.json()) as Record<string, unknown>;
-    expect(Object.keys(body).sort()).toEqual(["available", "businessName"]); // lista blanca de campos
+    expect(Object.keys(body).sort()).toEqual([
+      "anyProfessionalAllowed",
+      "available",
+      "businessName",
+      "categories",
+      "horizonDays",
+    ]); // lista blanca de campos (sin dirección ni teléfono si el salón no los muestra)
     expect(body.available).toBe(true);
     expect(String(body.businessName).length).toBeGreaterThan(0);
 
