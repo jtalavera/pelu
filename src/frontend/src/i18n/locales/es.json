@@ -24,6 +24,112 @@
     }
   },
   "femme": {
+    "booking": {
+      "lead": "Configurá cómo tus clientas reservan solas: tu dirección, qué se puede reservar, las reglas y cómo se avisa. Mientras «Aceptar reservas» esté apagado, nadie puede reservar desde tu enlace.",
+      "saving": "Guardando…",
+      "save": "Guardar cambios",
+      "saved": "Cambios guardados.",
+      "accepting": {
+        "label": "Aceptar reservas",
+        "on": "Tu página está abierta: las clientas pueden reservar.",
+        "off": "Tu página está cerrada: nadie puede reservar.",
+        "missingTitle": "Para aceptar reservas falta:",
+        "missing": {
+          "SLUG": "Elegir la dirección de tu página (abajo, en «Tu enlace»).",
+          "SERVICE": "Marcar al menos un servicio reservable.",
+          "PROFESSIONAL": "Marcar al menos una profesional reservable y los servicios que hace.",
+          "SCHEDULE": "Cargar el horario de trabajo de esa profesional (Catálogo → Profesionales)."
+        }
+      },
+      "catalog": {
+        "title": "Qué se reserva",
+        "lead": "Elegí los servicios que se ofrecen y qué profesionales pueden elegirse, con los servicios que hace cada una. Lo que no marques no se ofrece.",
+        "servicesTitle": "Servicios",
+        "noServices": "Todavía no tenés servicios activos. Cargalos en el Catálogo.",
+        "minutes": "{{count}} min",
+        "professionalsTitle": "Profesionales",
+        "noProfessionals": "Todavía no tenés profesionales activas. Cargalas en el Catálogo.",
+        "noSchedule": "Sin horario de trabajo cargado: no tendrá horarios para ofrecer.",
+        "doesServices": "Servicios que hace",
+        "pickServices": "Elegí servicios",
+        "filterServices": "Buscar servicio",
+        "noMatches": "Sin resultados",
+        "servicesSelected": "{count} servicio(s)",
+        "allServices": "Todos",
+        "save": "Guardar lo que se reserva",
+        "saved": "Guardado."
+      },
+      "link": {
+        "title": "Tu enlace",
+        "lead": "Es la dirección que vas a compartir en Instagram, WhatsApp o el local.",
+        "slug": "Dirección de tu página",
+        "slugPlaceholder": "salon-bella",
+        "slugHint": "De 3 a 40 caracteres: letras minúsculas, números y guiones. Ejemplo: salon-bella.",
+        "changeWarning": "Al cambiar la dirección, el enlace anterior deja de funcionar.",
+        "url": "Tu enlace",
+        "copy": "Copiar",
+        "copied": "¡Copiado!",
+        "open": "Abrir"
+      },
+      "rules": {
+        "title": "Reglas de la reserva",
+        "minNotice": "Anticipación mínima (horas)",
+        "horizon": "Hasta cuántos días adelante (días)",
+        "step": "Separación entre horarios",
+        "stepOption": "Cada {{minutes}} minutos",
+        "maxFuture": "Máximo de turnos futuros por celular",
+        "anyProfessional": "Permitir «Cualquiera»",
+        "anyProfessionalHint": "La clienta puede no elegir profesional y se le asigna una libre."
+      },
+      "approval": {
+        "title": "Aprobación",
+        "manual": "Aprobar manualmente",
+        "manualHint": "Cada reserva nueva queda pendiente hasta que la apruebes.",
+        "auto": "Confirmar automáticamente",
+        "autoHint": "La reserva queda confirmada al instante.",
+        "expiry": "Horas para responder antes de que la solicitud venza"
+      },
+      "cancel": {
+        "title": "Cancelación por la clienta",
+        "lead": "Rige para todos los turnos del salón, también cuando la clienta cancela respondiendo por WhatsApp.",
+        "deadline": "Horas límite para cancelar o reprogramar sola",
+        "policy": "Política de cancelación (opcional)"
+      },
+      "presentation": {
+        "title": "Presentación y avisos",
+        "welcome": "Mensaje de bienvenida (opcional)",
+        "welcomeCount": "{{count}} de 300 caracteres",
+        "showAddress": "Mostrar la dirección del negocio en la página",
+        "showPhone": "Mostrar el teléfono del negocio en la página",
+        "notifyEmail": "Email para los avisos de reservas",
+        "notifyEmailPlaceholder": "avisos@minegocio.com",
+        "notifyEmailHint": "Recibe las reservas nuevas y las cancelaciones. Si lo dejás vacío, se usa el email de contacto de tu negocio."
+      },
+      "whatsapp": {
+        "title": "Mensajes a la clienta por WhatsApp",
+        "lead": "Elegí qué avisos le llegan por WhatsApp. Solo se envían a las clientas que dieron su consentimiento; al resto les llega por email.",
+        "platformNotConfigured": "WhatsApp no está configurado en la plataforma.",
+        "consent": "{{count}} de {{total}} clientas dieron su consentimiento para recibir WhatsApp.",
+        "confirmations": "Confirmaciones de reserva",
+        "confirmationsHint": "Avisa cuando una reserva se confirma, queda pendiente, se rechaza o se cancela.",
+        "reminders": "Recordatorios de turnos",
+        "remindersHint": "Recordatorio del turno, para todos los turnos del salón.",
+        "replyButtons": "Respuestas por botón",
+        "replyButtonsHint": "La clienta puede confirmar o cancelar tocando un botón del recordatorio.",
+        "showPhone": "Incluir el teléfono del negocio en los mensajes",
+        "showPhoneHint": "Se muestra el teléfono de tu perfil de negocio.",
+        "showPhoneMissing": "Cargá el teléfono en Configuración → Negocio para poder activarlo."
+      },
+      "errors": {
+        "slug": "La dirección debe tener de 3 a 40 caracteres: minúsculas, números y guiones. Ejemplo: salon-bella.",
+        "minNotice": "Ingresá un número entero de horas entre 0 y 168. Ejemplo: 2.",
+        "horizon": "Ingresá un número entero de días entre 1 y 365. Ejemplo: 30.",
+        "maxFuture": "Ingresá un número entero entre 1 y 20. Ejemplo: 3.",
+        "expiry": "Ingresá un número entero de horas entre 1 y 72. Ejemplo: 4.",
+        "deadline": "Ingresá un número entero de horas entre 0 y 168. Ejemplo: 12.",
+        "email": "Ingresá un email válido. Ejemplo: avisos@minegocio.com."
+      }
+    },
     "timeOff": {
       "lead": "Cargá las vacaciones, licencias y capacitaciones de cada profesional y los días en que el salón cierra. En esos horarios no se ofrecen turnos desde la reserva online ni desde el asistente. Los turnos que ya existen no se tocan solos.",
       "absencesTitle": "Ausencias de profesionales",
@@ -2496,7 +2602,8 @@
       "tabSifen": "SIFEN",
       "tabAudit": "Auditoría",
       "tabSharedDevices": "Dispositivos compartidos",
-      "tabTimeOff": "Ausencias y cierres"
+      "tabTimeOff": "Ausencias y cierres",
+      "tabBooking": "Reservas online"
     },
     "sifenSettings": {
       "intro": "El certificado firma tus facturas electrónicas; el CSC y la inutilización de numeración las mantienen válidas ante la SET.",
@@ -3818,6 +3925,24 @@
       }
     },
     "apiErrors": {
+      "BOOKING_SLUG_INVALID": "La dirección debe tener de 3 a 40 caracteres: minúsculas, números y guiones, y no puede ser una palabra reservada. Ejemplo: salon-bella.",
+      "BOOKING_SLUG_TAKEN": "Esa dirección ya está en uso por otro salón. Probá con otra.",
+      "BOOKING_NOT_READY": "Todavía no se puede aceptar reservas: revisá lo que falta más arriba.",
+      "BOOKING_NOT_CONFIGURED": "No se pueden activar las reservas: falta una configuración del servidor. Avisá a soporte.",
+      "BOOKING_SERVICE_INVALID": "Alguno de los servicios elegidos ya no existe o no es un servicio activo. Actualizá la pantalla.",
+      "BOOKING_PROFESSIONAL_NO_SERVICES": "Cada profesional reservable tiene que hacer al menos un servicio. Elegí cuáles.",
+      "BOOKING_PROFESSIONAL_SERVICE_INVALID": "Una profesional no puede hacer un servicio que no está marcado como reservable.",
+      "BOOKING_MIN_NOTICE_INVALID": "La anticipación mínima debe ser de 0 a 168 horas. Ejemplo: 2.",
+      "BOOKING_HORIZON_INVALID": "Los días hacia adelante deben ser de 1 a 365. Ejemplo: 30.",
+      "BOOKING_STEP_INVALID": "La separación entre horarios debe ser de 15, 30 o 60 minutos.",
+      "BOOKING_MAX_FUTURE_INVALID": "El máximo de turnos futuros debe ser de 1 a 20. Ejemplo: 3.",
+      "BOOKING_EXPIRY_INVALID": "Las horas para responder deben ser de 1 a 72. Ejemplo: 4.",
+      "BOOKING_CANCEL_DEADLINE_INVALID": "Las horas límite para cancelar deben ser de 0 a 168. Ejemplo: 12.",
+      "BOOKING_WELCOME_TOO_LONG": "El mensaje de bienvenida puede tener hasta 300 caracteres.",
+      "BOOKING_POLICY_TOO_LONG": "La política de cancelación puede tener hasta 500 caracteres.",
+      "BOOKING_NOTIFY_EMAIL_INVALID": "Ingresá un email válido para los avisos. Ejemplo: avisos@minegocio.com.",
+      "BOOKING_SALON_PHONE_MISSING": "Tu negocio no tiene teléfono cargado. Cargalo en Configuración → Negocio.",
+      "WHATSAPP_NOT_CONFIGURED": "WhatsApp no está configurado en la plataforma.",
       "TIME_OFF_END_BEFORE_START": "El fin tiene que ser posterior al inicio. Ejemplo: del 15/12/2026 al 20/12/2026.",
       "TIME_OFF_RANGE_TOO_LONG": "El período no puede superar un año.",
       "TIME_OFF_OVERLAP": "Ya hay una ausencia o un cierre cargado que se superpone con ese período. Editá el existente o elegí otras fechas.",
@@ -4894,6 +5019,24 @@
       }
     },
     "tour": {
+      "bookingSettings": {
+        "accepting": {
+          "title": "Aceptar reservas",
+          "content": "Este interruptor abre y cierra tu página de reservas. Si falta algo para abrirla, acá te decimos qué."
+        },
+        "catalog": {
+          "title": "Qué se reserva",
+          "content": "Marcá los servicios que se ofrecen y las profesionales que se pueden elegir, con los servicios que hace cada una."
+        },
+        "link": {
+          "title": "Tu enlace",
+          "content": "Elegí la dirección de tu página y copiá el enlace para compartirlo."
+        },
+        "rules": {
+          "title": "Reglas",
+          "content": "Con cuánta anticipación se puede reservar, hasta cuántos días adelante y cada cuántos minutos hay horarios."
+        }
+      },
       "timeOffSettings": {
         "absences": {
           "title": "Ausencias",

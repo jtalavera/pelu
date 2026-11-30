@@ -724,7 +724,7 @@ Tres pistas. A y B son **independientes** y pueden avanzar en paralelo; C es la 
 | ---------- | --------- | ------------------ |
 | **A0** | Flag, `BookingAccess`, `booking_settings`, matcher público, `publicBooking.ts` — **implementado** (ver `docs/online-booking.md`) | Esqueleto detrás del flag |
 | **A1** | HU-RSV-01 — **implementado** (A1a: API, disponibilidad y pantalla de gestión; A1b: calendario); ver `docs/online-booking.md` | Bloqueos y cierres en el calendario |
-| **A2** | HU-RSV-02 — **A2a implementado** (API y reglas); **A2b pendiente** (pantalla «Reservas online»); ver `docs/online-booking.md` | Configuración completa |
+| **A2** | HU-RSV-02 — **implementado** (A2a: API y reglas; A2b: pantalla «Reservas online»); ver `docs/online-booking.md` | Configuración completa |
 | **A3** | HU-RSV-03 y 04 | Página pública que **muestra** horarios reales (todavía no reserva) |
 | **A4** | HU-RSV-05 | Reserva completa. **Puede salir con verificación por email** si las plantillas todavía no fueron aprobadas, y sumar WhatsApp al terminar C0 sin cambiar la historia |
 | **A5** | HU-RSV-06 | Gestión del turno por enlace |
