@@ -25,7 +25,7 @@ describe("buildIcs", () => {
 
   it("escapes commas and semicolons, and writes the address", () => {
     expect(ics).toContain("LOCATION:Av. Mcal. López 1234\\, Asunción");
-    expect(ics).toContain("DESCRIPTION:Con Ana\; trae\\, por favor\\, tu código");
+    expect(ics).toContain("DESCRIPTION:Con Ana\\; trae\\, por favor\\, tu código");
   });
 
   it("uses CRLF line ends and folds long lines", () => {

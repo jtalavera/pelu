@@ -20,7 +20,7 @@ function utc(iso: string): string {
 
 /** RFC 5545 text escaping. */
 function escape(text: string): string {
-  return text.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  return text.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 }
 
 /** Lines longer than 75 octets are folded with a leading space (RFC 5545 §3.1). */
