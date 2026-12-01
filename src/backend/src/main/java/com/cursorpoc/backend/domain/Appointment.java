@@ -178,12 +178,12 @@ public class Appointment {
     this.reminderSentAt = reminderSentAt;
   }
 
-  /** V119: where the turno was created. Existing turnos are {@code STAFF}. */
+  /** V122: where the turno was created. Existing turnos are {@code STAFF}. */
   @Enumerated(EnumType.STRING)
   @Column(name = "source", nullable = false, length = 16)
   private AppointmentSource source = AppointmentSource.STAFF;
 
-  /** V119 (online booking): the VERIFIED phone of the person who booked, E.164. */
+  /** V122 (online booking): the VERIFIED phone of the person who booked, E.164. */
   @Column(name = "contact_phone", length = 32)
   private String contactPhone;
 

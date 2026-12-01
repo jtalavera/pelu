@@ -1,6 +1,6 @@
 package com.cursorpoc.backend.domain.enums;
 
-/** Where a turno was created (V119). Turnos made before the column existed are {@link #STAFF}. */
+/** Where a turno was created (V122). Turnos made before the column existed are {@link #STAFF}. */
 public enum AppointmentSource {
   /** The salon's own agenda. */
   STAFF,

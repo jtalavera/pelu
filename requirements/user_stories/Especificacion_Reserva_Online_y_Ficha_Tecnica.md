@@ -651,16 +651,16 @@ Texto base de ejemplo (`pelu_turno_confirmado`): «Hola {{1}}, tu turno en {{2}}
 | **V113** | `booking_settings` (dirección y «Aceptar reservas») — **hecho en A0** |
 | **V114** | `professional_time_off`, `salon_closures` (A1) |
 | **V115** | `booking_settings` (resto de columnas, incluidos los interruptores de WhatsApp), `bookable_online` en servicios y profesionales, `booking_professional_services` — **hecho en A2a** |
-| **V116** | Flag `TECHNICAL_RECORD` |
-| **V117** | `service_categories.technical_template`, `technical_entries` |
-| **V118** | `client_allergy_profile`, `client_patch_tests`, `salon_services.requires_patch_test`, `technical_settings` |
-| **V119** | `appointments`: `source`, `manage_token_version`, `contact_phone`, `contact_email`, `contact_whatsapp_opt_in`, `booking_note` (A4; `client_confirmed_at` ya existe desde C4) — **hecho en A4a** |
-| **V120** | `booking_otp` (A4) — **hecho en A4a** |
+| **V116–V120** | *No se usan.* Quedaron por debajo de V121, que A3a ya aplicó en los entornos: Flyway rechaza una versión menor que otra ya aplicada y el contenedor no arranca (pasó con A4a el 30/11/2026). |
 | **V121** | `booking_rate_events` (límite de tasa de la API pública; A4 la reutiliza para los códigos) — **hecho en A3a** |
-| **V123** | `whatsapp_usage_daily`, configuración de topes |
-| **V124** | *(libre: las columnas de WhatsApp de `booking_settings` ya entraron en V115)* |
+| **V122** | `appointments`: `source`, `manage_token_version`, `contact_phone`, `contact_email`, `contact_whatsapp_opt_in`, `booking_note` (A4; `client_confirmed_at` ya existe desde C4) — **hecho en A4a** |
+| **V123** | `booking_otp` (A4) — **hecho en A4a** |
+| **V124** | `whatsapp_usage_daily`, configuración de topes (C5) |
+| **V125** | Flag `TECHNICAL_RECORD` (B) |
+| **V126** | `service_categories.technical_template`, `technical_entries` (B) |
+| **V127** | `client_allergy_profile`, `client_patch_tests`, `salon_services.requires_patch_test`, `technical_settings` (B) |
 
-*Renumeración (26–27/11/2026):* C0 tomó V107–V109 y C1 V110–V111 porque Flyway rechaza una versión menor que otra ya aplicada; los rangos de A y B se corrieron en consecuencia. V119–V122 quedan libres.
+*Regla de numeración:* **toda migración nueva toma una versión mayor que la más alta que ya esté en `develop`**, sin importar el orden en que se pensó el trabajo. Flyway no corre una versión menor que otra ya aplicada (no está activado `outOfOrder`). *Renumeraciones:* C0 tomó V107–V109 y C1 V110–V111 (26–27/11/2026); A4a pasó de V119–V120 a V122–V123 y C5 y B se corrieron a V124–V127 (30/11/2026).
 
 ## 7.3 API (resumen)
 

@@ -14,7 +14,7 @@ Este documento recoge lo que ya está construido y las decisiones que no se ven 
 | **A2b** (RSV-02) pantalla «Reservas online» | Implementada: Configuración → «Reservas online» (administradora, con el flag `ONLINE_BOOKING`) |
 | **A3a** (RSV-03 y 04) catálogo y horarios públicos: API | Implementado (V121, `GET /api/public/booking/{slug}`, `…/availability`, `…/availability/day`) |
 | **A3b** (RSV-03 y 04) pantalla pública `/r/:slug` | Implementada: servicio → profesional → día → horario, «Lo antes posible», es/en y claro/oscuro (todavía no reserva: eso es A4) |
-| **A4a** (RSV-05) reserva con código: API | Implementado (V119, V120, `POST …/otp`, `POST …/confirm`) |
+| **A4a** (RSV-05) reserva con código: API | Implementado (V122, V123, `POST …/otp`, `POST …/confirm`) |
 | A4b (RSV-05) formulario, código y pantalla de éxito | Pendiente |
 | A5 (RSV-06) gestión por enlace | Pendiente |
 | A6 (RSV-07 y 10) aprobación, QR y origen | Pendiente |
@@ -121,7 +121,9 @@ Este documento recoge lo que ya está construido y las decisiones que no se ven 
 ## Migraciones de la pista A
 
 C4 usó V112, así que la pista A se corrió: **V113** `booking_settings` (A0), **V114** bloqueos y cierres (A1), **V115**
-configuración completa y servicios reservables (A2), **V121** el límite de tasa (A3a), y para A4 y A5 los números libres **V119–V120** y **V122**. B conserva V116–V118.
+configuración completa y servicios reservables (A2), **V121** el límite de tasa (A3a) y **V122–V123** la reserva con código (A4a).
+Regla: una migración nueva toma siempre una versión **mayor** que la más alta de `develop`; Flyway no corre una menor que otra ya aplicada y el
+contenedor no arranca (le pasó a A4a con V119–V120 el 30/11/2026, antes de aplicarse en ningún entorno). C5 y B quedan en V124–V127 (ver el spec).
 
 ## Pendiente de verificar
 
@@ -169,9 +171,9 @@ configuración completa y servicios reservables (A2), **V121** el límite de tas
 
 ## Piezas de A4a (reserva con código de verificación: API)
 
-- **Migraciones**: **V119** `appointments` suma `source` (`STAFF`/`ONLINE`/`ASSISTANT`, los existentes `STAFF`), `contact_phone`, `contact_email`,
+- **Migraciones**: **V122** `appointments` suma `source` (`STAFF`/`ONLINE`/`ASSISTANT`, los existentes `STAFF`), `contact_phone`, `contact_email`,
   `contact_whatsapp_opt_in`, `manage_token_version` (para A5) y `booking_note` (nota de la clienta, máx. 200, no viaja en mensajes; el spec no
-  nombraba la columna). **V120** `booking_otp` (hash del código, del celular y del email; intentos; vencimiento; uso). `RESERVA_ONLINE` entra a
+  nombraba la columna). **V123** `booking_otp` (hash del código, del celular y del email; intentos; vencimiento; uso). `RESERVA_ONLINE` entra a
   `ClientAcquisitionChannel` y a su selector/traducciones. El asistente ahora crea sus turnos con `source=ASSISTANT`.
 - **`POST /api/public/booking/{slug}/otp`** `{phone, email?, channel: WHATSAPP|EMAIL, website}`: normaliza el celular (`+595…`), crea un código de 6 dígitos
   (vence a los 10 min; solo se guarda su HMAC) y lo envía **síncrono** por WhatsApp (`WhatsAppSender.sendVerificationCode`, plantilla de autenticación) o por
