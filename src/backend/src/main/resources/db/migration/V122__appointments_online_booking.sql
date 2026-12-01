@@ -1,4 +1,4 @@
--- ── V119: datos del turno de la reserva online (RSV-05, A4a) ────────────────────────────────────
+-- ── V122: datos del turno de la reserva online (RSV-05, A4a) ────────────────────────────────────
 -- source: STAFF (agenda del salón) | ONLINE (página pública) | ASSISTANT (asistente); los existentes quedan STAFF.
 -- contact_*: el contacto VERIFICADO de la reserva online. Los mensajes de ese turno van a este contacto aunque la
 -- clienta vinculada tenga otro celular en su ficha. manage_token_version invalida los enlaces de gestión (A5).

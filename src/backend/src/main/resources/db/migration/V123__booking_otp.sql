@@ -1,4 +1,4 @@
--- ── V120: códigos de verificación de la reserva online (RSV-05, A4a) ───────────────────────────
+-- ── V123: códigos de verificación de la reserva online (RSV-05, A4a) ───────────────────────────
 -- Un código por envío. Nunca se guarda el código ni el celular/email en claro: solo HMAC (clave del servidor).
 -- channel: WHATSAPP | EMAIL. attempts cuenta los intentos fallidos (máx. 5). consumed_at se marca al crear el turno.
 IF NOT EXISTS (SELECT 1 FROM sys.objects WHERE object_id = OBJECT_ID(N'booking_otp') AND type = N'U')

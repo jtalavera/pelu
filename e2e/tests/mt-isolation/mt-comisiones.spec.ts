@@ -7,6 +7,7 @@ import {
   ensureCashSessionOpenApi,
   loginPlatformAdminApi,
 } from "../../fixtures/api";
+import { salonToday } from "../../fixtures/booking";
 import { getMtWorld, mtLoginToken, type MtTenant } from "../../fixtures/mt/world";
 
 /**
@@ -134,7 +135,8 @@ test.describe("mt-comisiones · aislamiento del módulo de comisiones", () => {
       headers: authHeaders(tokenO),
     });
     expect(crossPreview.status()).toBe(404);
-    const today = new Date().toISOString().slice(0, 10);
+    // The salon's day (America/Asuncion), like the backend: the UTC date is already tomorrow from 21:00 there.
+    const today = salonToday();
     const gen = await request.post(`${API_BASE}/api/commissions/settlements/generate`, {
       headers: authHeaders(tokenI),
       data: { periodFrom: today, periodTo: today, professionalIds: [professionalId] },
