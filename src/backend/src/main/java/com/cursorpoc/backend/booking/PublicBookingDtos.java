@@ -31,6 +31,8 @@ public final class PublicBookingDtos {
       Boolean anyProfessionalAllowed,
       Integer horizonDays,
       String today,
+      Boolean whatsappNotices,
+      String cancelPolicyText,
       List<CategoryItem> categories) {}
 
   /** A free start time; {@code startAt} is an ISO instant, {@code time} the salon's local HH:mm. */
@@ -74,5 +76,6 @@ public final class PublicBookingDtos {
       String date,
       String time,
       String startAt,
+      String endAt,
       String address) {}
 }

@@ -127,7 +127,7 @@ public class PublicBookingController {
         salon ->
             body.website() != null && !body.website().isBlank()
                 ? new PublicBookingDtos.Booked(
-                    true, "PENDING", null, null, null, null, null, null, null)
+                    true, "PENDING", null, null, null, null, null, null, null, null)
                 : confirmService.confirm(salon, body));
   }
 

@@ -16,4 +16,9 @@ public class NoManageLinkProvider implements ManageLinkProvider {
   public Optional<String> linkSuffix(long tenantId, long appointmentId) {
     return Optional.empty();
   }
+
+  @Override
+  public boolean isAvailable() {
+    return false;
+  }
 }

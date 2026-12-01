@@ -12,4 +12,10 @@ public interface ManageLinkProvider {
 
   /** The link suffix for this turno, or empty when there is none (then WhatsApp is not used). */
   Optional<String> linkSuffix(long tenantId, long appointmentId);
+
+  /**
+   * Whether links exist at all (before there is a turno). The public booking page only offers the
+   * WhatsApp consent box when it is true: without a link no template can be sent.
+   */
+  boolean isAvailable();
 }

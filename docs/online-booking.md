@@ -15,7 +15,7 @@ Este documento recoge lo que ya está construido y las decisiones que no se ven 
 | **A3a** (RSV-03 y 04) catálogo y horarios públicos: API | Implementado (V121, `GET /api/public/booking/{slug}`, `…/availability`, `…/availability/day`) |
 | **A3b** (RSV-03 y 04) pantalla pública `/r/:slug` | Implementada: servicio → profesional → día → horario, «Lo antes posible», es/en y claro/oscuro (todavía no reserva: eso es A4) |
 | **A4a** (RSV-05) reserva con código: API | Implementado (V122, V123, `POST …/otp`, `POST …/confirm`) |
-| A4b (RSV-05) formulario, código y pantalla de éxito | Pendiente |
+| **A4b** (RSV-05) formulario, código y pantalla de éxito | Implementada (el enlace de gestión llega con A5: el criterio 11 queda parcial) |
 | A5 (RSV-06) gestión por enlace | Pendiente |
 | A6 (RSV-07 y 10) aprobación, QR y origen | Pendiente |
 
@@ -205,3 +205,23 @@ contenedor no arranca (le pasó a A4a con V119–V120 el 30/11/2026, antes de ap
 - **Atención (RT-07)**: con el email deshabilitado, `EmailService` solo escribe en el log el cuerpo del mensaje, que para el código de verificación **incluye el código**.
   Es el comportamiento de desarrollo/e2e; en producción el email debe estar habilitado (`app.femme.email.enabled=true`) y conviene confirmarlo antes de ofrecer
   la verificación por email.
+
+## Piezas de A4b (formulario, código y pantalla de éxito)
+
+- **`components/PublicBookingCheckout.tsx`**: tres pasos sobre el horario elegido en el selector (botón «Continuar con mis datos»; «Cambiar horario» vuelve atrás).
+  1. **Datos**: nombre y apellido, celular, email (opcional; obligatorio si prefiere el código por email), nota de 200 caracteres con contador, política de
+     cancelación del salón si la escribió, casilla de **WhatsApp desmarcada** (solo si el catálogo trae `whatsappNotices`), opción «Prefiero recibir el código
+     por email» y casilla de términos. Cada error dice la regla y trae un ejemplo (`ej.: 0981 123 456`). Campo trampa `website`, invisible y fuera del orden
+     de tabulación.
+  2. **Código**: 6 dígitos, reenvío con cuenta regresiva (según `resendAfterSeconds`), «Prefiero recibirlo por email» y «Corregir mis datos». Si WhatsApp no puede
+     enviar (`OTP_CHANNEL_UNAVAILABLE`) vuelve a los datos con el email marcado y un aviso sin detalle técnico. Si el horario se perdió
+     (`SLOT_NO_LONGER_AVAILABLE`) ofrece los tres más cercanos y confirma con el **mismo código**. Los errores se traducen con `femme.apiErrors.*`.
+  3. **Éxito**: resumen (servicio, día, hora, profesional, dirección si es visible), estado «Confirmado» o «Pendiente de aprobación», **«Agregar a mi calendario»**
+     (`.ics` generado en el navegador, `lib/publicBookingIcs.ts`, hora absoluta UTC) y el aviso «Guardá estos datos»: hasta A5 no hay enlace para ver o cambiar el
+     turno. Dice por dónde llega la confirmación (email si lo dio; WhatsApp si dio consentimiento y el salón lo envía) y sin ninguno **no promete ningún mensaje**.
+- **Backend**: el catálogo suma `whatsappNotices` (el salón envía WhatsApp de verdad: avisos activos, canal disponible **y** enlace de gestión —`ManageLinkProvider.isAvailable()`—,
+  hoy falso en producción hasta A5) y `cancelPolicyText`; la confirmación suma `endAt`.
+- **Hallazgo del e2e**: la respuesta «señuelo» del campo trampa no trae fecha ni servicio y rompía la pantalla de éxito; `formatDayLabel` ya no falla con un valor vacío y la pantalla
+  muestra solo lo que llega.
+- **Pruebas**: Vitest (`PublicBookingCheckout`, `publicBookingIcs`, `publicBookingDates`, selector), `rsv-a4b-reserva-con-formulario.spec.ts` (16 casos) y los
+  asserts nuevos de `PublicBookingServiceIntegrationTest` / `PublicBookingConfirmIntegrationTest`.

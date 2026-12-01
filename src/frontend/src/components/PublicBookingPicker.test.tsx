@@ -188,6 +188,22 @@ describe("PublicBookingPicker", () => {
     expect(daysMock.mock.calls[1][1]).toMatchObject({ from: "2026-12-21" });
   });
 
+  it("«Continuar» opens the data form for the chosen time, and «Cambiar horario» comes back to the choices", async () => {
+    renderPicker(info());
+    await userEvent.click(screen.getByTestId("public-booking-service-1"));
+    await userEvent.click(screen.getByTestId("public-booking-professional-11"));
+    await userEvent.click(await screen.findByTestId("public-booking-earliest"));
+    await userEvent.click(await screen.findByTestId("public-booking-continue"));
+
+    expect(screen.getByTestId("public-booking-details-step")).toBeTruthy();
+    expect(screen.getByTestId("public-booking-checkout-choice").textContent).toContain("09:00");
+    expect(screen.queryByTestId("public-booking-service-1")).toBeNull();
+
+    await userEvent.click(screen.getByTestId("public-booking-back"));
+    expect(screen.getByTestId("public-booking-service-1")).toBeTruthy();
+    expect(screen.getByTestId("public-booking-summary")).toBeTruthy(); // the choice is still there
+  });
+
   it("says so when the salon has nothing to book online", () => {
     renderPicker(info({ categories: [] }));
     expect(screen.getByTestId("public-booking-no-services").textContent).toContain("todavía no tiene servicios");

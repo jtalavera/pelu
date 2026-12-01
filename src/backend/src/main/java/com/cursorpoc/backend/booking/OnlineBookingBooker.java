@@ -172,6 +172,7 @@ public class OnlineBookingBooker {
             first.date().toString(),
             first.time().toString(),
             startAt.toString(),
+            appt.getEndAt().toString(),
             address == null || address.isBlank() ? null : address.trim()),
         appt.getId());
   }
