@@ -140,6 +140,63 @@ export function uniquePhone(): string {
   }
 }
 
+// ── RSV-06: the management link of a turno ───────────────────────────────────────────────────
+
+/** The token at the end of a management link (`…/r/<slug>/turno/<token>` or `<slug>/turno/<token>`). */
+export function tokenOf(link: string): string {
+  const i = link.indexOf("/turno/");
+  expect(i, `no /turno/ in ${link}`).toBeGreaterThan(-1);
+  return link.slice(i + "/turno/".length).split(/[?#]/)[0];
+}
+
+const manageBase = (apiBase: string, slug: string, token: string) =>
+  `${apiBase}/api/public/booking/${encodeURIComponent(slug)}/manage/${encodeURIComponent(token)}`;
+
+/** `GET …/manage/{token}` as a stranger who holds the link. */
+export async function getManage(request: APIRequestContext, slug: string, token: string, apiBase: string = API_BASE) {
+  return request.get(manageBase(apiBase, slug, token));
+}
+
+export async function cancelManage(
+  request: APIRequestContext,
+  slug: string,
+  token: string,
+  body: { reason?: string } = {},
+  apiBase: string = API_BASE,
+) {
+  return request.post(`${manageBase(apiBase, slug, token)}/cancel`, { data: body });
+}
+
+export async function manageDays(
+  request: APIRequestContext,
+  slug: string,
+  token: string,
+  q: { from: string; to: string },
+  apiBase: string = API_BASE,
+) {
+  return request.get(`${manageBase(apiBase, slug, token)}/availability?from=${q.from}&to=${q.to}`);
+}
+
+export async function manageDay(
+  request: APIRequestContext,
+  slug: string,
+  token: string,
+  date: string,
+  apiBase: string = API_BASE,
+) {
+  return request.get(`${manageBase(apiBase, slug, token)}/availability/day?date=${date}`);
+}
+
+export async function rescheduleManage(
+  request: APIRequestContext,
+  slug: string,
+  token: string,
+  startAt: string,
+  apiBase: string = API_BASE,
+) {
+  return request.post(`${manageBase(apiBase, slug, token)}/reschedule`, { data: { startAt } });
+}
+
 // ── RSV-01: absences and closures ─────────────────────────────────────────────────────────────
 
 export type TimeOffApi = {

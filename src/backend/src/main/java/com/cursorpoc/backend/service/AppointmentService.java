@@ -185,6 +185,10 @@ public class AppointmentService {
     }
 
     appointment.setStatus(newStatus);
+    if (newStatus != previousStatus && isEndOfLife(newStatus)) {
+      // RSV-06: the management links already sent stop working once the turno is over.
+      appointment.setManageTokenVersion(appointment.getManageTokenVersion() + 1);
+    }
     appointmentRepository.save(appointment);
     if (newStatus != previousStatus) {
       recordStatusTransition(tenantId, appointment, newStatus);
@@ -195,6 +199,12 @@ public class AppointmentService {
       }
     }
     return toResponse(appointment);
+  }
+
+  private static boolean isEndOfLife(AppointmentStatus status) {
+    return status == AppointmentStatus.CANCELLED
+        || status == AppointmentStatus.COMPLETED
+        || status == AppointmentStatus.NO_SHOW;
   }
 
   private void cancelQueuedReminder(long tenantId, long appointmentId, String reason) {
@@ -262,6 +272,8 @@ public class AppointmentService {
     if (!startAt.equals(appointment.getStartAt())) {
       appointment.setReminderSentAt(null);
       appointment.setClientConfirmedAt(null);
+      // RSV-06: a link sent for the old time is not the link of the new one.
+      appointment.setManageTokenVersion(appointment.getManageTokenVersion() + 1);
       // HU-WAP-05: a WhatsApp reminder still queued describes the old slot.
       cancelQueuedReminder(tenantId, appointmentId, "SUPERSEDED");
     }

@@ -195,6 +195,9 @@ public class AuditLogService {
   /** Source of the actions a client takes by replying over WhatsApp (HU-WAP-06). */
   public static final String SOURCE_WHATSAPP = "WHATSAPP";
 
+  /** Source of the actions a client takes from her management link (RSV-06). */
+  public static final String SOURCE_MANAGE_LINK = "MANAGE_LINK";
+
   /**
    * Records an action taken by someone who is not a logged-in user — the client answering a
    * WhatsApp notice — against a salon's resource. Same guarantees as {@link #record}: never throws,

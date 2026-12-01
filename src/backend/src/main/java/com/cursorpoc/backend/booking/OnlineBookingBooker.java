@@ -66,6 +66,7 @@ public class OnlineBookingBooker {
   private final TenantRepository tenants;
   private final BookingOtpService otpService;
   private final OnlineBookingNotices notices;
+  private final ManageLinks links;
 
   public OnlineBookingBooker(
       PublicBookingService publicService,
@@ -77,7 +78,8 @@ public class OnlineBookingBooker {
       ClientService clientService,
       TenantRepository tenants,
       BookingOtpService otpService,
-      OnlineBookingNotices notices) {
+      OnlineBookingNotices notices,
+      ManageLinks links) {
     this.publicService = publicService;
     this.settingsRepository = settingsRepository;
     this.businessProfiles = businessProfiles;
@@ -88,6 +90,7 @@ public class OnlineBookingBooker {
     this.tenants = tenants;
     this.otpService = otpService;
     this.notices = notices;
+    this.links = links;
   }
 
   @Transactional
@@ -173,7 +176,8 @@ public class OnlineBookingBooker {
             first.time().toString(),
             startAt.toString(),
             appt.getEndAt().toString(),
-            address == null || address.isBlank() ? null : address.trim()),
+            address == null || address.isBlank() ? null : address.trim(),
+            links.url(appt).orElse(null)),
         appt.getId());
   }
 

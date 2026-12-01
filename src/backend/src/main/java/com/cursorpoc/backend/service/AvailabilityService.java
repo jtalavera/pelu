@@ -102,7 +102,7 @@ public class AvailabilityService {
       Instant now,
       int maxPerProfessional) {
     Loaded data =
-        load(tenantId, date, date, professionalId == null ? null : Set.of(professionalId));
+        load(tenantId, date, date, professionalId == null ? null : Set.of(professionalId), null);
     List<ProfessionalSlots> out = new ArrayList<>();
     for (Professional p : data.professionals()) {
       List<ProfessionalSchedule> all = data.schedules().getOrDefault(p.getId(), List.of());
@@ -151,10 +151,37 @@ public class AvailabilityService {
       Set<Long> allowedProfessionalIds,
       boolean anyProfessional,
       Instant notBefore) {
+    return forRange(
+        tenantId,
+        from,
+        to,
+        durationMinutes,
+        stepMinutes,
+        allowedProfessionalIds,
+        anyProfessional,
+        notBefore,
+        null);
+  }
+
+  /**
+   * Same, ignoring one turno ({@code excludeAppointmentId}): moving a turno must not be blocked by
+   * its own current time (RSV-06).
+   */
+  @Transactional(readOnly = true)
+  public List<RangeSlot> forRange(
+      long tenantId,
+      LocalDate from,
+      LocalDate to,
+      int durationMinutes,
+      int stepMinutes,
+      Set<Long> allowedProfessionalIds,
+      boolean anyProfessional,
+      Instant notBefore,
+      Long excludeAppointmentId) {
     if (allowedProfessionalIds != null && allowedProfessionalIds.isEmpty()) {
       return List.of();
     }
-    Loaded data = load(tenantId, from, to, allowedProfessionalIds);
+    Loaded data = load(tenantId, from, to, allowedProfessionalIds, excludeAppointmentId);
     List<RangeSlot> out = new ArrayList<>();
     for (LocalDate day = from; !day.isAfter(to); day = day.plusDays(1)) {
       Map<Instant, List<RangeSlot>> byStart = new TreeMap<>();
@@ -211,7 +238,8 @@ public class AvailabilityService {
   }
 
   /** Reads, once, everything the slot rules need for {@code [from, to]}. */
-  private Loaded load(long tenantId, LocalDate from, LocalDate to, Set<Long> onlyIds) {
+  private Loaded load(
+      long tenantId, LocalDate from, LocalDate to, Set<Long> onlyIds, Long excludeAppointmentId) {
     ZoneId zone = timeProperties.zoneId();
     List<Professional> professionals =
         professionalRepository.findByTenant_IdOrderByFullNameAsc(tenantId).stream()
@@ -234,7 +262,8 @@ public class AvailabilityService {
       for (Appointment a :
           appointmentRepository.findInRangeFiltered(tenantId, rangeStart, rangeEnd, null, null)) {
         if (AppointmentConflictChecker.blocks(a.getStatus())
-            && wanted.contains(a.getProfessional().getId())) {
+            && wanted.contains(a.getProfessional().getId())
+            && (excludeAppointmentId == null || !excludeAppointmentId.equals(a.getId()))) {
           busy.computeIfAbsent(a.getProfessional().getId(), k -> new ArrayList<>()).add(a);
         }
       }
