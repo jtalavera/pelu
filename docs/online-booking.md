@@ -16,7 +16,8 @@ Este documento recoge lo que ya está construido y las decisiones que no se ven 
 | **A3b** (RSV-03 y 04) pantalla pública `/r/:slug` | Implementada: servicio → profesional → día → horario, «Lo antes posible», es/en y claro/oscuro (todavía no reserva: eso es A4) |
 | **A4a** (RSV-05) reserva con código: API | Implementado (V122, V123, `POST …/otp`, `POST …/confirm`) |
 | **A4b** (RSV-05) formulario, código y pantalla de éxito | Implementada (el enlace de gestión llega con A5: el criterio 11 queda parcial) |
-| A5 (RSV-06) gestión por enlace | Pendiente |
+| **A5a** (RSV-06) gestión del turno por enlace: API | Implementado (sin migración nueva: usa `appointments.manage_token_version` de V122) |
+| A5b (RSV-06) pantalla `/r/:slug/turno/:token` y el enlace en la pantalla de éxito | Pendiente |
 | A6 (RSV-07 y 10) aprobación, QR y origen | Pendiente |
 
 ## Piezas de A0
@@ -225,3 +226,26 @@ contenedor no arranca (le pasó a A4a con V119–V120 el 30/11/2026, antes de ap
   muestra solo lo que llega.
 - **Pruebas**: Vitest (`PublicBookingCheckout`, `publicBookingIcs`, `publicBookingDates`, selector), `rsv-a4b-reserva-con-formulario.spec.ts` (16 casos) y los
   asserts nuevos de `PublicBookingServiceIntegrationTest` / `PublicBookingConfirmIntegrationTest`.
+
+## Piezas de A5a (gestionar el turno desde el enlace: API)
+
+- **Enlace firmado** (`booking/ManageLinks`): `/r/<slug>/turno/<token>`, con `token = <id del turno en base 36>.<HMAC>`; el HMAC (SHA-256, secreto del servidor, 32 hex) cubre
+  salón, turno y `manage_token_version`. No se guarda: se regenera para cada mensaje. Subir la versión mata todos los enlaces ya enviados; la sube cancelar, mover, completar,
+  marcar «no vino» (`AppointmentService.updateStatus`) y mover desde la agenda (`update`). Sin el secreto del servidor no hay enlaces (`isAvailable()` falso).
+- **Quién lo recibe**: la reserva online lo devuelve en `manageUrl` (visible y copiable en la pantalla de éxito: A5b), lo lleva el botón de la confirmación y del recordatorio, y los turnos del
+  salón lo reciben en el recordatorio por WhatsApp. `SignedManageLinkProvider` (proveedor `meta`) reemplaza a `NoManageLinkProvider`: **con A5 se encienden en producción los recordatorios,
+  confirmaciones y avisos por WhatsApp**, siempre sujetos a los flags, al interruptor de cada salón, al consentimiento y a que Meta apruebe las plantillas. El proveedor `fake` firma de verdad
+  cuando el salón tiene dirección pública y conserva el enlace inventado cuando no (los tests viejos del canal nunca configuraron una página).
+- **API** (`PublicManageController`, mismas reglas que el resto: salón solo por el slug, respuesta neutra si el salón no está abierto, límite de tasa, nunca en caché, el token no se registra):
+  `GET …/manage/{token}` (solo ese turno: servicio, profesional, fecha y hora, estado, `canCancel`, `canReschedule`, `deadline`, política de cancelación, dirección y teléfono solo si el salón los muestra),
+  `POST …/cancel {reason?}` (≤200), `GET …/availability?from&to` y `…/availability/day?date` (RSV-04 con la misma duración y la misma profesional, **sin bloquearse con el propio turno**) y
+  `POST …/reschedule {startAt}`.
+- **Reglas**: un enlace malo, viejo, de otro salón, de un turno terminado, cancelado o ya iniciado responde **el mismo `404 MANAGE_LINK_NOT_FOUND`**. El plazo del salón («horas límite para cancelar
+  **o reprogramar** sola») rige las dos acciones: fuera de plazo `409 MANAGE_DEADLINE_PASSED`. Cancelar usa `AppointmentService.updateStatus` (cancela los recordatorios en cola, suelta la ficha abierta),
+  guarda `CLIENT_LINK[: motivo]`, avisa a la clienta (`BookingNotifier`, evento `CANCELLED`) y se audita (`client-cancel`, fuente `MANAGE_LINK`). Reprogramar revalida bajo el bloqueo de la profesional (D5),
+  reinicia `reminder_sent_at`, anula los avisos del horario viejo, **conserva la ficha de servicio**, vuelve a `PENDING` si el turno es online y el salón aprueba a mano, sube la versión del token (el enlace
+  nuevo vuelve en `manageUrl`), avisa y se audita (`client-reschedule`). Horario ocupado: `409 SLOT_NO_LONGER_AVAILABLE` con los tres más cercanos; el mismo horario: `400 SAME_START`;
+  servicio o profesional que ya no se ofrecen online: se puede ver y cancelar, no mover (`409 RESCHEDULE_NOT_AVAILABLE`).
+- **Cambio de infraestructura de errores**: el manejo del `409` con alternativas pasó a `PublicBookingExceptionHandler` (con prioridad máxima, antes del manejador genérico).
+- **Pendiente**: el aviso por email AL SALÓN al cancelar es de A6 (RSV-07); la pantalla es A5b.
+- **Pruebas**: `PublicManageIntegrationTest` (15), `rsv-a5a-gestionar-turno.spec.ts` (13, incluye el borde del plazo y el enlace en el recordatorio de un turno del salón) y el caso nuevo de `mt-reservas-publico`.

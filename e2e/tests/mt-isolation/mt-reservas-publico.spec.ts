@@ -6,7 +6,9 @@ import {
   NEUTRAL_PUBLIC_BOOKING,
   ONLINE_BOOKING_FLAG,
   addDays,
+  cancelManage,
   confirmBooking,
+  getManage,
   createClosureApi,
   deleteClosureApi,
   getPublicBooking,
@@ -14,11 +16,13 @@ import {
   getPublicDays,
   lastOtp,
   requestOtp,
+  rescheduleManage,
   putBookingCatalogApi,
   putBookingSettingsApi,
   resetBookingSettings,
   salonToday,
   setBookingFlagGlobally,
+  tokenOf,
   uniquePhone,
   uniqueSlug,
 } from "../../fixtures/booking";
@@ -38,6 +42,8 @@ import { getMtWorld, mtLoginToken } from "../../fixtures/mt/world";
  *  5. The public SCREEN of each address shows only its own salon's services.
  *  6. A verification code belongs to the salon that sent it: it does not open a booking in another one,
  *     and a booking made at A's address exists only in A.
+ *  7. The management link of A's turno opens it only under A's address: under B's address it is the same
+ *     404 as a made-up link, and B can neither see, cancel nor move it.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -192,6 +198,39 @@ test.describe("mt-reservas-publico · aislamiento del catálogo y los horarios p
     };
     expect((await agenda(tokenA)).some((a) => a.clientName === "CLIENTA MULTI")).toBe(true);
     expect((await agenda(tokenB)).some((a) => a.clientName === "CLIENTA MULTI")).toBe(false);
+  });
+
+  test("el enlace de gestión de un turno de A no abre nada bajo la dirección de B", async ({ request }) => {
+    const phone = uniquePhone();
+    const email = "enlace-mt@example.com";
+    await requestOtp(request, slugA, { phone, channel: "EMAIL", email }, MT_API);
+    const { code } = await lastOtp(request, tokenA, phone, MT_API);
+    const day = (await (await getPublicDay(request, slugA, { serviceId: serviceA, professionalId: professionalA, date: addDays(tomorrow, 1) }, MT_API)).json()) as {
+      slots: Array<{ startAt: string }>;
+    };
+    const booked = await confirmBooking(
+      request,
+      slugA,
+      { serviceId: serviceA, professionalId: professionalA, startAt: day.slots[0].startAt, fullName: "Enlace Multi", phone, email, code },
+      MT_API,
+    );
+    expect(booked.status(), await booked.text()).toBe(200);
+    const link = tokenOf(((await booked.json()) as { manageUrl: string }).manageUrl);
+
+    // Under A's address it opens; under B's it is the one neutral 404, whatever is done with it.
+    const first = await getManage(request, slugA, link, MT_API);
+    expect(first.status()).toBe(200);
+    const initial = ((await first.json()) as { status: string; startAt: string });
+    const view = await getManage(request, slugB, link, MT_API);
+    expect(view.status()).toBe(404);
+    expect(await view.json()).toEqual({ error: "MANAGE_LINK_NOT_FOUND" });
+    expect((await cancelManage(request, slugB, link, {}, MT_API)).status()).toBe(404);
+    expect((await rescheduleManage(request, slugB, link, day.slots[0].startAt, MT_API)).status()).toBe(404);
+
+    // Nothing happened to A's turno meanwhile, and A can cancel it with its own link.
+    const after = (await (await getManage(request, slugA, link, MT_API)).json()) as { status: string; startAt: string };
+    expect(after).toMatchObject({ status: initial.status, startAt: initial.startAt });
+    expect((await cancelManage(request, slugA, link, {}, MT_API)).status()).toBe(200);
   });
 
   test("apagar el flag de B vuelve neutros solo los horarios de B", async ({ request }) => {

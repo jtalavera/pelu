@@ -728,7 +728,7 @@ Tres pistas. A y B son **independientes** y pueden avanzar en paralelo; C es la 
 | **A2** | HU-RSV-02 — **implementado** (A2a: API y reglas; A2b: pantalla «Reservas online»); ver `docs/online-booking.md` | Configuración completa |
 | **A3** | HU-RSV-03 y 04 — **implementado** (A3a: API, catálogo, horarios y límite de tasa; A3b: pantalla pública; sin precio, duración, fotos, logo ni skin por ahora); ver `docs/online-booking.md` | Página pública que **muestra** horarios reales (todavía no reserva) |
 | **A4** | HU-RSV-05 — **implementado** (A4a: API del código y la confirmación; A4b: formulario, código y pantalla de éxito; el criterio 11 queda parcial hasta A5); ver `docs/online-booking.md` | Reserva completa. **Puede salir con verificación por email** si las plantillas todavía no fueron aprobadas, y sumar WhatsApp al terminar C0 sin cambiar la historia |
-| **A5** | HU-RSV-06 | Gestión del turno por enlace |
+| **A5** | HU-RSV-06 — **A5a implementado** (API: enlace firmado, ver, cancelar y reprogramar); **A5b pendiente** (la pantalla y el enlace en la pantalla de éxito); ver `docs/online-booking.md` | Gestión del turno por enlace |
 | **A6** | HU-RSV-07 y 10 | Aprobación, avisos al salón, QR y origen |
 
 ### Pista B · Ficha técnica

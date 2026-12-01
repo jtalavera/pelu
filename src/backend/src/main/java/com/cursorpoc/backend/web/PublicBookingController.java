@@ -2,22 +2,16 @@ package com.cursorpoc.backend.web;
 
 import com.cursorpoc.backend.booking.PublicBookingConfirmService;
 import com.cursorpoc.backend.booking.PublicBookingDtos;
+import com.cursorpoc.backend.booking.PublicBookingGate;
 import com.cursorpoc.backend.booking.PublicBookingRateLimiter;
 import com.cursorpoc.backend.booking.PublicBookingRequests;
 import com.cursorpoc.backend.booking.PublicBookingResolver;
 import com.cursorpoc.backend.booking.PublicBookingService;
-import com.cursorpoc.backend.booking.SlotNoLongerAvailableException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.LocalDate;
-import java.util.Map;
-import java.util.Optional;
 import java.util.function.Function;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,7 +19,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 /**
  * The public online booking API (no login). Everything under {@code /api/public/booking/**} is
@@ -38,21 +31,16 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/public/booking")
 public class PublicBookingController {
 
-  private static final Logger log = LoggerFactory.getLogger(PublicBookingController.class);
-
-  private final PublicBookingResolver resolver;
+  private final PublicBookingGate gate;
   private final PublicBookingService service;
-  private final PublicBookingRateLimiter rateLimiter;
   private final PublicBookingConfirmService confirmService;
 
   public PublicBookingController(
-      PublicBookingResolver resolver,
+      PublicBookingGate gate,
       PublicBookingService service,
-      PublicBookingRateLimiter rateLimiter,
       PublicBookingConfirmService confirmService) {
-    this.resolver = resolver;
+    this.gate = gate;
     this.service = service;
-    this.rateLimiter = rateLimiter;
     this.confirmService = confirmService;
   }
 
@@ -127,16 +115,8 @@ public class PublicBookingController {
         salon ->
             body.website() != null && !body.website().isBlank()
                 ? new PublicBookingDtos.Booked(
-                    true, "PENDING", null, null, null, null, null, null, null, null)
+                    true, "PENDING", null, null, null, null, null, null, null, null, null)
                 : confirmService.confirm(salon, body));
-  }
-
-  /** {@code 409 SLOT_NO_LONGER_AVAILABLE} carries the closest free times. */
-  @ExceptionHandler(SlotNoLongerAvailableException.class)
-  public ResponseEntity<Map<String, Object>> slotLost(SlotNoLongerAvailableException e) {
-    return ResponseEntity.status(409)
-        .cacheControl(CacheControl.noStore())
-        .body(Map.of("error", "SLOT_NO_LONGER_AVAILABLE", "alternatives", e.alternatives()));
   }
 
   private ResponseEntity<Object> handle(
@@ -144,7 +124,7 @@ public class PublicBookingController {
       String slug,
       HttpServletRequest request,
       Function<PublicBookingResolver.OpenSalon, Object> answer) {
-    return handle(endpoint, "GET", slug, request, answer);
+    return gate.run(endpoint, "GET", slug, request, answer);
   }
 
   private ResponseEntity<Object> handle(
@@ -153,34 +133,6 @@ public class PublicBookingController {
       String slug,
       HttpServletRequest request,
       Function<PublicBookingResolver.OpenSalon, Object> answer) {
-    log.info("{} method={} tenantId=n/a", endpoint, method);
-    Long tenantId = null;
-    try {
-      rateLimiter.checkIp(request);
-      Optional<PublicBookingResolver.OpenSalon> salon = resolver.resolve(slug);
-      Object body;
-      if (salon.isPresent()) {
-        tenantId = salon.get().tenantId();
-        rateLimiter.checkSalon(tenantId);
-        body = answer.apply(salon.get());
-      } else {
-        body = PublicBookingDtos.Unavailable.instance();
-      }
-      log.info(
-          "{} method={} tenantId={} status=200",
-          endpoint,
-          method,
-          tenantId == null ? "n/a" : tenantId);
-      // A salon turning bookings off must cut the page at once: nothing may be cached.
-      return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
-    } catch (ResponseStatusException e) {
-      log.error(
-          "{} method={} tenantId={} status={}",
-          endpoint,
-          method,
-          tenantId == null ? "n/a" : tenantId,
-          e.getStatusCode().value());
-      throw e;
-    }
+    return gate.run(endpoint, method, slug, request, answer);
   }
 }

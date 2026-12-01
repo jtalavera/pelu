@@ -139,13 +139,25 @@ public class PublicBookingService {
   @Transactional(readOnly = true)
   public PublicBookingDtos.Days days(
       OpenSalon salon, long serviceId, Long professionalId, LocalDate from, LocalDate to) {
+    return days(salon, serviceId, professionalId, from, to, null);
+  }
+
+  /** Same, ignoring one turno that is being moved (RSV-06). */
+  @Transactional(readOnly = true)
+  public PublicBookingDtos.Days days(
+      OpenSalon salon,
+      long serviceId,
+      Long professionalId,
+      LocalDate from,
+      LocalDate to,
+      Long excludeAppointmentId) {
     if (from == null
         || to == null
         || to.isBefore(from)
         || ChronoUnit.DAYS.between(from, to) + 1 > MAX_RANGE_DAYS) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "BOOKING_INVALID_RANGE");
     }
-    Query q = query(salon, serviceId, professionalId);
+    Query q = query(salon, serviceId, professionalId, excludeAppointmentId);
     // One load for the whole bookable window: the requested days AND the earliest free time.
     List<RangeSlot> all = slots(q, q.today, q.lastDate);
     Map<LocalDate, Integer> counts = new HashMap<>();
@@ -170,10 +182,21 @@ public class PublicBookingService {
   @Transactional(readOnly = true)
   public PublicBookingDtos.DaySlots day(
       OpenSalon salon, long serviceId, Long professionalId, LocalDate date) {
+    return day(salon, serviceId, professionalId, date, null);
+  }
+
+  /** Same, ignoring one turno that is being moved (RSV-06). */
+  @Transactional(readOnly = true)
+  public PublicBookingDtos.DaySlots day(
+      OpenSalon salon,
+      long serviceId,
+      Long professionalId,
+      LocalDate date,
+      Long excludeAppointmentId) {
     if (date == null) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "BOOKING_INVALID_RANGE");
     }
-    Query q = query(salon, serviceId, professionalId);
+    Query q = query(salon, serviceId, professionalId, excludeAppointmentId);
     List<PublicBookingDtos.SlotItem> slots = new ArrayList<>();
     if (!date.isBefore(q.today) && !date.isAfter(q.lastDate)) {
       for (RangeSlot s : slots(q, date, date)) {
@@ -205,7 +228,18 @@ public class PublicBookingService {
   @Transactional(readOnly = true)
   public Optional<RangeSlot> slotAt(
       OpenSalon salon, long serviceId, Long professionalId, Instant startAt) {
-    Query q = query(salon, serviceId, professionalId);
+    return slotAt(salon, serviceId, professionalId, startAt, null);
+  }
+
+  /** Same, ignoring one turno that is being moved (RSV-06). */
+  @Transactional(readOnly = true)
+  public Optional<RangeSlot> slotAt(
+      OpenSalon salon,
+      long serviceId,
+      Long professionalId,
+      Instant startAt,
+      Long excludeAppointmentId) {
+    Query q = query(salon, serviceId, professionalId, excludeAppointmentId);
     LocalDate date = startAt.atZone(timeProperties.zoneId()).toLocalDate();
     if (date.isBefore(q.today) || date.isAfter(q.lastDate)) {
       return Optional.empty();
@@ -217,7 +251,19 @@ public class PublicBookingService {
   @Transactional(readOnly = true)
   public List<RangeSlot> nearest(
       OpenSalon salon, long serviceId, Long professionalId, Instant around, int n) {
-    Query q = query(salon, serviceId, professionalId);
+    return nearest(salon, serviceId, professionalId, around, n, null);
+  }
+
+  /** Same, ignoring one turno that is being moved (RSV-06). */
+  @Transactional(readOnly = true)
+  public List<RangeSlot> nearest(
+      OpenSalon salon,
+      long serviceId,
+      Long professionalId,
+      Instant around,
+      int n,
+      Long excludeAppointmentId) {
+    Query q = query(salon, serviceId, professionalId, excludeAppointmentId);
     return slots(q, q.today, q.lastDate).stream()
         .sorted(
             Comparator.comparingLong(
@@ -225,6 +271,14 @@ public class PublicBookingService {
         .limit(n)
         .sorted(Comparator.comparing(RangeSlot::startAt))
         .toList();
+  }
+
+  /** Whether the salon still offers this service with this professional on its public page. */
+  @Transactional(readOnly = true)
+  public boolean offers(OpenSalon salon, long serviceId, long professionalId) {
+    return eligibleByService(salon.tenantId()).getOrDefault(serviceId, List.of()).stream()
+            .anyMatch(p -> p.getId().equals(professionalId))
+        && bookableServices(salon.tenantId()).stream().anyMatch(sv -> sv.getId().equals(serviceId));
   }
 
   /** The service as the confirmation needs it, or 404 when it is not offered online. */
@@ -248,9 +302,15 @@ public class PublicBookingService {
       int stepMinutes,
       LocalDate today,
       LocalDate lastDate,
-      Instant notBefore) {}
+      Instant notBefore,
+      Long excludeAppointmentId) {}
 
   private Query query(OpenSalon salon, long serviceId, Long professionalId) {
+    return query(salon, serviceId, professionalId, null);
+  }
+
+  private Query query(
+      OpenSalon salon, long serviceId, Long professionalId, Long excludeAppointmentId) {
     BookingSettings settings = settings(salon.tenantId());
     SalonService service =
         bookableServices(salon.tenantId()).stream()
@@ -290,7 +350,8 @@ public class PublicBookingService {
         settings.getStepMinutes(),
         today,
         today.plusDays(settings.getHorizonDays()),
-        now.plus(Duration.ofHours(settings.getMinNoticeHours())));
+        now.plus(Duration.ofHours(settings.getMinNoticeHours())),
+        excludeAppointmentId);
   }
 
   private List<RangeSlot> slots(Query q, LocalDate from, LocalDate to) {
@@ -302,7 +363,8 @@ public class PublicBookingService {
         q.stepMinutes,
         q.professionalIds,
         q.anyProfessional,
-        q.notBefore);
+        q.notBefore,
+        q.excludeAppointmentId);
   }
 
   private static PublicBookingDtos.SlotItem toItem(RangeSlot s) {

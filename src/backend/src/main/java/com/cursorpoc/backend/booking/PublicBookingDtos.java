@@ -48,6 +48,28 @@ public final class PublicBookingDtos {
   public record DaySlots(
       boolean available, String date, List<SlotItem> slots, SlotItem nextWithSlots) {}
 
+  /**
+   * RSV-06: what the person sees when she opens her link. Only THAT turno and what she needs to
+   * decide (criterio 3). {@code phone} appears only when the salon shows it.
+   */
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  public record ManageView(
+      boolean available,
+      String status,
+      String businessName,
+      String serviceName,
+      String professionalName,
+      String date,
+      String time,
+      String startAt,
+      String endAt,
+      String address,
+      String phone,
+      String cancelPolicyText,
+      Boolean canCancel,
+      Boolean canReschedule,
+      String deadline) {}
+
   /** The one answer for every salon that is not open (RT-01). */
   @JsonInclude(JsonInclude.Include.NON_NULL)
   public record Unavailable(boolean available) {
@@ -77,5 +99,6 @@ public final class PublicBookingDtos {
       String time,
       String startAt,
       String endAt,
-      String address) {}
+      String address,
+      String manageUrl) {}
 }
