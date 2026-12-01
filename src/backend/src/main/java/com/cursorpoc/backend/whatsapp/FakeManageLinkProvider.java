@@ -21,6 +21,11 @@ public class FakeManageLinkProvider implements ManageLinkProvider {
     return available ? Optional.of("bella/turno/t" + appointmentId) : Optional.empty();
   }
 
+  @Override
+  public boolean isAvailable() {
+    return available;
+  }
+
   public void setAvailable(boolean available) {
     this.available = available;
   }

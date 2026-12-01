@@ -10,6 +10,7 @@ import {
   type PublicSlot,
 } from "../api/publicBooking";
 import { addDaysYmd, formatDayLabel, minYmd } from "../lib/publicBookingDates";
+import { PublicBookingCheckout } from "./PublicBookingCheckout";
 
 /** How many days one availability call asks for (the API allows at most 14). */
 const WINDOW_DAYS = 14;
@@ -48,6 +49,8 @@ export function PublicBookingPicker({ slug, info }: { slug: string; info: Public
   const [day, setDay] = useState<PublicDaySlots | null>(null);
   const [dayState, setDayState] = useState<"idle" | "loading" | "error" | "ready">("idle");
   const [slot, setSlot] = useState<PublicSlot | null>(null);
+  const [checkingOut, setCheckingOut] = useState(false);
+  const [restartKey, setRestartKey] = useState(0);
 
   const service: PublicService | null = useMemo(
     () => categories.flatMap((c) => c.services).find((s) => s.id === serviceId) ?? null,
@@ -147,6 +150,37 @@ export function PublicBookingPicker({ slug, info }: { slug: string; info: Public
 
   const anySlotAtAll = days.some((d) => d.freeSlots > 0) || earliest !== null;
   const canLoadMore = lastLoaded !== null && lastLoaded < lastDate;
+
+  function restart() {
+    setServiceId(null);
+    setChoice(null);
+    setDate(null);
+    setSlot(null);
+    setDays([]);
+    setEarliest(null);
+    setDaysState("idle");
+    setCheckingOut(false);
+    setRestartKey((k) => k + 1);
+  }
+
+  if (checkingOut && slot !== null && service !== null) {
+    return (
+      <PublicBookingCheckout
+        key={restartKey}
+        slug={slug}
+        info={info}
+        service={service}
+        slot={slot}
+        professionalId={professionalId}
+        onChangeSlot={(s) => {
+          setSlot(s);
+          setDate(s.date);
+        }}
+        onBack={() => setCheckingOut(false)}
+        onRestart={restart}
+      />
+    );
+  }
 
   if (categories.length === 0) {
     return (
@@ -383,9 +417,14 @@ export function PublicBookingPicker({ slug, info }: { slug: string; info: Public
           <Text data-testid="public-booking-summary-professional">
             {t("femme.publicBooking.summaryProfessional", { name: slot.professionalName })}
           </Text>
-          <Text variant="muted" className="pt-1 text-xs">
-            {t("femme.publicBooking.selectionNote")}
-          </Text>
+          <Button
+            type="button"
+            className="mt-2 self-start"
+            data-testid="public-booking-continue"
+            onClick={() => setCheckingOut(true)}
+          >
+            {t("femme.publicBooking.checkout.continue")}
+          </Button>
         </section>
       ) : null}
     </div>

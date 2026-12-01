@@ -16,6 +16,9 @@ import com.cursorpoc.backend.repository.ProfessionalScheduleRepository;
 import com.cursorpoc.backend.repository.SalonServiceRepository;
 import com.cursorpoc.backend.service.AvailabilityService;
 import com.cursorpoc.backend.service.AvailabilityService.RangeSlot;
+import com.cursorpoc.backend.whatsapp.BookingMessagingSettings;
+import com.cursorpoc.backend.whatsapp.ManageLinkProvider;
+import com.cursorpoc.backend.whatsapp.WhatsAppAccess;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -55,6 +58,9 @@ public class PublicBookingService {
   private final BookingProfessionalServiceRepository mappingRepository;
   private final AvailabilityService availability;
   private final FemmeTimeProperties timeProperties;
+  private final BookingMessagingSettings messagingSettings;
+  private final WhatsAppAccess whatsAppAccess;
+  private final ManageLinkProvider manageLinks;
 
   public PublicBookingService(
       BookingSettingsRepository settingsRepository,
@@ -64,7 +70,10 @@ public class PublicBookingService {
       ProfessionalScheduleRepository scheduleRepository,
       BookingProfessionalServiceRepository mappingRepository,
       AvailabilityService availability,
-      FemmeTimeProperties timeProperties) {
+      FemmeTimeProperties timeProperties,
+      BookingMessagingSettings messagingSettings,
+      WhatsAppAccess whatsAppAccess,
+      ManageLinkProvider manageLinks) {
     this.settingsRepository = settingsRepository;
     this.businessProfiles = businessProfiles;
     this.serviceRepository = serviceRepository;
@@ -73,6 +82,9 @@ public class PublicBookingService {
     this.mappingRepository = mappingRepository;
     this.availability = availability;
     this.timeProperties = timeProperties;
+    this.messagingSettings = messagingSettings;
+    this.whatsAppAccess = whatsAppAccess;
+    this.manageLinks = manageLinks;
   }
 
   // ── Catalog ────────────────────────────────────────────────────────────────────────────────
@@ -116,6 +128,8 @@ public class PublicBookingService {
         settings.isAllowAnyProfessional(),
         settings.getHorizonDays(),
         LocalDate.now(timeProperties.zoneId()).toString(),
+        whatsappNotices(salon.tenantId()),
+        blankToNull(settings.getCancelPolicyText()),
         categories);
   }
 
@@ -341,6 +355,12 @@ public class PublicBookingService {
       }
     }
     return out;
+  }
+
+  private boolean whatsappNotices(long tenantId) {
+    return messagingSettings.bookingNoticesEnabled(tenantId)
+        && whatsAppAccess.isChannelAvailable(tenantId)
+        && manageLinks.isAvailable();
   }
 
   private static String blankToNull(String v) {

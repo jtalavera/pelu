@@ -12,6 +12,11 @@ describe("publicBookingDates", () => {
     expect(minYmd("2026-12-20", "2026-12-14")).toBe("2026-12-14");
   });
 
+  it("shows nothing for a value that is not a calendar day", () => {
+    expect(formatDayLabel("", "es")).toBe("");
+    expect(formatDayLabel("ayer", "en", "long")).toBe("");
+  });
+
   it("writes the calendar day without shifting it by the visitor's time zone", () => {
     expect(formatDayLabel("2026-12-07", "en")).toContain("7");
     expect(formatDayLabel("2026-12-07", "en", "long")).toContain("Monday");

@@ -21,6 +21,7 @@ import com.cursorpoc.backend.repository.TenantRepository;
 import com.cursorpoc.backend.repository.TierRepository;
 import com.cursorpoc.backend.web.dto.BookingCatalogRequest;
 import com.cursorpoc.backend.web.dto.BookingCatalogRequest.ProfessionalEntry;
+import com.cursorpoc.backend.whatsapp.WhatsAppAccess;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -58,6 +59,8 @@ class PublicBookingServiceIntegrationTest {
   @Autowired SalonServiceRepository services;
   @Autowired BusinessProfileRepository businessProfiles;
   @Autowired ObjectMapper json;
+  @Autowired com.cursorpoc.backend.repository.FeatureFlagRepository flags;
+  @Autowired com.cursorpoc.backend.whatsapp.FakeManageLinkProvider links;
 
   private Tenant tenant;
   private Professional ana;
@@ -241,6 +244,31 @@ class PublicBookingServiceIntegrationTest {
     settings.save(config);
     assertThat(publicService.catalog(salon).address()).isEqualTo("Av. Mcal. López 1234");
     assertThat(publicService.catalog(salon).phone()).isEqualTo("0981 123 456");
+  }
+
+  @Test
+  void theCatalogCarriesTheSalonsCancellationPolicyOnlyWhenItWroteOne() {
+    assertThat(publicService.catalog(salon).cancelPolicyText()).isNull();
+    config.setCancelPolicyText("  Cancelá con 12 horas.  ");
+    settings.save(config);
+    assertThat(publicService.catalog(salon).cancelPolicyText()).isEqualTo("Cancelá con 12 horas.");
+  }
+
+  @Test
+  void theWhatsAppConsentBoxIsOfferedOnlyWhenTheSalonCanReallySendWhatsApp() {
+    for (String key : new String[] {WhatsAppAccess.FLAG, WhatsAppAccess.BOOKING_FLAG}) {
+      var flag = flags.findByFlagKey(key).orElseGet(com.cursorpoc.backend.domain.FeatureFlag::new);
+      flag.setFlagKey(key);
+      flag.setEnabled(true);
+      flags.save(flag);
+    }
+    links.setAvailable(true);
+    assertThat(publicService.catalog(salon).whatsappNotices()).isTrue();
+
+    // No link to manage a turno -> no template can be sent -> no box.
+    links.setAvailable(false);
+    assertThat(publicService.catalog(salon).whatsappNotices()).isFalse();
+    links.setAvailable(true);
   }
 
   @Test

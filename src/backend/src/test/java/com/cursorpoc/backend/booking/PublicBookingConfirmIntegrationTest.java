@@ -422,6 +422,8 @@ class PublicBookingConfirmIntegrationTest {
     assertThat(booked.serviceName()).isEqualTo("Corte");
     assertThat(booked.professionalName()).isEqualTo("Ana");
     assertThat(booked.time()).isEqualTo("10:00");
+    // The end of the turno (for the calendar file): the service lasts 30 minutes.
+    assertThat(Instant.parse(booked.endAt())).isEqualTo(slot.plus(Duration.ofMinutes(30)));
     Appointment a = bookedOf(tenant).get(0);
     assertThat(a.getSource()).isEqualTo(AppointmentSource.ONLINE);
     assertThat(a.getStatus()).isEqualTo(AppointmentStatus.CONFIRMED);

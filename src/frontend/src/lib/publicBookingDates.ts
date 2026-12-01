@@ -14,6 +14,7 @@ export function minYmd(a: string, b: string): string {
 /** «lun., 7 dic.» in the page language. The date is written as a calendar day, never converted. */
 export function formatDayLabel(ymd: string, language: string, style: "short" | "long" = "short"): string {
   const [y, m, d] = ymd.split("-").map(Number);
+  if (!y || !m || !d) return ""; // not a calendar day: show nothing rather than break the page
   return new Intl.DateTimeFormat(language, {
     timeZone: "UTC",
     weekday: style === "long" ? "long" : "short",
