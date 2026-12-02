@@ -24,4 +24,45 @@ public record AppointmentResponse(
     Long serviceRecordId,
     // The issued invoice that charged this turno (through its ficha or directly); null while it is
     // not charged. The Agenda offers "Cobrar" only without it and "Ver comprobante" with it.
-    Long invoiceId) {}
+    Long invoiceId,
+    // RSV-07: where the turno came from (STAFF, ONLINE, ASSISTANT); the Agenda labels ONLINE ones.
+    String source) {
+
+  /** A turno of the salon's own agenda (the shape every caller used before RSV-07). */
+  public AppointmentResponse(
+      long id,
+      Long clientId,
+      String clientName,
+      long professionalId,
+      String professionalName,
+      long serviceId,
+      String serviceName,
+      int durationMinutes,
+      String startAt,
+      String endAt,
+      String status,
+      String cancelReason,
+      String reminderSentAt,
+      boolean clientBirthdayOnDay,
+      Long serviceRecordId,
+      Long invoiceId) {
+    this(
+        id,
+        clientId,
+        clientName,
+        professionalId,
+        professionalName,
+        serviceId,
+        serviceName,
+        durationMinutes,
+        startAt,
+        endAt,
+        status,
+        cancelReason,
+        reminderSentAt,
+        clientBirthdayOnDay,
+        serviceRecordId,
+        invoiceId,
+        "STAFF");
+  }
+}

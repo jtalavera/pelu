@@ -7,6 +7,7 @@ import { useIdleLogout } from "../auth/useIdleLogout";
 import { useThemeContext } from "../context/ThemeContext";
 import { persistLanguage, type SupportedLanguage } from "../i18n/languagePreference";
 import { FeatureFlagProvider, useFeatureFlag } from "../hooks/useFeatureFlags";
+import { useBookingRequestCount } from "../hooks/useBookingRequestCount";
 import { useMe } from "../hooks/useMe";
 import { useTenantSkin } from "../hooks/useTenantSkin";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -71,14 +72,18 @@ function SideNavItem({
   label,
   icon,
   tourId,
+  badge,
 }: {
   to: string;
   end?: boolean;
   label: string;
   icon: React.ReactNode;
   tourId?: string;
+  /** RSV-07: a counter at the right of the label (hidden when 0 or missing). */
+  badge?: number;
 }) {
   const inDrawer = useContext(DrawerNavContext);
+  const { t } = useTranslation();
   return (
     <div data-tour={tourId}>
     <NavLink
@@ -109,6 +114,26 @@ function SideNavItem({
     >
       {icon}
       {label}
+      {badge ? (
+        <span
+          data-testid="nav-requests-badge"
+          aria-label={t("femme.onlineRequests.menuCount", { count: badge })}
+          style={{
+            marginLeft: "auto",
+            minWidth: 20,
+            padding: "0 6px",
+            borderRadius: 999,
+            background: "var(--color-warning)",
+            color: "var(--color-on-primary)",
+            fontSize: 12,
+            fontWeight: 800,
+            textAlign: "center",
+            lineHeight: "20px",
+          }}
+        >
+          {badge}
+        </span>
+      ) : null}
     </NavLink>
     </div>
   );
@@ -359,6 +384,9 @@ function AppShellInner() {
   const stockEnabled = useFeatureFlag("STOCK_MODULE") && stockSpaBaseUrl() !== "";
   // HU-COM-11: commissions module, enabled per tier / tenant by the platform admin.
   const commissionsEnabled = useFeatureFlag("COMMISSIONS");
+  // RSV-07: online requests waiting for the administrator's answer, as a counter on «Hoy».
+  const bookingFlag = useFeatureFlag("ONLINE_BOOKING");
+  const requestCount = useBookingRequestCount(bookingFlag && me?.role !== "PROFESSIONAL");
   const { clearTour, startTour, tourKey, seenVersion, hasSeenTour } = useTourContext();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -1016,7 +1044,13 @@ function AppShellInner() {
           tourId="nav-dashboard"
         />
         {!isProfessional && (
-          <SideNavItem to="/app/hoy" label={t("femme.nav.today")} icon={<TodayIcon />} tourId="nav-today" />
+          <SideNavItem
+            to="/app/hoy"
+            label={t("femme.nav.today")}
+            icon={<TodayIcon />}
+            tourId="nav-today"
+            badge={requestCount}
+          />
         )}
         <SideNavItem to="/app/calendar" label={t("femme.nav.calendar")} icon={<CalendarIcon />} tourId="nav-calendar" />
         {!isProfessional && (

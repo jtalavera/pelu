@@ -19,7 +19,7 @@ Este documento recoge lo que ya está construido y las decisiones que no se ven 
 | **A5a** (RSV-06) gestión del turno por enlace: API | Implementado (sin migración nueva: usa `appointments.manage_token_version` de V122) |
 | **A5b** (RSV-06) pantalla `/r/:slug/turno/:token` y el enlace en la pantalla de éxito | Implementada (con ella el criterio 11 de HU-RSV-05 queda completo) |
 | **A6a** (RSV-07) solicitudes de reserva online: API, aprobación, vencimiento y avisos al salón | Implementado (V124, `/api/booking/requests`) |
-| A6b (RSV-07) pantallas de solicitudes | Pendiente |
+| **A6b** (RSV-07) pantallas de solicitudes: panel en Hoy y Resumen, contador en el menú, etiqueta «Online» | Implementado (sin migración nueva) |
 | A6c (RSV-10) compartir, QR y origen de la reserva | Pendiente |
 
 ## Piezas de A0
@@ -289,5 +289,16 @@ contenedor no arranca (le pasó a A4a con V119–V120 el 30/11/2026, antes de ap
 - **Aviso por email al salón** (`SalonBookingMailer`): al llegar una reserva online (solicitud o turno confirmado) y cuando la clienta cancela (desde su enlace o por WhatsApp). Va a
   `notifyEmail` o, si no hay, al email de contacto del negocio; contiene **solo** nombre de la clienta, servicio, profesional, fecha y hora (nunca celular ni nota), se envía después del commit y un
   fallo solo se registra. Sale por `FallbackEmailSender` (el email de la plataforma en producción, un registro en memoria en e2e).
-- **Diferencia con lo planeado**: `AppointmentResponse` no recibió `source` (tiene 5 constructores en pruebas); la pantalla de A6b usa los datos de `/api/booking/requests`.
 - **Pruebas**: `OnlineRequestIntegrationTest` (9), `rsv-a6a-solicitudes-y-avisos.spec.ts` (10) y el caso nuevo de `mt-reservas-publico` (aislamiento de la lista y de las tres respuestas).
+
+## Piezas de A6b (pantallas de las solicitudes)
+
+- **`AppointmentResponse.source`** (`STAFF` / `ONLINE` / `ASSISTANT`): el constructor de 16 argumentos se conserva y devuelve `STAFF`; `AppointmentService.toResponse` manda el origen real.
+- **`components/OnlineRequestsPanel.tsx`** («Reservas para aprobar»): lista cada solicitud (clienta, celular con enlace `tel:`, servicio, profesional, hora, nota, vencimiento, «propuesta enviada») con **Aprobar**,
+  **Proponer otro horario** (se vuelve «Reenviar propuesta») y **Rechazar** (ventana con motivo obligatorio, máx. 200, error en rojo con ejemplo; el motivo no se envía). Debajo, **«Requieren atención: el aviso no llegó»**
+  con el celular para llamarla. Se muestra en **Hoy** y en **Resumen** solo con el flag `ONLINE_BOOKING`, y se oculta si no hay nada o la lista no se puede leer. Se actualiza cada 60 s y después de cada respuesta.
+  Un `409 REQUEST_NOT_PENDING` muestra el error traducido y recarga la lista.
+- **Contador en el menú**: `useBookingRequestCount` (solo administradora con el flag) muestra las solicitudes pendientes junto a «Hoy»; se refresca con cada respuesta (`BOOKING_REQUESTS_CHANGED`).
+- **Etiqueta «Online»** (`OnlineBadge`) en el calendario (lista y grilla) y en el título del detalle del turno. El estado del último aviso en el detalle ya existía (HU-WAP-07).
+- **Profesional**: no ve el panel ni el contador (las pantallas de la administradora no se le muestran y la API le responde `403`).
+- **Pruebas**: Vitest (`OnlineRequestsPanel`, 5), `hu-rsv-07-aprobar-reservas.spec.ts` (7: lista y contador, aprobar, rechazar con motivo, proponer, etiqueta «Online» en calendario y detalle, aviso que no llegó, profesional).

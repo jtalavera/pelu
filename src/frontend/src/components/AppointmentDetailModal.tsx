@@ -24,6 +24,7 @@ import { ClientTechnicalSheetModal } from "./ClientTechnicalSheetModal";
 import { InvoiceDetailModal } from "./InvoiceDetailModal";
 import { MoreActionsMenu } from "./MoreActionsMenu";
 import { ServiceRecordDetailModal } from "./ServiceRecordDetailModal";
+import { OnlineBadge } from "./OnlineBadge";
 import { StatusBadge } from "./StatusBadge";
 import { ACTION_BUTTON } from "./actionButtons";
 import { AppointmentNoticeLine } from "./AppointmentNoticeLine";
@@ -285,6 +286,7 @@ export function AppointmentDetailModal({
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {t("femme.calendar.detail.title")}
             {appointment ? <StatusBadge status={appointment.status} /> : null}
+            {appointment?.source === "ONLINE" ? <OnlineBadge appointmentId={appointment.id} /> : null}
           </span>
         }
         footer={

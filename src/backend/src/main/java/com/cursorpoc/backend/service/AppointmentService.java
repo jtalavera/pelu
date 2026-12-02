@@ -415,6 +415,7 @@ public class AppointmentService {
                 a.getClient().getBirthdayMonth(),
                 a.getStartAt().atZone(timeProperties.zoneId()).toLocalDate()),
         serviceRecordId,
-        invoiceId);
+        invoiceId,
+        a.getSource().name());
   }
 }

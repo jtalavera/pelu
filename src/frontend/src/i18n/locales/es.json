@@ -1770,6 +1770,28 @@
       "viewAppointmentAt": "Ver turno {{time}}",
       "goToAppointment": "Turno de las {{time}}"
     },
+    "onlineRequests": {
+      "title": "Reservas para aprobar",
+      "approve": "Aprobar",
+      "propose": "Proponer otro horario",
+      "proposeAgain": "Reenviar propuesta",
+      "reject": "Rechazar",
+      "note": "Nota de la clienta: {{note}}",
+      "proposalSent": "Propuesta enviada: esperando que la clienta elija otro horario.",
+      "expires": "Si no se responde, se rechaza sola el {{when}}.",
+      "rejectTitle": "Rechazar la solicitud",
+      "rejectHint": "El horario se libera y la clienta recibe un aviso amable. El motivo es solo para el salón: no se le envía.",
+      "reasonLabel": "Motivo",
+      "reasonPlaceholder": "Ejemplo: Ese día el salón está cerrado",
+      "reasonRequired": "Ingresá el motivo del rechazo. Ejemplo: Ese día el salón está cerrado",
+      "rejectBack": "Volver",
+      "rejectConfirm": "Rechazar solicitud",
+      "attentionTitle": "Requieren atención: el aviso no llegó",
+      "noticeFailed": "No entregado — llamarla al {{phone}}",
+      "noticeFailedEmail": "No entregado por WhatsApp (se le envió un email)",
+      "badge": "Online",
+      "menuCount": "{{count}} reservas para aprobar"
+    },
     "nav": {
       "commissions": "Comisiones",
       "myCommissions": "Mis comisiones",
@@ -4039,6 +4061,9 @@
       }
     },
     "apiErrors": {
+      "REQUEST_NOT_PENDING": "Esa solicitud ya fue respondida o cancelada. Se actualizó la lista.",
+      "REQUEST_NOT_FOUND": "No se encontró la solicitud. Actualizá la pantalla.",
+      "REASON_REQUIRED": "Ingresá el motivo. Ejemplo: Ese día el salón está cerrado",
       "BOOKING_SLUG_INVALID": "La dirección debe tener de 3 a 40 caracteres: minúsculas, números y guiones, y no puede ser una palabra reservada. Ejemplo: salon-bella.",
       "BOOKING_SLUG_TAKEN": "Esa dirección ya está en uso por otro salón. Probá con otra.",
       "BOOKING_NOT_READY": "Todavía no se puede aceptar reservas: revisá lo que falta más arriba.",
