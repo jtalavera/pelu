@@ -105,7 +105,7 @@ test.describe("HU-RSV-05 · Reserva con código de verificación", () => {
     );
     expect(res.ok(), await res.text()).toBeTruthy();
     const all = (await res.json()) as Array<{ id: number; status: string; startAt: string; clientId: number | null; professionalId: number }>;
-    return all.filter((a) => a.professionalId === salon.professionalId); // other specs share the demo salon
+    return all.filter((a) => a.professionalId === salon.professionalId || a.professionalId === beto); // other specs share the demo salon
   }
 
   test.beforeAll(async ({ request }) => {
