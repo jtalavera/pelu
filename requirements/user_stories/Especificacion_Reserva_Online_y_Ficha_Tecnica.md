@@ -720,7 +720,7 @@ Tres pistas. A y B son **independientes** y pueden avanzar en paralelo; C es la 
 | **C2** | HU-WAP-04 — **motor implementado**, sin conectar a flujos reales hasta A4, A5 y A6 (ver `docs/whatsapp-channel.md`) | Mensajes de la reserva (requiere A4 y A6) |
 | **C3** | HU-WAP-05 — **implementado**, inerte en producción hasta A0/A5 (enlace de gestión); criterio 4 depende de A4 y los botones de respuesta de C4 (ver `docs/whatsapp-channel.md`) | Recordatorio por WhatsApp para todos los turnos, en un salón piloto |
 | **C4** | HU-WAP-06 — **implementado**; criterio 4 (turno online sin aprobar) depende de A4, el enlace de gestión en la respuesta libre de A5 y el plazo por salón de RSV-02 (ver `docs/whatsapp-channel.md`) | Botones «Confirmo» / «No puedo ir», baja y alta, con webhook firmado |
-| **C5** | HU-WAP-08 — **en curso** (C5a: contadores, topes, corte de emergencia, salud del número, informe, alertas por email y detección de abuso, backend, ver `docs/whatsapp-channel.md`; C5b: la vista de plataforma) | Topes, corte de emergencia, salud del número e informe de consumo |
+| **C5** | HU-WAP-08 — **implementado** (C5a: contadores, topes, corte de emergencia, salud del número, informe, alertas por email y detección de abuso, backend; C5b: la vista de plataforma; ver `docs/whatsapp-channel.md`). Pendiente de verificar contra Meta: la forma del aviso de calidad del número | Topes, corte de emergencia, salud del número e informe de consumo |
 
 ### Pista A · Reserva online
 | Incremento | Contenido | Se puede demostrar |

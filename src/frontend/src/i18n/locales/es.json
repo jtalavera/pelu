@@ -2494,6 +2494,75 @@
           "MISSING": "No presentada",
           "UNKNOWN": "Sin consultar"
         },
+        "controls": {
+          "emergencyTitle": "Corte de emergencia",
+          "emergencyLead": "Apaga todo el canal de WhatsApp al instante, sin desplegar. Los códigos de verificación y los avisos pasan a email.",
+          "emergencyOn": "Canal encendido",
+          "emergencyOff": "Apagado de emergencia desde {{when}}",
+          "turnOff": "Apagar WhatsApp ahora",
+          "turnOn": "Volver a encender",
+          "confirmTitle": "¿Apagar WhatsApp?",
+          "confirmText": "Se detienen todos los envíos de todos los salones. Los códigos de la reserva ofrecen email y los avisos salen por email.",
+          "confirmBack": "Volver",
+          "confirmOff": "Apagar ahora",
+          "healthTitle": "Salud del número",
+          "healthLead": "Lo último que Meta avisó sobre la calidad del número y su límite de mensajería.",
+          "quality": "Calidad",
+          "qualityValue": {
+            "GREEN": "Buena",
+            "YELLOW": "En riesgo",
+            "RED": "Baja",
+            "UNKNOWN": "Sin avisos"
+          },
+          "messagingLimit": "Límite de mensajería",
+          "lastEvent": "Último aviso",
+          "updatedAt": "Actualizado",
+          "todayTitle": "Consumo de hoy ({{date}})",
+          "todayLead": "Mensajes que Meta aceptó hoy, de todos los salones, por finalidad.",
+          "todayTotal": "Total",
+          "purpose": {
+            "OTP": "Códigos",
+            "BOOKING": "Reservas",
+            "REMINDER": "Recordatorios",
+            "OTHER": "Otros"
+          },
+          "limitsTitle": "Topes y umbrales",
+          "limitsLead": "Se aplican al instante. Un tope en 0 significa sin tope. Al alcanzar un tope diario, el código ofrece email y los avisos salen por email, y se alerta a la plataforma.",
+          "limit": {
+            "otpPerSalonPerDay": "Códigos por salón por día",
+            "otpGlobalPerDay": "Códigos de toda la plataforma por día",
+            "messagesGlobalPerDay": "Mensajes de toda la plataforma por día",
+            "remindersAlertPerSalonDay": "Umbral de recordatorios por salón por día",
+            "abusePhonesPerIpPerHour": "Celulares distintos por IP por hora (abuso)",
+            "abusePhonesPerSalonPerHour": "Celulares distintos por salón por hora (abuso)",
+            "failureRateMinMessages": "Mensajes mínimos para medir la tasa de fallos",
+            "failureRatePercent": "Tasa de fallos que alerta (%)"
+          },
+          "limitHint": {
+            "otpPerSalonPerDay": "Tope duro: al alcanzarlo, ese salón ofrece email.",
+            "otpGlobalPerDay": "Tope duro para todos los salones juntos.",
+            "messagesGlobalPerDay": "Tope duro de todas las finalidades juntas.",
+            "remindersAlertPerSalonDay": "Solo alerta, no corta los envíos.",
+            "abusePhonesPerIpPerHour": "Una IP que lo pasa no puede pedir más códigos durante una hora.",
+            "abusePhonesPerSalonPerHour": "Una página que lo pasa deja de ofrecer códigos por WhatsApp.",
+            "failureRateMinMessages": "Con menos mensajes en la última hora no se mide.",
+            "failureRatePercent": "De 0 a 100."
+          },
+          "limitInvalid": "Ingresá un número entero de 0 a {{max}}. Ejemplo: {{example}}",
+          "save": "Guardar topes",
+          "saving": "Guardando…",
+          "saved": "Topes guardados."
+        },
+        "usage": {
+          "title": "Informe de consumo",
+          "lead": "Mensajes enviados por salón y finalidad en el mes. Solo cantidades: el costo depende de la tarifa vigente de Meta y no se calcula acá.",
+          "month": "Mes",
+          "monthInvalid": "Elegí un mes. Ejemplo: 2026-12",
+          "download": "Descargar CSV",
+          "empty": "No hubo envíos en este mes.",
+          "colSalon": "Salón",
+          "total": "Total"
+        },
         "alertsTitle": "Alertas abiertas",
         "noAlerts": "No hay alertas abiertas.",
         "acknowledge": "Descartar alerta",
@@ -2504,7 +2573,14 @@
           "WHATSAPP_TEMPLATE_DISABLED": "Plantilla deshabilitada",
           "WHATSAPP_TEMPLATE_MISSING": "Plantilla no presentada a Meta",
           "WHATSAPP_TEMPLATE_FLAGGED": "Plantilla en riesgo de pausa",
-          "WHATSAPP_TEMPLATE_QUALITY_LOW": "Calidad baja de plantilla"
+          "WHATSAPP_TEMPLATE_QUALITY_LOW": "Calidad baja de plantilla",
+          "WHATSAPP_CAP_REACHED": "Tope diario alcanzado",
+          "WHATSAPP_REMINDERS_HIGH": "Muchos recordatorios en un salón",
+          "WHATSAPP_CREDENTIAL_EXPIRED": "Credencial rechazada por Meta",
+          "WHATSAPP_NUMBER_QUALITY_LOW": "Calidad baja del número",
+          "WHATSAPP_HIGH_FAILURE_RATE": "Tasa de fallos anormal",
+          "WHATSAPP_ABUSE_SUSPECTED": "Posible abuso al pedir códigos",
+          "WHATSAPP_EMERGENCY_OFF": "Corte de emergencia activo"
         },
         "testTitle": "Envío de prueba",
         "testLead": "Envía la plantilla elegida, con los valores de ejemplo, a un celular. Solo funciona con el canal operativo y la plantilla aprobada.",
@@ -4096,6 +4172,8 @@
       }
     },
     "apiErrors": {
+      "INVALID_LIMIT": "Cada tope debe ser un número entero de 0 a 1.000.000 (la tasa de fallos, hasta 100). Ejemplo: 100",
+      "INVALID_MONTH": "Elegí un mes válido. Ejemplo: 2026-12",
       "REQUEST_NOT_PENDING": "Esa solicitud ya fue respondida o cancelada. Se actualizó la lista.",
       "REQUEST_NOT_FOUND": "No se encontró la solicitud. Actualizá la pantalla.",
       "REASON_REQUIRED": "Ingresá el motivo. Ejemplo: Ese día el salón está cerrado",

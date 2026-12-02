@@ -14,6 +14,12 @@ vi.mock("../api/platformWhatsapp", () => ({
   refreshWhatsAppTemplates: vi.fn(),
   acknowledgeWhatsAppAlert: vi.fn(),
   sendWhatsAppTest: vi.fn(),
+  // HU-WAP-08 (C5b): the page also shows the controls and the report; they have their own tests.
+  getPlatformControls: vi.fn(() => new Promise(() => {})),
+  savePlatformLimits: vi.fn(),
+  setPlatformEmergency: vi.fn(),
+  getUsageReport: vi.fn(() => new Promise(() => {})),
+  fetchUsageReportCsv: vi.fn(),
 }));
 
 function template(name: string, status: string, extra: Record<string, unknown> = {}) {

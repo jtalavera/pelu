@@ -213,6 +213,18 @@ con la documentación vigente **antes de habilitar un salón**:
 - **Perfiles de prueba**: los topes y el umbral de abuso arrancan en 1.000.000 en `e2e` y `test` (`app.femme.whatsapp.limits.*`) para no estorbar a otras pruebas; en producción valen los de la migración.
 - **Pruebas**: `WhatsAppUsageIntegrationTest` (10), `hu-wap-08-control-de-costos.spec.ts` (12) y el caso 8 de `mt-isolation/mt-whatsapp.spec.ts` (el consumo es por salón y solo la plataforma lo ve).
 
+## Piezas de C5b (HU-WAP-08: la vista de plataforma)
+
+- **Dónde**: Plataforma → WhatsApp (`/platform/whatsapp`, `PlatformWhatsAppPage`), junto al estado del canal, las alertas y las plantillas. Solo la administradora de la plataforma.
+- **`PlatformWhatsAppControls`** (`/api/platform/whatsapp/controls`, `/limits`, `/emergency`):
+  - **Corte de emergencia**: estado («Canal encendido» / «Apagado de emergencia desde …»), **Apagar WhatsApp ahora** con una confirmación («se detienen todos los envíos de todos los salones; los códigos ofrecen email y los avisos salen por email») y **Volver a encender**.
+  - **Salud del número**: calidad (buena / en riesgo / baja / sin avisos), límite de mensajería, último aviso de Meta y cuándo se actualizó.
+  - **Consumo de hoy**: códigos, reservas, recordatorios, otros y el total, de todos los salones.
+  - **Topes y umbrales**: los ocho valores editables (0 = sin tope; el porcentaje de fallos hasta 100), cada uno con una línea que dice qué hace. Un valor inválido muestra la regla y un ejemplo en rojo y no llama a la API; el error del servidor (`INVALID_LIMIT`) se traduce.
+- **`PlatformWhatsAppUsage`**: informe de consumo del mes elegido (por defecto el actual) con una fila por salón (códigos, reservas, recordatorios, otros, total) y el total, **solo cantidades** (la pantalla dice que el costo no se calcula), y **Descargar CSV**.
+- **Alertas**: las siete categorías nuevas de C5a se muestran con su nombre (tope diario alcanzado, muchos recordatorios en un salón, credencial rechazada por Meta, calidad baja del número, tasa de fallos anormal, posible abuso, corte de emergencia activo) y se descartan como las demás.
+- **Pruebas**: Vitest (`PlatformWhatsAppControls` 7, `PlatformWhatsAppUsage` 5, `PlatformWhatsAppPage` ajustado) y `hu-wap-08b-vista-plataforma.spec.ts` (9: canal, salud y consumo; corte con confirmación y su efecto en los códigos; topes y 0 = sin tope; valores inválidos; calidad que avisa Meta; alerta de tope descartable; informe y CSV; móvil sin desplazamiento horizontal; tema oscuro).
+
 ## Puesta en marcha (por entorno)
 
 Ver `infrastructure_v2/infrastructure_v2.md` → «WhatsApp channel». Resumen: secretos en Key Vault

@@ -12,6 +12,8 @@ import {
 } from "../api/platformWhatsapp";
 import { ACTION_BUTTON } from "../components/actionButtons";
 import { FieldValidationError } from "../components/FieldValidationError";
+import { PlatformWhatsAppControls } from "../components/PlatformWhatsAppControls";
+import { PlatformWhatsAppUsage } from "../components/PlatformWhatsAppUsage";
 import { useDateLocale } from "../i18n/dateLocale";
 
 const STATUS_BADGE_VARIANT: Record<string, NonNullable<BadgeProps["variant"]>> = {
@@ -194,6 +196,9 @@ export default function PlatformWhatsAppPage() {
             ) : null}
           </section>
 
+          {/* HU-WAP-08 (C5b): emergency switch, number health, consumption and limits */}
+          <PlatformWhatsAppControls />
+
           <section className={card} aria-labelledby="whatsapp-alerts-title">
             <Heading as="h2" id="whatsapp-alerts-title">
               {t("femme.platform.whatsapp.alertsTitle")}
@@ -237,6 +242,8 @@ export default function PlatformWhatsAppPage() {
               </ul>
             )}
           </section>
+
+          <PlatformWhatsAppUsage />
 
           <section className={card} aria-labelledby="whatsapp-templates-title">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
