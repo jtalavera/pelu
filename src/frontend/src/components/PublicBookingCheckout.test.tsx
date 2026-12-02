@@ -176,6 +176,23 @@ describe("PublicBookingCheckout", () => {
     expect((input as HTMLInputElement).value).toBe("robot");
   });
 
+  it("sends the ?c= origin of the address with the confirmation (RSV-10)", async () => {
+    window.history.pushState({}, "", "/r/bella?c=instagram");
+    try {
+      confirmMock.mockResolvedValue(booked);
+      otpMock.mockResolvedValue({ available: true, channel: "WHATSAPP", expiresInSeconds: 600, resendAfterSeconds: 60 });
+      renderCheckout(info({ whatsappNotices: true }));
+      await fillDetails({ email: "maria@correo.com", optIn: true });
+      await userEvent.click(screen.getByTestId("public-booking-send-code"));
+      await userEvent.type(await screen.findByTestId("public-booking-code-input"), "123456");
+      await userEvent.click(screen.getByTestId("public-booking-confirm"));
+      await screen.findByTestId("public-booking-done");
+      expect(confirmMock.mock.calls[0][1].origin).toBe("instagram");
+    } finally {
+      window.history.pushState({}, "", "/");
+    }
+  });
+
   it("a code that is not 6 digits is refused before calling the server", async () => {
     await reachCodeStep();
     await userEvent.type(screen.getByTestId("public-booking-code-input"), "12ab3");
@@ -206,6 +223,7 @@ describe("PublicBookingCheckout", () => {
       termsAccepted: true,
       code: "123456",
       website: "",
+      origin: null, // the address had no ?c=
     });
     expect(screen.getByTestId("public-booking-done-title").textContent).toContain("confirmado");
     expect(screen.getByTestId("public-booking-done-status").textContent).toBe("Confirmado");

@@ -861,4 +861,83 @@ class PublicBookingConfirmIntegrationTest {
     assertThat(confirm.getBody()).isEqualTo(PublicBookingDtos.Unavailable.instance());
     assertThat(gateway.sentMessages()).isEmpty();
   }
+
+  // ── RSV-10: the origin of the link ─────────────────────────────────────────────────────────
+
+  /** Books once with this raw {@code ?c=} value and returns the turno that was created. */
+  private Appointment bookWithOrigin(String origin) {
+    String code = codeFor(phone, Channel.WHATSAPP, null);
+    var b = confirmBody(phone, code, "Ana Gómez", ana.getId(), slot);
+    confirmService.confirm(
+        salon,
+        new PublicBookingRequests.Confirm(
+            b.serviceId(),
+            b.professionalId(),
+            b.startAt(),
+            b.fullName(),
+            b.phone(),
+            b.email(),
+            b.note(),
+            b.whatsappOptIn(),
+            b.termsAccepted(),
+            b.code(),
+            b.website(),
+            origin));
+    return bookedOf(tenant).get(0);
+  }
+
+  /**
+   * The client of a turno, read fresh (the turno's own reference is lazy and the session is over).
+   */
+  private Client clientOf(Appointment a) {
+    return clients
+        .findById(
+            clients.findAll().stream()
+                .filter(c -> c.getTenant().getId().equals(tenant.getId()))
+                .filter(c -> c.getId().equals(appointmentClientId(a)))
+                .findFirst()
+                .orElseThrow()
+                .getId())
+        .orElseThrow();
+  }
+
+  private Long appointmentClientId(Appointment a) {
+    return a.getClient().getId(); // the id of a lazy proxy is available without a session
+  }
+
+  @Test
+  void theOriginOfTheLinkIsKeptOnTheTurno_andBecomesTheChannelOfANewClient() {
+    Appointment a = bookWithOrigin(" Instagram ");
+
+    assertThat(a.getBookingOrigin()).isEqualTo("instagram");
+    assertThat(a.getBookedAt()).isNotNull();
+    assertThat(clientOf(a).getAcquisitionChannel())
+        .isEqualTo(com.cursorpoc.backend.domain.enums.ClientAcquisitionChannel.INSTAGRAM);
+  }
+
+  @Test
+  void localMapsToPasoPorElLocal_andWhatsappToOtroWithItsDetail() {
+    Appointment local = bookWithOrigin("local");
+    assertThat(clientOf(local).getAcquisitionChannel())
+        .isEqualTo(com.cursorpoc.backend.domain.enums.ClientAcquisitionChannel.PASO_POR_EL_LOCAL);
+  }
+
+  @Test
+  void whatsappIsOtroWithTheDetailWhatsApp() {
+    Appointment a = bookWithOrigin("whatsapp");
+    assertThat(a.getBookingOrigin()).isEqualTo("whatsapp");
+    assertThat(clientOf(a).getAcquisitionChannel())
+        .isEqualTo(com.cursorpoc.backend.domain.enums.ClientAcquisitionChannel.OTRO);
+    assertThat(clientOf(a).getAcquisitionChannelOther()).isEqualTo("WhatsApp");
+  }
+
+  @Test
+  void anUnknownOriginIsIgnored_andTheBookingStillWorks() {
+    Appointment a = bookWithOrigin("<script>");
+
+    assertThat(a.getBookingOrigin()).isNull();
+    assertThat(a.getStatus()).isNotNull();
+    assertThat(clientOf(a).getAcquisitionChannel())
+        .isEqualTo(com.cursorpoc.backend.domain.enums.ClientAcquisitionChannel.RESERVA_ONLINE);
+  }
 }

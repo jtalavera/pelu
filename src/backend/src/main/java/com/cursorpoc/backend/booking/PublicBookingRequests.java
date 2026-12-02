@@ -12,7 +12,10 @@ public final class PublicBookingRequests {
    */
   public record Otp(String phone, String email, String channel, String website) {}
 
-  /** Confirms the booking with the code. {@code professionalId} null means «Cualquiera». */
+  /**
+   * Confirms the booking with the code. {@code professionalId} null means «Cualquiera». {@code
+   * origin} is the optional {@code ?c=} of the link (RSV-10); an unknown one is ignored.
+   */
   public record Confirm(
       Long serviceId,
       Long professionalId,
@@ -24,5 +27,35 @@ public final class PublicBookingRequests {
       Boolean whatsappOptIn,
       Boolean termsAccepted,
       String code,
-      String website) {}
+      String website,
+      String origin) {
+
+    /** A confirmation without an origin link (the shape every caller used before RSV-10). */
+    public Confirm(
+        Long serviceId,
+        Long professionalId,
+        String startAt,
+        String fullName,
+        String phone,
+        String email,
+        String note,
+        Boolean whatsappOptIn,
+        Boolean termsAccepted,
+        String code,
+        String website) {
+      this(
+          serviceId,
+          professionalId,
+          startAt,
+          fullName,
+          phone,
+          email,
+          note,
+          whatsappOptIn,
+          termsAccepted,
+          code,
+          website,
+          null);
+    }
+  }
 }

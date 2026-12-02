@@ -71,7 +71,13 @@ public class PublicBookingConfirmService {
         booker.book(
             salon,
             verified,
-            new Person(name, phone, email, note, Boolean.TRUE.equals(r.whatsappOptIn())),
+            new Person(
+                name,
+                phone,
+                email,
+                note,
+                Boolean.TRUE.equals(r.whatsappOptIn()),
+                BookingOrigin.parse(r.origin()).orElse(null)),
             r.serviceId(),
             r.professionalId(),
             startAt);

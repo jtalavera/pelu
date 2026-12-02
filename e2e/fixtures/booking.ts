@@ -100,6 +100,8 @@ export type ConfirmBody = {
   termsAccepted?: boolean;
   code: string;
   website?: string;
+  /** RSV-10: the `?c=` of the link the person came from. */
+  origin?: string | null;
 };
 
 /** `POST …/confirm` as a stranger. Terms are accepted unless the test says otherwise. */
@@ -470,3 +472,32 @@ export async function runRequestExpiry(
   );
   expect(res.ok(), await res.text()).toBeTruthy();
 }
+
+// ── RSV-10: share, QR and origin ──────────────────────────────────────────────────────────────
+
+export type BookingShareApi = {
+  salonName: string;
+  url: string;
+  instagramText: string;
+  whatsappText: string;
+  links: Array<{ origin: string; url: string }>;
+  counts: Array<{ origin: string; count: number }>;
+  days: number;
+};
+
+export async function getShareApi(request: APIRequestContext, token: string, apiBase: string = API_BASE) {
+  return request.get(`${apiBase}/api/booking/share`, { headers: authHeaders(token) });
+}
+
+export async function getShareQrApi(
+  request: APIRequestContext,
+  token: string,
+  origin?: string,
+  apiBase: string = API_BASE,
+) {
+  const q = origin === undefined ? "" : `?c=${encodeURIComponent(origin)}`;
+  return request.get(`${apiBase}/api/booking/share/qr${q}`, { headers: authHeaders(token) });
+}
+
+export const countOf = (share: BookingShareApi, origin: string) =>
+  share.counts.find((c) => c.origin === origin)?.count ?? 0;

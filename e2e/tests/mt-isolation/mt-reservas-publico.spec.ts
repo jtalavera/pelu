@@ -5,6 +5,9 @@ import { workingWeek } from "../../fixtures/assistant";
 import {
   NEUTRAL_PUBLIC_BOOKING,
   answerRequestApi,
+  countOf,
+  getShareApi,
+  getShareQrApi,
   listRequestsApi,
   requestsCountApi,
   ONLINE_BOOKING_FLAG,
@@ -49,6 +52,8 @@ import { getMtWorld, mtLoginToken } from "../../fixtures/mt/world";
  *     404 as a made-up link, and B can neither see, cancel nor move it.
  *  8. The online requests waiting for approval (RSV-07) of A are not in B's list nor in B's counter, and B
  *     can neither approve, reject nor propose another time for them (404): A's request stays pending.
+ *  9. «Compartir» (RSV-10): each salon's link, QR and bookings by origin are its own — a booking that came
+ *     from A's instagram link is counted in A and not in B.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -276,6 +281,39 @@ test.describe("mt-reservas-publico · aislamiento del catálogo y los horarios p
     } finally {
       await putBookingSettingsApi(request, tokenA, { requireApproval: false });
     }
+  });
+
+  test("«Compartir»: el enlace, el QR y el conteo por origen de A no se mezclan con los de B", async ({ request }) => {
+    const shareOf = async (token: string) => (await (await getShareApi(request, token, MT_API)).json()) as import("../../fixtures/booking").BookingShareApi;
+    const beforeA = await shareOf(tokenA);
+    const beforeB = await shareOf(tokenB);
+    expect(beforeA.url).toMatch(new RegExp(`/r/${slugA}$`));
+    expect(beforeB.url).toMatch(new RegExp(`/r/${slugB}$`));
+    expect(beforeA.url).not.toBe(beforeB.url);
+
+    const phone = uniquePhone();
+    await requestOtp(request, slugA, { phone, channel: "EMAIL", email: "origen-mt@example.com" }, MT_API);
+    const { code } = await lastOtp(request, tokenA, phone, MT_API);
+    const day = (await (await getPublicDay(request, slugA, { serviceId: serviceA, professionalId: professionalA, date: addDays(tomorrow, 3) }, MT_API)).json()) as {
+      slots: Array<{ startAt: string }>;
+    };
+    const booked = await confirmBooking(
+      request,
+      slugA,
+      { serviceId: serviceA, professionalId: professionalA, startAt: day.slots[0].startAt, fullName: "Origen Multi", phone, email: "origen-mt@example.com", code, origin: "instagram" },
+      MT_API,
+    );
+    expect(booked.status(), await booked.text()).toBe(200);
+
+    const afterA = await shareOf(tokenA);
+    const afterB = await shareOf(tokenB);
+    expect(countOf(afterA, "instagram")).toBe(countOf(beforeA, "instagram") + 1);
+    expect(countOf(afterB, "instagram")).toBe(countOf(beforeB, "instagram"));
+
+    // Each QR is a PNG of its own salon.
+    const qrA = await (await getShareQrApi(request, tokenA, "local", MT_API)).body();
+    const qrB = await (await getShareQrApi(request, tokenB, "local", MT_API)).body();
+    expect(qrA.equals(qrB)).toBe(false);
   });
 
   test("apagar el flag de B vuelve neutros solo los horarios de B", async ({ request }) => {
