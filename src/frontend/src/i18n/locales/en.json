@@ -2494,6 +2494,75 @@
           "MISSING": "Not submitted",
           "UNKNOWN": "Not checked"
         },
+        "controls": {
+          "emergencyTitle": "Emergency switch",
+          "emergencyLead": "Turns the whole WhatsApp channel off at once, without a deploy. Verification codes and notices go by email.",
+          "emergencyOn": "Channel on",
+          "emergencyOff": "Emergency off since {{when}}",
+          "turnOff": "Turn WhatsApp off now",
+          "turnOn": "Turn back on",
+          "confirmTitle": "Turn WhatsApp off?",
+          "confirmText": "Every send of every salon stops. Booking codes offer email and notices go by email.",
+          "confirmBack": "Back",
+          "confirmOff": "Turn off now",
+          "healthTitle": "Number health",
+          "healthLead": "The latest Meta reported about the number's quality and messaging limit.",
+          "quality": "Quality",
+          "qualityValue": {
+            "GREEN": "Good",
+            "YELLOW": "At risk",
+            "RED": "Low",
+            "UNKNOWN": "No reports"
+          },
+          "messagingLimit": "Messaging limit",
+          "lastEvent": "Last report",
+          "updatedAt": "Updated",
+          "todayTitle": "Today's consumption ({{date}})",
+          "todayLead": "Messages Meta accepted today, across all salons, by purpose.",
+          "todayTotal": "Total",
+          "purpose": {
+            "OTP": "Codes",
+            "BOOKING": "Bookings",
+            "REMINDER": "Reminders",
+            "OTHER": "Other"
+          },
+          "limitsTitle": "Caps and thresholds",
+          "limitsLead": "They apply at once. A cap of 0 means no cap. When a daily cap is reached, the code offers email and notices go by email, and the platform is alerted.",
+          "limit": {
+            "otpPerSalonPerDay": "Codes per salon per day",
+            "otpGlobalPerDay": "Codes for the whole platform per day",
+            "messagesGlobalPerDay": "Messages for the whole platform per day",
+            "remindersAlertPerSalonDay": "Reminders threshold per salon per day",
+            "abusePhonesPerIpPerHour": "Different phones per IP per hour (abuse)",
+            "abusePhonesPerSalonPerHour": "Different phones per salon per hour (abuse)",
+            "failureRateMinMessages": "Minimum messages to measure the failure rate",
+            "failureRatePercent": "Failure rate that alerts (%)"
+          },
+          "limitHint": {
+            "otpPerSalonPerDay": "Hard cap: when reached, that salon offers email.",
+            "otpGlobalPerDay": "Hard cap for all salons together.",
+            "messagesGlobalPerDay": "Hard cap for all purposes together.",
+            "remindersAlertPerSalonDay": "Alerts only, it does not stop sends.",
+            "abusePhonesPerIpPerHour": "An IP over it cannot ask for more codes for an hour.",
+            "abusePhonesPerSalonPerHour": "A page over it stops offering codes over WhatsApp.",
+            "failureRateMinMessages": "With fewer messages in the last hour it is not measured.",
+            "failureRatePercent": "From 0 to 100."
+          },
+          "limitInvalid": "Enter a whole number from 0 to {{max}}. Example: {{example}}",
+          "save": "Save caps",
+          "saving": "Saving…",
+          "saved": "Caps saved."
+        },
+        "usage": {
+          "title": "Consumption report",
+          "lead": "Messages sent per salon and purpose in the month. Quantities only: the cost depends on Meta's current rate and is not calculated here.",
+          "month": "Month",
+          "monthInvalid": "Choose a month. Example: 2026-12",
+          "download": "Download CSV",
+          "empty": "There were no sends this month.",
+          "colSalon": "Salon",
+          "total": "Total"
+        },
         "alertsTitle": "Open alerts",
         "noAlerts": "There are no open alerts.",
         "acknowledge": "Dismiss alert",
@@ -2504,7 +2573,14 @@
           "WHATSAPP_TEMPLATE_DISABLED": "Template disabled",
           "WHATSAPP_TEMPLATE_MISSING": "Template not submitted to Meta",
           "WHATSAPP_TEMPLATE_FLAGGED": "Template at risk of being paused",
-          "WHATSAPP_TEMPLATE_QUALITY_LOW": "Low template quality"
+          "WHATSAPP_TEMPLATE_QUALITY_LOW": "Low template quality",
+          "WHATSAPP_CAP_REACHED": "Daily cap reached",
+          "WHATSAPP_REMINDERS_HIGH": "Many reminders in one salon",
+          "WHATSAPP_CREDENTIAL_EXPIRED": "Credential rejected by Meta",
+          "WHATSAPP_NUMBER_QUALITY_LOW": "Low number quality",
+          "WHATSAPP_HIGH_FAILURE_RATE": "Abnormal failure rate",
+          "WHATSAPP_ABUSE_SUSPECTED": "Possible abuse when asking for codes",
+          "WHATSAPP_EMERGENCY_OFF": "Emergency switch active"
         },
         "testTitle": "Test send",
         "testLead": "Sends the chosen template, with its example values, to a phone. Only works with the channel operational and the template approved.",
@@ -4096,6 +4172,8 @@
       }
     },
     "apiErrors": {
+      "INVALID_LIMIT": "Each cap must be a whole number from 0 to 1,000,000 (the failure rate, up to 100). Example: 100",
+      "INVALID_MONTH": "Choose a valid month. Example: 2026-12",
       "REQUEST_NOT_PENDING": "That request was already answered or cancelled. The list was refreshed.",
       "REQUEST_NOT_FOUND": "The request was not found. Refresh the page.",
       "REASON_REQUIRED": "Enter the reason. Example: The salon is closed that day",
