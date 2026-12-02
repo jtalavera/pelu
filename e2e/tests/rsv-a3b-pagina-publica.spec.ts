@@ -141,7 +141,8 @@ test.describe("HU-RSV-03/04 · Pantalla pública de reservas", () => {
     const text = (await page.getByTestId("public-booking-picker").innerText()).toLowerCase();
     expect(text).toContain(salon.serviceFullName.toLowerCase());
     expect(text).toContain(other.serviceFullName.toLowerCase());
-    expect(text).not.toContain("987");
+    // The price of the priced service (987654) in any format; a bare "987" can appear inside a timestamped name.
+    expect(text).not.toMatch(/987[.,\s]?654/);
     expect(text).not.toMatch(/gs\.?|₲|\bmin\b/);
 
     await expect(groups.filter({ hasText: salon.serviceFullName })).toHaveCount(1);
