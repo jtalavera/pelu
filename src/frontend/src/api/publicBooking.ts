@@ -173,7 +173,7 @@ export type PublicConfirmRequest = {
 /** The booking that was made (no internal ids). `status` is `CONFIRMED` or `PENDING` (waiting for the salon). */
 export type PublicBooked = {
   available: boolean;
-  status?: "CONFIRMED" | "PENDING";
+  status?: "CONFIRMED" | "PENDING" | "CANCELLED";
   businessName?: string;
   serviceName?: string;
   professionalName?: string;
@@ -182,9 +182,74 @@ export type PublicBooked = {
   startAt?: string;
   endAt?: string;
   address?: string;
+  /** The link to see, change or cancel this turno (RSV-06): complete address, ready to copy. */
+  manageUrl?: string;
 };
 
 /** Confirms the booking with the code (RSV-05). */
 export function confirmPublicBooking(slug: string, body: PublicConfirmRequest, signal?: AbortSignal): Promise<PublicBooked> {
   return postJson<PublicBooked>(`${encodeURIComponent(slug)}/confirm`, body, signal);
+}
+
+// ── RSV-06: the management link of a turno ───────────────────────────────────────────────────
+
+/** What the person sees when she opens her link: only THAT turno (and what she needs to decide). */
+export type PublicManageView = {
+  /** False when the salon is not open (the one neutral answer). */
+  available: boolean;
+  status?: "CONFIRMED" | "PENDING";
+  businessName?: string;
+  serviceName?: string;
+  professionalName?: string;
+  date?: string;
+  time?: string;
+  startAt?: string;
+  endAt?: string;
+  /** Only when the salon shows them. */
+  address?: string;
+  phone?: string;
+  cancelPolicyText?: string;
+  canCancel?: boolean;
+  canReschedule?: boolean;
+  /** The last instant to cancel or move (ISO). */
+  deadline?: string;
+  /** The salon's local date and how far ahead it takes turnos: the days to move to. */
+  today?: string;
+  horizonDays?: number;
+};
+
+const manage = (slug: string, token: string) => `${encodeURIComponent(slug)}/manage/${encodeURIComponent(token)}`;
+
+export function fetchManageView(slug: string, token: string, signal?: AbortSignal): Promise<PublicManageView> {
+  return getJson<PublicManageView>(manage(slug, token), signal);
+}
+
+/** Cancels the turno. A reason is optional (at most 200 characters). */
+export function cancelManaged(slug: string, token: string, reason: string | null, signal?: AbortSignal): Promise<PublicBooked> {
+  return postJson<PublicBooked>(`${manage(slug, token)}/cancel`, { reason }, signal);
+}
+
+/** Days of `[from, to]` (at most 14) with free times, for the same service and professional. */
+export function fetchManageDays(
+  slug: string,
+  token: string,
+  p: { from: string; to: string },
+  signal?: AbortSignal,
+): Promise<PublicDays> {
+  return getJson<PublicDays>(`${manage(slug, token)}/availability?${query(p)}`, signal);
+}
+
+export function fetchManageDay(slug: string, token: string, date: string, signal?: AbortSignal): Promise<PublicDaySlots> {
+  return getJson<PublicDaySlots>(`${manage(slug, token)}/availability/day?${query({ date })}`, signal);
+}
+
+/** Moves the turno. The answer carries the NEW link: the one in use stops working. */
+export function rescheduleManaged(slug: string, token: string, startAt: string, signal?: AbortSignal): Promise<PublicBooked> {
+  return postJson<PublicBooked>(`${manage(slug, token)}/reschedule`, { startAt }, signal);
+}
+
+/** The token at the end of a management link (`…/turno/<token>`). */
+export function tokenFromLink(link: string): string | null {
+  const i = link.indexOf("/turno/");
+  return i < 0 ? null : link.slice(i + "/turno/".length).split(/[?#]/)[0] || null;
 }

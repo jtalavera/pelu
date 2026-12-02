@@ -42,7 +42,7 @@ import { enableWhatsAppFlags, getClientApi, resetFake, restoreWhatsAppFlags, set
 //  6 confirmación ........ crea el turno; si el horario se perdió, ofrece los tres más cercanos y sigue con el mismo código
 //  10 turno .............. confirmado o pendiente de aprobación, según el salón
 //  11 pantalla de éxito .. resumen, estado, dirección si es visible, «Agregar a mi calendario» (.ics) y el aviso de guardar los datos
-//                          (el enlace de gestión llega con A5: criterio PARCIAL hasta entonces)
+//                          y el enlace de gestión visible y copiable (A5b: `rsv-a5b-pantalla-gestionar-turno.spec.ts`)
 //  14 errores ............. límite de turnos, código inválido y agotado, traducidos
 //  RT-05 .................. sin scroll horizontal a 360 px en todos los pasos; claro y oscuro
 
@@ -237,7 +237,7 @@ test.describe("HU-RSV-05 · Pantalla de reserva con código", () => {
     await expect(page.getByTestId("public-booking-done-status")).toHaveText("Confirmed");
     await expect(page.getByTestId("public-booking-done-when")).toContainText(spot.time);
     await expect(page.getByTestId("public-booking-done-address")).toContainText("Avda. Mcal. Lopez 1234");
-    await expect(page.getByTestId("public-booking-save-notice")).toContainText("Save these details");
+    await expect(page.getByTestId("public-booking-save-notice")).toContainText("Save this link");
     await expect(page.getByTestId("public-booking-save-notice")).toContainText("lucia@example.com");
 
     // «Add to my calendar»: an .ics with the time in UTC and the salon's address.
@@ -391,7 +391,8 @@ test.describe("HU-RSV-05 · Pantalla de reserva con código", () => {
     await page.getByTestId("public-booking-confirm").click();
     const notice = page.getByTestId("public-booking-save-notice");
     await expect(notice).toContainText("You will not receive any message");
-    await expect(notice).toContainText("Save these details");
+    await expect(notice).toContainText("Save this link");
+    await expect(notice).toContainText("only way to see or change your appointment"); // no email, no consent: the link is all she has
   });
 
   test("AC14: el máximo de turnos futuros por celular se explica", async ({ page, request }) => {

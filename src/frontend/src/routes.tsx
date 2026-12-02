@@ -41,6 +41,7 @@ import AuditSettingsPage from "./pages/settings/AuditSettingsPage";
 import PlatformAuditPage from "./pages/PlatformAuditPage";
 import ActivatePage from "./pages/ActivatePage";
 import PublicBookingPage from "./pages/PublicBookingPage";
+import PublicManagePage from "./pages/PublicManagePage";
 import SharedDevicePage from "./pages/SharedDevicePage";
 import SharedDevicesSettingsPage from "./pages/settings/SharedDevicesSettingsPage";
 import TimeOffSettingsPage from "./pages/settings/TimeOffSettingsPage";
@@ -70,6 +71,8 @@ export function AppRoutes() {
       <Route path="/activate" element={<ActivatePage />} />
       {/* RSV A0: a salon's public booking page. No login, outside ProtectedRoute. */}
       <Route path="/r/:slug" element={<PublicBookingPage />} />
+      {/* RSV A5: the signed link of a turno (see, cancel or move it). No login. */}
+      <Route path="/r/:slug/turno/:token" element={<PublicManagePage />} />
       <Route path={SHARED_DEVICE_PATH} element={<SharedDevicePage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/design-system" element={<DesignSystemShowcasePage />} />

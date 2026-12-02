@@ -124,7 +124,9 @@ public class PublicManageService {
         blankToNull(s.getCancelPolicyText()),
         inTime,
         canMove,
-        a.getStartAt().minus(Duration.ofHours(s.getCancelDeadlineHours())).toString());
+        a.getStartAt().minus(Duration.ofHours(s.getCancelDeadlineHours())).toString(),
+        LocalDate.now(zone).toString(),
+        s.getHorizonDays());
   }
 
   // ── Cancel ────────────────────────────────────────────────────────────────────────────────

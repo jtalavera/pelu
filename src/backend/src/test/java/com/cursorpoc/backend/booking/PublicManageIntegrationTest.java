@@ -296,6 +296,8 @@ class PublicManageIntegrationTest {
     assertThat(v.address()).isNull();
     assertThat(v.phone()).isNull();
     assertThat(Instant.parse(v.deadline())).isEqualTo(slot.minus(Duration.ofHours(2)));
+    assertThat(v.today()).isEqualTo(LocalDate.now(ZONE).toString());
+    assertThat(v.horizonDays()).isEqualTo(config.getHorizonDays());
 
     config.setShowAddress(true);
     config.setShowPhone(true);

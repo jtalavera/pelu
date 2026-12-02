@@ -50,7 +50,9 @@ public final class PublicBookingDtos {
 
   /**
    * RSV-06: what the person sees when she opens her link. Only THAT turno and what she needs to
-   * decide (criterio 3). {@code phone} appears only when the salon shows it.
+   * decide (criterio 3). {@code phone} appears only when the salon shows it. {@code today} is the
+   * salon's local date and {@code horizonDays} how far ahead it takes turnos: with them the page
+   * builds the days to move to without trusting the visitor's clock.
    */
   @JsonInclude(JsonInclude.Include.NON_NULL)
   public record ManageView(
@@ -68,7 +70,9 @@ public final class PublicBookingDtos {
       String cancelPolicyText,
       Boolean canCancel,
       Boolean canReschedule,
-      String deadline) {}
+      String deadline,
+      String today,
+      Integer horizonDays) {}
 
   /** The one answer for every salon that is not open (RT-01). */
   @JsonInclude(JsonInclude.Include.NON_NULL)

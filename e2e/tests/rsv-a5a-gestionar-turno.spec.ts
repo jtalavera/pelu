@@ -191,7 +191,7 @@ test.describe("HU-RSV-06 · Gestionar el turno desde el enlace", () => {
       cancelPolicyText: "Cancelá con 2 horas de anticipación.",
     });
     expect(Object.keys(view).sort()).toEqual(
-      ["available", "businessName", "canCancel", "canReschedule", "cancelPolicyText", "date", "deadline", "endAt", "professionalName", "serviceName", "startAt", "status", "time"].sort(),
+      ["available", "businessName", "canCancel", "canReschedule", "cancelPolicyText", "date", "deadline", "endAt", "horizonDays", "professionalName", "serviceName", "startAt", "status", "time", "today"].sort(),
     );
     for (const forbidden of ["clienta", "@example.com", b.phone.replace(/\D/g, "").slice(-6), "price", "commission", "clientId"]) {
       expect(raw.toLowerCase(), forbidden).not.toContain(forbidden.toLowerCase());

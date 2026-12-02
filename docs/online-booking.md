@@ -15,9 +15,9 @@ Este documento recoge lo que ya está construido y las decisiones que no se ven 
 | **A3a** (RSV-03 y 04) catálogo y horarios públicos: API | Implementado (V121, `GET /api/public/booking/{slug}`, `…/availability`, `…/availability/day`) |
 | **A3b** (RSV-03 y 04) pantalla pública `/r/:slug` | Implementada: servicio → profesional → día → horario, «Lo antes posible», es/en y claro/oscuro (todavía no reserva: eso es A4) |
 | **A4a** (RSV-05) reserva con código: API | Implementado (V122, V123, `POST …/otp`, `POST …/confirm`) |
-| **A4b** (RSV-05) formulario, código y pantalla de éxito | Implementada (el enlace de gestión llega con A5: el criterio 11 queda parcial) |
+| **A4b** (RSV-05) formulario, código y pantalla de éxito | Implementada (con A5b el criterio 11 quedó completo) |
 | **A5a** (RSV-06) gestión del turno por enlace: API | Implementado (sin migración nueva: usa `appointments.manage_token_version` de V122) |
-| A5b (RSV-06) pantalla `/r/:slug/turno/:token` y el enlace en la pantalla de éxito | Pendiente |
+| **A5b** (RSV-06) pantalla `/r/:slug/turno/:token` y el enlace en la pantalla de éxito | Implementada (con ella el criterio 11 de HU-RSV-05 queda completo) |
 | A6 (RSV-07 y 10) aprobación, QR y origen | Pendiente |
 
 ## Piezas de A0
@@ -249,3 +249,20 @@ contenedor no arranca (le pasó a A4a con V119–V120 el 30/11/2026, antes de ap
 - **Cambio de infraestructura de errores**: el manejo del `409` con alternativas pasó a `PublicBookingExceptionHandler` (con prioridad máxima, antes del manejador genérico).
 - **Pendiente**: el aviso por email AL SALÓN al cancelar es de A6 (RSV-07); la pantalla es A5b.
 - **Pruebas**: `PublicManageIntegrationTest` (15), `rsv-a5a-gestionar-turno.spec.ts` (13, incluye el borde del plazo y el enlace en el recordatorio de un turno del salón) y el caso nuevo de `mt-reservas-publico`.
+
+## Piezas de A5b (pantalla del enlace de gestión)
+
+- **`pages/PublicManagePage.tsx`** (`/r/:slug/turno/:token`, fuera de `ProtectedRoute`, con selector es/en y claro/oscuro):
+  - **Ver**: salón, estado (Confirmado / Pendiente de aprobación), servicio, fecha y hora, profesional, dirección si el salón la muestra, política de cancelación y hasta cuándo se puede
+    cambiar o cancelar (`deadline`, en hora de Asunción). Solo ese turno: ningún dato de la clienta.
+  - **Cancelar**: confirmación con motivo opcional (contador, máx. 200) → página «Tu turno fue cancelado» con «Reservar otro turno».
+  - **Cambiar horario**: tira de días (ventanas de 14, «Ver más días» hasta el horizonte; usa `today` y `horizonDays` que trae la vista), horarios del día y confirmar; el mismo servicio y la misma
+    profesional. Si el horario se perdió muestra los tres más cercanos y sigue; al terminar dice que el enlace anterior dejó de funcionar y «Ver mi turno» lleva al **enlace nuevo**
+    (`navigate(..., { replace: true })`). Con aprobación manual queda «Pendiente de aprobación».
+  - **Fuera de plazo**: aviso con el teléfono del salón (si lo muestra) y sin acciones. Si el servicio ya no se ofrece online se puede cancelar pero no mover (y lo dice).
+  - **Enlace malo, viejo, de otro salón o de un turno terminado**: la misma página «Este enlace ya no sirve» (con «Reservar otro turno»); salón cerrado: la página neutra de siempre.
+- **Pantalla de éxito de la reserva** (`PublicBookingCheckout`): muestra el enlace de gestión (`manageUrl`) **visible**, con «Copiar enlace» (con respaldo para navegadores sin permiso) y «Ver o cambiar mi turno».
+  El aviso pasó a «Guardá este enlace» y, sin email ni consentimiento, «Es la única forma de ver o cambiar tu turno» (criterio 11 de HU-RSV-05, ya completo).
+- **API**: la vista de gestión suma `today` y `horizonDays`; `lib/publicBookingDates` y `api/publicBooking.ts` (`fetchManageView`, `cancelManaged`, `fetchManageDays`, `fetchManageDay`,
+  `rescheduleManaged`, `tokenFromLink`). Códigos de error nuevos en `femme.apiErrors` (`MANAGE_DEADLINE_PASSED`, `MANAGE_LINK_NOT_FOUND`, `REASON_TOO_LONG`, `SAME_START`, `RESCHEDULE_NOT_AVAILABLE`).
+- **Pruebas**: Vitest (`PublicManagePage`, `PublicBookingCheckout`), `rsv-a5b-pantalla-gestionar-turno.spec.ts` (11, incluye copiar al portapapeles y abrir el enlace desde la pantalla de éxito) y los ajustes de `rsv-a4b`.

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Checkbox, Heading, Input, Label, Text, Textarea } from "@design-system";
 import {
@@ -16,6 +17,16 @@ import { formatDayLabel } from "../lib/publicBookingDates";
 import { FieldValidationError } from "./FieldValidationError";
 
 const NOTE_MAX = 200;
+/** The path of a management link (`/r/<slug>/turno/<token>`), to open it inside the app. */
+function manageHref(url: string): string | null {
+  try {
+    const u = new URL(url, window.location.origin);
+    return u.pathname.includes("/turno/") ? u.pathname : null;
+  } catch {
+    return null;
+  }
+}
+
 const EMAIL_PATTERN = /^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$/;
 type Channel = "WHATSAPP" | "EMAIL";
 type Step = "details" | "code" | "done";
@@ -72,6 +83,7 @@ export function PublicBookingCheckout({
   const [resendAt, setResendAt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [booked, setBooked] = useState<PublicBooked | null>(null);
+  const [copied, setCopied] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
 
   const emailText = email.trim();
@@ -193,6 +205,25 @@ export function PublicBookingCheckout({
 
   const dateLong = (ymd: string) => formatDayLabel(ymd, language, "long");
 
+  async function copyLink(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      // Older browsers / no permission: select the text in a throw-away field and copy it.
+      const field = document.createElement("textarea");
+      field.value = url;
+      field.setAttribute("readonly", "");
+      field.style.position = "fixed";
+      field.style.opacity = "0";
+      document.body.appendChild(field);
+      field.select();
+      document.execCommand("copy");
+      document.body.removeChild(field);
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 3000);
+  }
+
   // ── Done ─────────────────────────────────────────────────────────────────────────────────
   if (step === "done" && booked) {
     const pending = booked.status === "PENDING";
@@ -240,11 +271,43 @@ export function PublicBookingCheckout({
         </div>
         {pending ? <Text>{t("femme.publicBooking.checkout.pendingNote")}</Text> : null}
         <Alert variant="info" data-testid="public-booking-save-notice">
-          <span className="block font-semibold">{t("femme.publicBooking.checkout.saveTitle")}</span>
+          <span className="block font-semibold">
+            {booked.manageUrl ? t("femme.publicBooking.checkout.saveLinkTitle") : t("femme.publicBooking.checkout.saveTitle")}
+          </span>
           <span className="block">{messageNotice}</span>
-          <span className="block">{t("femme.publicBooking.checkout.saveBody")}</span>
+          <span className="block">
+            {booked.manageUrl
+              ? !emailText && !(optIn && channel === "WHATSAPP" && info.whatsappNotices)
+                ? t("femme.publicBooking.checkout.saveLinkOnly")
+                : t("femme.publicBooking.checkout.saveLinkBody")
+              : t("femme.publicBooking.checkout.saveBody")}
+          </span>
           {info.phone ? <span className="block">{t("femme.publicBooking.callSalon", { phone: info.phone })}</span> : null}
         </Alert>
+        {booked.manageUrl ? (
+          <div className="flex min-w-0 flex-col gap-2 rounded-card border border-line bg-page p-3" data-testid="public-booking-manage">
+            <Text className="break-all font-mono text-sm text-ink" data-testid="public-booking-manage-link">
+              {booked.manageUrl}
+            </Text>
+            <div className="flex min-w-0 flex-wrap gap-2">
+              <Button type="button" variant="secondary" onClick={() => void copyLink(booked.manageUrl as string)} data-testid="public-booking-copy-link">
+                {t("femme.publicBooking.checkout.copyLink")}
+              </Button>
+              {manageHref(booked.manageUrl) ? (
+                <Link
+                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-primary-md px-5 text-sm font-semibold text-ink hover:bg-primary-lt"
+                  to={manageHref(booked.manageUrl) as string}
+                  data-testid="public-booking-open-manage"
+                >
+                  {t("femme.publicBooking.checkout.openLink")}
+                </Link>
+              ) : null}
+            </div>
+            <span role="status" aria-live="polite" className="text-sm text-success" data-testid="public-booking-copied">
+              {copied ? t("femme.publicBooking.checkout.copied") : ""}
+            </span>
+          </div>
+        ) : null}
         <div className="flex min-w-0 flex-wrap gap-2">
           {ics ? (
             <a
