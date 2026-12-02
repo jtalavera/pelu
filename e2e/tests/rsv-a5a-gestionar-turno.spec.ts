@@ -62,7 +62,7 @@ import {
 //  7 ficha de servicio .... se conserva (JUnit: PublicManageIntegrationTest; el servicio no la toca)
 //  8 seguridad ............ enlace malo, viejo, de otro salón o inexistente: el mismo 404; sin sesión
 //  9 terminal ............. turnos completados, cancelados o pasados no se gestionan
-//  Pendiente (A6): el aviso por email AL SALÓN al cancelar (RSV-07).
+//  El aviso por email AL SALÓN al cancelar (RSV-07) está cubierto en rsv-a6a-solicitudes-y-avisos.spec.ts.
 
 test.describe.configure({ mode: "serial" });
 

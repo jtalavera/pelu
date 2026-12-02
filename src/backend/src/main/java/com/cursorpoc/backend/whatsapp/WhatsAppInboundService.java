@@ -78,6 +78,8 @@ public class WhatsAppInboundService {
   private final AuditLogService audit;
   private final FemmeTimeProperties timeProperties;
 
+  private final com.cursorpoc.backend.booking.SalonBookingMailer salonMailer;
+
   public WhatsAppInboundService(
       WhatsAppGateway gateway,
       WhatsAppSettings settings,
@@ -95,7 +97,9 @@ public class WhatsAppInboundService {
       BusinessProfileRepository businessProfiles,
       SalonDisplayName salonNames,
       AuditLogService audit,
-      FemmeTimeProperties timeProperties) {
+      FemmeTimeProperties timeProperties,
+      com.cursorpoc.backend.booking.SalonBookingMailer salonMailer) {
+    this.salonMailer = salonMailer;
     this.gateway = gateway;
     this.settings = settings;
     this.payloads = payloads;
@@ -254,6 +258,7 @@ public class WhatsAppInboundService {
             "client-cancel",
             String.valueOf(appt.getId()),
             AuditLogService.SOURCE_WHATSAPP);
+        salonMailer.clientCancelled(appt);
         log.info("WHATSAPP client cancelled tenantId={} appointmentId={}", tenantId, appt.getId());
         reply(phone, WhatsAppReplyTexts.cancelled(date, time));
       }

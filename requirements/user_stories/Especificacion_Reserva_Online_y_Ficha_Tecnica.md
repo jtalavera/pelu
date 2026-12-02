@@ -655,12 +655,14 @@ Texto base de ejemplo (`pelu_turno_confirmado`): «Hola {{1}}, tu turno en {{2}}
 | **V121** | `booking_rate_events` (límite de tasa de la API pública; A4 la reutiliza para los códigos) — **hecho en A3a** |
 | **V122** | `appointments`: `source`, `manage_token_version`, `contact_phone`, `contact_email`, `contact_whatsapp_opt_in`, `booking_note` (A4; `client_confirmed_at` ya existe desde C4) — **hecho en A4a** |
 | **V123** | `booking_otp` (A4) — **hecho en A4a** |
-| **V124** | `whatsapp_usage_daily`, configuración de topes (C5) |
-| **V125** | Flag `TECHNICAL_RECORD` (B) |
-| **V126** | `service_categories.technical_template`, `technical_entries` (B) |
-| **V127** | `client_allergy_profile`, `client_patch_tests`, `salon_services.requires_patch_test`, `technical_settings` (B) |
+| **V124** | `appointments.requested_at` y `proposal_sent_at` (aprobación y «proponer otro horario», RSV-07) — **hecho en A6a** |
+| **V125** | `appointments`: origen de la reserva (HU-RSV-10, A6c) |
+| **V126** | `whatsapp_usage_daily`, configuración de topes (C5) |
+| **V127** | Flag `TECHNICAL_RECORD` (B) |
+| **V128** | `service_categories.technical_template`, `technical_entries` (B) |
+| **V129** | `client_allergy_profile`, `client_patch_tests`, `salon_services.requires_patch_test`, `technical_settings` (B) |
 
-*Regla de numeración:* **toda migración nueva toma una versión mayor que la más alta que ya esté en `develop`**, sin importar el orden en que se pensó el trabajo. Flyway no corre una versión menor que otra ya aplicada (no está activado `outOfOrder`). *Renumeraciones:* C0 tomó V107–V109 y C1 V110–V111 (26–27/11/2026); A4a pasó de V119–V120 a V122–V123 y C5 y B se corrieron a V124–V127 (30/11/2026).
+*Regla de numeración:* **toda migración nueva toma una versión mayor que la más alta que ya esté en `develop`**, sin importar el orden en que se pensó el trabajo. Flyway no corre una versión menor que otra ya aplicada (no está activado `outOfOrder`). *Renumeraciones:* C0 tomó V107–V109 y C1 V110–V111 (26–27/11/2026); A4a pasó de V119–V120 a V122–V123 y C5 y B se corrieron a V124–V127 (30/11/2026); A6a tomó V124 y A6c V125, así que C5 pasó a V126 y B a V127–V129 (2/12/2026).
 
 ## 7.3 API (resumen)
 
@@ -729,7 +731,7 @@ Tres pistas. A y B son **independientes** y pueden avanzar en paralelo; C es la 
 | **A3** | HU-RSV-03 y 04 — **implementado** (A3a: API, catálogo, horarios y límite de tasa; A3b: pantalla pública; sin precio, duración, fotos, logo ni skin por ahora); ver `docs/online-booking.md` | Página pública que **muestra** horarios reales (todavía no reserva) |
 | **A4** | HU-RSV-05 — **implementado** (A4a: API del código y la confirmación; A4b: formulario, código y pantalla de éxito; el criterio 11 queda parcial hasta A5); ver `docs/online-booking.md` | Reserva completa. **Puede salir con verificación por email** si las plantillas todavía no fueron aprobadas, y sumar WhatsApp al terminar C0 sin cambiar la historia |
 | **A5** | HU-RSV-06 — **implementado** (A5a: API con el enlace firmado, ver, cancelar y reprogramar; A5b: la pantalla y el enlace en la pantalla de éxito); ver `docs/online-booking.md` | Gestión del turno por enlace |
-| **A6** | HU-RSV-07 y 10 | Aprobación, avisos al salón, QR y origen |
+| **A6** | HU-RSV-07 y 10 — **en curso** (A6a: API de solicitudes, política de aprobación, vencimiento y avisos al salón; A6b: pantallas de RSV-07; A6c: HU-RSV-10); ver `docs/online-booking.md` | Aprobación, avisos al salón, QR y origen |
 
 ### Pista B · Ficha técnica
 | Incremento | Contenido | Se puede demostrar |

@@ -188,4 +188,23 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
       @Param("phone") String phone,
       @Param("now") Instant now,
       @Param("statuses") List<AppointmentStatus> statuses);
+
+  /** RSV-07: the future online turnos of a salon in a given status, soonest first. */
+  @Query(
+      "SELECT a FROM Appointment a WHERE a.tenant.id = :tenantId AND a.source = :source"
+          + " AND a.status = :status AND a.startAt > :now ORDER BY a.startAt ASC")
+  List<Appointment> findOnlineByStatus(
+      @Param("tenantId") Long tenantId,
+      @Param("source") com.cursorpoc.backend.domain.enums.AppointmentSource source,
+      @Param("status") AppointmentStatus status,
+      @Param("now") Instant now);
+
+  /** RSV-07: every salon's future online turnos waiting for approval (the expiry job). */
+  @Query(
+      "SELECT a FROM Appointment a WHERE a.source = :source AND a.status = :status"
+          + " AND a.startAt > :now ORDER BY a.id ASC")
+  List<Appointment> findAllOnlineByStatus(
+      @Param("source") com.cursorpoc.backend.domain.enums.AppointmentSource source,
+      @Param("status") AppointmentStatus status,
+      @Param("now") Instant now);
 }

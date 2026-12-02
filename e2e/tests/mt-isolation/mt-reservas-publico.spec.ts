@@ -4,6 +4,9 @@ import { authHeaders, putProfessionalSchedules, setTenantFeatureFlag } from "../
 import { workingWeek } from "../../fixtures/assistant";
 import {
   NEUTRAL_PUBLIC_BOOKING,
+  answerRequestApi,
+  listRequestsApi,
+  requestsCountApi,
   ONLINE_BOOKING_FLAG,
   addDays,
   cancelManage,
@@ -44,6 +47,8 @@ import { getMtWorld, mtLoginToken } from "../../fixtures/mt/world";
  *     and a booking made at A's address exists only in A.
  *  7. The management link of A's turno opens it only under A's address: under B's address it is the same
  *     404 as a made-up link, and B can neither see, cancel nor move it.
+ *  8. The online requests waiting for approval (RSV-07) of A are not in B's list nor in B's counter, and B
+ *     can neither approve, reject nor propose another time for them (404): A's request stays pending.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -231,6 +236,46 @@ test.describe("mt-reservas-publico · aislamiento del catálogo y los horarios p
     const after = (await (await getManage(request, slugA, link, MT_API)).json()) as { status: string; startAt: string };
     expect(after).toMatchObject({ status: initial.status, startAt: initial.startAt });
     expect((await cancelManage(request, slugA, link, {}, MT_API)).status()).toBe(200);
+  });
+
+  test("las solicitudes de A no aparecen en la lista de B ni B puede responderlas", async ({ request }) => {
+    expect((await putBookingSettingsApi(request, tokenA, { requireApproval: true })).ok()).toBeTruthy();
+    try {
+      const phone = uniquePhone();
+      await requestOtp(request, slugA, { phone, channel: "EMAIL", email: "solicitud-mt@example.com" }, MT_API);
+      const { code } = await lastOtp(request, tokenA, phone, MT_API);
+      const day = (await (await getPublicDay(request, slugA, { serviceId: serviceA, professionalId: professionalA, date: addDays(tomorrow, 2) }, MT_API)).json()) as {
+        slots: Array<{ startAt: string }>;
+      };
+      const booked = await confirmBooking(
+        request,
+        slugA,
+        { serviceId: serviceA, professionalId: professionalA, startAt: day.slots[0].startAt, fullName: "Solicitud Multi", phone, email: "solicitud-mt@example.com", code },
+        MT_API,
+      );
+      expect(booked.status(), await booked.text()).toBe(200);
+      expect(((await booked.json()) as { status: string }).status).toBe("PENDING");
+
+      const listOf = async (token: string) =>
+        ((await (await listRequestsApi(request, token, MT_API)).json()) as { requests: Array<{ id: number; clientName: string }> }).requests;
+      const mine = (await listOf(tokenA)).find((r) => r.clientName === "SOLICITUD MULTI");
+      expect(mine, "A sees its own request").toBeTruthy();
+      expect((await listOf(tokenB)).some((r) => r.clientName === "SOLICITUD MULTI")).toBe(false);
+      const countB = (await (await requestsCountApi(request, tokenB, MT_API)).json()) as { pending: number };
+      expect(countB.pending).toBe(0);
+
+      for (const action of ["approve", "reject", "propose"] as const) {
+        const res = await answerRequestApi(request, tokenB, mine!.id, action, { reason: "no es mía" }, MT_API);
+        expect(res.status(), action).toBe(404);
+        expect(await res.json()).toEqual({ error: "REQUEST_NOT_FOUND" });
+      }
+      expect((await listOf(tokenA)).some((r) => r.id === mine!.id)).toBe(true);
+
+      // A answers its own request; the flag of B being off changes nothing for A.
+      expect((await answerRequestApi(request, tokenA, mine!.id, "approve", undefined, MT_API)).status()).toBe(200);
+    } finally {
+      await putBookingSettingsApi(request, tokenA, { requireApproval: false });
+    }
   });
 
   test("apagar el flag de B vuelve neutros solo los horarios de B", async ({ request }) => {

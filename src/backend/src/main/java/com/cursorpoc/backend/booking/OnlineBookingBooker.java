@@ -67,6 +67,7 @@ public class OnlineBookingBooker {
   private final BookingOtpService otpService;
   private final OnlineBookingNotices notices;
   private final ManageLinks links;
+  private final SalonBookingMailer salonMailer;
 
   public OnlineBookingBooker(
       PublicBookingService publicService,
@@ -79,7 +80,8 @@ public class OnlineBookingBooker {
       TenantRepository tenants,
       BookingOtpService otpService,
       OnlineBookingNotices notices,
-      ManageLinks links) {
+      ManageLinks links,
+      SalonBookingMailer salonMailer) {
     this.publicService = publicService;
     this.settingsRepository = settingsRepository;
     this.businessProfiles = businessProfiles;
@@ -91,6 +93,7 @@ public class OnlineBookingBooker {
     this.otpService = otpService;
     this.notices = notices;
     this.links = links;
+    this.salonMailer = salonMailer;
   }
 
   @Transactional
@@ -151,10 +154,14 @@ public class OnlineBookingBooker {
     appt.setContactEmail(person.email());
     appt.setContactWhatsappOptIn(optIn);
     appt.setBookingNote(person.note());
+    if (appt.getStatus() == AppointmentStatus.PENDING) {
+      appt.setRequestedAt(Instant.now());
+    }
     appointments.saveAndFlush(appt);
 
     otpService.consume(verified.otpId());
     notices.send(salon, appt, person.fullName(), optIn);
+    salonMailer.requestReceived(appt, appt.getStatus() == AppointmentStatus.PENDING);
 
     String address =
         settings.isShowAddress()

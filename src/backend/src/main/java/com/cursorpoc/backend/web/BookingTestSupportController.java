@@ -32,11 +32,14 @@ public class BookingTestSupportController {
   private final BookingSettingsRepository settings;
   private final TenantRepository tenants;
   private final com.cursorpoc.backend.booking.InMemoryBookingOtpTap otpTap;
+  private final com.cursorpoc.backend.booking.OnlineRequestExpiry requests;
 
   public BookingTestSupportController(
       BookingSettingsRepository settings,
       TenantRepository tenants,
-      com.cursorpoc.backend.booking.InMemoryBookingOtpTap otpTap) {
+      com.cursorpoc.backend.booking.InMemoryBookingOtpTap otpTap,
+      com.cursorpoc.backend.booking.OnlineRequestExpiry requests) {
+    this.requests = requests;
     this.settings = settings;
     this.tenants = tenants;
     this.otpTap = otpTap;
@@ -62,6 +65,18 @@ public class BookingTestSupportController {
             .last(p.getTenantId(), e164)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "OTP_NOT_FOUND"));
     return Map.of("code", sent.code(), "channel", sent.channel());
+  }
+
+  /** RSV-07 e2e: runs the expiry job as if it were {@code now} (default: right now). */
+  @PostMapping("/run-request-expiry")
+  public Map<String, Object> runExpiry(
+      @AuthenticationPrincipal FemmeUserPrincipal p,
+      @org.springframework.web.bind.annotation.RequestParam(required = false) String now) {
+    if (p == null || !p.hasTenant()) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "FORBIDDEN");
+    }
+    var at = now == null ? java.time.Instant.now() : java.time.Instant.parse(now);
+    return Map.of("closed", requests.expireDue(at));
   }
 
   /**
