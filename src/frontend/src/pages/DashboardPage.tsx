@@ -9,6 +9,7 @@ import { SectionTitle } from "../components/SectionTitle";
 import { ServiceRecordDetailModal } from "../components/ServiceRecordDetailModal";
 import { listAppointments, type Appointment } from "../api/appointments";
 import { AppointmentDetailModal } from "../components/AppointmentDetailModal";
+import { OnlineRequestsPanel } from "../components/OnlineRequestsPanel";
 import { AppointmentFormModal } from "../components/AppointmentFormModal";
 import { InvoiceDetailModal } from "../components/InvoiceDetailModal";
 import { TodayServiceRecords } from "../components/TodayServiceRecords";
@@ -363,6 +364,9 @@ export default function DashboardPage() {
         </span>
       </div>
       ) : null}
+
+      {/* ── RSV-07: online requests waiting for an answer ── */}
+      <OnlineRequestsPanel testId="dashboard-online-requests" />
 
       {/* ── 4. TODAY'S APPOINTMENTS ── */}
       <section data-tour="dashboard-appt-list" className="flex flex-col gap-2.5">

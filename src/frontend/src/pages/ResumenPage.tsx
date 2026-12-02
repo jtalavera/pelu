@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { OnlineRequestsPanel } from "../components/OnlineRequestsPanel";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { Alert, Button, Text } from "@design-system";
@@ -318,6 +319,9 @@ export default function ResumenPage() {
           onClose={() => setAlertDismissed(true)}
         />
       ) : null}
+
+      {/* ── RSV-07: online requests to answer (criterio 7: part of «Requiere atención») ── */}
+      <OnlineRequestsPanel testId="resumen-online-requests" />
 
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         {/* ── Turnos de hoy ── */}

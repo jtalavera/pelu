@@ -37,6 +37,8 @@ export type Appointment = {
   serviceRecordId?: number | null;
   /** The issued invoice that charged this turno; null while it is not charged. */
   invoiceId?: number | null;
+  /** RSV-07: where the turno came from; the Agenda labels the ONLINE ones. */
+  source?: "STAFF" | "ONLINE" | "ASSISTANT";
 };
 
 export type AppointmentCreateRequest = {

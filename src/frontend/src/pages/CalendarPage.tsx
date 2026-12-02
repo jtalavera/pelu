@@ -1,4 +1,5 @@
 import { withDisplayNames } from "../lib/professionalDisplay";
+import { OnlineBadge } from "../components/OnlineBadge";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Spinner } from "@design-system";
@@ -999,6 +1000,7 @@ export default function CalendarPage() {
                             · {t("femme.calendar.now")}
                           </span>
                         )}
+                        {appt.source === "ONLINE" && <OnlineBadge appointmentId={appt.id} />}
                         {appt.clientBirthdayOnDay && (
                           <span
                             data-testid={`birthday-badge-${appt.id}`}
@@ -1390,6 +1392,7 @@ export default function CalendarPage() {
                                   </span>
                                   {!narrow && nameEl}
                                   <span style={{ display: "flex", alignItems: "center", gap: 3, flex: "none" }}>
+                                    {appt.source === "ONLINE" && <OnlineBadge appointmentId={appt.id} />}
                                     {appt.clientBirthdayOnDay && (
                                       <span
                                         role="img"
