@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
+import { MemoryRouter } from "react-router-dom";
 import { ThemeProvider } from "@design-system";
 import i18n from "../i18n";
 import { PublicBookingError, type PublicBookingInfo, type PublicService, type PublicSlot } from "../api/publicBooking";
@@ -43,6 +44,7 @@ function renderCheckout(i: PublicBookingInfo = info(), professionalId: number | 
   return render(
     <I18nextProvider i18n={i18n}>
       <ThemeProvider>
+        <MemoryRouter>
         <PublicBookingCheckout
           slug="bella"
           info={i}
@@ -53,6 +55,7 @@ function renderCheckout(i: PublicBookingInfo = info(), professionalId: number | 
           onBack={onBack}
           onRestart={onRestart}
         />
+        </MemoryRouter>
       </ThemeProvider>
     </I18nextProvider>,
   );
@@ -216,6 +219,37 @@ describe("PublicBookingCheckout", () => {
     expect(file).toContain("LOCATION:Av. Mcal. López 1234");
     expect(screen.getByTestId("public-booking-save-notice").textContent).toContain("Guardá estos datos");
     expect(screen.getByTestId("public-booking-save-notice").textContent).toContain("maria@correo.com");
+  });
+
+  it("the success screen shows the link of the turno, visible and copyable, and opens it in the app", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    confirmMock.mockResolvedValue({ ...booked, manageUrl: "https://app.example.com/r/bella/turno/abc.123" });
+    await reachCodeStep();
+    await userEvent.type(screen.getByTestId("public-booking-code-input"), "123456");
+    await userEvent.click(screen.getByTestId("public-booking-confirm"));
+
+    expect((await screen.findByTestId("public-booking-manage-link")).textContent).toBe("https://app.example.com/r/bella/turno/abc.123");
+    const notice = screen.getByTestId("public-booking-save-notice").textContent ?? "";
+    expect(notice).toContain("Guardá este enlace");
+    expect(notice).toContain("Es la única forma de ver o cambiar tu turno"); // no email, no consent
+    await userEvent.click(screen.getByTestId("public-booking-copy-link"));
+    expect(writeText).toHaveBeenCalledWith("https://app.example.com/r/bella/turno/abc.123");
+    expect((await screen.findByTestId("public-booking-copied")).textContent).toBe("¡Enlace copiado!");
+    expect(screen.getByTestId("public-booking-open-manage").getAttribute("href")).toBe("/r/bella/turno/abc.123");
+  });
+
+  it("with an email the link is not presented as the only way", async () => {
+    confirmMock.mockResolvedValue({ ...booked, manageUrl: "https://app.example.com/r/bella/turno/abc.123" });
+    otpMock.mockResolvedValue({ available: true, channel: "WHATSAPP", expiresInSeconds: 600, resendAfterSeconds: 60 });
+    renderCheckout();
+    await fillDetails({ email: "maria@correo.com" });
+    await userEvent.click(screen.getByTestId("public-booking-send-code"));
+    await userEvent.type(await screen.findByTestId("public-booking-code-input"), "123456");
+    await userEvent.click(screen.getByTestId("public-booking-confirm"));
+    const notice = (await screen.findByTestId("public-booking-save-notice")).textContent ?? "";
+    expect(notice).toContain("Con este enlace podés ver, cambiar o cancelar tu turno");
+    expect(notice).not.toContain("única forma");
   });
 
   it("a request that waits for the salon says so", async () => {
