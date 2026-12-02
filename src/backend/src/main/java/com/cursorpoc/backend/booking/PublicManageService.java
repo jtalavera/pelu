@@ -61,6 +61,7 @@ public class PublicManageService {
   private final BookingNotifier notifier;
   private final AuditLogService audit;
   private final FemmeTimeProperties timeProperties;
+  private final SalonBookingMailer salonMailer;
 
   public PublicManageService(
       ManageLinks links,
@@ -73,7 +74,9 @@ public class PublicManageService {
       PublicBookingService publicBooking,
       BookingNotifier notifier,
       AuditLogService audit,
-      FemmeTimeProperties timeProperties) {
+      FemmeTimeProperties timeProperties,
+      SalonBookingMailer salonMailer) {
+    this.salonMailer = salonMailer;
     this.links = links;
     this.appointments = appointments;
     this.settingsRepository = settingsRepository;
@@ -160,6 +163,7 @@ public class PublicManageService {
         "client-cancel",
         String.valueOf(a.getId()),
         AuditLogService.SOURCE_MANAGE_LINK);
+    salonMailer.clientCancelled(a);
     log.info("MANAGE client cancelled tenantId={} appointmentId={}", tenantId, a.getId());
     return result(salon, a, null);
   }
@@ -211,8 +215,15 @@ public class PublicManageService {
     a.setReminderSentAt(null);
     a.setClientConfirmedAt(null);
     BookingSettings s = settings(tenantId);
-    if (a.getSource() == AppointmentSource.ONLINE && s.isRequireApproval()) {
+    if (a.getProposalSentAt() != null) {
+      // RSV-07: she picked from the time the salon proposed — that is the agreement, no 2nd
+      // approval.
+      a.setStatus(AppointmentStatus.CONFIRMED);
+      a.setProposalSentAt(null);
+      a.setRequestedAt(null);
+    } else if (a.getSource() == AppointmentSource.ONLINE && s.isRequireApproval()) {
       a.setStatus(AppointmentStatus.PENDING);
+      a.setRequestedAt(Instant.now());
     }
     a.setManageTokenVersion(a.getManageTokenVersion() + 1);
     appointments.saveAndFlush(a);

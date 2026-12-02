@@ -30,4 +30,15 @@ public record BookingContact(String fullName, String phone, String email, Basis 
       String fullName, String phone, String email, boolean whatsappOptIn) {
     return new BookingContact(fullName, phone, email, whatsappOptIn ? Basis.ATTESTED : Basis.NONE);
   }
+
+  /** The contact a notice about this turno goes to: its own when it was booked online. */
+  public static BookingContact of(com.cursorpoc.backend.domain.Appointment a) {
+    String name = a.getClient() == null ? null : a.getClient().getFullName();
+    if (a.getSource() == com.cursorpoc.backend.domain.enums.AppointmentSource.ONLINE) {
+      return online(name, a.getContactPhone(), a.getContactEmail(), a.isContactWhatsappOptIn());
+    }
+    return a.getClient() == null
+        ? new BookingContact(name, null, null, Basis.NONE)
+        : ofClient(a.getClient());
+  }
 }

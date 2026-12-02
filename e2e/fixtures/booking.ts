@@ -409,3 +409,64 @@ export async function resetBookingSettings(
   });
   expect(res.ok(), await res.text()).toBeTruthy();
 }
+
+// ── RSV-07: the salon's online requests ───────────────────────────────────────────────────────
+
+export type RequestItemApi = {
+  id: number;
+  status: string;
+  clientName: string | null;
+  clientPhone: string | null;
+  serviceName: string;
+  professionalName: string;
+  startAt: string;
+  requestedAt: string | null;
+  expiresAt: string | null;
+  note: string | null;
+  proposalSent: boolean;
+  lastNotice: { event: string; status: string; emailFallbackSent: boolean } | null;
+};
+
+export async function listRequestsApi(
+  request: APIRequestContext,
+  token: string,
+  apiBase: string = API_BASE,
+) {
+  return request.get(`${apiBase}/api/booking/requests`, { headers: authHeaders(token) });
+}
+
+export async function requestsCountApi(
+  request: APIRequestContext,
+  token: string,
+  apiBase: string = API_BASE,
+) {
+  return request.get(`${apiBase}/api/booking/requests/count`, { headers: authHeaders(token) });
+}
+
+export async function answerRequestApi(
+  request: APIRequestContext,
+  token: string,
+  id: number,
+  action: "approve" | "reject" | "propose",
+  body?: { reason?: string },
+  apiBase: string = API_BASE,
+) {
+  return request.post(`${apiBase}/api/booking/requests/${id}/${action}`, {
+    headers: authHeaders(token),
+    data: body ?? {},
+  });
+}
+
+/** e2e support: runs the expiry job as if it were `now`. */
+export async function runRequestExpiry(
+  request: APIRequestContext,
+  token: string,
+  now: Date,
+  apiBase: string = API_BASE,
+) {
+  const res = await request.post(
+    `${apiBase}/api/admin/booking-test-support/run-request-expiry?now=${encodeURIComponent(now.toISOString())}`,
+    { headers: authHeaders(token) },
+  );
+  expect(res.ok(), await res.text()).toBeTruthy();
+}

@@ -198,6 +198,16 @@ public class Appointment {
   @Column(name = "manage_token_version", nullable = false)
   private int manageTokenVersion;
 
+  /** When the turno started waiting for the salon's approval (RSV-07). */
+  @JdbcTypeCode(SqlTypes.TIMESTAMP)
+  @Column(name = "requested_at")
+  private Instant requestedAt;
+
+  /** When the salon proposed another time; the client's pick then confirms directly (RSV-07). */
+  @JdbcTypeCode(SqlTypes.TIMESTAMP)
+  @Column(name = "proposal_sent_at")
+  private Instant proposalSentAt;
+
   /** Optional note of the person who booked online (max 200). Never sent in messages. */
   @Column(name = "booking_note", length = 200)
   private String bookingNote;
@@ -240,6 +250,22 @@ public class Appointment {
 
   public void setManageTokenVersion(int manageTokenVersion) {
     this.manageTokenVersion = manageTokenVersion;
+  }
+
+  public Instant getRequestedAt() {
+    return requestedAt;
+  }
+
+  public void setRequestedAt(Instant requestedAt) {
+    this.requestedAt = requestedAt;
+  }
+
+  public Instant getProposalSentAt() {
+    return proposalSentAt;
+  }
+
+  public void setProposalSentAt(Instant proposalSentAt) {
+    this.proposalSentAt = proposalSentAt;
   }
 
   public String getBookingNote() {

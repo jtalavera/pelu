@@ -18,7 +18,9 @@ Este documento recoge lo que ya está construido y las decisiones que no se ven 
 | **A4b** (RSV-05) formulario, código y pantalla de éxito | Implementada (con A5b el criterio 11 quedó completo) |
 | **A5a** (RSV-06) gestión del turno por enlace: API | Implementado (sin migración nueva: usa `appointments.manage_token_version` de V122) |
 | **A5b** (RSV-06) pantalla `/r/:slug/turno/:token` y el enlace en la pantalla de éxito | Implementada (con ella el criterio 11 de HU-RSV-05 queda completo) |
-| A6 (RSV-07 y 10) aprobación, QR y origen | Pendiente |
+| **A6a** (RSV-07) solicitudes de reserva online: API, aprobación, vencimiento y avisos al salón | Implementado (V124, `/api/booking/requests`) |
+| A6b (RSV-07) pantallas de solicitudes | Pendiente |
+| A6c (RSV-10) compartir, QR y origen de la reserva | Pendiente |
 
 ## Piezas de A0
 
@@ -124,7 +126,7 @@ Este documento recoge lo que ya está construido y las decisiones que no se ven 
 C4 usó V112, así que la pista A se corrió: **V113** `booking_settings` (A0), **V114** bloqueos y cierres (A1), **V115**
 configuración completa y servicios reservables (A2), **V121** el límite de tasa (A3a) y **V122–V123** la reserva con código (A4a).
 Regla: una migración nueva toma siempre una versión **mayor** que la más alta de `develop`; Flyway no corre una menor que otra ya aplicada y el
-contenedor no arranca (le pasó a A4a con V119–V120 el 30/11/2026, antes de aplicarse en ningún entorno). C5 y B quedan en V124–V127 (ver el spec).
+contenedor no arranca (le pasó a A4a con V119–V120 el 30/11/2026, antes de aplicarse en ningún entorno). C5 y B se corrieron después a V126–V129 porque A6a tomó V124 y A6c toma V125 (ver el spec).
 
 ## Pendiente de verificar
 
@@ -247,7 +249,7 @@ contenedor no arranca (le pasó a A4a con V119–V120 el 30/11/2026, antes de ap
   nuevo vuelve en `manageUrl`), avisa y se audita (`client-reschedule`). Horario ocupado: `409 SLOT_NO_LONGER_AVAILABLE` con los tres más cercanos; el mismo horario: `400 SAME_START`;
   servicio o profesional que ya no se ofrecen online: se puede ver y cancelar, no mover (`409 RESCHEDULE_NOT_AVAILABLE`).
 - **Cambio de infraestructura de errores**: el manejo del `409` con alternativas pasó a `PublicBookingExceptionHandler` (con prioridad máxima, antes del manejador genérico).
-- **Pendiente**: el aviso por email AL SALÓN al cancelar es de A6 (RSV-07); la pantalla es A5b.
+- **Aviso al salón al cancelar**: llegó con A6a (ver abajo); la pantalla es A5b.
 - **Pruebas**: `PublicManageIntegrationTest` (15), `rsv-a5a-gestionar-turno.spec.ts` (13, incluye el borde del plazo y el enlace en el recordatorio de un turno del salón) y el caso nuevo de `mt-reservas-publico`.
 
 ## Piezas de A5b (pantalla del enlace de gestión)
@@ -266,3 +268,26 @@ contenedor no arranca (le pasó a A4a con V119–V120 el 30/11/2026, antes de ap
 - **API**: la vista de gestión suma `today` y `horizonDays`; `lib/publicBookingDates` y `api/publicBooking.ts` (`fetchManageView`, `cancelManaged`, `fetchManageDays`, `fetchManageDay`,
   `rescheduleManaged`, `tokenFromLink`). Códigos de error nuevos en `femme.apiErrors` (`MANAGE_DEADLINE_PASSED`, `MANAGE_LINK_NOT_FOUND`, `REASON_TOO_LONG`, `SAME_START`, `RESCHEDULE_NOT_AVAILABLE`).
 - **Pruebas**: Vitest (`PublicManagePage`, `PublicBookingCheckout`), `rsv-a5b-pantalla-gestionar-turno.spec.ts` (11, incluye copiar al portapapeles y abrir el enlace desde la pantalla de éxito) y los ajustes de `rsv-a4b`.
+
+## Piezas de A6a (solicitudes de reserva online: backend)
+
+- **Migración V124**: `appointments.requested_at` (cuándo quedó esperando la aprobación: la reserva, o una reprogramación que la devuelve a `PENDING`) y `proposal_sent_at` (el salón propuso
+  otro horario). Ambas se limpian cuando el turno se decide.
+- **Política de aprobación real** (`OnlineAwaitingApprovalPolicy`, reemplaza a `NeverAwaitingApprovalPolicy`): un turno `ONLINE` en `PENDING` está «esperando aprobación». Efecto: **no recibe
+  recordatorios** (`SKIPPED/AWAITING_APPROVAL`) y el botón «Confirmo» del WhatsApp no lo confirma (cierra el criterio 4 de HU-WAP-05 y HU-WAP-06). Un turno del salón nunca queda esperando.
+- **API del administrador** (`OnlineRequestController`, `/api/booking/requests`; solo ADMIN, con el flag `ONLINE_BOOKING`; una profesional recibe `403`, otro salón `404 REQUEST_NOT_FOUND`):
+  `GET` (solicitudes pendientes —con el celular y la nota de la clienta, vencimiento y estado del último aviso— y la lista «requieren atención»: turnos cuyo último aviso `FAILED`),
+  `GET /count` (para el menú), `POST /{id}/approve` (→ `CONFIRMED`, aviso `CONFIRMED` con el enlace), `POST /{id}/reject {reason}` (motivo **obligatorio**, máx. 200, `REASON_REQUIRED` /
+  `REASON_TOO_LONG`; → `CANCELLED` por `AppointmentService.updateStatus`; aviso `REJECTED` con el enlace de la página para reservar de nuevo; **el motivo nunca sale en ningún mensaje**) y
+  `POST /{id}/propose` (sigue `PENDING`, marca `proposal_sent_at`, aviso `PROPOSAL` con el enlace del turno). Una solicitud que ya no está pendiente responde `409 REQUEST_NOT_PENDING`
+  (doble clic o segunda administradora no cambian nada ni duplican el aviso: la deduplicación es la del `BookingNotifier`).
+- **Proponer otro horario**: mientras `proposal_sent_at` existe, lo que la clienta elige desde su enlace (`PublicManageService.reschedule`) queda **`CONFIRMED` directo**, sin segunda aprobación.
+  Sin propuesta, mover un turno online con «Aprobar a mano» activado lo devuelve a `PENDING` (y reinicia `requested_at`).
+- **Vencimiento** (`OnlineRequestExpiry` + `OnlineRequestExpiryScheduler`, cada hora, mismo `app.femme.email.enabled` que el de recordatorios): rechaza las solicitudes `PENDING` futuras cuyo
+  `COALESCE(proposal_sent_at, requested_at) + approvalExpiryHours` ya pasó (la propuesta reinicia el reloj), cada una en su propia transacción, y avisa `REJECTED`. En e2e se dispara con
+  `POST /api/admin/booking-test-support/run-request-expiry?now=…`.
+- **Aviso por email al salón** (`SalonBookingMailer`): al llegar una reserva online (solicitud o turno confirmado) y cuando la clienta cancela (desde su enlace o por WhatsApp). Va a
+  `notifyEmail` o, si no hay, al email de contacto del negocio; contiene **solo** nombre de la clienta, servicio, profesional, fecha y hora (nunca celular ni nota), se envía después del commit y un
+  fallo solo se registra. Sale por `FallbackEmailSender` (el email de la plataforma en producción, un registro en memoria en e2e).
+- **Diferencia con lo planeado**: `AppointmentResponse` no recibió `source` (tiene 5 constructores en pruebas); la pantalla de A6b usa los datos de `/api/booking/requests`.
+- **Pruebas**: `OnlineRequestIntegrationTest` (9), `rsv-a6a-solicitudes-y-avisos.spec.ts` (10) y el caso nuevo de `mt-reservas-publico` (aislamiento de la lista y de las tres respuestas).
