@@ -59,6 +59,12 @@ public final class ProfessionalAccessPolicy
           // HU-68: the client's technical sheet (notes + color formula) — never the full profile.
           PATHS.matcher(HttpMethod.GET, "/api/clients/{id:\\d+}/technical-sheet"),
           PATHS.matcher(HttpMethod.PUT, "/api/clients/{id:\\d+}/technical-sheet"),
+          // Épica B: the technical record of each visit (TECHNICAL_RECORD flag, enforced by
+          // TechnicalRecordAccess; which rows she may edit is decided in the controller). The
+          // salon's templates (/api/settings/technical-templates) stay administrator-only.
+          PATHS.matcher(HttpMethod.GET, "/api/technical-record/access"),
+          PATHS.matcher("/api/service-records/{id:\\d+}/technical-entries/**"),
+          PATHS.matcher(HttpMethod.GET, "/api/clients/{id:\\d+}/technical-entries"),
           // Inicio: open fichas of today, no money (the controller trims what she may see/change).
           PATHS.matcher(HttpMethod.GET, "/api/service-records"),
           PATHS.matcher(HttpMethod.GET, "/api/service-records/{id:\\d+}"),
@@ -99,7 +105,11 @@ public final class ProfessionalAccessPolicy
           PATHS.matcher(HttpMethod.PUT, "/api/service-records/{id:\\d+}"),
           // HU-68: the client's technical sheet (notes + color formula) — never the full profile.
           PATHS.matcher(HttpMethod.GET, "/api/clients/{id:\\d+}/technical-sheet"),
-          PATHS.matcher(HttpMethod.PUT, "/api/clients/{id:\\d+}/technical-sheet"));
+          PATHS.matcher(HttpMethod.PUT, "/api/clients/{id:\\d+}/technical-sheet"),
+          // Épica B: the technical record also works from a shared device with a PIN session.
+          PATHS.matcher(HttpMethod.GET, "/api/technical-record/access"),
+          PATHS.matcher("/api/service-records/{id:\\d+}/technical-entries/**"),
+          PATHS.matcher(HttpMethod.GET, "/api/clients/{id:\\d+}/technical-entries"));
 
   @Override
   public AuthorizationResult authorize(

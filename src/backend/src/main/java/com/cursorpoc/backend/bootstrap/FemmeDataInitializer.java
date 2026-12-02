@@ -139,6 +139,14 @@ public class FemmeDataInitializer {
           false,
           "WhatsApp channel: booking confirmations, reminders and replies (needs ONLINE_BOOKING).");
 
+      // Ficha técnica y fórmulas (Épica B): same flag as V127, OFF globally until a Platform Admin
+      // enables it (Flyway is disabled for `e2e`).
+      seedFlag(
+          "TECHNICAL_RECORD",
+          false,
+          "Technical record of each visit (templates, color formula, history and patch tests)"
+              + " inside the service record.");
+
       // Comprobante no fiscal (tier Estándar): same flag as V97 (Flyway is disabled for `e2e`).
       seedFlag(
           "NON_FISCAL_RECEIPT",
