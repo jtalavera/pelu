@@ -6,6 +6,7 @@ import {
   TEMPLATE_NAMES,
   WEBHOOK_URL,
   WHATSAPP_VERIFY_TOKEN,
+  acknowledgeAlerts,
   enableWhatsAppFlags,
   enqueueMessage,
   postWebhook,
@@ -93,7 +94,10 @@ test.describe("HU-WAP-02 · Catálogo de plantillas y su aprobación en Meta", (
 
   test("AC2: tras consultar a Meta, cada plantilla aprobada se ve como «Approved»", async ({
     page,
+    request,
   }) => {
+    // Alerts left open by other specs (a rejected credential, a paused template…) are not this test's.
+    await acknowledgeAlerts(request, platformToken);
     await openCatalog(page);
     await page.getByTestId("whatsapp-refresh").click();
 
