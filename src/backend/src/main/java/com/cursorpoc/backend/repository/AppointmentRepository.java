@@ -207,4 +207,16 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
       @Param("source") com.cursorpoc.backend.domain.enums.AppointmentSource source,
       @Param("status") AppointmentStatus status,
       @Param("now") Instant now);
+
+  /**
+   * RSV-10: online bookings made since {@code since}, grouped by the link they came from ({@code
+   * null} = no origin). Rows are {@code [bookingOrigin, count]}.
+   */
+  @Query(
+      "SELECT a.bookingOrigin, COUNT(a) FROM Appointment a WHERE a.tenant.id = :tenantId"
+          + " AND a.source = :source AND a.bookedAt >= :since GROUP BY a.bookingOrigin")
+  List<Object[]> countOnlineByOrigin(
+      @Param("tenantId") Long tenantId,
+      @Param("source") com.cursorpoc.backend.domain.enums.AppointmentSource source,
+      @Param("since") Instant since);
 }

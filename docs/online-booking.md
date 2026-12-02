@@ -20,7 +20,7 @@ Este documento recoge lo que ya está construido y las decisiones que no se ven 
 | **A5b** (RSV-06) pantalla `/r/:slug/turno/:token` y el enlace en la pantalla de éxito | Implementada (con ella el criterio 11 de HU-RSV-05 queda completo) |
 | **A6a** (RSV-07) solicitudes de reserva online: API, aprobación, vencimiento y avisos al salón | Implementado (V124, `/api/booking/requests`) |
 | **A6b** (RSV-07) pantallas de solicitudes: panel en Hoy y Resumen, contador en el menú, etiqueta «Online» | Implementado (sin migración nueva) |
-| A6c (RSV-10) compartir, QR y origen de la reserva | Pendiente |
+| **A6c** (RSV-10) compartir, QR y origen de la reserva | Implementado (V125, `GET /api/booking/share`, `…/share/qr`, `?c=` en la página pública) |
 
 ## Piezas de A0
 
@@ -302,3 +302,18 @@ contenedor no arranca (le pasó a A4a con V119–V120 el 30/11/2026, antes de ap
 - **Etiqueta «Online»** (`OnlineBadge`) en el calendario (lista y grilla) y en el título del detalle del turno. El estado del último aviso en el detalle ya existía (HU-WAP-07).
 - **Profesional**: no ve el panel ni el contador (las pantallas de la administradora no se le muestran y la API le responde `403`).
 - **Pruebas**: Vitest (`OnlineRequestsPanel`, 5), `hu-rsv-07-aprobar-reservas.spec.ts` (7: lista y contador, aprobar, rechazar con motivo, proponer, etiqueta «Online» en calendario y detalle, aviso que no llegó, profesional).
+
+## Piezas de A6c (compartir, QR y origen de la reserva)
+
+- **Migración V125**: `appointments.booking_origin` (la clave del `?c=`, o `NULL`) y `booked_at` (cuándo se hizo la reserva online; sirve para contar los últimos 30 días).
+- **Origen** (`BookingOrigin`): `instagram`, `facebook`, `tiktok`, `google`, `local`, `whatsapp`. La página pública (`/r/:slug?c=…`) lo manda al confirmar (`origin`, solo un token corto `[a-zA-Z0-9_-]{1,32}`);
+  **un valor desconocido se ignora** y la reserva sigue (criterio 4). Se guarda en el turno y, **si la clienta es nueva**, pasa a ser su canal de «¿Cómo nos conoció?»: `instagram/facebook/tiktok/google` tal cual,
+  `local` → `PASO_POR_EL_LOCAL`, `whatsapp` → `OTRO` con detalle «WhatsApp»; sin origen sigue `RESERVA_ONLINE`. Una clienta que ya existe no cambia.
+- **API del administrador** (`BookingShareController`; solo ADMIN con el flag `ONLINE_BOOKING`; sin dirección configurada `409 BOOKING_NOT_READY`):
+  `GET /api/booking/share` (nombre del salón, enlace, texto sugerido para Instagram y para WhatsApp, un enlace por origen y las reservas por origen de los últimos 30 días, con `direct` = sin `?c=`) y
+  `GET /api/booking/share/qr?c=<origen>` (PNG de 720 px, `no-store`; sin `c` o con uno desconocido, la dirección sin origen). El QR se genera en el backend con `SifenQrImageService` (zxing), sin librería nueva en el frontend.
+- **Pantalla «Compartir»** (`BookingShareSection`, dentro de Configuración → Reservas online, una vez guardada la dirección): texto para la biografía de Instagram con «Copiar texto»; botón **Compartir por WhatsApp**
+  (`https://wa.me/?text=…`: abre WhatsApp con el mensaje, **no usa la API**); el **QR** (lleva el origen `local`, así se mide el cartel) con **Descargar QR (PNG)** y **Vista para imprimir** (cartel con el salón, el QR y la
+  dirección; imprime solo el cartel con la regla `@media print` de `index.css`); y la tabla **Reservas por origen · últimos 30 días** con el total.
+- **Pruebas**: `BookingOriginTest` (3), `PublicBookingConfirmIntegrationTest` (+4: origen guardado, `local`, `whatsapp`, desconocido), `BookingShareQrTest` (el QR decodificado con zxing devuelve la dirección con su origen),
+  Vitest (`BookingShareSection` 5, `publicBookingOrigin` 2, checkout +1), `rsv-a6c-compartir-qr-y-origen.spec.ts` (8) y el caso nuevo de `mt-reservas-publico`.

@@ -656,7 +656,7 @@ Texto base de ejemplo (`pelu_turno_confirmado`): «Hola {{1}}, tu turno en {{2}}
 | **V122** | `appointments`: `source`, `manage_token_version`, `contact_phone`, `contact_email`, `contact_whatsapp_opt_in`, `booking_note` (A4; `client_confirmed_at` ya existe desde C4) — **hecho en A4a** |
 | **V123** | `booking_otp` (A4) — **hecho en A4a** |
 | **V124** | `appointments.requested_at` y `proposal_sent_at` (aprobación y «proponer otro horario», RSV-07) — **hecho en A6a** |
-| **V125** | `appointments`: origen de la reserva (HU-RSV-10, A6c) |
+| **V125** | `appointments.booking_origin` y `booked_at` (origen de la reserva, HU-RSV-10) — **hecho en A6c** |
 | **V126** | `whatsapp_usage_daily`, configuración de topes (C5) |
 | **V127** | Flag `TECHNICAL_RECORD` (B) |
 | **V128** | `service_categories.technical_template`, `technical_entries` (B) |
@@ -731,7 +731,7 @@ Tres pistas. A y B son **independientes** y pueden avanzar en paralelo; C es la 
 | **A3** | HU-RSV-03 y 04 — **implementado** (A3a: API, catálogo, horarios y límite de tasa; A3b: pantalla pública; sin precio, duración, fotos, logo ni skin por ahora); ver `docs/online-booking.md` | Página pública que **muestra** horarios reales (todavía no reserva) |
 | **A4** | HU-RSV-05 — **implementado** (A4a: API del código y la confirmación; A4b: formulario, código y pantalla de éxito; el criterio 11 queda parcial hasta A5); ver `docs/online-booking.md` | Reserva completa. **Puede salir con verificación por email** si las plantillas todavía no fueron aprobadas, y sumar WhatsApp al terminar C0 sin cambiar la historia |
 | **A5** | HU-RSV-06 — **implementado** (A5a: API con el enlace firmado, ver, cancelar y reprogramar; A5b: la pantalla y el enlace en la pantalla de éxito); ver `docs/online-booking.md` | Gestión del turno por enlace |
-| **A6** | HU-RSV-07 y 10 — **en curso** (A6a: API de solicitudes, política de aprobación, vencimiento y avisos al salón; A6b: pantallas de RSV-07 —**implementadas**—; A6c: HU-RSV-10); ver `docs/online-booking.md` | Aprobación, avisos al salón, QR y origen |
+| **A6** | HU-RSV-07 y 10 — **implementado** (A6a: API de solicitudes, política de aprobación, vencimiento y avisos al salón; A6b: pantallas de RSV-07 —**implementadas**—; A6c: HU-RSV-10 —**implementado**—); ver `docs/online-booking.md` | Aprobación, avisos al salón, QR y origen |
 
 ### Pista B · Ficha técnica
 | Incremento | Contenido | Se puede demostrar |

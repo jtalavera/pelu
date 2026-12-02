@@ -168,7 +168,15 @@ export type PublicConfirmRequest = {
   termsAccepted: boolean;
   code: string;
   website?: string;
+  /** RSV-10: the `?c=` of the link the person arrived from (instagram, local…); unknown values are ignored by the server. */
+  origin?: string | null;
 };
+
+/** RSV-10: the `?c=` origin of the page address, or null. Only a short plain token is ever sent. */
+export function originFromAddress(search: string = window.location.search): string | null {
+  const raw = new URLSearchParams(search).get("c");
+  return raw && /^[a-zA-Z0-9_-]{1,32}$/.test(raw) ? raw : null;
+}
 
 /** The booking that was made (no internal ids). `status` is `CONFIRMED` or `PENDING` (waiting for the salon). */
 export type PublicBooked = {

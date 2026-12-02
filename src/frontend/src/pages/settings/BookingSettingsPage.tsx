@@ -12,6 +12,7 @@ import {
 import { translateApiError } from "../../api/parseApiErrorMessage";
 import { ACTION_BUTTON } from "../../components/actionButtons";
 import { BookingCatalogSection } from "../../components/BookingCatalogSection";
+import { BookingShareSection } from "../../components/BookingShareSection";
 import { BookingWhatsAppSection, type WhatsAppForm } from "../../components/BookingWhatsAppSection";
 import { FieldValidationError } from "../../components/FieldValidationError";
 import { useFeatureFlag } from "../../hooks/useFeatureFlags";
@@ -278,6 +279,9 @@ export default function BookingSettingsPage() {
 
       {/* ── What is bookable ── */}
       <BookingCatalogSection catalog={catalog} onSaved={refreshSettings} />
+
+      {/* ── RSV-10: share the link, QR and bookings by origin ── */}
+      {settings.publicUrl ? <BookingShareSection /> : null}
 
       <form onSubmit={saveForm} noValidate className="flex min-w-0 flex-col gap-8" data-testid="booking-form">
         {/* ── Address and link ── */}

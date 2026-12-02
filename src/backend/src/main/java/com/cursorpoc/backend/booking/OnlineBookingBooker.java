@@ -54,7 +54,13 @@ public class OnlineBookingBooker {
   public record Result(PublicBookingDtos.Booked booked, long appointmentId) {}
 
   /** The person's data as validated by the confirmation. */
-  public record Person(String fullName, String phone, String email, String note, boolean optIn) {}
+  public record Person(
+      String fullName,
+      String phone,
+      String email,
+      String note,
+      boolean optIn,
+      BookingOrigin origin) {}
 
   private final PublicBookingService publicService;
   private final BookingSettingsRepository settingsRepository;
@@ -154,6 +160,8 @@ public class OnlineBookingBooker {
     appt.setContactEmail(person.email());
     appt.setContactWhatsappOptIn(optIn);
     appt.setBookingNote(person.note());
+    appt.setBookedAt(Instant.now());
+    appt.setBookingOrigin(person.origin() == null ? null : person.origin().key());
     if (appt.getStatus() == AppointmentStatus.PENDING) {
       appt.setRequestedAt(Instant.now());
     }
@@ -245,8 +253,8 @@ public class OnlineBookingBooker {
                 null,
                 null,
                 null,
-                "RESERVA_ONLINE",
-                null));
+                person.origin() == null ? "RESERVA_ONLINE" : person.origin().clientChannel(),
+                person.origin() == null ? null : person.origin().clientChannelOther()));
     Client client =
         clients
             .findByIdAndTenant_Id(created.id(), tenantId)

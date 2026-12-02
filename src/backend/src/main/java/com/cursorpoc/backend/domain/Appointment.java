@@ -208,6 +208,15 @@ public class Appointment {
   @Column(name = "proposal_sent_at")
   private Instant proposalSentAt;
 
+  /** RSV-10: the link the booking came from (a {@code BookingOrigin} key), or null. */
+  @Column(name = "booking_origin", length = 16)
+  private String bookingOrigin;
+
+  /** RSV-10: when the online booking was made (the share screen counts the last 30 days). */
+  @JdbcTypeCode(SqlTypes.TIMESTAMP)
+  @Column(name = "booked_at")
+  private Instant bookedAt;
+
   /** Optional note of the person who booked online (max 200). Never sent in messages. */
   @Column(name = "booking_note", length = 200)
   private String bookingNote;
@@ -250,6 +259,22 @@ public class Appointment {
 
   public void setManageTokenVersion(int manageTokenVersion) {
     this.manageTokenVersion = manageTokenVersion;
+  }
+
+  public String getBookingOrigin() {
+    return bookingOrigin;
+  }
+
+  public void setBookingOrigin(String bookingOrigin) {
+    this.bookingOrigin = bookingOrigin;
+  }
+
+  public Instant getBookedAt() {
+    return bookedAt;
+  }
+
+  public void setBookedAt(Instant bookedAt) {
+    this.bookedAt = bookedAt;
   }
 
   public Instant getRequestedAt() {

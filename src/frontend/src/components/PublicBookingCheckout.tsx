@@ -5,6 +5,7 @@ import { Alert, Button, Checkbox, Heading, Input, Label, Text, Textarea } from "
 import {
   PublicBookingError,
   confirmPublicBooking,
+  originFromAddress,
   requestPublicOtp,
   type PublicBooked,
   type PublicBookingInfo,
@@ -177,6 +178,7 @@ export function PublicBookingCheckout({
         termsAccepted: terms,
         code,
         website: honeypot,
+        origin: originFromAddress(),
       });
       setBooked(result);
       setStep("done");
