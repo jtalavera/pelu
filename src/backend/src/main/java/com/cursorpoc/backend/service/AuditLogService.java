@@ -192,6 +192,37 @@ public class AuditLogService {
     }
   }
 
+  /**
+   * As {@link #recordBusinessAction} with the free-text reason the person gave (RT-08), kept in
+   * {@code audit_log.detail}: e.g. the correction of a technical record of a charged ficha.
+   */
+  @Transactional(propagation = Propagation.REQUIRES_NEW)
+  public void recordBusinessActionWithDetail(
+      FemmeUserPrincipal principal,
+      String resource,
+      String operation,
+      String entityId,
+      String detail) {
+    try {
+      AuditLog row = new AuditLog();
+      row.setTenantId(principal.getTenantIdOrNull());
+      row.setUserId(principal.getUserId());
+      row.setUserEmail(principal.getUsername());
+      row.setUserRole(principal.getRole() != null ? principal.getRole().name() : null);
+      row.setHttpMethod("PUT");
+      row.setResource(truncate(resource, 64));
+      row.setOperation(truncate(operation, 64));
+      row.setPathPattern(truncate("/api/" + resource + "/" + operation, 255));
+      row.setEntityId(truncate(entityId, 64));
+      row.setStatusCode(200);
+      row.setDetail(truncate(detail, 500));
+      row.setCreatedAt(Instant.now());
+      auditLogRepository.save(row);
+    } catch (RuntimeException e) {
+      log.error("audit: could not record {}/{} ({})", resource, operation, e.toString());
+    }
+  }
+
   /** Source of the actions a client takes by replying over WhatsApp (HU-WAP-06). */
   public static final String SOURCE_WHATSAPP = "WHATSAPP";
 

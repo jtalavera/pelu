@@ -62,6 +62,12 @@ public class AuditLog {
   @Column(length = 16)
   private String source;
 
+  /**
+   * RT-08: the reason of an action that asks for one (e.g. correcting a charged technical record).
+   */
+  @Column(length = 500)
+  private String detail;
+
   @JdbcTypeCode(SqlTypes.TIMESTAMP)
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;
@@ -168,5 +174,13 @@ public class AuditLog {
 
   public void setSource(String source) {
     this.source = source;
+  }
+
+  public String getDetail() {
+    return detail;
+  }
+
+  public void setDetail(String detail) {
+    this.detail = detail;
   }
 }

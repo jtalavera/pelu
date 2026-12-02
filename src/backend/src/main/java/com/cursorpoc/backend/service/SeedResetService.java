@@ -73,6 +73,9 @@ public class SeedResetService {
   private final AppointmentRepository appointmentRepository;
   private final InvoiceRepository invoiceRepository;
   private final ServiceRecordRepository serviceRecordRepository;
+  private final com.cursorpoc.backend.repository.TechnicalEntryRepository technicalEntryRepository;
+  private final com.cursorpoc.backend.repository.TechnicalSettingsRepository
+      technicalSettingsRepository;
   private final CashSessionRepository cashSessionRepository;
   private final CashMovementRepository cashMovementRepository;
   private final PasswordResetTokenRepository passwordResetTokenRepository;
@@ -108,6 +111,8 @@ public class SeedResetService {
       AppointmentRepository appointmentRepository,
       InvoiceRepository invoiceRepository,
       ServiceRecordRepository serviceRecordRepository,
+      com.cursorpoc.backend.repository.TechnicalEntryRepository technicalEntryRepository,
+      com.cursorpoc.backend.repository.TechnicalSettingsRepository technicalSettingsRepository,
       CashSessionRepository cashSessionRepository,
       CashMovementRepository cashMovementRepository,
       PasswordResetTokenRepository passwordResetTokenRepository,
@@ -145,6 +150,8 @@ public class SeedResetService {
     this.appointmentRepository = appointmentRepository;
     this.invoiceRepository = invoiceRepository;
     this.serviceRecordRepository = serviceRecordRepository;
+    this.technicalEntryRepository = technicalEntryRepository;
+    this.technicalSettingsRepository = technicalSettingsRepository;
     this.cashSessionRepository = cashSessionRepository;
     this.cashMovementRepository = cashMovementRepository;
     this.passwordResetTokenRepository = passwordResetTokenRepository;
@@ -192,6 +199,11 @@ public class SeedResetService {
 
     // Must run before deleting clients/services/professionals below: service_records (and its
     // lines/tips, cascaded at the DB level) reference all three and would otherwise trip their FKs.
+    // Épica B: the technical records and the salon's technical settings hang from the fichas and
+    // the tenant (FKs): they go first.
+    long deletedTechnicalEntries = technicalEntryRepository.deleteByTenantId(DEMO_TENANT_ID);
+    log.info("Deleted {} technical_entries", deletedTechnicalEntries);
+    technicalSettingsRepository.deleteById(DEMO_TENANT_ID);
     long deletedServiceRecords = serviceRecordRepository.deleteByTenant_Id(DEMO_TENANT_ID);
     log.info("Deleted {} service_records (with lines and tips)", deletedServiceRecords);
 

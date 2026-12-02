@@ -659,8 +659,8 @@ Texto base de ejemplo (`pelu_turno_confirmado`): «Hola {{1}}, tu turno en {{2}}
 | **V125** | `appointments.booking_origin` y `booked_at` (origen de la reserva, HU-RSV-10) — **hecho en A6c** |
 | **V126** | `whatsapp_usage_daily`, configuración de topes (C5) |
 | **V127** | Flag `TECHNICAL_RECORD` (B) — **hecho en B0** |
-| **V128** | `service_categories.technical_template`, `technical_entries` (B) |
-| **V129** | `client_allergy_profile`, `client_patch_tests`, `salon_services.requires_patch_test`, `technical_settings` (B) |
+| **V128** | `service_categories.technical_template`, `technical_entries`, `technical_settings` (solo el aviso antes de cobrar) y `audit_log.detail` (B1) — **hecho en B1a** |
+| **V129** | `client_allergy_profile`, `client_patch_tests`, `salon_services.requires_patch_test` y las columnas de vigencia y bloqueo de `technical_settings` (B4) |
 
 *Regla de numeración:* **toda migración nueva toma una versión mayor que la más alta que ya esté en `develop`**, sin importar el orden en que se pensó el trabajo. Flyway no corre una versión menor que otra ya aplicada (no está activado `outOfOrder`). *Renumeraciones:* C0 tomó V107–V109 y C1 V110–V111 (26–27/11/2026); A4a pasó de V119–V120 a V122–V123 y C5 y B se corrieron a V124–V127 (30/11/2026); A6a tomó V124 y A6c V125, así que C5 pasó a V126 y B a V127–V129 (2/12/2026).
 
@@ -737,7 +737,7 @@ Tres pistas. A y B son **independientes** y pueden avanzar en paralelo; C es la 
 | Incremento | Contenido | Se puede demostrar |
 | ---------- | --------- | ------------------ |
 | **B0** | Flag, `TechnicalRecordAccess`, rutas en la lista blanca — **implementado** (ver `docs/technical-record.md`) | Esqueleto detrás del flag |
-| **B1** | HU-FTE-01 con plantillas **Color y Libre** | Registro técnico por visita |
+| **B1** | HU-FTE-01 con plantillas **Color y Libre** — **B1a (backend) implementado**, B1b (pantallas) pendiente; ver `docs/technical-record.md` | Registro técnico por visita |
 | **B2** | HU-FTE-02 y 03 | Fórmula estructurada y repetir la anterior |
 | **B3** | HU-FTE-04 | Historial en la ficha de la clienta |
 | **B4** | HU-FTE-06 | Alergias y test de parche |

@@ -39,6 +39,18 @@ public class ServiceCategory {
   @Column(nullable = false, length = 16)
   private ServiceKind kind = ServiceKind.SERVICE;
 
+  /** HU-FTE-01: the technical-record template of this category ({@code null} = none). */
+  @Column(name = "technical_template", length = 16)
+  private String technicalTemplate;
+
+  public String getTechnicalTemplate() {
+    return technicalTemplate;
+  }
+
+  public void setTechnicalTemplate(String technicalTemplate) {
+    this.technicalTemplate = technicalTemplate;
+  }
+
   public Long getId() {
     return id;
   }
