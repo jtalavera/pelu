@@ -188,6 +188,31 @@ con la documentación vigente **antes de habilitar un salón**:
   `message_template_status_update` / `message_template_quality_update` del webhook.
 - Que `v21.0` siga soportada.
 
+## Piezas de C5a (HU-WAP-08: control de costos y monitoreo, backend)
+
+- **Migración V126**: `whatsapp_usage_daily` (mensajes enviados por salón, día de Asunción y finalidad `OTP | BOOKING | REMINDER | OTHER`, con índice único), `whatsapp_platform_config` (una fila: corte de
+  emergencia y topes) y `whatsapp_number_health` (una fila: calidad y límite del número), más `booking_otp.ip_hash` (HMAC de la IP que pidió el código, nunca la IP en claro).
+- **Contadores** (criterio 1): `WhatsAppUsageService.record` cuenta cada mensaje **que Meta aceptó** — al marcar un envío en cola como enviado (`WhatsAppMessageStore.markSent`) y al guardar un código enviado en el
+  acto (`recordImmediate`). Cada paso del contador corre en su propia transacción y el índice único evita perder cuentas por concurrencia. Un fallo al contar solo se registra.
+- **Topes diarios** (criterio 2), editables en la plataforma sin desplegar: códigos por salón por día (100), códigos globales por día (1000), mensajes globales por día (10000), todos con **0 = sin tope**. Al
+  alcanzarlos `requireWithinCap` lanza `DAILY_CAP_REACHED`: el código de la reserva ofrece email (`OTP_CHANNEL_UNAVAILABLE`) y los avisos y recordatorios caen al **respaldo por email**. Los recordatorios no
+  tienen tope propio: el umbral por salón por día (300) **solo alerta** (`WHATSAPP_REMINDERS_HIGH`).
+- **Corte de emergencia** (criterio 3): `POST /api/platform/whatsapp/emergency {off}` guarda el interruptor en base y `WhatsAppAccess.isChannelAvailable` lo respeta al instante, sin desplegar; todo cae al email.
+  Es independiente de `app.femme.whatsapp.enabled` (que sigue existiendo y exige reiniciar). El envío de prueba de la plataforma no lo respeta, a propósito, para verificar el canal tras apagarlo.
+- **Salud del número** (criterio 4): el webhook `phone_number_quality_update` (`event`: `FLAGGED` → rojo, `DOWNGRADE` → amarillo, `UPGRADE`/`UNFLAGGED`/`ONBOARDING` → verde; `current_limit`: el tier de mensajería)
+  se guarda y alerta (`WHATSAPP_NUMBER_QUALITY_LOW`) cuando empeora. **No verificado contra Meta**: la forma exacta de ese evento (la calidad podría exigir consultar el número con la Graph API).
+- **Informe de consumo** (criterio 5): `GET /api/platform/whatsapp/usage/report?month=YYYY-MM` y `…/report.csv` — cantidades por salón y finalidad. **No** calcula ni cobra costos. El CSV neutraliza las
+  celdas que una planilla leería como fórmula.
+- **Alertas** (criterio 6): `PlatformAlertService` ahora **envía un email a las administradoras de la plataforma** cuando se crea una alerta nueva (una abierta con la misma categoría y sujeto no se repite).
+  Categorías: `WHATSAPP_CAP_REACHED`, `WHATSAPP_REMINDERS_HIGH`, `WHATSAPP_CREDENTIAL_EXPIRED` (Meta rechazó la credencial), `WHATSAPP_NUMBER_QUALITY_LOW`, `WHATSAPP_HIGH_FAILURE_RATE` (el barrido de cada 30 s
+  mira la última hora: con al menos 20 mensajes y 30 % de fallos; los cortes por tope o por el interruptor no cuentan como fallos), `WHATSAPP_ABUSE_SUSPECTED` y `WHATSAPP_EMERGENCY_OFF`.
+- **Detección de abuso** (criterio 7): `BookingOtpService` cuenta, en la última hora, los celulares **distintos** con un código sin usar por IP (8) y por salón (30). Una IP que pasa el límite recibe `429
+  RATE_LIMITED` en cualquier canal; una página que lo pasa deja de ofrecer códigos por WhatsApp (`OTP_CHANNEL_UNAVAILABLE`, el email sigue). El bloqueo dura mientras esos códigos estén dentro de la hora.
+- **API de la plataforma** (`PlatformWhatsAppControlsController`, solo `PLATFORM_ADMIN`): `GET /api/platform/whatsapp/controls` (interruptor, topes, salud y consumo de hoy), `PUT …/limits` (`400 INVALID_LIMIT`
+  fuera de 0–1.000.000, el porcentaje hasta 100) y `POST …/emergency`. **La vista llega con C5b.**
+- **Perfiles de prueba**: los topes y el umbral de abuso arrancan en 1.000.000 en `e2e` y `test` (`app.femme.whatsapp.limits.*`) para no estorbar a otras pruebas; en producción valen los de la migración.
+- **Pruebas**: `WhatsAppUsageIntegrationTest` (10), `hu-wap-08-control-de-costos.spec.ts` (12) y el caso 8 de `mt-isolation/mt-whatsapp.spec.ts` (el consumo es por salón y solo la plataforma lo ve).
+
 ## Puesta en marcha (por entorno)
 
 Ver `infrastructure_v2/infrastructure_v2.md` → «WhatsApp channel». Resumen: secretos en Key Vault

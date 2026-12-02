@@ -2,9 +2,12 @@ package com.cursorpoc.backend.booking;
 
 import com.cursorpoc.backend.booking.PublicBookingResolver.OpenSalon;
 import com.cursorpoc.backend.domain.BookingOtp;
+import com.cursorpoc.backend.domain.WhatsAppPlatformConfig;
 import com.cursorpoc.backend.repository.BookingOtpRepository;
 import com.cursorpoc.backend.service.EmailService;
 import com.cursorpoc.backend.util.PhoneNumberNormalizer;
+import com.cursorpoc.backend.whatsapp.PlatformAlertService;
+import com.cursorpoc.backend.whatsapp.WhatsAppPlatformConfigService;
 import com.cursorpoc.backend.whatsapp.WhatsAppSender;
 import java.security.SecureRandom;
 import java.time.Duration;
@@ -57,6 +60,8 @@ public class BookingOtpService {
   private final int maxAttempts;
   private final int resendSeconds;
   private final int perPhonePerHour;
+  private final WhatsAppPlatformConfigService platformConfig;
+  private final PlatformAlertService alerts;
   private final int perEmailPerHour;
   private final int perIpPerHour;
   private final int perSalonPerDay;
@@ -68,6 +73,8 @@ public class BookingOtpService {
       EmailService email,
       ObjectProvider<BookingOtpTap> tap,
       PublicBookingRateLimiter limiter,
+      WhatsAppPlatformConfigService platformConfig,
+      PlatformAlertService alerts,
       @Value("${app.femme.booking.otp.ttl-minutes:10}") int ttlMinutes,
       @Value("${app.femme.booking.otp.max-attempts:5}") int maxAttempts,
       @Value("${app.femme.booking.otp.resend-seconds:60}") int resendSeconds,
@@ -81,6 +88,8 @@ public class BookingOtpService {
     this.email = email;
     this.tap = tap;
     this.limiter = limiter;
+    this.platformConfig = platformConfig;
+    this.alerts = alerts;
     this.ttlMinutes = ttlMinutes;
     this.maxAttempts = maxAttempts;
     this.resendSeconds = resendSeconds;
@@ -88,6 +97,39 @@ public class BookingOtpService {
     this.perEmailPerHour = perEmailPerHour;
     this.perIpPerHour = perIpPerHour;
     this.perSalonPerDay = perSalonPerDay;
+  }
+
+  /**
+   * HU-WAP-08 criterio 7: one IP (or one salon's page) asking codes for many DIFFERENT phones that
+   * never finish a booking is somebody using the page to spend the platform's WhatsApp. The IP is
+   * blocked from asking more codes for the next hour (the codes that count age out of the window),
+   * and a salon's WhatsApp codes are offered by email instead; the platform is alerted either way.
+   */
+  private void checkAbuse(long tenantId, Channel channel, String ipHash, Instant hourAgo) {
+    WhatsAppPlatformConfig cfg = platformConfig.get();
+    if (ipHash != null
+        && cfg.getAbusePhonesPerIpPerHour() > 0
+        && otps.countOpenPhonesByIpSince(ipHash, hourAgo) >= cfg.getAbusePhonesPerIpPerHour()) {
+      alerts.raise(
+          "WHATSAPP_ABUSE_SUSPECTED",
+          "ip:" + ipHash.substring(0, 12),
+          "One address asked codes for " + cfg.getAbusePhonesPerIpPerHour() + "+ different phones");
+      log.warn("BOOKING otp abuse: address blocked tenantId={}", tenantId);
+      throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED");
+    }
+    if (channel == Channel.WHATSAPP
+        && cfg.getAbusePhonesPerSalonPerHour() > 0
+        && otps.countOpenPhonesByTenantSince(tenantId, hourAgo)
+            >= cfg.getAbusePhonesPerSalonPerHour()) {
+      alerts.raise(
+          "WHATSAPP_ABUSE_SUSPECTED",
+          "salon:" + tenantId,
+          "The booking page asked codes for "
+              + cfg.getAbusePhonesPerSalonPerHour()
+              + "+ different phones in an hour");
+      log.warn("BOOKING otp abuse: WhatsApp blocked for the salon tenantId={}", tenantId);
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "OTP_CHANNEL_UNAVAILABLE");
+    }
   }
 
   /** The phone in E.164, or {@code 400 INVALID_PHONE}. */
@@ -138,18 +180,21 @@ public class BookingOtpService {
       throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED");
     }
     limiter.check("OTP_IP", clientIp, perIpPerHour, Duration.ofHours(1));
+    String ipHash = clientIp == null || clientIp.isBlank() ? null : hasher.hash("ip", clientIp);
+    checkAbuse(tenantId, channel, ipHash, hourAgo);
 
     String code = String.format("%06d", RANDOM.nextInt(1_000_000));
-    BookingOtp row =
-        otps.save(
-            new BookingOtp(
-                tenantId,
-                channel.name(),
-                phoneHash,
-                channel == Channel.EMAIL ? emailHash : null,
-                hasher.hash("code:" + phoneHash, code),
-                now,
-                now.plus(Duration.ofMinutes(ttlMinutes))));
+    BookingOtp created =
+        new BookingOtp(
+            tenantId,
+            channel.name(),
+            phoneHash,
+            channel == Channel.EMAIL ? emailHash : null,
+            hasher.hash("code:" + phoneHash, code),
+            now,
+            now.plus(Duration.ofMinutes(ttlMinutes)));
+    created.setIpHash(ipHash);
+    BookingOtp row = otps.save(created);
     try {
       deliver(salon, channel, phone, mail, code);
     } catch (RuntimeException e) {

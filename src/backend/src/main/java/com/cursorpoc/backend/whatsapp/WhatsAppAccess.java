@@ -5,8 +5,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * HU-WAP-01 (criterio 8): the channel works for a salon only with {@code WHATSAPP_REMINDERS} AND
- * {@code ONLINE_BOOKING} on for it, AND the platform switch on with a complete configuration.
- * Anything else means "channel unavailable"; whoever asked falls back to email.
+ * {@code ONLINE_BOOKING} on for it, AND the platform switch on with a complete configuration AND
+ * the emergency switch (HU-WAP-08) not pulled. Anything else means "channel unavailable"; whoever
+ * asked falls back to email.
  */
 @Component
 public class WhatsAppAccess {
@@ -16,14 +17,25 @@ public class WhatsAppAccess {
 
   private final FeatureFlagService featureFlagService;
   private final WhatsAppSettings settings;
+  private final WhatsAppPlatformConfigService platformConfig;
 
-  public WhatsAppAccess(FeatureFlagService featureFlagService, WhatsAppSettings settings) {
+  public WhatsAppAccess(
+      FeatureFlagService featureFlagService,
+      WhatsAppSettings settings,
+      WhatsAppPlatformConfigService platformConfig) {
     this.featureFlagService = featureFlagService;
     this.settings = settings;
+    this.platformConfig = platformConfig;
+  }
+
+  /** HU-WAP-08 criterio 3: the platform's emergency switch turns the whole channel off at once. */
+  public boolean isEmergencyOff() {
+    return platformConfig.isEmergencyOff();
   }
 
   public boolean isChannelAvailable(long tenantId) {
     return settings.isOperational()
+        && !platformConfig.isEmergencyOff()
         && featureFlagService.isEnabled(FLAG, tenantId)
         && featureFlagService.isEnabled(BOOKING_FLAG, tenantId);
   }

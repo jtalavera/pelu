@@ -18,6 +18,8 @@ public enum WhatsAppErrorCode {
   TRANSIENT(true),
   /** The channel is switched off, not configured, or the salon's flags are off. */
   CHANNEL_UNAVAILABLE(false),
+  /** A daily cap of the platform (HU-WAP-08) was reached: the caller falls back to email. */
+  DAILY_CAP_REACHED(false),
   /** The request itself is wrong (variable count, format). A bug on our side. */
   INVALID_REQUEST(false);
 

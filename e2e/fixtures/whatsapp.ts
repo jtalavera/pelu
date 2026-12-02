@@ -531,3 +531,107 @@ export function inboundReplyButton(from: string, buttonId: string, id = inboundI
 export function inboundOther(from: string, type = "audio") {
   return inboundEnvelope({ id: inboundId(), from: digitsOf(from), type, [type]: { id: "123" } });
 }
+
+// ── HU-WAP-08: platform controls, consumption and number health ────────────────────────────────
+
+export type PlatformLimits = {
+  otpPerSalonPerDay: number;
+  otpGlobalPerDay: number;
+  messagesGlobalPerDay: number;
+  remindersAlertPerSalonDay: number;
+  abusePhonesPerIpPerHour: number;
+  abusePhonesPerSalonPerHour: number;
+  failureRateMinMessages: number;
+  failureRatePercent: number;
+};
+
+export type PlatformControls = {
+  emergencyOff: boolean;
+  emergencyOffAt: string | null;
+  limits: PlatformLimits;
+  health: { quality: string; messagingLimit: string | null; lastEvent: string | null; updatedAt: string | null };
+  today: { date: string; byPurpose: Record<string, number>; total: number };
+};
+
+/** Limits out of the way (the e2e profile starts like this): a spec that tests one sets its own. */
+export const OPEN_LIMITS: PlatformLimits = {
+  otpPerSalonPerDay: 1_000_000,
+  otpGlobalPerDay: 1_000_000,
+  messagesGlobalPerDay: 1_000_000,
+  remindersAlertPerSalonDay: 300,
+  abusePhonesPerIpPerHour: 1_000_000,
+  abusePhonesPerSalonPerHour: 1_000_000,
+  failureRateMinMessages: 20,
+  failureRatePercent: 30,
+};
+
+const PLATFORM = `${API_BASE}/api/platform/whatsapp`;
+
+export async function platformControls(request: APIRequestContext, platformToken: string): Promise<PlatformControls> {
+  const res = await request.get(`${PLATFORM}/controls`, { headers: authHeaders(platformToken) });
+  expect(res.ok(), await res.text()).toBeTruthy();
+  return (await res.json()) as PlatformControls;
+}
+
+export async function putPlatformLimits(
+  request: APIRequestContext,
+  platformToken: string,
+  limits: Partial<PlatformLimits>,
+) {
+  const current = (await platformControls(request, platformToken)).limits;
+  return request.put(`${PLATFORM}/limits`, { headers: authHeaders(platformToken), data: { ...current, ...limits } });
+}
+
+export async function setEmergency(request: APIRequestContext, platformToken: string, off: boolean) {
+  const res = await request.post(`${PLATFORM}/emergency`, { headers: authHeaders(platformToken), data: { off } });
+  expect(res.ok(), await res.text()).toBeTruthy();
+  return (await res.json()) as PlatformControls;
+}
+
+export async function platformAlerts(request: APIRequestContext, platformToken: string) {
+  const res = await request.get(`${PLATFORM}/status`, { headers: authHeaders(platformToken) });
+  expect(res.ok(), await res.text()).toBeTruthy();
+  return ((await res.json()) as { alerts: Array<{ id: number; category: string; subject: string; detail: string | null }> }).alerts;
+}
+
+export async function acknowledgeAlerts(request: APIRequestContext, platformToken: string, category?: string) {
+  for (const a of await platformAlerts(request, platformToken)) {
+    if (!category || a.category === category) {
+      await request.post(`${PLATFORM}/alerts/${a.id}/acknowledge`, { headers: authHeaders(platformToken) });
+    }
+  }
+}
+
+export type UsageReport = {
+  month: string;
+  rows: Array<{ tenantId: number; tenantName: string; otp: number; booking: number; reminder: number; other: number; total: number }>;
+  total: number;
+};
+
+export async function usageReport(request: APIRequestContext, platformToken: string, month?: string) {
+  const q = month ? `?month=${encodeURIComponent(month)}` : "";
+  return request.get(`${PLATFORM}/usage/report${q}`, { headers: authHeaders(platformToken) });
+}
+
+export async function usageReportCsv(request: APIRequestContext, platformToken: string, month?: string) {
+  const q = month ? `?month=${encodeURIComponent(month)}` : "";
+  return request.get(`${PLATFORM}/usage/report.csv${q}`, { headers: authHeaders(platformToken) });
+}
+
+/** Meta's webhook about the number: `event` is FLAGGED, DOWNGRADE, UPGRADE… and `limit` its tier. */
+export function numberQualityEvent(event: string, limit = "TIER_1K") {
+  return {
+    object: "whatsapp_business_account",
+    entry: [
+      {
+        id: "WABA",
+        changes: [
+          {
+            field: "phone_number_quality_update",
+            value: { display_phone_number: "595000000000", event, current_limit: limit },
+          },
+        ],
+      },
+    ],
+  };
+}

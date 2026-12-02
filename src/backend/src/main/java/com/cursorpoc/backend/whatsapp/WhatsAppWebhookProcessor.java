@@ -28,6 +28,7 @@ public class WhatsAppWebhookProcessor {
   private final WhatsAppFallbackService fallback;
   private final WhatsAppInboundService inbound;
   private final WhatsAppProcessedEventRepository processedEvents;
+  private final WhatsAppNumberHealthService numberHealth;
 
   public WhatsAppWebhookProcessor(
       ObjectMapper objectMapper,
@@ -36,7 +37,9 @@ public class WhatsAppWebhookProcessor {
       WhatsAppDeliveryService delivery,
       WhatsAppFallbackService fallback,
       WhatsAppInboundService inbound,
-      WhatsAppProcessedEventRepository processedEvents) {
+      WhatsAppProcessedEventRepository processedEvents,
+      WhatsAppNumberHealthService numberHealth) {
+    this.numberHealth = numberHealth;
     this.inbound = inbound;
     this.processedEvents = processedEvents;
     this.objectMapper = objectMapper;
@@ -163,6 +166,9 @@ public class WhatsAppWebhookProcessor {
                 alerts.raise("WHATSAPP_TEMPLATE_QUALITY_LOW", name, "Quality score: " + score);
               }
             }
+            case "phone_number_quality_update" ->
+                numberHealth.apply(
+                    value.path("event").asString(), value.path("current_limit").asString());
             case "messages" -> {
               processStatuses(value);
               processMessages(value);

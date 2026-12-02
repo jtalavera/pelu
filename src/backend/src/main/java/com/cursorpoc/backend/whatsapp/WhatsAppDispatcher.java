@@ -44,6 +44,7 @@ public class WhatsAppDispatcher {
   private final ObjectMapper objectMapper;
   private final Executor executor;
   private final ExecutorService ownedExecutor;
+  private final WhatsAppUsageService usage;
 
   @Autowired
   public WhatsAppDispatcher(
@@ -54,8 +55,19 @@ public class WhatsAppDispatcher {
       WhatsAppAccess access,
       WhatsAppTemplateStatusService templateStatus,
       WhatsAppSettings settings,
-      ObjectMapper objectMapper) {
-    this(store, consent, fallback, gateway, access, templateStatus, settings, objectMapper, null);
+      ObjectMapper objectMapper,
+      WhatsAppUsageService usage) {
+    this(
+        store,
+        consent,
+        fallback,
+        gateway,
+        access,
+        templateStatus,
+        settings,
+        objectMapper,
+        usage,
+        null);
   }
 
   /** Tests pass a direct executor ({@code Runnable::run}) to make the send synchronous. */
@@ -68,7 +80,9 @@ public class WhatsAppDispatcher {
       WhatsAppTemplateStatusService templateStatus,
       WhatsAppSettings settings,
       ObjectMapper objectMapper,
+      WhatsAppUsageService usage,
       Executor executor) {
+    this.usage = usage;
     this.store = store;
     this.consent = consent;
     this.fallback = fallback;
@@ -137,6 +151,11 @@ public class WhatsAppDispatcher {
     for (Long id : store.fallbackPendingIds(now.minus(java.time.Duration.ofDays(1)))) {
       fallback.sendIfEligible(id);
     }
+    try {
+      usage.checkFailureRate(now); // HU-WAP-08 criterio 6: abnormal failure rate
+    } catch (RuntimeException ex) {
+      log.error("WHATSAPP failure-rate check failed error={}", ex.toString());
+    }
   }
 
   /** Sends one queued message. Never throws: every outcome is recorded on the row. */
@@ -166,6 +185,7 @@ public class WhatsAppDispatcher {
           }
         }
         access.requireAvailable(m.getTenantId());
+        usage.requireWithinCap(m.getTenantId(), m.getPurpose()); // HU-WAP-08: daily caps
         if (!templateStatus.isUsable(m.getTemplate(), WhatsAppTemplate.LANGUAGE)) {
           throw new WhatsAppSendException(WhatsAppErrorCode.TEMPLATE_UNAVAILABLE);
         }
@@ -193,6 +213,7 @@ public class WhatsAppDispatcher {
    */
   private void handleFailure(WhatsAppMessage m, WhatsAppSendException ex) {
     long id = m.getId();
+    usage.onSendFailure(ex.getCode());
     if (ex.getCode() == WhatsAppErrorCode.INVALID_RECIPIENT) {
       consent.markUnreachable(m.getRecipient(), "NO_WHATSAPP");
     }

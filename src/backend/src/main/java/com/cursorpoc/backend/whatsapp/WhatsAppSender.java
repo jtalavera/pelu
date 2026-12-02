@@ -21,13 +21,16 @@ public class WhatsAppSender {
   private final WhatsAppTemplateStatusService templateStatus;
   private final WhatsAppMessageStore store;
   private final WhatsAppSettings settings;
+  private final WhatsAppUsageService usage;
 
   public WhatsAppSender(
       WhatsAppGateway gateway,
       WhatsAppAccess access,
       WhatsAppTemplateStatusService templateStatus,
       WhatsAppMessageStore store,
-      WhatsAppSettings settings) {
+      WhatsAppSettings settings,
+      WhatsAppUsageService usage) {
+    this.usage = usage;
     this.gateway = gateway;
     this.access = access;
     this.templateStatus = templateStatus;
@@ -43,6 +46,7 @@ public class WhatsAppSender {
     String template = WhatsAppTemplate.CODIGO_VERIFICACION.templateName();
     try {
       access.requireAvailable(tenantId);
+      usage.requireWithinCap(tenantId, WhatsAppUsageService.OTP); // HU-WAP-08: daily caps
       requireApproved(WhatsAppTemplate.CODIGO_VERIFICACION);
       WhatsAppOutboundMessage message =
           WhatsAppTemplate.CODIGO_VERIFICACION.message(
@@ -52,6 +56,7 @@ public class WhatsAppSender {
       store.recordImmediate(tenantId, "OTP", template, to, result.wamid(), null);
       return result;
     } catch (WhatsAppSendException ex) {
+      usage.onSendFailure(ex.getCode());
       store.recordImmediate(tenantId, "OTP", template, to, null, ex.getCode().name());
       log.error(
           "WHATSAPP otp failed tenantId={} to={} error={}",
