@@ -182,7 +182,7 @@ public class PlatformWhatsAppController {
     return new ResponseStatusException(status, ex.getCode().apiError());
   }
 
-  private static <T> T run(FemmeUserPrincipal principal, String route, Supplier<T> action) {
+  static <T> T run(FemmeUserPrincipal principal, String route, Supplier<T> action) {
     if (principal == null) {
       log.error("{} tenantId=n/a status=401", route);
       throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED");

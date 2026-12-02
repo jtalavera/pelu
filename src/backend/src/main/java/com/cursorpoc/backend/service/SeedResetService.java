@@ -86,6 +86,8 @@ public class SeedResetService {
   private final ProfessionalTimeOffRepository professionalTimeOffRepository;
   private final SalonClosureRepository salonClosureRepository;
   private final BookingOtpRepository bookingOtpRepository;
+  private final com.cursorpoc.backend.repository.WhatsAppUsageDailyRepository
+      whatsAppUsageDailyRepository;
   private final FemmeDataInitializer femmeDataInitializer;
 
   public SeedResetService(
@@ -119,11 +121,13 @@ public class SeedResetService {
       ProfessionalTimeOffRepository professionalTimeOffRepository,
       SalonClosureRepository salonClosureRepository,
       BookingOtpRepository bookingOtpRepository,
+      com.cursorpoc.backend.repository.WhatsAppUsageDailyRepository whatsAppUsageDailyRepository,
       FemmeDataInitializer femmeDataInitializer) {
     this.bookingProfessionalServiceRepository = bookingProfessionalServiceRepository;
     this.professionalTimeOffRepository = professionalTimeOffRepository;
     this.salonClosureRepository = salonClosureRepository;
     this.bookingOtpRepository = bookingOtpRepository;
+    this.whatsAppUsageDailyRepository = whatsAppUsageDailyRepository;
     this.tenantRepository = tenantRepository;
     this.appUserRepository = appUserRepository;
     this.businessProfileRepository = businessProfileRepository;
@@ -228,6 +232,10 @@ public class SeedResetService {
     // RSV-05: verification codes belong to the tenant (FK).
     long deletedOtps = bookingOtpRepository.deleteByTenantId(DEMO_TENANT_ID);
     log.info("Deleted {} booking_otp", deletedOtps);
+
+    // HU-WAP-08: the salon's WhatsApp consumption counters (FK).
+    long deletedUsage = whatsAppUsageDailyRepository.deleteByTenantId(DEMO_TENANT_ID);
+    log.info("Deleted {} whatsapp_usage_daily", deletedUsage);
 
     long deletedSchedules =
         professionalScheduleRepository.deleteByProfessional_Tenant_Id(DEMO_TENANT_ID);

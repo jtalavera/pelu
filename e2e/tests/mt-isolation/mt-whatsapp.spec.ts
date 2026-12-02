@@ -9,7 +9,7 @@ import {
   setTenantFeatureFlag,
 } from "../../fixtures/api";
 import { expectCrossTenantForbidden } from "../../fixtures/mt/probe";
-import { getMtWorld, mtLoginToken, type MtTenant } from "../../fixtures/mt/world";
+import { getMtWorld, mtLoginToken, mtPlatformToken, type MtTenant } from "../../fixtures/mt/world";
 import {
   BOOKING_FLAG,
   CONFIRMED_LINK,
@@ -26,8 +26,10 @@ import {
   refreshTemplatesApi,
   resetFake,
   restoreWhatsAppFlags,
+  platformControls,
   sentMessages,
   setConsentApi,
+  usageReport,
   waitForFinalStatus,
 } from "../../fixtures/whatsapp";
 
@@ -46,6 +48,8 @@ import {
  *  5. An opt-out is per PHONE and applies to every salon; no salon can re-enable it.
  *  6. The channel's flags are per salon.
  *  7. An unreachable number (the shared number's reputation) is remembered for every salon.
+ *  8. The consumption (HU-WAP-08) is counted per salon, and only the platform reads it: no salon can
+ *     see the controls, the limits or the report of the shared number.
  *
  * All raw HTTP goes to `API_BASE` (the :8081 mt backend). Assertions say "contains / excludes THIS
  * id" — never an absolute count.
@@ -244,5 +248,42 @@ test.describe("mt-whatsapp · aislamiento del canal WhatsApp", () => {
     expect(rowB.errorCode).toBe("INVALID_RECIPIENT");
     expect(rowB.attempts).toBe(1);
     expect(await sentMessages(request, a.token)).toHaveLength(0);
+  });
+
+  test("8: el consumo se cuenta por salón y solo la plataforma lo ve", async ({ request }) => {
+    const platform = await mtPlatformToken(request);
+    const bookingOf = async (id: number) => {
+      const res = await usageReport(request, platform);
+      expect(res.ok(), await res.text()).toBeTruthy();
+      const rows = ((await res.json()) as { rows: Array<{ tenantId: number; booking: number }> }).rows;
+      return rows.find((r) => r.tenantId === id)?.booking ?? 0;
+    };
+    const beforeA = await bookingOf(a.t.id);
+    const beforeB = await bookingOf(b.t.id);
+
+    const ids = [await queue(request, a), await queue(request, a), await queue(request, b)];
+    for (const [i, id] of ids.entries()) {
+      const row = await waitForFinalStatus(request, i < 2 ? a.token : b.token, id);
+      expect(row.status).toBe("SENT");
+    }
+
+    await expect.poll(async () => bookingOf(a.t.id)).toBe(beforeA + 2);
+    await expect.poll(async () => bookingOf(b.t.id)).toBe(beforeB + 1);
+
+    // No salon can read or change the platform's controls, limits or report.
+    const limits = (await platformControls(request, platform)).limits;
+    for (const s of [a, b]) {
+      for (const [method, path, body] of [
+        ["get", "/controls", undefined],
+        ["get", "/usage/report", undefined],
+        ["get", "/usage/report.csv", undefined],
+        ["put", "/limits", limits],
+        ["post", "/emergency", { off: true }],
+      ] as const) {
+        const res = await request[method](`${API_BASE}/api/platform/whatsapp${path}`, { headers: authHeaders(s.token), ...(body ? { data: body } : {}) });
+        expect(res.status(), `${s.t.key} ${method} ${path}`).toBe(403);
+      }
+    }
+    expect((await platformControls(request, platform)).emergencyOff).toBe(false);
   });
 });

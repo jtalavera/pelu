@@ -76,4 +76,21 @@ public interface WhatsAppMessageRepository extends JpaRepository<WhatsAppMessage
       "SELECT DISTINCT m.tenantId FROM WhatsAppMessage m WHERE m.recipient = :phone"
           + " AND m.sentAt >= :since AND m.status IN ('SENT', 'DELIVERED', 'READ')")
   List<Long> findTenantIdsSentTo(@Param("phone") String phone, @Param("since") Instant since);
+
+  /**
+   * HU-WAP-08 criterio 6: messages that really went to Meta since {@code since} ({@code attempts}
+   * &gt; 0, so notices WhatsApp could never carry do not count) and how many of them failed.
+   */
+  @Query(
+      "SELECT COUNT(m) FROM WhatsAppMessage m WHERE m.queuedAt >= :since AND m.attempts > 0"
+          + " AND m.status IN ('SENT', 'DELIVERED', 'READ', 'FAILED')"
+          + " AND (m.errorCode IS NULL OR m.errorCode NOT IN ('DAILY_CAP_REACHED',"
+          + " 'CHANNEL_UNAVAILABLE'))")
+  long countAttemptedSince(@Param("since") Instant since);
+
+  @Query(
+      "SELECT COUNT(m) FROM WhatsAppMessage m WHERE m.queuedAt >= :since AND m.attempts > 0"
+          + " AND m.status = 'FAILED' AND m.errorCode NOT IN ('DAILY_CAP_REACHED',"
+          + " 'CHANNEL_UNAVAILABLE')")
+  long countFailedSince(@Param("since") Instant since);
 }

@@ -49,6 +49,10 @@ public class BookingOtp {
   @Column(name = "expires_at", nullable = false)
   private Instant expiresAt;
 
+  /** HMAC of the IP that asked for the code (abuse detection); never the IP itself. */
+  @Column(name = "ip_hash", length = 64)
+  private String ipHash;
+
   @JdbcTypeCode(SqlTypes.TIMESTAMP)
   @Column(name = "consumed_at")
   private Instant consumedAt;
@@ -114,5 +118,13 @@ public class BookingOtp {
 
   public Instant getConsumedAt() {
     return consumedAt;
+  }
+
+  public String getIpHash() {
+    return ipHash;
+  }
+
+  public void setIpHash(String ipHash) {
+    this.ipHash = ipHash;
   }
 }

@@ -114,6 +114,8 @@ class SeedResetServiceTest {
                 com.cursorpoc.backend.repository.ProfessionalTimeOffRepository.class),
             org.mockito.Mockito.mock(com.cursorpoc.backend.repository.SalonClosureRepository.class),
             org.mockito.Mockito.mock(com.cursorpoc.backend.repository.BookingOtpRepository.class),
+            org.mockito.Mockito.mock(
+                com.cursorpoc.backend.repository.WhatsAppUsageDailyRepository.class),
             femmeDataInitializer);
 
     Tenant tenant = new Tenant();

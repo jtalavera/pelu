@@ -12,9 +12,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class WhatsAppMessageStore {
 
   private final WhatsAppMessageRepository repository;
+  private final WhatsAppUsageService usage;
 
-  public WhatsAppMessageStore(WhatsAppMessageRepository repository) {
+  public WhatsAppMessageStore(WhatsAppMessageRepository repository, WhatsAppUsageService usage) {
     this.repository = repository;
+    this.usage = usage;
   }
 
   @Transactional
@@ -35,6 +37,7 @@ public class WhatsAppMessageStore {
     m.setSentAt(Instant.now());
     m.setErrorCode(null);
     m.setNextAttemptAt(null);
+    usage.record(m.getTenantId(), m.getPurpose()); // HU-WAP-08: Meta accepted it
   }
 
   /** A retryable failure: back to QUEUED, to be sent again at {@code nextAttemptAt}. */
@@ -110,6 +113,9 @@ public class WhatsAppMessageStore {
       m.setFailedAt(now);
     }
     repository.save(m);
+    if (errorCode == null) {
+      usage.record(tenantId, purpose); // HU-WAP-08: Meta accepted it
+    }
   }
 
   /** QUEUED messages to send now: lost wake-ups and retries whose wait is over. */

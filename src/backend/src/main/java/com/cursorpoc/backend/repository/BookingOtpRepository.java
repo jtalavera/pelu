@@ -47,4 +47,17 @@ public interface BookingOtpRepository extends JpaRepository<BookingOtp, Long> {
   int deleteOlderThan(@Param("before") Instant before);
 
   long deleteByTenantId(Long tenantId);
+
+  /** HU-WAP-08 criterio 7: different phones one IP asked codes for, without finishing a booking. */
+  @Query(
+      "SELECT COUNT(DISTINCT o.phoneHash) FROM BookingOtp o WHERE o.ipHash = :ipHash"
+          + " AND o.consumedAt IS NULL AND o.createdAt >= :since")
+  long countOpenPhonesByIpSince(@Param("ipHash") String ipHash, @Param("since") Instant since);
+
+  /** The same for one salon's page, over every IP. */
+  @Query(
+      "SELECT COUNT(DISTINCT o.phoneHash) FROM BookingOtp o WHERE o.tenantId = :tenantId"
+          + " AND o.consumedAt IS NULL AND o.createdAt >= :since")
+  long countOpenPhonesByTenantSince(
+      @Param("tenantId") Long tenantId, @Param("since") Instant since);
 }

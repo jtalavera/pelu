@@ -106,6 +106,8 @@ class SqlServerSchemaMappingTest {
             "whatsapp_opt_outs",
             "whatsapp_unreachable",
             "whatsapp_processed_events",
+            "whatsapp_platform_config",
+            "whatsapp_number_health",
             "platform_alerts")) {
       String body =
           tables.stream().filter(t -> t[0].equals(name)).map(t -> t[1]).findFirst().orElse(null);

@@ -31,7 +31,7 @@ import {
   restoreWhatsAppFlags,
   runRetention,
   sendCode,
-  sentEmails,
+  sentEmails as allSentEmails,
   sentMessages,
   setConsentApi,
   setFakeTemplateStatus,
@@ -56,6 +56,11 @@ import {
 //  10 aislamiento ....................... caso en mt-isolation (mt-whatsapp.spec.ts)
 //  Pendiente por depender de otros incrementos: 6 y parte de 7 («Requiere atención» → A6 / RSV-07) y la
 //  vista de la profesional sin celular (cubierta en JUnit: AppointmentMessagesControllerTest).
+
+// HU-WAP-08: an alert for the platform (template paused, credential rejected…) is also emailed to the
+// platform administrators; these assertions are about the emails that go to CLIENTS.
+const sentEmails = async (request: import("@playwright/test").APIRequestContext, token: string) =>
+  (await allSentEmails(request, token)).filter((e) => !e.subject.startsWith("[Plataforma]"));
 
 test.describe.configure({ mode: "serial" });
 
