@@ -58,6 +58,12 @@ class ProfessionalAccessPolicyTest {
     "GET, /api/clients",
     "GET, /api/clients/3/technical-sheet",
     "PUT, /api/clients/3/technical-sheet",
+    "GET, /api/technical-record/access",
+    "GET, /api/service-records/8/technical-entries",
+    "PUT, /api/service-records/8/technical-entries",
+    "DELETE, /api/service-records/8/technical-entries",
+    "DELETE, /api/service-records/8/technical-entries/4",
+    "GET, /api/clients/3/technical-entries",
     "GET, /api/service-records",
     "GET, /api/service-records/8",
     "PUT, /api/service-records/8",
@@ -95,6 +101,11 @@ class ProfessionalAccessPolicyTest {
     "GET, /api/clients/3",
     "GET, /api/clients/3/summary",
     "POST, /api/clients/3/technical-sheet",
+    "GET, /api/settings/technical-templates",
+    "PUT, /api/settings/technical-templates",
+    "POST, /api/clients/3/technical-entries",
+    "PUT, /api/clients/3/technical-entries",
+    "GET, /api/service-records/8/technical-entriesx",
     "POST, /api/services",
     "GET, /api/services/price-list/pdf",
     "GET, /api/business-profile",
@@ -150,6 +161,18 @@ class ProfessionalAccessPolicyTest {
     assertThat(allowed(auth(pin), "PUT", "/api/clients/3/technical-sheet")).isTrue();
     assertThat(allowed(auth(pin), "GET", "/api/clients/3")).isFalse();
     assertThat(allowed(auth(pin), "GET", "/api/clients/3/summary")).isFalse();
+  }
+
+  @Test
+  void pinSession_reachesTheTechnicalRecord_butNotTheSalonsTemplates() {
+    FemmeUserPrincipal pin =
+        new FemmeUserPrincipal(3L, 7L, "pro@salon.test", UserRole.PROFESSIONAL, 9L, false, 4L, 1);
+    assertThat(allowed(auth(pin), "GET", "/api/technical-record/access")).isTrue();
+    assertThat(allowed(auth(pin), "GET", "/api/service-records/8/technical-entries")).isTrue();
+    assertThat(allowed(auth(pin), "PUT", "/api/service-records/8/technical-entries")).isTrue();
+    assertThat(allowed(auth(pin), "GET", "/api/clients/3/technical-entries")).isTrue();
+    assertThat(allowed(auth(pin), "GET", "/api/settings/technical-templates")).isFalse();
+    assertThat(allowed(auth(pin), "PUT", "/api/settings/technical-templates")).isFalse();
   }
 
   @Test
