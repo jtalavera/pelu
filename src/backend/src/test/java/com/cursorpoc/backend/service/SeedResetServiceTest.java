@@ -99,6 +99,10 @@ class SeedResetServiceTest {
             appointmentRepository,
             invoiceRepository,
             serviceRecordRepository,
+            org.mockito.Mockito.mock(
+                com.cursorpoc.backend.repository.TechnicalEntryRepository.class),
+            org.mockito.Mockito.mock(
+                com.cursorpoc.backend.repository.TechnicalSettingsRepository.class),
             cashSessionRepository,
             cashMovementRepository,
             passwordResetTokenRepository,

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { API_BASE, authHeaders, setTenantFeatureFlag } from "../../fixtures/api";
+import { API_BASE, apiPostJson, authHeaders, seedCategoryServiceProfessional, seedClient, setTenantFeatureFlag } from "../../fixtures/api";
 import { setGlobalFlag } from "../../fixtures/commissions";
 import { getMtWorld, mtLoginToken } from "../../fixtures/mt/world";
 
@@ -12,7 +12,8 @@ import { getMtWorld, mtLoginToken } from "../../fixtures/mt/world";
  *  1. The flag is per salon: on for A and off for B opens the feature for A only, even when it is on globally.
  *  2. Turning it off for A closes A and leaves B as it was.
  *
- * (The rows of the record — `404` between salons — are checked with the routes of B1.)
+ *  3. The record of a ficha of A is a 404 for B (read, write and delete), and B cannot touch A's category templates.
+ *  4. Each salon's templates list only its own categories.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -58,5 +59,48 @@ test.describe("mt-ficha-tecnica · aislamiento de la ficha técnica", () => {
     await setTenantFeatureFlag(request, world.tenantA.id, FLAG, false);
     expect(await status(request, tokenA)).toBe(403);
     expect(await status(request, tokenB)).toBe(200);
+  });
+
+  test("el registro de una ficha de A es 404 para B y B no toca las plantillas de A", async ({ request }) => {
+    await setTenantFeatureFlag(request, world.tenantA.id, FLAG, true);
+    await setTenantFeatureFlag(request, world.tenantB.id, FLAG, true);
+    const templates = `${API_BASE}/api/settings/technical-templates`;
+    const seed = await seedCategoryServiceProfessional(request, tokenA);
+    const client = await seedClient(request, tokenA, `MT FTE ${Date.now()}`);
+    const set = await request.put(templates, { headers: authHeaders(tokenA), data: { assignments: [{ categoryId: seed.categoryId, template: "COLOR" }] } });
+    expect(set.status(), await set.text()).toBe(200);
+    const record = await apiPostJson<{ id: number }>(request, tokenA, "/api/service-records", {
+      clientId: client.id,
+      lines: [{ serviceId: seed.serviceId, professionalId: seed.professionalId, quantity: 1, unitPrice: 50000 }],
+    });
+    const url = `${API_BASE}/api/service-records/${record.id}/technical-entries`;
+    const saved = await request.put(url, { headers: authHeaders(tokenA), data: { serviceId: seed.serviceId, professionalId: seed.professionalId, values: { technique: "De A" } } });
+    expect(saved.status(), await saved.text()).toBe(200);
+    const entryId = ((await saved.json()) as { entries: Array<{ id: number }> }).entries[0].id;
+
+    // B: every call about A's ficha is the same 404.
+    const asB = { headers: authHeaders(tokenB) };
+    for (const res of [
+      await request.get(url, asB),
+      await request.put(url, { ...asB, data: { serviceId: seed.serviceId, professionalId: seed.professionalId, values: { technique: "De B" } } }),
+      await request.delete(`${url}/${entryId}`, asB),
+    ]) {
+      expect(res.status()).toBe(404);
+      expect(await res.json()).toEqual({ error: "SERVICE_RECORD_NOT_FOUND" });
+    }
+    // A's record is untouched.
+    const own = (await (await request.get(url, { headers: authHeaders(tokenA) })).json()) as { entries: Array<{ values: Record<string, unknown> }> };
+    expect(own.entries[0].values).toEqual({ technique: "De A" });
+
+    // B cannot assign a template to A's category, and does not list it.
+    const steal = await request.put(templates, { ...asB, data: { assignments: [{ categoryId: seed.categoryId, template: "LIBRE" }] } });
+    expect(steal.status()).toBe(404);
+    expect(await steal.json()).toEqual({ error: "CATEGORY_NOT_FOUND" });
+    const listB = (await (await request.get(templates, asB)).json()) as { categories: Array<{ id: number }> };
+    expect(listB.categories.map((c) => c.id)).not.toContain(seed.categoryId);
+    const listA = (await (await request.get(templates, { headers: authHeaders(tokenA) })).json()) as { categories: Array<{ id: number; template: string | null }> };
+    expect(listA.categories.find((c) => c.id === seed.categoryId)!.template).toBe("COLOR");
+
+    await request.put(templates, { headers: authHeaders(tokenA), data: { assignments: [{ categoryId: seed.categoryId, template: null }] } });
   });
 });

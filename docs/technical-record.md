@@ -8,7 +8,8 @@ resume lo que ya está implementado, incremento por incremento.
 | Incremento | Contenido | Estado |
 | ---------- | --------- | ------ |
 | **B0** | Flag `TECHNICAL_RECORD`, `TechnicalRecordAccess`, rutas en la lista blanca | Implementado (V127) |
-| B1 | HU-FTE-01 con plantillas **Color y Libre** | Pendiente |
+| **B1a** | HU-FTE-01 con plantillas **Color y Libre**: backend (API) | Implementado (V128) |
+| B1b | HU-FTE-01: las pantallas (Configuración → Catálogo, la ficha, el aviso antes de cobrar) | Pendiente |
 | B2 | HU-FTE-02 y 03 (fórmula estructurada y repetir la anterior) | Pendiente |
 | B3 | HU-FTE-04 (historial en la ficha de la clienta) | Pendiente |
 | B4 | HU-FTE-06 (alergias y test de parche) | Pendiente |
@@ -28,3 +29,27 @@ resume lo que ya está implementado, incremento por incremento.
   el frontend usa `useFeatureFlag("TECHNICAL_RECORD")` (el flag sale en `/api/feature-flags`).
 - **Pruebas**: `TechnicalRecordAccessTest` (6), `ProfessionalAccessPolicyTest` (rutas permitidas y denegadas, también con PIN), `hu-fte-00-esqueleto-ficha-tecnica.spec.ts` (6: el flag existe y nace apagado; el valor
   efectivo es global ∧ salón; la profesional y la sesión por PIN; sin sesión; las plantillas solo de la administradora) y `mt-isolation/mt-ficha-tecnica.spec.ts` (el flag es de cada salón).
+
+## Piezas de B1a (HU-FTE-01: registro técnico de la visita, backend)
+
+- **Migración V128**: `service_categories.technical_template`, `technical_entries` (una fila por **ficha + servicio + profesional**, índice único; **sin `client_id`**: la clienta de una ficha abierta puede cambiar, el historial
+  se consulta por `service_records.client_id`; sin montos), `technical_settings` (una fila por salón con «Avisar si falta el registro técnico antes de cobrar», apagado por defecto) y `audit_log.detail` (el motivo de una corrección, RT-08).
+  *Diferencia con la spec*: `technical_settings` se crea acá (la necesita el criterio 8) y la migración de B4 le agregará la vigencia y el bloqueo.
+- **Plantillas** (`TechnicalTemplate`): Color, Barbería, Uñas, Tratamiento, Spa y Libre; **hoy solo Color y Libre están disponibles** (las otras llegan con B5: asignarlas es `400 TECHNICAL_TEMPLATE_NOT_AVAILABLE`).
+  Un nombre de categoría propone una plantilla disponible («Coloración» → Color); sin coincidencia, nada.
+- **Esquema v1** (`TechnicalEntrySchema`, `schemaVersion` 1): todas llevan `generalNotes` (≤ 1000). **Color**: `technique` (≤ 120), `result` (≤ 120) y `rating` (1–5) —los datos generales de HU-FTE-02; los bloques de productos
+  llegan con B2—. **Libre**: `notes` (≤ 2000). Los textos se recortan, los vacíos se omiten, y un campo desconocido, de otro tipo, demasiado largo o fuera de rango es **`400 TECHNICAL_ENTRY_INVALID` con el campo**
+  (`{ "error": …, "field": … }`, `TechnicalExceptionHandler`). Ningún monto: un campo `price` es inválido (RT-10).
+- **API de la administradora**: `GET/PUT /api/settings/technical-templates` (solo ADMIN): categorías de servicios con su plantilla y su sugerencia, las plantillas disponibles y el aviso antes de cobrar; `PUT` asigna o
+  quita la plantilla de cada categoría (`CATEGORY_NOT_FOUND` 404 si es de otro salón, `TECHNICAL_TEMPLATE_CATEGORY_KIND` si es de productos) y guarda el aviso.
+- **API del registro** (`TechnicalEntryController`): `GET /api/service-records/{id}/technical-entries` devuelve los **lugares** (un `slot` por servicio y profesional de la ficha cuya categoría tiene plantilla; las líneas sin
+  profesional no tienen), los **registros** guardados, los **huérfanos** (registros sin servicio asociado en la ficha) y si la corrección exige motivo; `PUT` guarda **un** registro (`serviceId`, `professionalId`, `values`,
+  `correctionReason`, `basedOnEntryId`) y `DELETE …/{entryId}` lo elimina. Responden con la vista actualizada. Editar o recrear las líneas de la ficha **no borra registros**: el que se queda sin servicio aparece como
+  huérfano y vuelve a su lugar si el servicio vuelve.
+- **Quién edita** (`TechnicalEntryService`): la **administradora** cualquier registro de una ficha abierta; en una **cobrada** solo con **motivo obligatorio** (≤ 500: `CORRECTION_REASON_REQUIRED` / `…_TOO_LONG`), que se guarda en
+  `audit_log` (`technical-entries`/`correct-charged`, con el motivo en `detail`); una **anulada** conserva sus registros en solo lectura para todos (`409 SERVICE_RECORD_VOIDED`). La **profesional** edita solo los **propios**
+  (`403 TECHNICAL_ENTRY_NOT_OWN`), mientras la ficha esté **abierta y sea de hoy**, y ve (de solo lectura) los de una ficha de hoy ya cobrada; una ficha de otro día es `404` para ella. Vale también con sesión por PIN.
+- **Reglas del servidor**: el servicio debe estar en la ficha con esa profesional (`TECHNICAL_ENTRY_SERVICE_NOT_IN_RECORD`) y su categoría debe tener plantilla (`TECHNICAL_TEMPLATE_NOT_ASSIGNED`). Otro salón: `404` en todo.
+- **Limpieza**: `SeedResetService` borra los registros y los ajustes técnicos del salón demo antes de las fichas (FK).
+- **Pruebas**: `TechnicalTemplateAndSchemaTest` (9), `TechnicalEntryIntegrationTest` (21), `hu-fte-01-registro-tecnico.spec.ts` (11: plantillas, sugerencia, registro y su validación, líneas recreadas y huérfanos, profesional, sesión por PIN,
+  ficha cobrada con corrección auditada, ficha anulada, Libre, flag apagado) y el caso 3 de `mt-isolation/mt-ficha-tecnica.spec.ts`.
