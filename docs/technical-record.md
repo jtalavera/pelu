@@ -10,7 +10,8 @@ resume lo que ya está implementado, incremento por incremento.
 | **B0** | Flag `TECHNICAL_RECORD`, `TechnicalRecordAccess`, rutas en la lista blanca | Implementado (V127) |
 | **B1a** | HU-FTE-01 con plantillas **Color y Libre**: backend (API) | Implementado (V128) |
 | **B1b** | HU-FTE-01: las pantallas (Configuración → Catálogo, la ficha, el aviso antes de cobrar) | Implementado (solo frontend) |
-| B2 | HU-FTE-02 y 03 (fórmula estructurada y repetir la anterior) | Pendiente |
+| **B2a** | HU-FTE-02 y 03: fórmula de color estructurada (esquema), historial de la clienta y base validada — backend | Implementado (sin migración) |
+| B2b | HU-FTE-02 y 03: la pantalla de la fórmula (bloques, totales, «Usar la fórmula de la última visita», «Ver historial») | Pendiente |
 | B3 | HU-FTE-04 (historial en la ficha de la clienta) | Pendiente |
 | B4 | HU-FTE-06 (alergias y test de parche) | Pendiente |
 | B5 | Plantillas Barbería, Uñas, Tratamiento y Spa | Pendiente |
@@ -73,3 +74,24 @@ Solo frontend; el backend de B1a no cambia. Todo detrás de `useFeatureFlag("TEC
 - **Pruebas**: Vitest `TechnicalTemplatesSection` (6), `TechnicalRecordSection` (11), `TechnicalChargeGateHost` (6) y `api/technicalRecord` (3); Playwright `hu-fte-01-registro-tecnico-ui.spec.ts` (5: plantilla y sugerencia,
   «Falta»→«Registrado» con validación, «Cobrar igual» y «Completar», cobrar sin aviso, corrección de una ficha cobrada con motivo). Los criterios 5 (profesional y PIN) y 7 (anulada) siguen cubiertos por API en
   `hu-fte-01-registro-tecnico.spec.ts`. También se estabilizó `inicio-fichas-profesional.spec.ts` (esperaba un aviso idéntico al del primer guardado).
+
+## Piezas de B2a (HU-FTE-02 y 03: fórmula de color y repetir la anterior, backend)
+
+Sin migración: los valores siguen en `technical_entries.values_json`, y los campos nuevos de Color son opcionales, así que los registros de B1 siguen siendo válidos con la misma `schemaVersion` 1.
+
+- **Fórmula de Color** (`TechnicalEntrySchema`): `blocks` (hasta **4**), cada uno con `zone` (`ROOT`, `LENGTHS`, `ENDS`, `TONER`, `OTHER`; `OTHER` exige `zoneName` ≤ 40 y las demás lo rechazan),
+  `components` (hasta **6**), `oxidizer` y `poseMinutes` (entero 0–240). *Decisión*: el oxidante y el tiempo de pose son **por bloque** (la raíz y las puntas llevan tiempos distintos); la spec no lo fija.
+  - **Componente**: producto del catálogo (`productId`) **o** texto libre (`name` ≤ 80), `tone` ≤ 40, `quantity` mayor que 0 y hasta 1000 (se redondea a 2 decimales) y `unit` `g` o `ml`.
+  - **Oxidante**: `volume` 10/20/30/40 u `OTHER` (con `volumeOther` ≤ 20), `quantity`, `unit` y `ratio` opcional ≤ 20 (la proporción la calcula la pantalla y se puede sobrescribir).
+  - Un campo desconocido en cualquier nivel (también `price` o `cost`: RT-10) es `400 TECHNICAL_ENTRY_INVALID` con la **ruta del campo** (`blocks[0].components[1].quantity`).
+- **Producto del catálogo (criterio 3)**: debe ser un producto del salón (`kind=PRODUCT`; un servicio, uno inexistente o de otro salón es inválido en `…productId`). El servidor **guarda su nombre en ese momento**
+  (`name`, ignora el que mande el cliente) y, al guardar de nuevo el mismo registro, conserva el nombre guardado aunque el producto se haya renombrado o desactivado. Un producto **desactivado** no se puede elegir de nuevo;
+  uno que ya estaba en el registro sí se conserva.
+- **Historial de la clienta** (`TechnicalHistoryController`): `GET /api/clients/{id}/technical-entries?template=&excludeRecordId=&limit=` (por defecto 20, máximo 100) lista los registros de las visitas anteriores de **esa
+  clienta**, los más recientes primero, sin fichas anuladas ni la que se está editando; cada ítem trae la ficha, la fecha de la visita, servicio, profesional, plantilla, valores y `unavailableProductIds` (productos desactivados
+  o que ya no existen, para que la pantalla los pase a texto libre). Lo leen la administradora y la profesional (ruta ya en la lista blanca de B0). Clienta de otro salón o inexistente: `404 CLIENT_NOT_FOUND`.
+  *Lo reutiliza B3 (historial en la ficha de la clienta).*
+- **Base de la copia (HU-FTE-03 criterio 6)**: `basedOnEntryId` debe ser un registro de **la misma clienta y la misma plantilla** de la ficha (`400 TECHNICAL_ENTRY_BASE_INVALID` si no). Una base ya guardada se **conserva**
+  aunque la ficha cambie de clienta; solo una base nueva se valida.
+- **Pruebas**: `TechnicalTemplateAndSchemaTest` (+8: límites, zonas, componentes, producto, instantánea, oxidante y pose), `TechnicalEntryIntegrationTest` (+7: instantánea ante renombre/desactivación, producto ajeno o servicio,
+  historial ordenado y filtrado, productos no disponibles, otro salón, base de la misma clienta y plantilla), `hu-fte-02-03-formula-color.spec.ts` (7) y el caso 5 de `mt-isolation/mt-ficha-tecnica.spec.ts`.
