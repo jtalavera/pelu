@@ -178,6 +178,11 @@ class TechnicalEntryIntegrationTest {
     return new PutRequest(s.getId(), p.getId(), values, null, null);
   }
 
+  /** A correction of a charged ficha, which needs its reason. */
+  private PutRequest correct(SalonService s, Professional p, Map<String, Object> values) {
+    return new PutRequest(s.getId(), p.getId(), values, "Cargado después", null);
+  }
+
   private void assertRejected(Runnable call, HttpStatus status, String code) {
     assertThatThrownBy(call::run)
         .isInstanceOfSatisfying(
@@ -655,5 +660,221 @@ class TechnicalEntryIntegrationTest {
           reloaded.setStatus(status);
           records.saveAndFlush(reloaded);
         });
+  }
+
+  // ── Formula blocks, product snapshot and the client's history (HU-FTE-02 y 03) ─────────────
+
+  private SalonService product(Tenant t, String name, boolean active) {
+    ServiceCategory cat = category(t, "Insumos", ServiceKind.PRODUCT);
+    SalonService p = service(t, cat, name);
+    p.setKind(ServiceKind.PRODUCT);
+    p.setActive(active);
+    return services.save(p);
+  }
+
+  private Map<String, Object> formula(long productId, int grams) {
+    return Map.of(
+        "technique",
+        "Balayage",
+        "blocks",
+        List.of(
+            Map.of(
+                "zone",
+                "ROOT",
+                "components",
+                List.of(Map.of("productId", productId, "quantity", grams, "unit", "g")))));
+  }
+
+  @SuppressWarnings("unchecked")
+  private String savedName(RecordView v) {
+    var blocks = (List<Map<String, Object>>) v.entries().get(0).values().get("blocks");
+    return (String)
+        ((List<Map<String, Object>>) blocks.get(0).get("components")).get(0).get("name");
+  }
+
+  @Test
+  void aCatalogProductIsSavedWithItsNameAtThatMoment_andTheHistoryDoesNotChangeWhenItIsRenamed() {
+    SalonService majirel = product(tenant, "Majirel 7.1", true);
+    ServiceRecord r = openToday(tinte, ana);
+
+    entries.put(tenant.getId(), r.getId(), admin, put(tinte, ana, formula(majirel.getId(), 30)));
+    majirel.setName("Majirel 7.1 NUEVO");
+    majirel.setActive(false);
+    services.save(majirel);
+
+    assertThat(savedName(entries.view(tenant.getId(), r.getId(), admin))).isEqualTo("Majirel 7.1");
+    // Saving again keeps the saved name even though the product was renamed and deactivated.
+    entries.put(tenant.getId(), r.getId(), admin, put(tinte, ana, formula(majirel.getId(), 40)));
+    assertThat(savedName(entries.view(tenant.getId(), r.getId(), admin))).isEqualTo("Majirel 7.1");
+  }
+
+  @Test
+  void aProductOfAnotherSalon_aServiceOrADeactivatedOneIsRefused() {
+    SalonService foreign = product(other, "Ajeno", true);
+    SalonService gone = product(tenant, "Descontinuado", false);
+    ServiceRecord r = openToday(tinte, ana);
+
+    for (long id : new long[] {foreign.getId(), tinte.getId(), gone.getId()}) {
+      assertThatThrownBy(
+              () -> entries.put(tenant.getId(), r.getId(), admin, put(tinte, ana, formula(id, 10))))
+          .isInstanceOfSatisfying(
+              TechnicalEntryInvalidException.class,
+              e -> assertThat(e.getField()).isEqualTo("blocks[0].components[0].productId"));
+    }
+  }
+
+  @Test
+  void theHistoryListsTheClientsPastRecordsNewestFirst_withoutVoidedOrTheCurrentFicha() {
+    Instant now = Instant.now();
+    ServiceRecord old =
+        ficha(ServiceRecordStatus.CLOSED, now.minus(Duration.ofDays(60)), tinte, ana);
+    ServiceRecord last =
+        ficha(ServiceRecordStatus.CLOSED, now.minus(Duration.ofDays(20)), tinte, ana);
+    ServiceRecord voided =
+        ficha(ServiceRecordStatus.CLOSED, now.minus(Duration.ofDays(5)), tinte, ana);
+    ServiceRecord current = openToday(tinte, ana);
+    for (ServiceRecord r : List.of(old, last, voided, current)) {
+      entries.put(
+          tenant.getId(),
+          r.getId(),
+          admin,
+          correct(tinte, ana, Map.of("technique", "T" + r.getId())));
+    }
+    close(
+        voided,
+        ServiceRecordStatus.VOIDED); // voided afterwards: its record is kept but not offered
+
+    var items = entries.history(tenant.getId(), client.getId(), "COLOR", current.getId(), 20);
+
+    assertThat(items)
+        .extracting(i -> i.serviceRecordId())
+        .containsExactly(last.getId(), old.getId());
+    assertThat(items.get(0).values()).containsEntry("technique", "T" + last.getId());
+    assertThat(items.get(0).professionalName()).isEqualToIgnoringCase("Ana");
+    assertThat(entries.history(tenant.getId(), client.getId(), "LIBRE", null, 20)).isEmpty();
+    assertThat(entries.history(tenant.getId(), client.getId(), null, null, 1)).hasSize(1);
+  }
+
+  @Test
+  void theHistoryMarksTheProductsThatAreNoLongerAvailable() {
+    SalonService majirel = product(tenant, "Majirel", true);
+    ServiceRecord past =
+        ficha(ServiceRecordStatus.CLOSED, Instant.now().minus(Duration.ofDays(30)), tinte, ana);
+    entries.put(
+        tenant.getId(), past.getId(), admin, correct(tinte, ana, formula(majirel.getId(), 30)));
+    assertThat(
+            entries
+                .history(tenant.getId(), client.getId(), "COLOR", null, 20)
+                .get(0)
+                .unavailableProductIds())
+        .isEmpty();
+
+    majirel.setActive(false);
+    services.save(majirel);
+
+    assertThat(
+            entries
+                .history(tenant.getId(), client.getId(), "COLOR", null, 20)
+                .get(0)
+                .unavailableProductIds())
+        .containsExactly(majirel.getId());
+  }
+
+  @Test
+  void theHistoryOfAClientOfAnotherSalonIsNotFound() {
+    assertRejected(
+        () -> entries.history(other.getId(), client.getId(), null, null, 20),
+        HttpStatus.NOT_FOUND,
+        "CLIENT_NOT_FOUND");
+  }
+
+  @Test
+  void aBaseMustBeARecordOfTheSameClientAndTemplate_andStaysLinkedIfTheFichaChangesClient() {
+    ServiceRecord past =
+        ficha(ServiceRecordStatus.CLOSED, Instant.now().minus(Duration.ofDays(30)), tinte, ana);
+    long baseId =
+        entries
+            .put(
+                tenant.getId(),
+                past.getId(),
+                admin,
+                correct(tinte, ana, Map.of("technique", "Antes")))
+            .entry()
+            .id();
+    ServiceRecord now = openToday(tinte, ana);
+
+    var saved =
+        entries.put(
+            tenant.getId(),
+            now.getId(),
+            admin,
+            new PutRequest(tinte.getId(), ana.getId(), Map.of("technique", "Copia"), null, baseId));
+    assertThat(saved.entry().basedOnEntryId()).isEqualTo(baseId);
+
+    // The ficha changes client: the copy keeps its link and can be saved again.
+    Client stranger = new Client();
+    stranger.setTenant(tenant);
+    stranger.setFullName("OTRA " + SEQ.incrementAndGet());
+    stranger.setActive(true);
+    stranger.setVisitCount(0);
+    Client other2 = clients.save(stranger);
+    tx.executeWithoutResult(
+        s -> {
+          ServiceRecord r = records.findById(now.getId()).orElseThrow();
+          r.setClient(other2);
+          records.saveAndFlush(r);
+        });
+    var again =
+        entries.put(
+            tenant.getId(),
+            now.getId(),
+            admin,
+            new PutRequest(
+                tinte.getId(), ana.getId(), Map.of("technique", "Copia 2"), null, baseId));
+    assertThat(again.entry().basedOnEntryId()).isEqualTo(baseId);
+
+    // …but a base of the former client cannot be chosen anew on the other client's ficha.
+    ServiceRecord fresh = openToday(tinte, bea);
+    tx.executeWithoutResult(
+        s -> {
+          ServiceRecord r = records.findById(fresh.getId()).orElseThrow();
+          r.setClient(other2);
+          records.saveAndFlush(r);
+        });
+    assertRejected(
+        () ->
+            entries.put(
+                tenant.getId(),
+                fresh.getId(),
+                admin,
+                new PutRequest(tinte.getId(), bea.getId(), Map.of(), null, baseId)),
+        HttpStatus.BAD_REQUEST,
+        "TECHNICAL_ENTRY_BASE_INVALID");
+  }
+
+  @Test
+  void aBaseOfAnotherTemplateIsRefused() {
+    ServiceCategory libre = category(tenant, "Peinados", ServiceKind.SERVICE);
+    templates.update(
+        tenant.getId(), new Update(List.of(new Assignment(libre.getId(), "LIBRE")), null));
+    SalonService peinado = service(tenant, libre, "Peinado");
+    ServiceRecord past =
+        ficha(ServiceRecordStatus.CLOSED, Instant.now().minus(Duration.ofDays(10)), peinado, ana);
+    long libreId =
+        entries
+            .put(tenant.getId(), past.getId(), admin, correct(peinado, ana, Map.of("notes", "x")))
+            .entry()
+            .id();
+    ServiceRecord now = openToday(tinte, ana);
+
+    assertRejected(
+        () ->
+            entries.put(
+                tenant.getId(),
+                now.getId(),
+                admin,
+                new PutRequest(tinte.getId(), ana.getId(), Map.of(), null, libreId)),
+        HttpStatus.BAD_REQUEST,
+        "TECHNICAL_ENTRY_BASE_INVALID");
   }
 }

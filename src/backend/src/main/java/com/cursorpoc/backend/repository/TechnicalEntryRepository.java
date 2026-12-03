@@ -15,5 +15,8 @@ public interface TechnicalEntryRepository extends JpaRepository<TechnicalEntry, 
   Optional<TechnicalEntry> findByServiceRecordIdAndSalonServiceIdAndProfessionalId(
       Long serviceRecordId, Long salonServiceId, Long professionalId);
 
+  List<TechnicalEntry> findByTenantIdAndServiceRecordIdIn(
+      Long tenantId, java.util.Collection<Long> serviceRecordIds);
+
   long deleteByTenantId(Long tenantId);
 }

@@ -7,8 +7,10 @@ import com.cursorpoc.backend.domain.ServiceRecord;
 import com.cursorpoc.backend.domain.ServiceRecordLine;
 import com.cursorpoc.backend.domain.TechnicalEntry;
 import com.cursorpoc.backend.domain.TechnicalSettings;
+import com.cursorpoc.backend.domain.enums.ServiceKind;
 import com.cursorpoc.backend.domain.enums.ServiceRecordStatus;
 import com.cursorpoc.backend.domain.enums.UserRole;
+import com.cursorpoc.backend.repository.ClientRepository;
 import com.cursorpoc.backend.repository.ProfessionalRepository;
 import com.cursorpoc.backend.repository.SalonServiceRepository;
 import com.cursorpoc.backend.repository.ServiceRecordRepository;
@@ -100,11 +102,26 @@ public class TechnicalEntryService {
    */
   public record Saved(EntryView entry, boolean corrected, String reason) {}
 
+  /** One record of the client's past visits (HU-FTE-03), to start from or to browse. */
+  public record HistoryItem(
+      long entryId,
+      long serviceRecordId,
+      Instant visitDate,
+      long serviceId,
+      String serviceName,
+      long professionalId,
+      String professionalName,
+      String template,
+      int schemaVersion,
+      Map<String, Object> values,
+      List<Long> unavailableProductIds) {}
+
   private final TechnicalEntryRepository entries;
   private final ServiceRecordRepository records;
   private final SalonServiceRepository services;
   private final ProfessionalRepository professionals;
   private final TechnicalSettingsRepository settings;
+  private final ClientRepository clients;
   private final FemmeTimeProperties timeProperties;
   private final ObjectMapper objectMapper;
 
@@ -114,6 +131,7 @@ public class TechnicalEntryService {
       SalonServiceRepository services,
       ProfessionalRepository professionals,
       TechnicalSettingsRepository settings,
+      ClientRepository clients,
       FemmeTimeProperties timeProperties,
       ObjectMapper objectMapper) {
     this.entries = entries;
@@ -121,6 +139,7 @@ public class TechnicalEntryService {
     this.services = services;
     this.professionals = professionals;
     this.settings = settings;
+    this.clients = clients;
     this.timeProperties = timeProperties;
     this.objectMapper = objectMapper;
   }
@@ -228,19 +247,28 @@ public class TechnicalEntryService {
                 () ->
                     new ResponseStatusException(
                         HttpStatus.BAD_REQUEST, "TECHNICAL_TEMPLATE_NOT_ASSIGNED"));
-    Map<String, Object> values = TechnicalEntrySchema.validate(template, request.values());
-
-    if (request.basedOnEntryId() != null
-        && entries.findByIdAndTenantId(request.basedOnEntryId(), tenantId).isEmpty()) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "TECHNICAL_ENTRY_BASE_INVALID");
-    }
-
-    Instant now = Instant.now();
     TechnicalEntry entry =
         entries
             .findByServiceRecordIdAndSalonServiceIdAndProfessionalId(
                 recordId, request.serviceId(), request.professionalId())
             .orElse(null);
+    Map<String, Object> previous =
+        entry == null
+            ? Map.of()
+            : objectMapper.readValue(
+                entry.getValuesJson(), new TypeReference<Map<String, Object>>() {});
+    Map<String, Object> values =
+        TechnicalEntrySchema.validate(
+            template, request.values(), productLookup(tenantId), previous);
+
+    // HU-FTE-03 criterio 6: a new base must be a record of THIS ficha's client and template. One
+    // that is already saved stays linked even if the ficha later changes client.
+    if (request.basedOnEntryId() != null
+        && (entry == null || !request.basedOnEntryId().equals(entry.getBasedOnEntryId()))) {
+      requireValidBase(tenantId, record, template, request.basedOnEntryId());
+    }
+
+    Instant now = Instant.now();
     if (entry == null) {
       entry = new TechnicalEntry(tenantId, recordId, request.serviceId(), request.professionalId());
       entry.setCreatedAt(now);
@@ -383,6 +411,120 @@ public class TechnicalEntryService {
         e.getCreatedAt(),
         e.getUpdatedAt(),
         editable);
+  }
+
+  private TechnicalEntrySchema.ProductLookup productLookup(long tenantId) {
+    return id ->
+        services
+            .findByIdAndTenant_Id(id, tenantId)
+            .filter(p -> p.getKind() == ServiceKind.PRODUCT)
+            .map(p -> new TechnicalEntrySchema.ProductRef(p.getId(), p.getName(), p.isActive()))
+            .orElse(null);
+  }
+
+  private void requireValidBase(
+      long tenantId, ServiceRecord record, TechnicalTemplate template, long baseId) {
+    TechnicalEntry base = entries.findByIdAndTenantId(baseId, tenantId).orElse(null);
+    ServiceRecord baseRecord =
+        base == null
+            ? null
+            : records.findByIdAndTenant_Id(base.getServiceRecordId(), tenantId).orElse(null);
+    if (base == null
+        || baseRecord == null
+        || !baseRecord.getClient().getId().equals(record.getClient().getId())
+        || !template.name().equals(base.getTemplate())) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "TECHNICAL_ENTRY_BASE_INVALID");
+    }
+  }
+
+  // ── History (HU-FTE-03) ───────────────────────────────────────────────────────────────────
+
+  /**
+   * The technical records of the client's past visits (voided fichas excluded), newest first, to
+   * start a new record from one. {@code template} narrows to one template and {@code
+   * excludeRecordId} leaves out the ficha being edited. A product that is no longer available is
+   * listed in {@code unavailableProductIds} so the screen can turn it into free text.
+   */
+  @Transactional(readOnly = true)
+  public List<HistoryItem> history(
+      long tenantId, long clientId, String template, Long excludeRecordId, int limit) {
+    clients
+        .findByIdAndTenant_Id(clientId, tenantId)
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "CLIENT_NOT_FOUND"));
+    List<ServiceRecord> fichas =
+        records.findByTenant_IdAndClient_IdAndStatusNotOrderByCreatedAtDesc(
+            tenantId, clientId, ServiceRecordStatus.VOIDED);
+    Map<Long, ServiceRecord> byId = new LinkedHashMap<>();
+    for (ServiceRecord f : fichas) {
+      if (excludeRecordId == null || !excludeRecordId.equals(f.getId())) {
+        byId.put(f.getId(), f);
+      }
+    }
+    if (byId.isEmpty()) {
+      return List.of();
+    }
+    List<TechnicalEntry> found =
+        entries.findByTenantIdAndServiceRecordIdIn(tenantId, byId.keySet());
+    found.sort(
+        (a, b) -> {
+          int c =
+              byId.get(b.getServiceRecordId())
+                  .getCreatedAt()
+                  .compareTo(byId.get(a.getServiceRecordId()).getCreatedAt());
+          return c != 0 ? c : Long.compare(b.getId(), a.getId());
+        });
+    TechnicalEntrySchema.ProductLookup lookup = productLookup(tenantId);
+    List<HistoryItem> out = new ArrayList<>();
+    for (TechnicalEntry e : found) {
+      if (template != null && !template.equalsIgnoreCase(e.getTemplate())) {
+        continue;
+      }
+      if (out.size() >= limit) {
+        break;
+      }
+      Map<String, Object> values =
+          objectMapper.readValue(e.getValuesJson(), new TypeReference<Map<String, Object>>() {});
+      List<Long> unavailable = new ArrayList<>();
+      for (Long productId : productIds(values)) {
+        var ref = lookup.find(productId);
+        if ((ref == null || !ref.active()) && !unavailable.contains(productId)) {
+          unavailable.add(productId);
+        }
+      }
+      out.add(
+          new HistoryItem(
+              e.getId(),
+              e.getServiceRecordId(),
+              byId.get(e.getServiceRecordId()).getCreatedAt(),
+              e.getSalonServiceId(),
+              services.findById(e.getSalonServiceId()).map(SalonService::getName).orElse("—"),
+              e.getProfessionalId(),
+              professionals
+                  .findById(e.getProfessionalId())
+                  .map(Professional::getDisplayName)
+                  .orElse("—"),
+              e.getTemplate(),
+              e.getSchemaVersion(),
+              values,
+              unavailable));
+    }
+    return out;
+  }
+
+  private static List<Long> productIds(Map<String, Object> values) {
+    List<Long> ids = new ArrayList<>();
+    if (values.get("blocks") instanceof List<?> blocks) {
+      for (Object b : blocks) {
+        if (b instanceof Map<?, ?> block && block.get("components") instanceof List<?> comps) {
+          for (Object c : comps) {
+            if (c instanceof Map<?, ?> comp && comp.get("productId") instanceof Number id) {
+              ids.add(id.longValue());
+            }
+          }
+        }
+      }
+    }
+    return ids;
   }
 
   /** For tests and the controller: the saved record of a key, if any. */

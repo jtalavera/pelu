@@ -14,6 +14,7 @@ import { getMtWorld, mtLoginToken } from "../../fixtures/mt/world";
  *
  *  3. The record of a ficha of A is a 404 for B (read, write and delete), and B cannot touch A's category templates.
  *  4. Each salon's templates list only its own categories.
+ *  5. The client's technical history (HU-FTE-03) of a client of A is a 404 for B, and B cannot use A's record as the base of its own.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -102,5 +103,52 @@ test.describe("mt-ficha-tecnica · aislamiento de la ficha técnica", () => {
     expect(listA.categories.find((c) => c.id === seed.categoryId)!.template).toBe("COLOR");
 
     await request.put(templates, { headers: authHeaders(tokenA), data: { assignments: [{ categoryId: seed.categoryId, template: null }] } });
+  });
+
+  test("la historia técnica de una clienta de A es 404 para B y B no puede usar un registro de A como base", async ({ request }) => {
+    await setTenantFeatureFlag(request, world.tenantA.id, FLAG, true);
+    await setTenantFeatureFlag(request, world.tenantB.id, FLAG, true);
+    const templates = `${API_BASE}/api/settings/technical-templates`;
+    const seedA = await seedCategoryServiceProfessional(request, tokenA);
+    const seedB = await seedCategoryServiceProfessional(request, tokenB);
+    for (const [token, seed] of [[tokenA, seedA], [tokenB, seedB]] as const) {
+      const set = await request.put(templates, { headers: authHeaders(token), data: { assignments: [{ categoryId: seed.categoryId, template: "COLOR" }] } });
+      expect(set.status(), await set.text()).toBe(200);
+    }
+    const clientA = await seedClient(request, tokenA, `MT FTE hist A ${Date.now()}`);
+    const clientB = await seedClient(request, tokenB, `MT FTE hist B ${Date.now()}`);
+    const recordOf = async (token: string, seed: typeof seedA, clientId: number) =>
+      (await apiPostJson<{ id: number }>(request, token, "/api/service-records", {
+        clientId,
+        lines: [{ serviceId: seed.serviceId, professionalId: seed.professionalId, quantity: 1, unitPrice: 50000 }],
+      })).id;
+    const recordA = await recordOf(tokenA, seedA, clientA.id);
+    const saved = await request.put(`${API_BASE}/api/service-records/${recordA}/technical-entries`, {
+      headers: authHeaders(tokenA),
+      data: { serviceId: seedA.serviceId, professionalId: seedA.professionalId, values: { technique: "De A" } },
+    });
+    expect(saved.status(), await saved.text()).toBe(200);
+    const entryA = ((await saved.json()) as { entries: Array<{ id: number }> }).entries[0].id;
+
+    // B asks for the history of A's client: the client does not exist for B.
+    const hist = await request.get(`${API_BASE}/api/clients/${clientA.id}/technical-entries`, { headers: authHeaders(tokenB) });
+    expect(hist.status()).toBe(404);
+    expect(await hist.json()).toEqual({ error: "CLIENT_NOT_FOUND" });
+    // A sees its own.
+    const own = (await (await request.get(`${API_BASE}/api/clients/${clientA.id}/technical-entries`, { headers: authHeaders(tokenA) })).json()) as Array<{ entryId: number }>;
+    expect(own.map((h) => h.entryId)).toContain(entryA);
+
+    // B cannot start from A's record: it is not a valid base.
+    const recordB = await recordOf(tokenB, seedB, clientB.id);
+    const steal = await request.put(`${API_BASE}/api/service-records/${recordB}/technical-entries`, {
+      headers: authHeaders(tokenB),
+      data: { serviceId: seedB.serviceId, professionalId: seedB.professionalId, values: {}, basedOnEntryId: entryA },
+    });
+    expect(steal.status()).toBe(400);
+    expect(await steal.json()).toEqual({ error: "TECHNICAL_ENTRY_BASE_INVALID" });
+
+    for (const [token, seed] of [[tokenA, seedA], [tokenB, seedB]] as const) {
+      await request.put(templates, { headers: authHeaders(token), data: { assignments: [{ categoryId: seed.categoryId, template: null }] } });
+    }
   });
 });

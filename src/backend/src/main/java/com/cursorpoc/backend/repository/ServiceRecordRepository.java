@@ -99,6 +99,10 @@ public interface ServiceRecordRepository extends JpaRepository<ServiceRecord, Lo
       @Param("q") String q,
       Pageable pageable);
 
+  /** HU-FTE-03: a client's fichas that really happened (not voided), newest first. */
+  List<ServiceRecord> findByTenant_IdAndClient_IdAndStatusNotOrderByCreatedAtDesc(
+      Long tenantId, Long clientId, ServiceRecordStatus status);
+
   /** HU-67: a client's records in one status, with lines, item and professional fetched. */
   @Query(
       """
