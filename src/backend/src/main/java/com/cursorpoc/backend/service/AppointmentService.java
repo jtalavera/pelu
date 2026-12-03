@@ -19,6 +19,8 @@ import com.cursorpoc.backend.repository.ProfessionalRepository;
 import com.cursorpoc.backend.repository.SalonServiceRepository;
 import com.cursorpoc.backend.repository.ServiceRecordRepository;
 import com.cursorpoc.backend.repository.TenantRepository;
+import com.cursorpoc.backend.technical.PatchTestService;
+import com.cursorpoc.backend.technical.TechnicalRecordAccess;
 import com.cursorpoc.backend.web.dto.AppointmentCreateRequest;
 import com.cursorpoc.backend.web.dto.AppointmentResponse;
 import com.cursorpoc.backend.web.dto.AppointmentStatusUpdateRequest;
@@ -61,6 +63,9 @@ public class AppointmentService {
   /** The overlap rule, shared with the availability calculation. */
   private final AppointmentConflictChecker conflictChecker;
 
+  private final PatchTestService patchTests;
+  private final TechnicalRecordAccess technicalAccess;
+
   public AppointmentService(
       AppointmentRepository appointmentRepository,
       TenantRepository tenantRepository,
@@ -71,7 +76,11 @@ public class AppointmentService {
       FemmeTimeProperties timeProperties,
       ServiceRecordRepository serviceRecordRepository,
       InvoiceRepository invoiceRepository,
-      WhatsAppOutbox whatsAppOutbox) {
+      WhatsAppOutbox whatsAppOutbox,
+      PatchTestService patchTests,
+      TechnicalRecordAccess technicalAccess) {
+    this.patchTests = patchTests;
+    this.technicalAccess = technicalAccess;
     this.whatsAppOutbox = whatsAppOutbox;
     this.serviceRecordRepository = serviceRecordRepository;
     this.invoiceRepository = invoiceRepository;
@@ -367,8 +376,30 @@ public class AppointmentService {
         invoiceIds.put((Long) row[0], (Long) row[1]);
       }
     }
+    // HU-FTE-06 criterio 7: the alert type of every client of the range, in batch.
+    Map<Long, PatchTestService.AlertTypes> alerts = Map.of();
+    if (!appointments.isEmpty() && technicalAccess.isEnabled(tenantId)) {
+      alerts =
+          patchTests.alertTypes(
+              tenantId,
+              appointments.stream()
+                  .filter(a -> a.getClient() != null)
+                  .map(a -> a.getClient().getId())
+                  .collect(java.util.stream.Collectors.toSet()));
+    }
+    final Map<Long, PatchTestService.AlertTypes> byClient = alerts;
     return appointments.stream()
-        .map(a -> toResponse(a, recordIdOf(a), invoiceIds.get(a.getId())))
+        .map(
+            a -> {
+              AppointmentResponse r = toResponse(a, recordIdOf(a), invoiceIds.get(a.getId()));
+              PatchTestService.AlertTypes t =
+                  a.getClient() == null ? null : byClient.get(a.getClient().getId());
+              if (t == null) {
+                return r;
+              }
+              return r.withPatchAlert(
+                  a.getSalonService().isRequiresPatchTest() ? t.whenTestRequired() : t.otherwise());
+            })
         .toList();
   }
 

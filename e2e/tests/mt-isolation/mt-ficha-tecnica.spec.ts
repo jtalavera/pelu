@@ -15,6 +15,8 @@ import { getMtWorld, mtLoginToken } from "../../fixtures/mt/world";
  *  3. The record of a ficha of A is a 404 for B (read, write and delete), and B cannot touch A's category templates.
  *  4. Each salon's templates list only its own categories.
  *  5. The client's technical history (HU-FTE-03) of a client of A is a 404 for B, and B cannot use A's record as the base of its own.
+ *  6. Allergies, patch tests and alerts (HU-FTE-06) of a client of A are a 404 for B, B cannot void A's test, and each salon's patch-test settings and
+ *     «requires a test» services are its own.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -155,5 +157,54 @@ test.describe("mt-ficha-tecnica · aislamiento de la ficha técnica", () => {
     for (const [token, seed] of [[tokenA, seedA], [tokenB, seedB]] as const) {
       await request.put(templates, { headers: authHeaders(token), data: { assignments: [{ categoryId: seed.categoryId, template: null }] } });
     }
+  });
+
+  test("las alergias y los tests de parche de una clienta de A son 404 para B, y los ajustes son de cada salón", async ({ request }) => {
+    await setTenantFeatureFlag(request, world.tenantA.id, FLAG, true);
+    await setTenantFeatureFlag(request, world.tenantB.id, FLAG, true);
+    const clientA = await seedClient(request, tokenA, `MT FTE alerta A ${Date.now()}`);
+    const base = `${API_BASE}/api/clients/${clientA.id}`;
+    const today = new Date().toISOString().slice(0, 10);
+
+    const allergy = await request.put(`${base}/allergies`, { headers: authHeaders(tokenA), data: { allergens: ["PPD"] } });
+    expect(allergy.status(), await allergy.text()).toBe(200);
+    const test = await request.post(`${base}/patch-tests`, { headers: authHeaders(tokenA), data: { performedOn: today, product: "Tinte 7.1", result: "POSITIVE" } });
+    expect(test.status(), await test.text()).toBe(200);
+    const testId = ((await test.json()) as { id: number }).id;
+
+    // B asks for, writes and voids A's data: the client does not exist for B.
+    for (const [method, url, data] of [
+      ["get", `${base}/allergies`],
+      ["put", `${base}/allergies`, { allergens: [] }],
+      ["get", `${base}/patch-tests`],
+      ["post", `${base}/patch-tests`, { performedOn: today, product: "X", result: "NEGATIVE" }],
+      ["get", `${base}/alerts`],
+    ] as const) {
+      const res = await request[method](url, { headers: authHeaders(tokenB), ...(data ? { data } : {}) });
+      expect(res.status(), `${method} ${url}`).toBe(404);
+      expect(await res.text()).toContain("CLIENT_NOT_FOUND");
+    }
+    const voidByB = await request.post(`${base}/patch-tests/${testId}/void`, { headers: authHeaders(tokenB), data: { reason: "no es mi test" } });
+    expect(voidByB.status()).toBe(404);
+
+    // A still has its data untouched.
+    const alerts = await (await request.get(`${base}/alerts`, { headers: authHeaders(tokenA) })).json();
+    expect(alerts.allergy).toBe(true);
+    expect(alerts.patchStatus).toBe("POSITIVE");
+
+    // Settings are per salon: A's validity and required services do not reach B.
+    const settings = `${API_BASE}/api/settings/patch-tests`;
+    const seedA = await seedCategoryServiceProfessional(request, tokenA);
+    const setA = await request.put(settings, { headers: authHeaders(tokenA), data: { validityMonths: 3, blockOnPositive: true, requiredServiceIds: [seedA.serviceId] } });
+    expect(setA.status(), await setA.text()).toBe(200);
+    const viewB = await (await request.get(settings, { headers: authHeaders(tokenB) })).json();
+    expect(viewB.validityMonths).toBe(6);
+    expect(viewB.blockOnPositive).toBe(false);
+    expect(viewB.services.map((x: { id: number }) => x.id)).not.toContain(seedA.serviceId);
+    const stealService = await request.put(settings, { headers: authHeaders(tokenB), data: { requiredServiceIds: [seedA.serviceId] } });
+    expect(stealService.status()).toBe(400);
+    expect(await stealService.text()).toContain("PATCH_SERVICE_INVALID");
+
+    await request.put(settings, { headers: authHeaders(tokenA), data: { validityMonths: 6, blockOnPositive: false, requiredServiceIds: [] } });
   });
 });

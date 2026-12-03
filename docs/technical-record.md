@@ -13,6 +13,7 @@ resume lo que ya está implementado, incremento por incremento.
 | **B2a** | HU-FTE-02 y 03: fórmula de color estructurada (esquema), historial de la clienta y base validada — backend | Implementado (sin migración) |
 | **B2b** | HU-FTE-02 y 03: la pantalla de la fórmula (bloques, totales, «Usar la fórmula de la última visita», «Ver historial») | Implementado (frontend + `clientId` en la vista del registro) |
 | **B3** | HU-FTE-04: historial técnico en la pestaña «Ficha técnica» de la clienta | Implementado (endpoint paginado + sección en `ClientTechnicalSheetForm`) |
+| **B4a** | HU-FTE-06: alergias, tests de parche, alertas, ajustes y bloqueo (backend, V129) | Implementado (backend); la pantalla es B4b |
 | B3 | HU-FTE-04 (historial en la ficha de la clienta) | Pendiente |
 | B4 | HU-FTE-06 (alergias y test de parche) | Pendiente |
 | B5 | Plantillas Barbería, Uñas, Tratamiento y Spa | Pendiente |
@@ -124,3 +125,19 @@ Detrás del flag `TECHNICAL_RECORD`. Único cambio de backend: `RecordView` (`GE
 - **Pantalla**: `ClientTechnicalHistory` se muestra bajo las notas y la «Fórmula general» dentro de `ClientTechnicalSheetForm` (pestaña `sheet`, modal del turno y página de la profesional) solo con el flag `TECHNICAL_RECORD`. Filtros de plantilla y profesional, 5 visitas por página con el `Pagination` del sistema. Solo lectura: la respuesta no lleva montos ni datos personales, y una clienta inactiva se ve igual.
 - **Pruebas**: `TechnicalEntryIntegrationTest` (paginación y filtro), `ClientTechnicalHistory.test.tsx`, `e2e/tests/hu-fte-04-historial-tecnico-clienta.spec.ts` y el caso paginado de `mt-isolation/mt-ficha-tecnica.spec.ts`.
 - **Pendiente para B4**: las alertas por entrada (HU-FTE-06) se sumarán a cada tarjeta.
+
+## Piezas de B4a (HU-FTE-06: alergias y test de parche, backend)
+
+**Datos de salud (RT-08).** Se auditan las ediciones (`AuditLogFilter`, nunca el cuerpo), no hay exportación, el asistente no tiene herramientas sobre ellos y no salen en emails ni en WhatsApp. **Pendiente legal**: el texto de consentimiento y la retención se revisan con asesoría legal antes del lanzamiento; este incremento no asume ninguna norma.
+
+- **Migración V129**: `client_allergy_profile` (una fila por clienta), `client_patch_tests` (solo se agregan; `voided_*` para «cargado por error»), `services.requires_patch_test`, y en `technical_settings` `patch_validity_months` (6) y `block_on_positive_patch` (apagado).
+- **API** (flag `TECHNICAL_RECORD`; administradora y profesional; la clienta de otro salón es `404 CLIENT_NOT_FOUND`):
+  - `GET|PUT /api/clients/{id}/allergies` — lista rápida `PPD, AMMONIA, LATEX, ACRYLIC, FRAGRANCE, OTHER`, texto ≤ 500 y fecha de relevamiento (hoy por defecto, no futura).
+  - `GET|POST /api/clients/{id}/patch-tests` y `POST …/patch-tests/{testId}/void {reason}` — resultado `NEGATIVE | POSITIVE | PENDING`, producto ≤ 120, notas ≤ 500, quién lo cargó; un error queda en la lista, marcado y con motivo (`409 PATCH_TEST_ALREADY_VOIDED` si ya lo estaba).
+  - `GET /api/clients/{id}/alerts` — `allergy` y `patchStatus` (`NONE`, `PENDING`, `VALID`, `EXPIRED`, `POSITIVE`) con la vigencia del salón. El estado lo da el último test **concluyente** (no pendiente, no anulado): un positivo vale hasta que haya un negativo posterior.
+  - `GET|PUT /api/settings/patch-tests` (solo administradora) — vigencia 1–60 meses (`PATCH_VALIDITY_INVALID`), bloqueo y los servicios que exigen test (`requiredServiceIds`, solo del propio salón: `PATCH_SERVICE_INVALID`).
+- **Bloqueo** (criterio 6): con el bloqueo encendido, agregar a una ficha un servicio que exige test mientras el último test es positivo responde `409 PATCH_TEST_POSITIVE_BLOCKED`; los servicios que la ficha ya tenía no se vuelven a controlar. «Entendido» (criterio 5) es de la pantalla, no del servidor.
+- **Calendario** (criterio 7): `AppointmentResponse.patchAlert` trae solo el **tipo** (`POSITIVE`, `NO_VALID_TEST`, `ALLERGY`, o `null`), calculado en lote para las clientas del rango (3 consultas en total, no una por turno). «Sin test vigente» y «positivo» solo cuentan si el servicio del turno lo exige.
+- **Clienta ocasional** (criterio 8): sin alertas; cargarle datos es `409 CLIENT_GENERIC_NO_ALERTS`. Una clienta inactiva se ve, pero no se le agrega nada (`409 CLIENT_INACTIVE`).
+- **Pruebas**: `PatchTestIntegrationTest` (13), `e2e/tests/hu-fte-06-alergias-test-parche-api.spec.ts` (7) y el caso 6 de `mt-isolation/mt-ficha-tecnica.spec.ts`.
+- **Pendiente para B4b**: la pantalla (alergias y tests en la pestaña, casilla por servicio, ajustes, banners con «Entendido», ícono en el calendario) y el aviso previo al cobro.
