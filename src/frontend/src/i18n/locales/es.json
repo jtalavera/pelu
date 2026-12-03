@@ -1827,6 +1827,79 @@
       "badge": "Online",
       "menuCount": "{{count}} reservas para aprobar"
     },
+    "technical": {
+      "template": {
+        "COLOR": "Color",
+        "BARBERIA": "Barbería",
+        "UNAS": "Uñas",
+        "TRATAMIENTO": "Tratamiento",
+        "SPA": "Spa",
+        "LIBRE": "Libre"
+      },
+      "templates": {
+        "title": "Registro técnico por categoría",
+        "lead": "Elegí qué plantilla usa cada categoría de servicios para el registro técnico de la visita. Sin asignar, no se pide registro.",
+        "empty": "Todavía no hay categorías de servicios.",
+        "none": "Sin registro técnico",
+        "suggested": "Sugerida: {{template}}",
+        "accept": "Usar la sugerida",
+        "warn": "Avisar si falta el registro técnico antes de cobrar",
+        "warnHint": "Un aviso que se puede descartar lista los servicios sin registro. No bloquea el cobro.",
+        "save": "Guardar plantillas",
+        "saved": "Plantillas guardadas."
+      },
+      "record": {
+        "title": "Registro técnico",
+        "done": "Registrado",
+        "missing": "Falta",
+        "fill": "Cargar registro",
+        "edit": "Editar registro",
+        "view": "Ver registro",
+        "voided": "La ficha está anulada: los registros se conservan, solo de lectura.",
+        "orphansTitle": "Registros sin servicio asociado",
+        "orphansHint": "Estos registros quedaron sin su servicio en la ficha. Se conservan hasta que los elimines; si el servicio vuelve, vuelven a su lugar.",
+        "orphanDelete": "Eliminar",
+        "orphanDeleteTitle": "¿Eliminar el registro?",
+        "orphanDeleteText": "El registro técnico se borra de la ficha y no se puede recuperar.",
+        "orphanDeleteConfirm": "Eliminar registro"
+      },
+      "entry": {
+        "title": "Registro técnico · {{service}} · {{professional}}",
+        "readOnly": "Solo lectura: la ficha ya no se puede editar o el registro es de otra profesional.",
+        "empty": "Todavía no hay registro técnico para este servicio.",
+        "field": {
+          "technique": "Técnica",
+          "result": "Resultado logrado",
+          "rating": "Valoración (1 a 5)",
+          "notes": "Notas",
+          "generalNotes": "Notas generales"
+        },
+        "example": {
+          "technique": "Ejemplo: Balayage a mano alzada",
+          "result": "Ejemplo: Rubio ceniza parejo",
+          "notes": "Ejemplo: Cambió el largo y el flequillo",
+          "generalNotes": "Ejemplo: Prefiere productos sin amoníaco"
+        },
+        "tooLong": "Escribí hasta {{max}} caracteres. {{example}}",
+        "ratingInvalid": "La valoración es un número entero de 1 a 5. Ejemplo: 4",
+        "fieldInvalid": "Este campo no es válido. Revisalo y probá de nuevo.",
+        "correctionLead": "La ficha ya está cobrada. Para corregir el registro indicá el motivo: queda en la auditoría.",
+        "reasonLabel": "Motivo de la corrección",
+        "reasonPlaceholder": "Ejemplo: Error de tipeo en la técnica",
+        "reasonRequired": "Ingresá el motivo de la corrección. Ejemplo: Error de tipeo en la técnica",
+        "reasonTooLong": "El motivo admite hasta {{max}} caracteres.",
+        "save": "Guardar registro",
+        "cancel": "Cancelar",
+        "delete": "Eliminar registro",
+        "close": "Cerrar"
+      },
+      "chargeWarning": {
+        "title": "Falta el registro técnico",
+        "text": "Estos servicios no tienen registro técnico. Podés cobrar igual o completarlo antes.",
+        "complete": "Completar el registro",
+        "chargeAnyway": "Cobrar igual"
+      }
+    },
     "nav": {
       "commissions": "Comisiones",
       "myCommissions": "Mis comisiones",
@@ -4172,6 +4245,16 @@
       }
     },
     "apiErrors": {
+      "TECHNICAL_RECORD_DISABLED": "La ficha técnica no está habilitada para este salón.",
+      "TECHNICAL_ENTRY_INVALID": "Hay un campo del registro que no es válido. Revisalo y probá de nuevo.",
+      "TECHNICAL_ENTRY_NOT_OWN": "Solo podés editar tus propios registros técnicos.",
+      "TECHNICAL_ENTRY_SERVICE_NOT_IN_RECORD": "Ese servicio ya no está en la ficha. Actualizá la pantalla.",
+      "TECHNICAL_TEMPLATE_NOT_ASSIGNED": "La categoría de ese servicio no tiene plantilla de registro técnico.",
+      "TECHNICAL_TEMPLATE_NOT_AVAILABLE": "Esa plantilla todavía no está disponible.",
+      "TECHNICAL_ENTRY_NOT_FOUND": "No se encontró el registro técnico. Actualizá la pantalla.",
+      "SERVICE_RECORD_VOIDED": "La ficha está anulada: sus registros solo se pueden leer.",
+      "CORRECTION_REASON_REQUIRED": "Ingresá el motivo de la corrección. Ejemplo: Error de tipeo en la técnica",
+      "CORRECTION_REASON_TOO_LONG": "El motivo admite hasta 500 caracteres.",
       "INVALID_LIMIT": "Cada tope debe ser un número entero de 0 a 1.000.000 (la tasa de fallos, hasta 100). Ejemplo: 100",
       "INVALID_MONTH": "Elegí un mes válido. Ejemplo: 2026-12",
       "REQUEST_NOT_PENDING": "Esa solicitud ya fue respondida o cancelada. Se actualizó la lista.",

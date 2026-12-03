@@ -737,7 +737,7 @@ Tres pistas. A y B son **independientes** y pueden avanzar en paralelo; C es la 
 | Incremento | Contenido | Se puede demostrar |
 | ---------- | --------- | ------------------ |
 | **B0** | Flag, `TechnicalRecordAccess`, rutas en la lista blanca — **implementado** (ver `docs/technical-record.md`) | Esqueleto detrás del flag |
-| **B1** | HU-FTE-01 con plantillas **Color y Libre** — **B1a (backend) implementado**, B1b (pantallas) pendiente; ver `docs/technical-record.md` | Registro técnico por visita |
+| **B1** | HU-FTE-01 con plantillas **Color y Libre** — **B1a (backend) y B1b (pantallas) implementados**; ver `docs/technical-record.md` | Registro técnico por visita |
 | **B2** | HU-FTE-02 y 03 | Fórmula estructurada y repetir la anterior |
 | **B3** | HU-FTE-04 | Historial en la ficha de la clienta |
 | **B4** | HU-FTE-06 | Alergias y test de parche |

@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { Heading } from "@design-system";
 import CatalogItemsPage from "./CatalogItemsPage";
 import ProfessionalsPage from "./ProfessionalsPage";
+import { TechnicalTemplatesSection } from "../components/TechnicalTemplatesSection";
 
 export type CatalogView = "services" | "products" | "professionals";
 
@@ -57,6 +58,8 @@ export default function CatalogPage() {
       </div>
 
       {view === "services" && <CatalogItemsPage key="services" kind="SERVICE" actionsSlot={actionsSlot} />}
+      {/* HU-FTE-01: the template of each category's technical record (flag TECHNICAL_RECORD). */}
+      {view === "services" && <TechnicalTemplatesSection />}
       {view === "products" && <CatalogItemsPage key="products" kind="PRODUCT" actionsSlot={actionsSlot} />}
       {view === "professionals" && <ProfessionalsPage key="professionals" actionsSlot={actionsSlot} />}
     </div>

@@ -1827,6 +1827,79 @@
       "badge": "Online",
       "menuCount": "{{count}} bookings to approve"
     },
+    "technical": {
+      "template": {
+        "COLOR": "Color",
+        "BARBERIA": "Barber",
+        "UNAS": "Nails",
+        "TRATAMIENTO": "Treatment",
+        "SPA": "Spa",
+        "LIBRE": "Free"
+      },
+      "templates": {
+        "title": "Technical record by category",
+        "lead": "Choose which template each category of services uses for the visit's technical record. Unassigned, no record is asked.",
+        "empty": "There are no service categories yet.",
+        "none": "No technical record",
+        "suggested": "Suggested: {{template}}",
+        "accept": "Use the suggestion",
+        "warn": "Warn if the technical record is missing before charging",
+        "warnHint": "A dismissible warning lists the services without a record. It does not block the charge.",
+        "save": "Save templates",
+        "saved": "Templates saved."
+      },
+      "record": {
+        "title": "Technical record",
+        "done": "Recorded",
+        "missing": "Missing",
+        "fill": "Add record",
+        "edit": "Edit record",
+        "view": "View record",
+        "voided": "The ficha is voided: the records are kept, read-only.",
+        "orphansTitle": "Records without an associated service",
+        "orphansHint": "These records lost their service on the ficha. They are kept until you delete them; if the service comes back, they go back to their place.",
+        "orphanDelete": "Delete",
+        "orphanDeleteTitle": "Delete the record?",
+        "orphanDeleteText": "The technical record is removed from the ficha and cannot be recovered.",
+        "orphanDeleteConfirm": "Delete record"
+      },
+      "entry": {
+        "title": "Technical record · {{service}} · {{professional}}",
+        "readOnly": "Read-only: the ficha can no longer be edited or the record belongs to another professional.",
+        "empty": "There is no technical record for this service yet.",
+        "field": {
+          "technique": "Technique",
+          "result": "Result achieved",
+          "rating": "Rating (1 to 5)",
+          "notes": "Notes",
+          "generalNotes": "General notes"
+        },
+        "example": {
+          "technique": "Example: Hand-painted balayage",
+          "result": "Example: Even ash blonde",
+          "notes": "Example: Changed the length and the bangs",
+          "generalNotes": "Example: Prefers ammonia-free products"
+        },
+        "tooLong": "Write up to {{max}} characters. {{example}}",
+        "ratingInvalid": "The rating is a whole number from 1 to 5. Example: 4",
+        "fieldInvalid": "This field is not valid. Check it and try again.",
+        "correctionLead": "The ficha is already charged. To correct the record give the reason: it stays in the audit trail.",
+        "reasonLabel": "Reason for the correction",
+        "reasonPlaceholder": "Example: Typo in the technique",
+        "reasonRequired": "Enter the reason for the correction. Example: Typo in the technique",
+        "reasonTooLong": "The reason allows up to {{max}} characters.",
+        "save": "Save record",
+        "cancel": "Cancel",
+        "delete": "Delete record",
+        "close": "Close"
+      },
+      "chargeWarning": {
+        "title": "The technical record is missing",
+        "text": "These services have no technical record. You can charge anyway or complete it first.",
+        "complete": "Complete the record",
+        "chargeAnyway": "Charge anyway"
+      }
+    },
     "nav": {
       "commissions": "Commissions",
       "myCommissions": "My commissions",
@@ -4172,6 +4245,16 @@
       }
     },
     "apiErrors": {
+      "TECHNICAL_RECORD_DISABLED": "The technical record is not enabled for this salon.",
+      "TECHNICAL_ENTRY_INVALID": "A field of the record is not valid. Check it and try again.",
+      "TECHNICAL_ENTRY_NOT_OWN": "You can only edit your own technical records.",
+      "TECHNICAL_ENTRY_SERVICE_NOT_IN_RECORD": "That service is no longer on the ficha. Refresh the page.",
+      "TECHNICAL_TEMPLATE_NOT_ASSIGNED": "That service's category has no technical-record template.",
+      "TECHNICAL_TEMPLATE_NOT_AVAILABLE": "That template is not available yet.",
+      "TECHNICAL_ENTRY_NOT_FOUND": "The technical record was not found. Refresh the page.",
+      "SERVICE_RECORD_VOIDED": "The ficha is voided: its records can only be read.",
+      "CORRECTION_REASON_REQUIRED": "Enter the reason for the correction. Example: Typo in the technique",
+      "CORRECTION_REASON_TOO_LONG": "The reason allows up to 500 characters.",
       "INVALID_LIMIT": "Each cap must be a whole number from 0 to 1,000,000 (the failure rate, up to 100). Example: 100",
       "INVALID_MONTH": "Choose a valid month. Example: 2026-12",
       "REQUEST_NOT_PENDING": "That request was already answered or cancelled. The list was refreshed.",

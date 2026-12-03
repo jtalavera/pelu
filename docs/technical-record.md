@@ -9,7 +9,7 @@ resume lo que ya está implementado, incremento por incremento.
 | ---------- | --------- | ------ |
 | **B0** | Flag `TECHNICAL_RECORD`, `TechnicalRecordAccess`, rutas en la lista blanca | Implementado (V127) |
 | **B1a** | HU-FTE-01 con plantillas **Color y Libre**: backend (API) | Implementado (V128) |
-| B1b | HU-FTE-01: las pantallas (Configuración → Catálogo, la ficha, el aviso antes de cobrar) | Pendiente |
+| **B1b** | HU-FTE-01: las pantallas (Configuración → Catálogo, la ficha, el aviso antes de cobrar) | Implementado (solo frontend) |
 | B2 | HU-FTE-02 y 03 (fórmula estructurada y repetir la anterior) | Pendiente |
 | B3 | HU-FTE-04 (historial en la ficha de la clienta) | Pendiente |
 | B4 | HU-FTE-06 (alergias y test de parche) | Pendiente |
@@ -53,3 +53,23 @@ resume lo que ya está implementado, incremento por incremento.
 - **Limpieza**: `SeedResetService` borra los registros y los ajustes técnicos del salón demo antes de las fichas (FK).
 - **Pruebas**: `TechnicalTemplateAndSchemaTest` (9), `TechnicalEntryIntegrationTest` (21), `hu-fte-01-registro-tecnico.spec.ts` (11: plantillas, sugerencia, registro y su validación, líneas recreadas y huérfanos, profesional, sesión por PIN,
   ficha cobrada con corrección auditada, ficha anulada, Libre, flag apagado) y el caso 3 de `mt-isolation/mt-ficha-tecnica.spec.ts`.
+
+## Piezas de B1b (HU-FTE-01: pantallas del registro técnico, frontend)
+
+Solo frontend; el backend de B1a no cambia. Todo detrás de `useFeatureFlag("TECHNICAL_RECORD")` (con el flag apagado no se monta nada y no se llama a la API).
+
+- **Configuración → Catálogo → Servicios** (`TechnicalTemplatesSection`): una fila por categoría de servicios con un selector «Sin registro técnico / Color / Libre» (solo las plantillas disponibles), la
+  **sugerencia** por el nombre («Sugerida: Color» + botón para aceptarla, que solo rellena la elección) y el interruptor «Avisar si falta el registro técnico antes de cobrar». «Guardar» se habilita al cambiar algo y
+  envía solo las categorías modificadas (`null` quita la plantilla). Solo la administradora (la profesional no ve el catálogo).
+- **En la ficha de servicio** (`TechnicalRecordSection`, dentro de `ServiceRecordEditor`, también en su variante de solo lectura): un lugar por servicio y profesional con la insignia **«Falta» / «Registrado»**, un
+  resumen de una línea y el botón «Cargar / Editar / Ver registro». Se recarga cuando cambian las líneas guardadas de la ficha. Los **registros sin servicio asociado** salen aparte, con «Eliminar» y confirmación
+  (con motivo si la ficha está cobrada). Una ficha anulada avisa que conserva sus registros en solo lectura.
+- **Formulario** (`TechnicalEntryModal`): los campos salen de la plantilla (Color: técnica, resultado, valoración 1–5 y notas generales; Libre: notas y notas generales). Valida antes de llamar al servidor con la regla
+  y un ejemplo en rojo (`role="alert"`, `aria-invalid`, `aria-describedby`); si el servidor responde `TECHNICAL_ENTRY_INVALID`, el error se pone bajo el campo que nombra. En una ficha **cobrada** la administradora ve un
+  aviso y el campo **«Motivo de la corrección»** obligatorio; la profesional ve esos registros de solo lectura.
+- **Aviso antes de cobrar** (`TechnicalChargeGateHost` + `lib/technicalChargeGate`): `billServiceRecord` (la única puerta de cobro: Inicio, ficha, turno, Resumen) pregunta primero al *gate*. Con el interruptor
+  encendido y servicios sin registro en una ficha abierta, un diálogo los lista y ofrece **«Completar el registro»** (no cobra) o **«Cobrar igual»**. Sin interruptor, sin faltantes o ante cualquier error, cobrar sigue
+  sin preguntar nada. El host se monta en `AppShell` solo para la administradora.
+- **Pruebas**: Vitest `TechnicalTemplatesSection` (6), `TechnicalRecordSection` (11), `TechnicalChargeGateHost` (6) y `api/technicalRecord` (3); Playwright `hu-fte-01-registro-tecnico-ui.spec.ts` (5: plantilla y sugerencia,
+  «Falta»→«Registrado» con validación, «Cobrar igual» y «Completar», cobrar sin aviso, corrección de una ficha cobrada con motivo). Los criterios 5 (profesional y PIN) y 7 (anulada) siguen cubiertos por API en
+  `hu-fte-01-registro-tecnico.spec.ts`. También se estabilizó `inicio-fichas-profesional.spec.ts` (esperaba un aviso idéntico al del primer guardado).
