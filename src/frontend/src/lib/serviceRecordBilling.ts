@@ -1,6 +1,7 @@
 import type { NavigateFunction } from "react-router-dom";
 import { femmeJson } from "../api/femmeClient";
 import type { ServiceRecordDetail } from "../api/serviceRecords";
+import { passTechnicalChargeGate } from "./technicalChargeGate";
 
 /**
  * "Cobrar" on a service record: opens Facturación on the new-invoice tab with the record's client,
@@ -11,6 +12,8 @@ export async function billServiceRecord(
   navigate: NavigateFunction,
   record: ServiceRecordDetail,
 ): Promise<void> {
+  // HU-FTE-01 criterio 8: a dismissible warning when a technical record is missing; it never blocks.
+  if (!(await passTechnicalChargeGate(record.id))) return;
   let email: string | null = null;
   try {
     const client = await femmeJson<{ email: string | null }>(`/api/clients/${record.clientId}`);

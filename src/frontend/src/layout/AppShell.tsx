@@ -8,6 +8,7 @@ import { useThemeContext } from "../context/ThemeContext";
 import { persistLanguage, type SupportedLanguage } from "../i18n/languagePreference";
 import { FeatureFlagProvider, useFeatureFlag } from "../hooks/useFeatureFlags";
 import { useBookingRequestCount } from "../hooks/useBookingRequestCount";
+import { TechnicalChargeGateHost } from "../components/TechnicalChargeGateHost";
 import { useMe } from "../hooks/useMe";
 import { useTenantSkin } from "../hooks/useTenantSkin";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -1229,6 +1230,9 @@ function AppShellInner() {
         )}
         <Outlet />
       </main>
+
+      {/* HU-FTE-01 criterio 8: the warning before charging a ficha with a missing technical record. */}
+      {!isProfessional && <TechnicalChargeGateHost />}
 
       <AssistantPanel />
 

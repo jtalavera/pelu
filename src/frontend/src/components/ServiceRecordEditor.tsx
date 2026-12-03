@@ -21,6 +21,7 @@ import { maskMoneyInput, parseMaskedMoney } from "../lib/moneyInputMask";
 import { formatParaguayDateTime, formatParaguayTime } from "../lib/paraguayDateTime";
 import { fetchProfessionalOptions, type ProfessionalOption } from "../api/professionalOptions";
 import { billServiceRecord } from "../lib/serviceRecordBilling";
+import { TechnicalRecordSection } from "./TechnicalRecordSection";
 import { initialsOf } from "../lib/initials";
 import { ProfessionalServiceLines, ServicePickerScreen } from "./ProfessionalServiceLines";
 import { ActionIcon } from "./actionIcons";
@@ -570,6 +571,11 @@ export function ServiceRecordEditor({
     });
   }
 
+  // The technical record follows the ficha's saved lines: it reloads when they change.
+  const technicalKey = record
+    ? record.lines.map((l) => `${l.serviceId}-${l.professionalId ?? 0}`).join(",")
+    : "";
+
   if (isReadOnly && record) {
     const tipRows = record.tips.filter((tp) => Number(tp.amount) > 0);
     return (
@@ -616,6 +622,8 @@ export function ServiceRecordEditor({
             <span>{formatAmountDecimal(record.totalAmount)}</span>
           </div>
         </section>
+        {/* HU-FTE-01: the technical record of a charged or voided ficha (read-only; the administrator corrects). */}
+        <TechnicalRecordSection recordId={record.id} refreshKey={technicalKey} />
         <div className="flex justify-end">
           <Button
             type="button"
@@ -854,6 +862,9 @@ export function ServiceRecordEditor({
             </div>
           )}
         </section>
+
+        {/* HU-FTE-01: the technical record of each service (only for a saved ficha, flag TECHNICAL_RECORD). */}
+        {record ? <TechnicalRecordSection recordId={record.id} refreshKey={technicalKey} /> : null}
 
         {professionalMode || !tipsVisible ? null : (
         <section aria-label={t("femme.serviceRecords.tipsSection")}>

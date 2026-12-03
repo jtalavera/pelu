@@ -224,8 +224,11 @@ test.describe("Inicio de la profesional (con clave)", () => {
     await expect(dialog.getByTestId("service-record-line")).toHaveCount(1);
     await dialog.getByTestId("service-record-submit").click();
     await expect(page.getByTestId("dashboard-record-toast")).toContainText("Changes saved.", { timeout: 15_000 });
+    // The toast text is the same as after the first save, so wait on the record itself.
+    await expect
+      .poll(async () => (await apiGetJson<Ficha>(request, admin, `/api/service-records/${ficha.id}`)).lines.length, { timeout: 15_000 })
+      .toBe(1);
     const after = await apiGetJson<Ficha>(request, admin, `/api/service-records/${ficha.id}`);
-    expect(after.lines).toHaveLength(1);
     expect(Number(after.totalAmount)).toBe(80_000);
   });
 
