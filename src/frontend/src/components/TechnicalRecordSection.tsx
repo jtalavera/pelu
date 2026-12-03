@@ -22,7 +22,7 @@ const REASON_MAX = 500;
 function summary(entry: TechnicalEntry): string {
   const v = entry.values;
   return [v.technique, v.result, v.notes, v.generalNotes]
-    .filter((x) => x != null && String(x).trim() !== "")
+    .filter((x) => x != null && String(x).trim() !== "" && typeof x !== "object")
     .map(String)
     .join(" · ");
 }
@@ -64,13 +64,14 @@ export function TechnicalRecordSection({ recordId, refreshKey }: { recordId: num
 
   const entryOf = (slot: TechnicalSlot) => view.entries.find((e) => e.id === slot.entryId) ?? null;
 
-  async function save(slot: TechnicalSlot, values: TechnicalValues, correctionReason?: string) {
+  async function save(slot: TechnicalSlot, values: TechnicalValues, correctionReason?: string, basedOnEntryId?: number | null) {
     setView(
       await saveTechnicalEntry(recordId, {
         serviceId: slot.serviceId,
         professionalId: slot.professionalId,
         values,
         correctionReason,
+        basedOnEntryId,
       }),
     );
     setOpen(null);
@@ -212,8 +213,10 @@ export function TechnicalRecordSection({ recordId, refreshKey }: { recordId: num
           entry={open.entry}
           editable={open.slot.editable}
           correctionRequired={view.correctionRequired}
+          recordId={recordId}
+          clientId={view.clientId}
           onClose={() => setOpen(null)}
-          onSave={(values, why) => save(open.slot, values, why)}
+          onSave={(values, why, basedOn) => save(open.slot, values, why, basedOn)}
           onDelete={open.entry ? (why) => removeFromModal(open.entry as TechnicalEntry, why) : undefined}
         />
       ) : null}

@@ -11,7 +11,7 @@ resume lo que ya está implementado, incremento por incremento.
 | **B1a** | HU-FTE-01 con plantillas **Color y Libre**: backend (API) | Implementado (V128) |
 | **B1b** | HU-FTE-01: las pantallas (Configuración → Catálogo, la ficha, el aviso antes de cobrar) | Implementado (solo frontend) |
 | **B2a** | HU-FTE-02 y 03: fórmula de color estructurada (esquema), historial de la clienta y base validada — backend | Implementado (sin migración) |
-| B2b | HU-FTE-02 y 03: la pantalla de la fórmula (bloques, totales, «Usar la fórmula de la última visita», «Ver historial») | Pendiente |
+| **B2b** | HU-FTE-02 y 03: la pantalla de la fórmula (bloques, totales, «Usar la fórmula de la última visita», «Ver historial») | Implementado (frontend + `clientId` en la vista del registro) |
 | B3 | HU-FTE-04 (historial en la ficha de la clienta) | Pendiente |
 | B4 | HU-FTE-06 (alergias y test de parche) | Pendiente |
 | B5 | Plantillas Barbería, Uñas, Tratamiento y Spa | Pendiente |
@@ -95,3 +95,23 @@ Sin migración: los valores siguen en `technical_entries.values_json`, y los cam
   aunque la ficha cambie de clienta; solo una base nueva se valida.
 - **Pruebas**: `TechnicalTemplateAndSchemaTest` (+8: límites, zonas, componentes, producto, instantánea, oxidante y pose), `TechnicalEntryIntegrationTest` (+7: instantánea ante renombre/desactivación, producto ajeno o servicio,
   historial ordenado y filtrado, productos no disponibles, otro salón, base de la misma clienta y plantilla), `hu-fte-02-03-formula-color.spec.ts` (7) y el caso 5 de `mt-isolation/mt-ficha-tecnica.spec.ts`.
+
+## Piezas de B2b (HU-FTE-02 y 03: pantalla de la fórmula de color y repetir la anterior, frontend)
+
+Detrás del flag `TECHNICAL_RECORD`. Único cambio de backend: `RecordView` (`GET /api/service-records/{id}/technical-entries`) trae ahora **`clientId`** de la ficha, para pedir el historial de esa clienta.
+
+- **Editor de la fórmula** (`ColorFormulaEditor`, dentro de `TechnicalEntryModal` solo para la plantilla Color, entre la valoración y las notas generales): bloques por zona (Raíz, Largos, Puntas, Matiz/Tóner u «Otra» con nombre; hasta 4),
+  componentes (hasta 6) con **buscador de productos del catálogo** (`GET /api/services/page?kind=PRODUCT&active=true`, lo que se escribe se busca a los 250 ms) o **«Otro (texto libre)»**, tono, cantidad y unidad (g/ml), oxidante
+  (volumen 10/20/30/40/otro, cantidad, unidad) y tiempo de pose. Un registro nuevo empieza **sin bloques** (el registro puede ser solo la técnica); «Agregar bloque» crea uno con un componente vacío.
+- **Proporción**: se calcula como `1 : oxidante / suma de los componentes del bloque` y se muestra en el campo, que se puede **sobrescribir** (queda «Escrita a mano»); lo que se envía es lo que se ve.
+- **Totales**: «Total por producto» suma las cantidades de todos los bloques por producto (o nombre libre) y unidad; solo informa, no toca el stock.
+- **Carga en celular**: cantidades con `inputMode="decimal"` (acepta coma o punto) y el tiempo con `numeric`; todos los controles tienen 44 px de alto mínimo y nada desborda a 390 px.
+- **Validación** (`lib/colorFormula`): repite los límites del servidor y nombra el error por la **misma ruta** (`blocks[0].components[1].quantity`) con la regla y un ejemplo en rojo; si el servidor devuelve una ruta de `blocks…`, el error va bajo ese campo.
+- **Repetir la anterior (HU-FTE-03)**: si la clienta tiene registros Color previos (`GET /api/clients/{id}/technical-entries?template=COLOR&excludeRecordId=…`), aparecen **«Usar la fórmula de la última visita»** y **«Ver historial»**
+  (cualquier visita; fecha, servicio, profesional y técnica); en la primera visita no hay botones. *Decisión*: la copia trae la **técnica y los bloques**, no el resultado, la valoración ni las notas generales (describen aquella
+  visita). Todo queda editable, se guarda `basedOnEntryId` y se muestra **«Basada en la visita del dd/mm/aaaa»**; un registro ya guardado conserva su base aunque la ficha cambie de clienta. Los productos que ya no están
+  (`unavailableProductIds`) vuelven como **texto libre** con su nombre y un aviso para reemplazarlos.
+- **Solo lectura** (ficha cobrada para la profesional, o anulada): `ColorFormulaSummary` muestra la fórmula guardada.
+- **HU-68 (criterio 9)**: con el flag encendido, la «Fórmula de color» permanente de la clienta se rotula **«Fórmula general (nota permanente)»** (con el flag apagado se conserva el rótulo original); el texto no se migra ni se borra.
+- **Pruebas**: Vitest `lib/colorFormula` (9), `ColorFormulaEditor` (11) y `TechnicalEntryModal` (8); Playwright `hu-fte-02-03-formula-color-ui.spec.ts` (6: bloques, productos, oxidante, pose y totales; proporción sobrescrita y límites;
+  copiar la última visita con un producto desactivado; «Ver historial»; celular; rótulo de HU-68). Los criterios 6 (misma clienta) y 10 siguen cubiertos por API en `hu-fte-02-03-formula-color.spec.ts`.

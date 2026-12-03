@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useFeatureFlag } from "../hooks/useFeatureFlags";
 import { Alert, Button, Label, Spinner, Text, Textarea } from "@design-system";
 import {
   getClientTechnicalSheet,
@@ -36,6 +37,8 @@ type Props = {
  */
 export function ClientTechnicalSheetForm({ clientId, showClientName, onCancel, onLoaded }: Props) {
   const { t } = useTranslation();
+  // HU-FTE-02 criterio 9: with the technical record on, the client's permanent text is «Fórmula general».
+  const structuredFormula = useFeatureFlag("TECHNICAL_RECORD");
   const dateLocale = useDateLocale();
   const [sheet, setSheet] = useState<ClientTechnicalSheet | null>(null);
   const [notes, setNotes] = useState("");
@@ -192,7 +195,7 @@ export function ClientTechnicalSheetForm({ clientId, showClientName, onCancel, o
       )}
       {field(
         "technical-sheet-color-formula",
-        t("femme.clients.technicalSheet.colorFormula"),
+        t(structuredFormula ? "femme.clients.technicalSheet.colorFormulaGeneral" : "femme.clients.technicalSheet.colorFormula"),
         colorFormula,
         setColorFormula,
         formulaTooLong,

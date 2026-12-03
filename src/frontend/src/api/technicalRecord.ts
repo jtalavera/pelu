@@ -35,8 +35,38 @@ export function saveTechnicalTemplates(body: TechnicalTemplatesUpdate): Promise<
   return femmePutJson<TechnicalTemplatesView>("/api/settings/technical-templates", body);
 }
 
+/** HU-FTE-02: one zone of the color formula. Limits mirror the server's schema. */
+export type FormulaUnit = "g" | "ml";
+export type FormulaZone = "ROOT" | "LENGTHS" | "ENDS" | "TONER" | "OTHER";
+export type FormulaVolume = "10" | "20" | "30" | "40" | "OTHER";
+export type FormulaComponent = {
+  /** A catalog product (its name is saved as of that moment), or absent for free text. */
+  productId?: number;
+  name: string;
+  tone?: string;
+  quantity: number;
+  unit: FormulaUnit;
+};
+export type FormulaOxidizer = {
+  volume: FormulaVolume;
+  volumeOther?: string;
+  quantity: number;
+  unit: FormulaUnit;
+  ratio?: string;
+};
+export type FormulaBlock = {
+  zone: FormulaZone;
+  zoneName?: string;
+  components?: FormulaComponent[];
+  oxidizer?: FormulaOxidizer;
+  poseMinutes?: number;
+};
+
+export const FORMULA_MAX_BLOCKS = 4;
+export const FORMULA_MAX_COMPONENTS = 6;
+
 /** Values of a record; the fields depend on the template (see `technicalFields`). */
-export type TechnicalValues = Record<string, string | number>;
+export type TechnicalValues = Record<string, string | number | FormulaBlock[]>;
 
 /** A (service, professional) of the ficha whose category asks for a record. */
 export type TechnicalSlot = {
@@ -67,6 +97,8 @@ export type TechnicalEntry = {
 
 export type TechnicalRecordView = {
   serviceRecordId: number;
+  /** The ficha's client: whose history «Usar la fórmula de la última visita» draws from. */
+  clientId: number;
   serviceRecordStatus: "OPEN" | "CLOSED" | "VOIDED";
   /** A charged ficha: the administrator corrects only with a reason. */
   correctionRequired: boolean;
@@ -145,4 +177,32 @@ export function technicalFields(template: TechnicalTemplateName): TechnicalField
     default:
       return [{ key: "generalNotes", kind: "textarea", max: 1000 }];
   }
+}
+
+/** HU-FTE-03: a record of one of the client's past visits. */
+export type TechnicalHistoryItem = {
+  entryId: number;
+  serviceRecordId: number;
+  visitDate: string;
+  serviceId: number;
+  serviceName: string;
+  professionalId: number;
+  professionalName: string;
+  template: TechnicalTemplateName;
+  schemaVersion: number;
+  values: TechnicalValues;
+  /** Products that were deactivated or removed since: they come back as free text. */
+  unavailableProductIds: number[];
+};
+
+export function getClientTechnicalHistory(
+  clientId: number,
+  params: { template?: TechnicalTemplateName; excludeRecordId?: number; limit?: number } = {},
+): Promise<TechnicalHistoryItem[]> {
+  const qs = new URLSearchParams();
+  if (params.template) qs.set("template", params.template);
+  if (params.excludeRecordId != null) qs.set("excludeRecordId", String(params.excludeRecordId));
+  if (params.limit != null) qs.set("limit", String(params.limit));
+  const q = qs.toString();
+  return femmeJson<TechnicalHistoryItem[]>(`/api/clients/${clientId}/technical-entries${q ? `?${q}` : ""}`, { json: false });
 }

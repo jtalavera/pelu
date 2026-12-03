@@ -1,13 +1,20 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Input, Label, Modal, Spinner, Textarea } from "@design-system";
 import {
+  getClientTechnicalHistory,
   technicalErrorField,
   technicalFields,
+  type FormulaBlock,
   type TechnicalEntry,
+  type TechnicalHistoryItem,
   type TechnicalTemplateName,
   type TechnicalValues,
 } from "../api/technicalRecord";
+import { blocksFromDrafts, draftsFromBlocks, unavailableCount, type BlockDraft } from "../lib/colorFormula";
+import { formatParaguayDate } from "../lib/paraguayDateTime";
+import { ColorFormulaEditor, formulaErrorMessages } from "./ColorFormulaEditor";
+import { ColorFormulaSummary } from "./ColorFormulaSummary";
 import { translateApiError } from "../api/parseApiErrorMessage";
 import { ACTION_BUTTON } from "./actionButtons";
 import { FieldValidationError } from "./FieldValidationError";
@@ -25,8 +32,11 @@ type Props = {
   editable: boolean;
   /** A charged ficha: the administrator must give the reason of the correction. */
   correctionRequired: boolean;
+  /** The ficha and its client: «Usar la fórmula de la última visita» draws from that client's history. */
+  recordId?: number;
+  clientId?: number;
   onClose: () => void;
-  onSave: (values: TechnicalValues, correctionReason?: string) => Promise<void>;
+  onSave: (values: TechnicalValues, correctionReason?: string, basedOnEntryId?: number | null) => Promise<void>;
   onDelete?: (correctionReason?: string) => Promise<void>;
 };
 
@@ -44,11 +54,21 @@ export function TechnicalEntryModal({
   entry,
   editable,
   correctionRequired,
+  recordId,
+  clientId,
   onClose,
   onSave,
   onDelete,
 }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isColor = template === "COLOR";
+  const [blocks, setBlocks] = useState<BlockDraft[]>([]);
+  const [formulaErrors, setFormulaErrors] = useState<Record<string, string>>({});
+  const [history, setHistory] = useState<TechnicalHistoryItem[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
+  const [basedOnId, setBasedOnId] = useState<number | null>(null);
+  const [unavailable, setUnavailable] = useState(0);
+  const dateOf = (iso: string) => formatParaguayDate(iso, i18n.language.startsWith("es") ? "es-PY" : "en-GB");
   const fields = technicalFields(template);
   const [values, setValues] = useState<Record<string, string>>({});
   const [reason, setReason] = useState("");
@@ -60,12 +80,41 @@ export function TechnicalEntryModal({
   useEffect(() => {
     if (!open) return;
     setValues(Object.fromEntries(fields.map((f) => [f.key, entry?.values[f.key] == null ? "" : String(entry.values[f.key])])));
+    setBlocks(isColor ? draftsFromBlocks(entry?.values.blocks as FormulaBlock[] | undefined) : []);
+    setFormulaErrors({});
+    setBasedOnId(entry?.basedOnEntryId ?? null);
+    setUnavailable(0);
+    setShowHistory(false);
     setReason("");
     setErrors({});
     setReasonError(null);
     setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, entry?.id, entry?.updatedAt, template]);
+
+  // HU-FTE-03: the client's earlier color records (none on a first visit: no button is shown).
+  useEffect(() => {
+    if (!open || !editable || !isColor || clientId == null) return;
+    let live = true;
+    getClientTechnicalHistory(clientId, { template: "COLOR", excludeRecordId: recordId, limit: 20 })
+      .then((items) => live && setHistory(items))
+      .catch(() => live && setHistory([]));
+    return () => {
+      live = false;
+    };
+  }, [open, editable, isColor, clientId, recordId]);
+
+  /** HU-FTE-03 criterio 2: copies a past visit's technique and formula, all of it editable. */
+  function applyFormulaOf(item: TechnicalHistoryItem) {
+    setValues((v) => ({ ...v, technique: item.values.technique == null ? "" : String(item.values.technique) }));
+    const copied = item.values.blocks as FormulaBlock[] | undefined;
+    setBlocks(draftsFromBlocks(copied, item.unavailableProductIds));
+    setUnavailable(unavailableCount(copied, item.unavailableProductIds));
+    setFormulaErrors({});
+    setBasedOnId(item.entryId);
+    setShowHistory(false);
+  }
+  const basedOn = basedOnId == null ? null : (history.find((h) => h.entryId === basedOnId) ?? null);
 
   function validate(): TechnicalValues | null {
     const next: Record<string, string> = {};
@@ -89,6 +138,13 @@ export function TechnicalEntryModal({
       }
     }
     setErrors(next);
+    if (isColor) {
+      const formula = blocksFromDrafts(blocks);
+      const words = formulaErrorMessages(formula.errors, t);
+      setFormulaErrors(words);
+      if (Object.keys(words).length > 0) return null;
+      if (formula.blocks.length > 0) out.blocks = formula.blocks;
+    }
     return Object.keys(next).length > 0 ? null : out;
   }
 
@@ -114,11 +170,13 @@ export function TechnicalEntryModal({
     setBusy(true);
     setError(null);
     try {
-      await onSave(out, why);
+      await onSave(out, why, basedOnId);
     } catch (e) {
       const field = technicalErrorField(e);
       if (field && fields.some((f) => f.key === field)) {
         setErrors({ [field]: t("femme.technical.entry.fieldInvalid") });
+      } else if (field && field.startsWith("blocks")) {
+        setFormulaErrors({ [field]: t("femme.technical.formula.error.server") });
       } else {
         setError(translateApiError(e, t, "femme.apiErrors.GENERIC"));
       }
@@ -157,7 +215,7 @@ export function TechnicalEntryModal({
         }
       >
         <p className="m-0 text-sm text-ink-3">{t("femme.technical.entry.readOnly")}</p>
-        {entry && fields.some((f) => entry.values[f.key] != null) ? (
+        {entry && (fields.some((f) => entry.values[f.key] != null) || entry.values.blocks != null) ? (
           <dl className="mt-3 flex flex-col gap-2" data-testid="technical-entry-values">
             {fields
               .filter((f) => entry.values[f.key] != null)
@@ -167,6 +225,7 @@ export function TechnicalEntryModal({
                   <dd className="m-0 whitespace-pre-wrap break-words text-ink">{String(entry.values[f.key])}</dd>
                 </div>
               ))}
+            {isColor && entry.values.blocks != null ? <ColorFormulaSummary blocks={entry.values.blocks as FormulaBlock[]} /> : null}
           </dl>
         ) : (
           <p className="mt-3 text-ink-2" data-testid="technical-entry-empty">
@@ -215,7 +274,50 @@ export function TechnicalEntryModal({
           const id = `technical-field-${f.key}`;
           const err = errors[f.key];
           return (
-            <div key={f.key} className="flex min-w-0 flex-col gap-1">
+            <Fragment key={f.key}>
+            {isColor && f.key === "generalNotes" ? (
+              <div className="flex flex-col gap-3">
+                {history.length > 0 ? (
+                  <div className="flex flex-col gap-2" data-testid="technical-history">
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="button" variant="secondary" className={ACTION_BUTTON} data-testid="technical-use-last" onClick={() => applyFormulaOf(history[0])}>
+                        {t("femme.technical.history.useLast")}
+                      </Button>
+                      <Button type="button" variant="secondary" className={ACTION_BUTTON} aria-expanded={showHistory} data-testid="technical-history-toggle" onClick={() => setShowHistory((v) => !v)}>
+                        {t("femme.technical.history.view")}
+                      </Button>
+                    </div>
+                    {showHistory ? (
+                      <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label={t("femme.technical.history.list")}>
+                        {history.map((h) => (
+                          <li key={h.entryId} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-card border border-line p-2" data-testid="technical-history-item">
+                            <span className="min-w-0 break-words text-sm text-ink">
+                              {dateOf(h.visitDate)} · {h.serviceName} · {h.professionalName}
+                              {h.values.technique ? ` · ${String(h.values.technique)}` : ""}
+                            </span>
+                            <Button type="button" variant="secondary" className={ACTION_BUTTON} data-testid="technical-history-use" onClick={() => applyFormulaOf(h)}>
+                              {t("femme.technical.history.use")}
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
+                ) : null}
+                {basedOnId != null ? (
+                  <p className="m-0 text-sm text-ink-2" data-testid="technical-based-on">
+                    {basedOn ? t("femme.technical.history.basedOn", { date: dateOf(basedOn.visitDate) }) : t("femme.technical.history.basedOnUnknown")}
+                  </p>
+                ) : null}
+                {unavailable > 0 ? (
+                  <Alert variant="warning" data-testid="technical-formula-unavailable">
+                    {t("femme.technical.history.unavailable", { count: unavailable })}
+                  </Alert>
+                ) : null}
+                <ColorFormulaEditor blocks={blocks} onChange={setBlocks} errors={formulaErrors} />
+              </div>
+            ) : null}
+            <div className="flex min-w-0 flex-col gap-1">
               <Label htmlFor={id}>{t(`femme.technical.entry.field.${f.key}`)}</Label>
               {f.kind === "text" ? (
                 <Input
@@ -262,6 +364,7 @@ export function TechnicalEntryModal({
               ) : null}
               <FieldValidationError id={`${id}-error`}>{err}</FieldValidationError>
             </div>
+            </Fragment>
           );
         })}
         {correctionRequired ? (
