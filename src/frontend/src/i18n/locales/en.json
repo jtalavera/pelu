@@ -1888,6 +1888,25 @@
       "unavailable_one": "{{count}} product is no longer available: it was left as free text for you to replace.",
       "unavailable_other": "{{count}} products are no longer available: they were left as free text for you to replace."
     },
+      "clientHistory": {
+        "title": "Technical history",
+        "empty": "There are no technical records from earlier visits yet.",
+        "emptyFiltered": "No records match the filters.",
+        "filterTemplate": "Template",
+        "filterProfessional": "Professional",
+        "all": "All",
+        "allProfessionals": "All professionals",
+        "loadError": "We couldn't load the technical history.",
+        "loading": "Loading history…",
+        "entry": "Visit on {{date}}",
+        "by": "Professional",
+        "service": "Service",
+        "technique": "Technique",
+        "result": "Result",
+        "rating": "Rating: {{n}}/5",
+        "notes": "Notes",
+        "unavailable": "Includes products that are no longer available."
+      },
       "template": {
         "COLOR": "Color",
         "BARBERIA": "Barber",

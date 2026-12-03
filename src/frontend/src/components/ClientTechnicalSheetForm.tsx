@@ -10,6 +10,7 @@ import {
 } from "../api/clientTechnicalSheet";
 import { translateApiError } from "../api/parseApiErrorMessage";
 import { useDateLocale } from "../i18n/dateLocale";
+import { ClientTechnicalHistory } from "./ClientTechnicalHistory";
 import { FieldValidationError } from "./FieldValidationError";
 
 function formatEdited(iso: string, locale: string): string {
@@ -165,6 +166,7 @@ export function ClientTechnicalSheetForm({ clientId, showClientName, onCancel, o
   );
 
   return (
+    <div className="flex flex-col gap-6">
     <form
       data-testid="client-technical-sheet"
       className="flex flex-col gap-4"
@@ -213,5 +215,7 @@ export function ClientTechnicalSheetForm({ clientId, showClientName, onCancel, o
         </div>
       ) : null}
     </form>
+    {structuredFormula ? <ClientTechnicalHistory clientId={clientId} /> : null}
+    </div>
   );
 }

@@ -17,6 +17,7 @@ import com.cursorpoc.backend.repository.ServiceRecordRepository;
 import com.cursorpoc.backend.repository.TechnicalEntryRepository;
 import com.cursorpoc.backend.repository.TechnicalSettingsRepository;
 import com.cursorpoc.backend.security.FemmeUserPrincipal;
+import com.cursorpoc.backend.web.dto.PageResponse;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -443,13 +444,33 @@ public class TechnicalEntryService {
 
   /**
    * The technical records of the client's past visits (voided fichas excluded), newest first, to
-   * start a new record from one. {@code template} narrows to one template and {@code
-   * excludeRecordId} leaves out the ficha being edited. A product that is no longer available is
-   * listed in {@code unavailableProductIds} so the screen can turn it into free text.
+   * start a new one from the last (HU-FTE-03) or to browse (HU-FTE-04). {@code template} and {@code
+   * professionalId} narrow it, {@code excludeRecordId} leaves out the ficha being edited. A product
+   * that is no longer available is listed in {@code unavailableProductIds} so the screen can turn
+   * it into free text.
    */
   @Transactional(readOnly = true)
   public List<HistoryItem> history(
-      long tenantId, long clientId, String template, Long excludeRecordId, int limit) {
+      long tenantId,
+      long clientId,
+      String template,
+      Long professionalId,
+      Long excludeRecordId,
+      int limit) {
+    return historyPage(tenantId, clientId, template, professionalId, excludeRecordId, 0, limit)
+        .content();
+  }
+
+  /** One page of {@link #history}: {@code page} is 0-based, like the other paged endpoints. */
+  @Transactional(readOnly = true)
+  public PageResponse<HistoryItem> historyPage(
+      long tenantId,
+      long clientId,
+      String template,
+      Long professionalId,
+      Long excludeRecordId,
+      int page,
+      int size) {
     clients
         .findByIdAndTenant_Id(clientId, tenantId)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "CLIENT_NOT_FOUND"));
@@ -462,11 +483,17 @@ public class TechnicalEntryService {
         byId.put(f.getId(), f);
       }
     }
+    int safeSize = Math.max(1, size);
+    int safePage = Math.max(0, page);
     if (byId.isEmpty()) {
-      return List.of();
+      return new PageResponse<>(List.of(), safePage, safeSize, 0, 0);
     }
     List<TechnicalEntry> found =
-        entries.findByTenantIdAndServiceRecordIdIn(tenantId, byId.keySet());
+        new ArrayList<>(entries.findByTenantIdAndServiceRecordIdIn(tenantId, byId.keySet()));
+    found.removeIf(
+        e ->
+            (template != null && !template.equalsIgnoreCase(e.getTemplate()))
+                || (professionalId != null && !professionalId.equals(e.getProfessionalId())));
     found.sort(
         (a, b) -> {
           int c =
@@ -475,15 +502,13 @@ public class TechnicalEntryService {
                   .compareTo(byId.get(a.getServiceRecordId()).getCreatedAt());
           return c != 0 ? c : Long.compare(b.getId(), a.getId());
         });
+    long total = found.size();
+    int totalPages = (int) ((total + safeSize - 1) / safeSize);
+    int from = (int) Math.min((long) safePage * safeSize, total);
+    int to = (int) Math.min(from + (long) safeSize, total);
     TechnicalEntrySchema.ProductLookup lookup = productLookup(tenantId);
     List<HistoryItem> out = new ArrayList<>();
-    for (TechnicalEntry e : found) {
-      if (template != null && !template.equalsIgnoreCase(e.getTemplate())) {
-        continue;
-      }
-      if (out.size() >= limit) {
-        break;
-      }
+    for (TechnicalEntry e : found.subList(from, to)) {
       Map<String, Object> values =
           objectMapper.readValue(e.getValuesJson(), new TypeReference<Map<String, Object>>() {});
       List<Long> unavailable = new ArrayList<>();
@@ -510,7 +535,7 @@ public class TechnicalEntryService {
               values,
               unavailable));
     }
-    return out;
+    return new PageResponse<>(out, safePage, safeSize, total, totalPages);
   }
 
   private static List<Long> productIds(Map<String, Object> values) {

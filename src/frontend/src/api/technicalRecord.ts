@@ -206,3 +206,24 @@ export function getClientTechnicalHistory(
   const q = qs.toString();
   return femmeJson<TechnicalHistoryItem[]>(`/api/clients/${clientId}/technical-entries${q ? `?${q}` : ""}`, { json: false });
 }
+
+export type TechnicalHistoryPage = {
+  content: TechnicalHistoryItem[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+};
+
+/** HU-FTE-04: one page (0-based) of the client's technical history, newest first. */
+export function getClientTechnicalHistoryPage(
+  clientId: number,
+  params: { template?: TechnicalTemplateName; professionalId?: number; page: number; size: number },
+): Promise<TechnicalHistoryPage> {
+  const qs = new URLSearchParams();
+  if (params.template) qs.set("template", params.template);
+  if (params.professionalId != null) qs.set("professionalId", String(params.professionalId));
+  qs.set("page", String(params.page));
+  qs.set("size", String(params.size));
+  return femmeJson<TechnicalHistoryPage>(`/api/clients/${clientId}/technical-entries?${qs.toString()}`, { json: false });
+}

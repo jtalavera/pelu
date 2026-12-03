@@ -12,6 +12,7 @@ resume lo que ya está implementado, incremento por incremento.
 | **B1b** | HU-FTE-01: las pantallas (Configuración → Catálogo, la ficha, el aviso antes de cobrar) | Implementado (solo frontend) |
 | **B2a** | HU-FTE-02 y 03: fórmula de color estructurada (esquema), historial de la clienta y base validada — backend | Implementado (sin migración) |
 | **B2b** | HU-FTE-02 y 03: la pantalla de la fórmula (bloques, totales, «Usar la fórmula de la última visita», «Ver historial») | Implementado (frontend + `clientId` en la vista del registro) |
+| **B3** | HU-FTE-04: historial técnico en la pestaña «Ficha técnica» de la clienta | Implementado (endpoint paginado + sección en `ClientTechnicalSheetForm`) |
 | B3 | HU-FTE-04 (historial en la ficha de la clienta) | Pendiente |
 | B4 | HU-FTE-06 (alergias y test de parche) | Pendiente |
 | B5 | Plantillas Barbería, Uñas, Tratamiento y Spa | Pendiente |
@@ -115,3 +116,11 @@ Detrás del flag `TECHNICAL_RECORD`. Único cambio de backend: `RecordView` (`GE
 - **HU-68 (criterio 9)**: con el flag encendido, la «Fórmula de color» permanente de la clienta se rotula **«Fórmula general (nota permanente)»** (con el flag apagado se conserva el rótulo original); el texto no se migra ni se borra.
 - **Pruebas**: Vitest `lib/colorFormula` (9), `ColorFormulaEditor` (11) y `TechnicalEntryModal` (8); Playwright `hu-fte-02-03-formula-color-ui.spec.ts` (6: bloques, productos, oxidante, pose y totales; proporción sobrescrita y límites;
   copiar la última visita con un producto desactivado; «Ver historial»; celular; rótulo de HU-68). Los criterios 6 (misma clienta) y 10 siguen cubiertos por API en `hu-fte-02-03-formula-color.spec.ts`.
+
+## Piezas de B3 (HU-FTE-04: historial técnico en la ficha de la clienta)
+
+- **API**: `GET /api/clients/{clientId}/technical-entries` — sin `page` ni `size` devuelve la lista simple (la usa «Usar la fórmula de la última visita»); con ellos devuelve `PageResponse<HistoryItem>` (`page` base 0, `size` por defecto 10, máx. 100). Filtros: `template`, `professionalId`, `excludeRecordId`. Orden: la visita más nueva primero; las fichas anuladas no cuentan. Clienta de otro salón → `404 CLIENT_NOT_FOUND`. Con el módulo apagado, 404 como el resto.
+- **Servicio**: `TechnicalEntryService.historyPage(...)` (y `history(...)` como su primera página).
+- **Pantalla**: `ClientTechnicalHistory` se muestra bajo las notas y la «Fórmula general» dentro de `ClientTechnicalSheetForm` (pestaña `sheet`, modal del turno y página de la profesional) solo con el flag `TECHNICAL_RECORD`. Filtros de plantilla y profesional, 5 visitas por página con el `Pagination` del sistema. Solo lectura: la respuesta no lleva montos ni datos personales, y una clienta inactiva se ve igual.
+- **Pruebas**: `TechnicalEntryIntegrationTest` (paginación y filtro), `ClientTechnicalHistory.test.tsx`, `e2e/tests/hu-fte-04-historial-tecnico-clienta.spec.ts` y el caso paginado de `mt-isolation/mt-ficha-tecnica.spec.ts`.
+- **Pendiente para B4**: las alertas por entrada (HU-FTE-06) se sumarán a cada tarjeta.
