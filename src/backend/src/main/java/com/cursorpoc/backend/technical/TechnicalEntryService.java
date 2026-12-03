@@ -82,6 +82,7 @@ public class TechnicalEntryService {
 
   public record RecordView(
       long serviceRecordId,
+      long clientId,
       String serviceRecordStatus,
       boolean correctionRequired,
       boolean warnBeforeCharge,
@@ -208,6 +209,7 @@ public class TechnicalEntryService {
         settings.findById(tenantId).map(TechnicalSettings::isWarnBeforeCharge).orElse(false);
     return new RecordView(
         record.getId(),
+        record.getClient().getId(),
         record.getStatus().name(),
         record.getStatus() == ServiceRecordStatus.CLOSED && isAdmin(caller),
         warn,

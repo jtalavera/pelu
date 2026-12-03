@@ -52,6 +52,7 @@ function entry(overrides: Partial<TechnicalEntry> = {}): TechnicalEntry {
 function view(overrides: Partial<TechnicalRecordView> = {}): TechnicalRecordView {
   return {
     serviceRecordId: 1,
+    clientId: 7,
     serviceRecordStatus: "OPEN",
     correctionRequired: false,
     warnBeforeCharge: false,
@@ -130,6 +131,7 @@ describe("TechnicalRecordSection (HU-FTE-01 criterios 3 a 7)", () => {
       professionalId: 5,
       values: { technique: "Balayage", rating: 4 },
       correctionReason: undefined,
+      basedOnEntryId: null,
     });
     expect(await screen.findByTestId("technical-slot-done")).toBeTruthy();
   });

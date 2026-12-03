@@ -877,4 +877,11 @@ class TechnicalEntryIntegrationTest {
         HttpStatus.BAD_REQUEST,
         "TECHNICAL_ENTRY_BASE_INVALID");
   }
+
+  @Test
+  void theViewCarriesTheFichasClient_soTheScreenCanAskForItsHistory() {
+    ServiceRecord r = openToday(tinte, ana);
+
+    assertThat(entries.view(tenant.getId(), r.getId(), admin).clientId()).isEqualTo(client.getId());
+  }
 }

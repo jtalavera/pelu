@@ -20,6 +20,7 @@ vi.mock("../api/technicalRecord", async (orig) => ({
 function view(overrides: Partial<TechnicalRecordView> = {}): TechnicalRecordView {
   return {
     serviceRecordId: 1,
+    clientId: 7,
     serviceRecordStatus: "OPEN",
     correctionRequired: false,
     warnBeforeCharge: true,
