@@ -52,6 +52,8 @@ class AppointmentServiceTest {
   @Mock private com.cursorpoc.backend.repository.ServiceRecordRepository serviceRecordRepository;
   @Mock private com.cursorpoc.backend.repository.InvoiceRepository invoiceRepository;
   @Mock private com.cursorpoc.backend.whatsapp.WhatsAppOutbox whatsAppOutbox;
+  @Mock private com.cursorpoc.backend.technical.PatchTestService patchTests;
+  @Mock private com.cursorpoc.backend.technical.TechnicalRecordAccess technicalAccess;
   @Spy private FemmeTimeProperties timeProperties = new FemmeTimeProperties();
 
   private final InMemoryTelemetry telemetry = new InMemoryTelemetry();

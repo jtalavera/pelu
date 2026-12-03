@@ -21,6 +21,14 @@ public class TechnicalSettings {
   @Column(name = "warn_before_charge", nullable = false)
   private boolean warnBeforeCharge;
 
+  /** HU-FTE-06: months a patch test stays valid (6 by default). */
+  @Column(name = "patch_validity_months", nullable = false)
+  private int patchValidityMonths = 6;
+
+  /** HU-FTE-06: refuse services that need a test while the latest test is positive. */
+  @Column(name = "block_on_positive_patch", nullable = false)
+  private boolean blockOnPositivePatch;
+
   @JdbcTypeCode(SqlTypes.TIMESTAMP)
   @Column(name = "updated_at", nullable = false)
   private Instant updatedAt = Instant.now();
@@ -41,6 +49,24 @@ public class TechnicalSettings {
 
   public void setWarnBeforeCharge(boolean warnBeforeCharge) {
     this.warnBeforeCharge = warnBeforeCharge;
+    this.updatedAt = Instant.now();
+  }
+
+  public int getPatchValidityMonths() {
+    return patchValidityMonths;
+  }
+
+  public void setPatchValidityMonths(int patchValidityMonths) {
+    this.patchValidityMonths = patchValidityMonths;
+    this.updatedAt = Instant.now();
+  }
+
+  public boolean isBlockOnPositivePatch() {
+    return blockOnPositivePatch;
+  }
+
+  public void setBlockOnPositivePatch(boolean blockOnPositivePatch) {
+    this.blockOnPositivePatch = blockOnPositivePatch;
     this.updatedAt = Instant.now();
   }
 }

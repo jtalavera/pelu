@@ -17,6 +17,7 @@ import com.cursorpoc.backend.repository.ProfessionalRepository;
 import com.cursorpoc.backend.repository.SalonServiceRepository;
 import com.cursorpoc.backend.repository.ServiceRecordRepository;
 import com.cursorpoc.backend.repository.TenantRepository;
+import com.cursorpoc.backend.technical.PatchTestService;
 import com.cursorpoc.backend.web.dto.PagedServiceRecordsResponse;
 import com.cursorpoc.backend.web.dto.ServiceRecordAppointmentResponse;
 import com.cursorpoc.backend.web.dto.ServiceRecordLineRequest;
@@ -67,6 +68,7 @@ public class ServiceRecordService {
   private final InvoiceRepository invoiceRepository;
   private final FemmeTimeProperties timeProperties;
   private final ClientService clientService;
+  private final PatchTestService patchTests;
 
   public ServiceRecordService(
       ServiceRecordRepository serviceRecordRepository,
@@ -76,7 +78,8 @@ public class ServiceRecordService {
       TenantRepository tenantRepository,
       InvoiceRepository invoiceRepository,
       FemmeTimeProperties timeProperties,
-      ClientService clientService) {
+      ClientService clientService,
+      PatchTestService patchTests) {
     this.serviceRecordRepository = serviceRecordRepository;
     this.clientRepository = clientRepository;
     this.professionalRepository = professionalRepository;
@@ -85,6 +88,7 @@ public class ServiceRecordService {
     this.invoiceRepository = invoiceRepository;
     this.timeProperties = timeProperties;
     this.clientService = clientService;
+    this.patchTests = patchTests;
   }
 
   @Transactional
@@ -103,6 +107,7 @@ public class ServiceRecordService {
     record.setCreatedAt(Instant.now());
 
     applyLinesAndTips(record, request, tenantId);
+    guardPatchTest(record, Set.of(), tenantId);
 
     serviceRecordRepository.save(record);
     return toDetailDto(record, null);
@@ -117,8 +122,10 @@ public class ServiceRecordService {
 
     Hibernate.initialize(record.getLines());
     Hibernate.initialize(record.getTips());
+    Set<Long> before = serviceIdsOf(record);
     record.getLines().clear();
     applyLinesAndTips(record, request, tenantId);
+    guardPatchTest(record, before, tenantId);
 
     return toDetailDto(record, null);
   }
@@ -312,10 +319,36 @@ public class ServiceRecordService {
                         : lr)
             .collect(Collectors.toList());
 
+    Set<Long> before = serviceIdsOf(record);
     record.getLines().clear();
     Set<Long> lineProfessionalIds = applyLines(record, requested, tenantId, priceFor);
+    guardPatchTest(record, before, tenantId);
     record.getTips().removeIf(t -> !lineProfessionalIds.contains(t.getProfessional().getId()));
     return withoutAmounts(toDetailDto(record, null));
+  }
+
+  private static Set<Long> serviceIdsOf(ServiceRecord record) {
+    Set<Long> ids = new LinkedHashSet<>();
+    for (ServiceRecordLine l : record.getLines()) {
+      ids.add(l.getSalonService().getId());
+    }
+    return ids;
+  }
+
+  /**
+   * HU-FTE-06 criterio 6: a service that needs a patch test, newly added to the ficha, is refused
+   * with {@code 409 PATCH_TEST_POSITIVE_BLOCKED} while the salon's block is on and the client's
+   * latest test is positive. Services the ficha already had are not checked again.
+   */
+  private void guardPatchTest(ServiceRecord record, Set<Long> before, long tenantId) {
+    List<SalonService> added =
+        record.getLines().stream()
+            .map(ServiceRecordLine::getSalonService)
+            .filter(s -> !before.contains(s.getId()))
+            .toList();
+    if (!added.isEmpty() && record.getClient() != null) {
+      patchTests.assertNotBlocked(tenantId, record.getClient().getId(), added);
+    }
   }
 
   private ServiceRecord requireOpenTodayRecord(long tenantId, long id) {

@@ -65,6 +65,11 @@ public final class ProfessionalAccessPolicy
           PATHS.matcher(HttpMethod.GET, "/api/technical-record/access"),
           PATHS.matcher("/api/service-records/{id:\\d+}/technical-entries/**"),
           PATHS.matcher(HttpMethod.GET, "/api/clients/{id:\\d+}/technical-entries"),
+          // HU-FTE-06: allergies, patch tests and alerts (health data; the settings stay
+          // admin-only).
+          PATHS.matcher("/api/clients/{id:\\d+}/allergies"),
+          PATHS.matcher("/api/clients/{id:\\d+}/patch-tests/**"),
+          PATHS.matcher(HttpMethod.GET, "/api/clients/{id:\\d+}/alerts"),
           // Inicio: open fichas of today, no money (the controller trims what she may see/change).
           PATHS.matcher(HttpMethod.GET, "/api/service-records"),
           PATHS.matcher(HttpMethod.GET, "/api/service-records/{id:\\d+}"),
@@ -109,7 +114,10 @@ public final class ProfessionalAccessPolicy
           // Épica B: the technical record also works from a shared device with a PIN session.
           PATHS.matcher(HttpMethod.GET, "/api/technical-record/access"),
           PATHS.matcher("/api/service-records/{id:\\d+}/technical-entries/**"),
-          PATHS.matcher(HttpMethod.GET, "/api/clients/{id:\\d+}/technical-entries"));
+          PATHS.matcher(HttpMethod.GET, "/api/clients/{id:\\d+}/technical-entries"),
+          PATHS.matcher("/api/clients/{id:\\d+}/allergies"),
+          PATHS.matcher("/api/clients/{id:\\d+}/patch-tests/**"),
+          PATHS.matcher(HttpMethod.GET, "/api/clients/{id:\\d+}/alerts"));
 
   @Override
   public AuthorizationResult authorize(
