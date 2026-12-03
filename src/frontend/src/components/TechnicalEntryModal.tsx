@@ -105,7 +105,7 @@ export function TechnicalEntryModal({
   }, [open, editable, isColor, clientId, recordId]);
 
   /** HU-FTE-03 criterio 2: copies a past visit's technique and formula, all of it editable. */
-  function useFormulaOf(item: TechnicalHistoryItem) {
+  function applyFormulaOf(item: TechnicalHistoryItem) {
     setValues((v) => ({ ...v, technique: item.values.technique == null ? "" : String(item.values.technique) }));
     const copied = item.values.blocks as FormulaBlock[] | undefined;
     setBlocks(draftsFromBlocks(copied, item.unavailableProductIds));
@@ -280,7 +280,7 @@ export function TechnicalEntryModal({
                 {history.length > 0 ? (
                   <div className="flex flex-col gap-2" data-testid="technical-history">
                     <div className="flex flex-wrap gap-2">
-                      <Button type="button" variant="secondary" className={ACTION_BUTTON} data-testid="technical-use-last" onClick={() => useFormulaOf(history[0])}>
+                      <Button type="button" variant="secondary" className={ACTION_BUTTON} data-testid="technical-use-last" onClick={() => applyFormulaOf(history[0])}>
                         {t("femme.technical.history.useLast")}
                       </Button>
                       <Button type="button" variant="secondary" className={ACTION_BUTTON} aria-expanded={showHistory} data-testid="technical-history-toggle" onClick={() => setShowHistory((v) => !v)}>
@@ -295,7 +295,7 @@ export function TechnicalEntryModal({
                               {dateOf(h.visitDate)} · {h.serviceName} · {h.professionalName}
                               {h.values.technique ? ` · ${String(h.values.technique)}` : ""}
                             </span>
-                            <Button type="button" variant="secondary" className={ACTION_BUTTON} data-testid="technical-history-use" onClick={() => useFormulaOf(h)}>
+                            <Button type="button" variant="secondary" className={ACTION_BUTTON} data-testid="technical-history-use" onClick={() => applyFormulaOf(h)}>
                               {t("femme.technical.history.use")}
                             </Button>
                           </li>
