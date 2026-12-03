@@ -1888,6 +1888,25 @@
       "unavailable_one": "{{count}} producto ya no está disponible: quedó como texto libre para que lo reemplaces.",
       "unavailable_other": "{{count}} productos ya no están disponibles: quedaron como texto libre para que los reemplaces."
     },
+      "clientHistory": {
+        "title": "Historial técnico",
+        "empty": "Todavía no hay registros técnicos de visitas anteriores.",
+        "emptyFiltered": "No hay registros que coincidan con los filtros.",
+        "filterTemplate": "Plantilla",
+        "filterProfessional": "Profesional",
+        "all": "Todas",
+        "allProfessionals": "Todos los profesionales",
+        "loadError": "No pudimos cargar el historial técnico.",
+        "loading": "Cargando historial…",
+        "entry": "Visita del {{date}}",
+        "by": "Profesional",
+        "service": "Servicio",
+        "technique": "Técnica",
+        "result": "Resultado",
+        "rating": "Valoración: {{n}}/5",
+        "notes": "Notas",
+        "unavailable": "Incluye productos que ya no están disponibles."
+      },
       "template": {
         "COLOR": "Color",
         "BARBERIA": "Barbería",

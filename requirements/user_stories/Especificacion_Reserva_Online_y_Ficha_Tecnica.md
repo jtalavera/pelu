@@ -739,7 +739,7 @@ Tres pistas. A y B son **independientes** y pueden avanzar en paralelo; C es la 
 | **B0** | Flag, `TechnicalRecordAccess`, rutas en la lista blanca — **implementado** (ver `docs/technical-record.md`) | Esqueleto detrás del flag |
 | **B1** | HU-FTE-01 con plantillas **Color y Libre** — **B1a (backend) y B1b (pantallas) implementados**; ver `docs/technical-record.md` | Registro técnico por visita |
 | **B2** | HU-FTE-02 y 03 — **B2a (backend) y B2b (pantalla) implementados**; ver `docs/technical-record.md` | Fórmula estructurada y repetir la anterior |
-| **B3** | HU-FTE-04 | Historial en la ficha de la clienta |
+| **B3** | HU-FTE-04 — **implementado**; ver `docs/technical-record.md` | Historial en la ficha de la clienta |
 | **B4** | HU-FTE-06 | Alergias y test de parche |
 | **B5** | Plantillas Barbería, Uñas, Tratamiento y Spa | Otros rubros |
 

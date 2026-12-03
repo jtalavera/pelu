@@ -744,15 +744,15 @@ class TechnicalEntryIntegrationTest {
         voided,
         ServiceRecordStatus.VOIDED); // voided afterwards: its record is kept but not offered
 
-    var items = entries.history(tenant.getId(), client.getId(), "COLOR", current.getId(), 20);
+    var items = entries.history(tenant.getId(), client.getId(), "COLOR", null, current.getId(), 20);
 
     assertThat(items)
         .extracting(i -> i.serviceRecordId())
         .containsExactly(last.getId(), old.getId());
     assertThat(items.get(0).values()).containsEntry("technique", "T" + last.getId());
     assertThat(items.get(0).professionalName()).isEqualToIgnoringCase("Ana");
-    assertThat(entries.history(tenant.getId(), client.getId(), "LIBRE", null, 20)).isEmpty();
-    assertThat(entries.history(tenant.getId(), client.getId(), null, null, 1)).hasSize(1);
+    assertThat(entries.history(tenant.getId(), client.getId(), "LIBRE", null, null, 20)).isEmpty();
+    assertThat(entries.history(tenant.getId(), client.getId(), null, null, null, 1)).hasSize(1);
   }
 
   @Test
@@ -764,7 +764,7 @@ class TechnicalEntryIntegrationTest {
         tenant.getId(), past.getId(), admin, correct(tinte, ana, formula(majirel.getId(), 30)));
     assertThat(
             entries
-                .history(tenant.getId(), client.getId(), "COLOR", null, 20)
+                .history(tenant.getId(), client.getId(), "COLOR", null, null, 20)
                 .get(0)
                 .unavailableProductIds())
         .isEmpty();
@@ -774,7 +774,7 @@ class TechnicalEntryIntegrationTest {
 
     assertThat(
             entries
-                .history(tenant.getId(), client.getId(), "COLOR", null, 20)
+                .history(tenant.getId(), client.getId(), "COLOR", null, null, 20)
                 .get(0)
                 .unavailableProductIds())
         .containsExactly(majirel.getId());
@@ -783,7 +783,7 @@ class TechnicalEntryIntegrationTest {
   @Test
   void theHistoryOfAClientOfAnotherSalonIsNotFound() {
     assertRejected(
-        () -> entries.history(other.getId(), client.getId(), null, null, 20),
+        () -> entries.history(other.getId(), client.getId(), null, null, null, 20),
         HttpStatus.NOT_FOUND,
         "CLIENT_NOT_FOUND");
   }
@@ -883,5 +883,39 @@ class TechnicalEntryIntegrationTest {
     ServiceRecord r = openToday(tinte, ana);
 
     assertThat(entries.view(tenant.getId(), r.getId(), admin).clientId()).isEqualTo(client.getId());
+  }
+
+  @Test
+  void theHistoryPageFiltersByProfessionalAndPages() {
+    Instant now = Instant.now();
+    List<ServiceRecord> byAna = new java.util.ArrayList<>();
+    for (int i = 0; i < 3; i++) {
+      ServiceRecord r =
+          ficha(ServiceRecordStatus.CLOSED, now.minus(Duration.ofDays(10L * (i + 1))), tinte, ana);
+      entries.put(
+          tenant.getId(), r.getId(), admin, correct(tinte, ana, Map.of("technique", "A" + i)));
+      byAna.add(r);
+    }
+    ServiceRecord byBea =
+        ficha(ServiceRecordStatus.CLOSED, now.minus(Duration.ofDays(5)), tinte, bea);
+    entries.put(
+        tenant.getId(), byBea.getId(), admin, correct(tinte, bea, Map.of("technique", "B")));
+
+    var all = entries.historyPage(tenant.getId(), client.getId(), null, null, null, 0, 2);
+    assertThat(all.totalElements()).isEqualTo(4);
+    assertThat(all.totalPages()).isEqualTo(2);
+    assertThat(all.content())
+        .extracting(i -> i.serviceRecordId())
+        .containsExactly(byBea.getId(), byAna.get(0).getId());
+    var second = entries.historyPage(tenant.getId(), client.getId(), null, null, null, 1, 2);
+    assertThat(second.content()).hasSize(2);
+
+    var onlyAna =
+        entries.historyPage(tenant.getId(), client.getId(), null, ana.getId(), null, 0, 10);
+    assertThat(onlyAna.totalElements()).isEqualTo(3);
+    assertThat(onlyAna.content()).allMatch(i -> i.professionalId() == ana.getId());
+    assertThat(
+            entries.historyPage(tenant.getId(), client.getId(), null, null, null, 9, 2).content())
+        .isEmpty();
   }
 }

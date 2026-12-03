@@ -134,6 +134,11 @@ test.describe("mt-ficha-tecnica · aislamiento de la ficha técnica", () => {
     const hist = await request.get(`${API_BASE}/api/clients/${clientA.id}/technical-entries`, { headers: authHeaders(tokenB) });
     expect(hist.status()).toBe(404);
     expect(await hist.json()).toEqual({ error: "CLIENT_NOT_FOUND" });
+    // HU-FTE-04: the paged history of A's client is 404 for B too; A sees its own page.
+    const pagedB = await request.get(`${API_BASE}/api/clients/${clientA.id}/technical-entries?page=0&size=5`, { headers: authHeaders(tokenB) });
+    expect(pagedB.status()).toBe(404);
+    const pagedA = (await (await request.get(`${API_BASE}/api/clients/${clientA.id}/technical-entries?page=0&size=5`, { headers: authHeaders(tokenA) })).json()) as { content: Array<{ entryId: number }>; totalElements: number };
+    expect(pagedA.content.map((h) => h.entryId)).toContain(entryA);
     // A sees its own.
     const own = (await (await request.get(`${API_BASE}/api/clients/${clientA.id}/technical-entries`, { headers: authHeaders(tokenA) })).json()) as Array<{ entryId: number }>;
     expect(own.map((h) => h.entryId)).toContain(entryA);
