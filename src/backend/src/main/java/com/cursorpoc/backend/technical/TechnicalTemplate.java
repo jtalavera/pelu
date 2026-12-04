@@ -7,15 +7,14 @@ import java.util.Optional;
 /**
  * The template of a category's technical record (HU-FTE-01 criterio 1). The fields of each one are
  * defined by the system ({@link TechnicalEntrySchema}); the salon does not edit them. Only the
- * templates with {@link #isAvailable()} can be assigned: Color and Libre first (B1), the rest with
- * B5.
+ * templates with {@link #isAvailable()} can be assigned: all six since B5.
  */
 public enum TechnicalTemplate {
   COLOR(true),
-  BARBERIA(false),
-  UNAS(false),
-  TRATAMIENTO(false),
-  SPA(false),
+  BARBERIA(true),
+  UNAS(true),
+  TRATAMIENTO(true),
+  SPA(true),
   LIBRE(true);
 
   private final boolean available;

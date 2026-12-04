@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Input, Label, Modal, Spinner, Textarea } from "@design-system";
+import { Alert, Button, Input, Label, Modal, Select, Spinner, Textarea } from "@design-system";
 import {
   getClientTechnicalHistory,
   technicalErrorField,
@@ -129,6 +129,23 @@ export function TechnicalEntryModal({
           continue;
         }
         out[f.key] = n;
+      } else if (f.kind === "integer") {
+        const n = Number(raw);
+        if (!Number.isInteger(n) || n < f.min || n > f.max) {
+          next[f.key] = t("femme.technical.entry.integerInvalid", {
+            min: f.min,
+            max: f.max,
+            example: t(`femme.technical.entry.example.${f.key}`),
+          });
+          continue;
+        }
+        out[f.key] = n;
+      } else if (f.kind === "select") {
+        if (!f.options.includes(raw)) {
+          next[f.key] = t("femme.technical.entry.fieldInvalid");
+          continue;
+        }
+        out[f.key] = raw;
       } else {
         if (raw.length > f.max) {
           next[f.key] = t("femme.technical.entry.tooLong", { max: f.max, example: t(`femme.technical.entry.example.${f.key}`) });
@@ -222,7 +239,9 @@ export function TechnicalEntryModal({
               .map((f) => (
                 <div key={f.key}>
                   <dt className="text-sm text-ink-3">{t(`femme.technical.entry.field.${f.key}`)}</dt>
-                  <dd className="m-0 whitespace-pre-wrap break-words text-ink">{String(entry.values[f.key])}</dd>
+                  <dd className="m-0 whitespace-pre-wrap break-words text-ink">
+                    {f.kind === "select" ? t(`femme.technical.entry.option.${f.key}.${String(entry.values[f.key])}`) : String(entry.values[f.key])}
+                  </dd>
                 </div>
               ))}
             {isColor && entry.values.blocks != null ? <ColorFormulaSummary blocks={entry.values.blocks as FormulaBlock[]} /> : null}
@@ -335,6 +354,37 @@ export function TechnicalEntryModal({
                   rows={3}
                   value={values[f.key] ?? ""}
                   aria-invalid={err != null ? true : undefined}
+                  aria-describedby={err ? `${id}-error` : undefined}
+                  placeholder={t(`femme.technical.entry.example.${f.key}`)}
+                  onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+                />
+              ) : null}
+              {f.kind === "select" ? (
+                <Select
+                  id={id}
+                  value={values[f.key] ?? ""}
+                  invalid={err != null}
+                  aria-describedby={err ? `${id}-error` : undefined}
+                  onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+                >
+                  <option value="">{t("femme.technical.entry.optionNone")}</option>
+                  {f.options.map((o) => (
+                    <option key={o} value={o}>
+                      {t(`femme.technical.entry.option.${f.key}.${o}`)}
+                    </option>
+                  ))}
+                </Select>
+              ) : null}
+              {f.kind === "integer" ? (
+                <Input
+                  id={id}
+                  type="number"
+                  inputMode="numeric"
+                  min={f.min}
+                  max={f.max}
+                  step={1}
+                  value={values[f.key] ?? ""}
+                  invalid={err != null}
                   aria-describedby={err ? `${id}-error` : undefined}
                   placeholder={t(`femme.technical.entry.example.${f.key}`)}
                   onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}

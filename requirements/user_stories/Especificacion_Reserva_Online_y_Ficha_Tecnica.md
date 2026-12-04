@@ -741,7 +741,7 @@ Tres pistas. A y B son **independientes** y pueden avanzar en paralelo; C es la 
 | **B2** | HU-FTE-02 y 03 — **B2a (backend) y B2b (pantalla) implementados**; ver `docs/technical-record.md` | Fórmula estructurada y repetir la anterior |
 | **B3** | HU-FTE-04 — **implementado**; ver `docs/technical-record.md` | Historial en la ficha de la clienta |
 | **B4** | HU-FTE-06 — **B4a (backend) y B4b (pantalla) implementados**; ver `docs/technical-record.md` | Alergias y test de parche |
-| **B5** | Plantillas Barbería, Uñas, Tratamiento y Spa | Otros rubros |
+| **B5** | Plantillas Barbería, Uñas, Tratamiento y Spa — **implementado**; ver `docs/technical-record.md` | Otros rubros |
 
 **Orden sugerido con un solo equipo:** Paso 0 → C0 → A0 → A1 → A2 → A3 → A4 → C1 → A5 → A6 → C2 → C3 → C4 → C5 → B0…B5.
 **Con dos personas:** una en A/C en ese orden y otra en B0→B5; ninguna espera a la otra salvo por el orden de migraciones.

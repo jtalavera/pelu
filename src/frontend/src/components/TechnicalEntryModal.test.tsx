@@ -192,3 +192,66 @@ describe("TechnicalEntryModal · fórmula de color (HU-FTE-02 y 03)", () => {
     expect(screen.queryByTestId("technical-entry-save")).toBeNull();
   });
 });
+
+describe("TechnicalEntryModal · plantillas Barbería, Uñas, Tratamiento y Spa (HU-FTE-01, B5)", () => {
+  afterEach(cleanup);
+  beforeEach(() => {
+    void i18n.changeLanguage("es");
+    vi.mocked(api.getClientTechnicalHistory).mockReset().mockResolvedValue([]);
+  });
+
+  it("each template draws its own fields and none of them asks for the color formula or the history", () => {
+    const expected: Record<string, string[]> = {
+      BARBERIA: ["comb", "fade", "topLength", "beard", "products", "notes", "generalNotes"],
+      UNAS: ["system", "shape", "length", "colorBrand", "design", "touchUpWeeks", "notes", "generalNotes"],
+      TRATAMIENTO: ["product", "poseMinutes", "temperature", "notes", "generalNotes"],
+      SPA: ["zone", "method", "pressure", "products", "contraindications", "notes", "generalNotes"],
+    };
+    for (const [template, keys] of Object.entries(expected)) {
+      expect(api.technicalFields(template as never).map((f) => f.key)).toEqual(keys);
+      show({ template: template as never });
+      for (const k of keys) expect(document.getElementById(`technical-field-${k}`)).toBeTruthy();
+      expect(screen.queryByTestId("technical-formula")).toBeNull();
+      cleanup();
+    }
+    expect(api.getClientTechnicalHistory).not.toHaveBeenCalled();
+  });
+
+  it("saves a closed-list value and a whole number as such", async () => {
+    const { onSave } = show({ template: "UNAS" });
+    await userEvent.selectOptions(document.getElementById("technical-field-system") as HTMLSelectElement, "GEL");
+    await userEvent.type(document.getElementById("technical-field-touchUpWeeks") as HTMLInputElement, "3");
+    await userEvent.type(document.getElementById("technical-field-colorBrand") as HTMLInputElement, "OPI");
+    await userEvent.click(screen.getByTestId("technical-entry-save"));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0]).toEqual({ system: "GEL", touchUpWeeks: 3, colorBrand: "OPI" });
+  });
+
+  it("a whole number out of range names the rule and an example, and does not call the server", async () => {
+    const { onSave } = show({ template: "UNAS" });
+    await userEvent.type(document.getElementById("technical-field-touchUpWeeks") as HTMLInputElement, "13");
+    await userEvent.click(screen.getByTestId("technical-entry-save"));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("de 1 a 12");
+    expect(alert.textContent).toContain("Ejemplo: 3");
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("a text over its limit names the limit and an example", async () => {
+    const { onSave } = show({ template: "BARBERIA" });
+    await userEvent.type(document.getElementById("technical-field-comb") as HTMLInputElement, "x".repeat(21));
+    await userEvent.click(screen.getByTestId("technical-entry-save"));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("hasta 20 caracteres");
+    expect(alert.textContent).toContain("Ejemplo: 2");
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("read-only shows the label of the chosen option, not its code", () => {
+    show({ template: "SPA", editable: false, entry: entry({ template: "SPA", values: { pressure: "FIRM", zone: "Espalda" } }) });
+    const values = screen.getByTestId("technical-entry-values").textContent ?? "";
+    expect(values).toContain("Firme");
+    expect(values).not.toContain("FIRM");
+    expect(values).toContain("Espalda");
+  });
+});

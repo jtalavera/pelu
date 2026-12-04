@@ -17,7 +17,7 @@ resume lo que ya está implementado, incremento por incremento.
 | **B4b** | HU-FTE-06: pantalla — alergias y tests en la pestaña «Ficha técnica», ajustes, banners con «Entendido» e ícono del calendario | Implementado |
 | B3 | HU-FTE-04 (historial en la ficha de la clienta) | Pendiente |
 | B4 | HU-FTE-06 (alergias y test de parche) | Pendiente |
-| B5 | Plantillas Barbería, Uñas, Tratamiento y Spa | Pendiente |
+| **B5** | HU-FTE-01: plantillas Barbería, Uñas, Tratamiento y Spa (esquema en el servidor y campos en la pantalla) | Implementado (sin migración) |
 
 ## Piezas de B0 (esqueleto detrás del flag)
 
@@ -39,7 +39,7 @@ resume lo que ya está implementado, incremento por incremento.
 - **Migración V128**: `service_categories.technical_template`, `technical_entries` (una fila por **ficha + servicio + profesional**, índice único; **sin `client_id`**: la clienta de una ficha abierta puede cambiar, el historial
   se consulta por `service_records.client_id`; sin montos), `technical_settings` (una fila por salón con «Avisar si falta el registro técnico antes de cobrar», apagado por defecto) y `audit_log.detail` (el motivo de una corrección, RT-08).
   *Diferencia con la spec*: `technical_settings` se crea acá (la necesita el criterio 8) y la migración de B4 le agregará la vigencia y el bloqueo.
-- **Plantillas** (`TechnicalTemplate`): Color, Barbería, Uñas, Tratamiento, Spa y Libre; **hoy solo Color y Libre están disponibles** (las otras llegan con B5: asignarlas es `400 TECHNICAL_TEMPLATE_NOT_AVAILABLE`).
+- **Plantillas** (`TechnicalTemplate`): Color, Barbería, Uñas, Tratamiento, Spa y Libre; las seis están disponibles desde B5 (`400 TECHNICAL_TEMPLATE_NOT_AVAILABLE` queda como defensa si alguna se deshabilita).
   Un nombre de categoría propone una plantilla disponible («Coloración» → Color); sin coincidencia, nada.
 - **Esquema v1** (`TechnicalEntrySchema`, `schemaVersion` 1): todas llevan `generalNotes` (≤ 1000). **Color**: `technique` (≤ 120), `result` (≤ 120) y `rating` (1–5) —los datos generales de HU-FTE-02; los bloques de productos
   llegan con B2—. **Libre**: `notes` (≤ 2000). Los textos se recortan, los vacíos se omiten, y un campo desconocido, de otro tipo, demasiado largo o fuera de rango es **`400 TECHNICAL_ENTRY_INVALID` con el campo**
@@ -154,3 +154,17 @@ Detrás del flag `TECHNICAL_RECORD`. Único cambio de backend: `RecordView` (`GE
 - **Pruebas**: Vitest (`patchTests.test.ts`, `PatchAlertBanner`, `ClientHealthSection`, `PatchTestSettingsSection`: 20) y `e2e/tests/hu-fte-06-alergias-test-parche-ui.spec.ts` (9).
 - **Pendiente**: el texto de consentimiento y la retención con asesoría legal (datos de salud). El «aviso previo al cobro» de las notas de la historia no está en los criterios y queda fuera.
 
+## Piezas de B5 (HU-FTE-01: plantillas Barbería, Uñas, Tratamiento y Spa)
+
+Sin migración: los valores siguen guardándose como JSON por registro (`schemaVersion` 1).
+
+- **Backend**: `TechnicalTemplate` habilita las cuatro; `TechnicalEntrySchema` las valida con una tabla plana de campos (`SIMPLE`): texto con largo máximo, lista cerrada o número entero con rango. Un campo desconocido, de otro tipo, fuera de la lista o del rango → `400 TECHNICAL_ENTRY_INVALID` con el campo. Los valores vuelven normalizados (texto recortado, vacío omitido). Todas llevan además `generalNotes` (≤ 1000).
+- **Campos**:
+  - Barbería: `comb` ≤ 20, `fade` (`NONE|LOW|MEDIUM|HIGH|OTHER`), `topLength` ≤ 40, `beard` ≤ 60, `products` ≤ 120, `notes` ≤ 500.
+  - Uñas: `system` (`POLISH|SEMI_PERMANENT|GEL|ACRYLIC|OTHER`), `shape` ≤ 40, `length` ≤ 40, `colorBrand` ≤ 80, `design` ≤ 120, `touchUpWeeks` 1–12, `notes` ≤ 500.
+  - Tratamiento: `product` ≤ 80, `poseMinutes` 0–240, `temperature` ≤ 20, `notes` ≤ 500.
+  - Spa: `zone` ≤ 80, `method` ≤ 80 (la «técnica»; no se llama `technique` para no repetir el campo de Color), `pressure` (`SOFT|MEDIUM|FIRM`), `products` ≤ 120, `contraindications` ≤ 200, `notes` ≤ 500.
+  - La especificación no fija el tipo de «forma» y «largo» de Uñas: se tomaron como texto ≤ 40; los largos de `notes` (≤ 500) tampoco los fija.
+- **Sugerencia por nombre** (`suggestionFor`): «Barbería», «Uñas/Manicura/Pedicura», «Tratamiento/Keratina/Botox» y «Spa/Masaje/Facial» proponen su plantilla.
+- **Frontend**: `technicalFields()` agrega los tipos de campo `select` (opciones traducidas en `femme.technical.entry.option.<campo>.<OPCIÓN>`) e `integer` (rango y ejemplo en rojo, sin llamar al servidor). `TechnicalEntryModal` los dibuja; en solo lectura muestra la etiqueta de la opción, no el código.
+- **Pruebas**: `TechnicalTemplateAndSchemaTest`, `TechnicalEntryModal.test.tsx` y `e2e/tests/hu-fte-01-plantillas-otros-rubros.spec.ts` (API por plantilla + pantallas).

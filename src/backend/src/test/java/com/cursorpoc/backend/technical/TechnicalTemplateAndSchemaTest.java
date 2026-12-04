@@ -23,10 +23,9 @@ class TechnicalTemplateAndSchemaTest {
   // ── Templates ──────────────────────────────────────────────────────────────────────────────
 
   @Test
-  void onlyColorAndLibreAreAvailableForNow() {
+  void allSixTemplatesAreAvailableSinceB5() {
     for (TechnicalTemplate t : TechnicalTemplate.values()) {
-      boolean expected = t == TechnicalTemplate.COLOR || t == TechnicalTemplate.LIBRE;
-      assertThat(t.isAvailable()).as(t.name()).isEqualTo(expected);
+      assertThat(t.isAvailable()).as(t.name()).isTrue();
     }
   }
 
@@ -49,11 +48,18 @@ class TechnicalTemplateAndSchemaTest {
   }
 
   @Test
-  void noMatch_orAMatchOfATemplateNotAvailableYet_proposesNothing() {
+  void aCategoryNameOfAnotherTradeProposesItsTemplate() {
+    assertThat(TechnicalTemplate.suggestionFor("Barbería")).isEqualTo(TechnicalTemplate.BARBERIA);
+    assertThat(TechnicalTemplate.suggestionFor("Uñas")).isEqualTo(TechnicalTemplate.UNAS);
+    assertThat(TechnicalTemplate.suggestionFor("Manicura")).isEqualTo(TechnicalTemplate.UNAS);
+    assertThat(TechnicalTemplate.suggestionFor("Tratamientos capilares"))
+        .isEqualTo(TechnicalTemplate.TRATAMIENTO);
+    assertThat(TechnicalTemplate.suggestionFor("Spa y masajes")).isEqualTo(TechnicalTemplate.SPA);
+  }
+
+  @Test
+  void noMatch_proposesNothing() {
     assertThat(TechnicalTemplate.suggestionFor("Corte de cabello")).isNull();
-    assertThat(TechnicalTemplate.suggestionFor("Barbería")).isNull(); // BARBERIA arrives with B5
-    assertThat(TechnicalTemplate.suggestionFor("Uñas")).isNull();
-    assertThat(TechnicalTemplate.suggestionFor("Spa")).isNull();
     assertThat(TechnicalTemplate.suggestionFor(null)).isNull();
   }
 
@@ -120,9 +126,85 @@ class TechnicalTemplateAndSchemaTest {
     assertThat(TechnicalEntrySchema.validate(TechnicalTemplate.COLOR, null)).isEmpty();
   }
 
+  // ── Barbería, Uñas, Tratamiento y Spa (B5) ─────────────────────────────────────────────────
+
   @Test
-  void aTemplateNotAvailableYetCannotBeValidated() {
-    assertInvalid(TechnicalTemplate.BARBERIA, Map.of(), "template");
+  void barberia_validatesItsFieldsAndNormalizes() {
+    assertThat(
+            TechnicalEntrySchema.validate(
+                TechnicalTemplate.BARBERIA,
+                Map.of(
+                    "comb", " 2 ", "fade", "MEDIUM", "beard", "Perfilada", "generalNotes", "ok")))
+        .containsEntry("comb", "2")
+        .containsEntry("fade", "MEDIUM")
+        .containsEntry("beard", "Perfilada")
+        .containsEntry("generalNotes", "ok");
+    assertInvalid(TechnicalTemplate.BARBERIA, Map.of("comb", "x".repeat(21)), "comb");
+    assertInvalid(TechnicalTemplate.BARBERIA, Map.of("fade", "EXTREME"), "fade");
+    assertInvalid(TechnicalTemplate.BARBERIA, Map.of("topLength", "x".repeat(41)), "topLength");
+    assertInvalid(TechnicalTemplate.BARBERIA, Map.of("beard", "x".repeat(61)), "beard");
+    assertInvalid(TechnicalTemplate.BARBERIA, Map.of("products", "x".repeat(121)), "products");
+    assertInvalid(TechnicalTemplate.BARBERIA, Map.of("technique", "x"), "technique");
+  }
+
+  @Test
+  void unas_validatesTheSystemAndTheTouchUpWeeks() {
+    assertThat(
+            TechnicalEntrySchema.validate(
+                TechnicalTemplate.UNAS,
+                Map.of("system", "GEL", "colorBrand", "OPI", "touchUpWeeks", 3)))
+        .containsEntry("system", "GEL")
+        .containsEntry("touchUpWeeks", 3);
+    assertInvalid(TechnicalTemplate.UNAS, Map.of("system", "PAINT"), "system");
+    assertInvalid(TechnicalTemplate.UNAS, Map.of("touchUpWeeks", 0), "touchUpWeeks");
+    assertInvalid(TechnicalTemplate.UNAS, Map.of("touchUpWeeks", 13), "touchUpWeeks");
+    assertInvalid(TechnicalTemplate.UNAS, Map.of("touchUpWeeks", 2.5), "touchUpWeeks");
+    assertInvalid(TechnicalTemplate.UNAS, Map.of("touchUpWeeks", "3"), "touchUpWeeks");
+    assertInvalid(TechnicalTemplate.UNAS, Map.of("colorBrand", "x".repeat(81)), "colorBrand");
+    assertInvalid(TechnicalTemplate.UNAS, Map.of("design", "x".repeat(121)), "design");
+  }
+
+  @Test
+  void tratamiento_validatesTheProductAndThePoseTime() {
+    assertThat(
+            TechnicalEntrySchema.validate(
+                TechnicalTemplate.TRATAMIENTO,
+                Map.of("product", "Keratina", "poseMinutes", 45, "temperature", "180 °C")))
+        .containsEntry("poseMinutes", 45);
+    TechnicalEntrySchema.validate(TechnicalTemplate.TRATAMIENTO, Map.of("poseMinutes", 240));
+    assertInvalid(TechnicalTemplate.TRATAMIENTO, Map.of("poseMinutes", 241), "poseMinutes");
+    assertInvalid(TechnicalTemplate.TRATAMIENTO, Map.of("poseMinutes", -1), "poseMinutes");
+    assertInvalid(TechnicalTemplate.TRATAMIENTO, Map.of("product", "x".repeat(81)), "product");
+    assertInvalid(
+        TechnicalTemplate.TRATAMIENTO, Map.of("temperature", "x".repeat(21)), "temperature");
+  }
+
+  @Test
+  void spa_validatesThePressureAndTheContraindications() {
+    assertThat(
+            TechnicalEntrySchema.validate(
+                TechnicalTemplate.SPA,
+                Map.of("zone", "Espalda", "pressure", "FIRM", "contraindications", "Várices")))
+        .containsEntry("pressure", "FIRM");
+    assertInvalid(TechnicalTemplate.SPA, Map.of("pressure", "HARD"), "pressure");
+    assertInvalid(TechnicalTemplate.SPA, Map.of("zone", "x".repeat(81)), "zone");
+    assertInvalid(TechnicalTemplate.SPA, Map.of("method", "x".repeat(81)), "method");
+    assertInvalid(
+        TechnicalTemplate.SPA, Map.of("contraindications", "x".repeat(201)), "contraindications");
+  }
+
+  @Test
+  void theNewTemplatesAcceptAnEmptyRecord_andKeepTheCommonNotes() {
+    for (TechnicalTemplate t :
+        List.of(
+            TechnicalTemplate.BARBERIA,
+            TechnicalTemplate.UNAS,
+            TechnicalTemplate.TRATAMIENTO,
+            TechnicalTemplate.SPA)) {
+      assertThat(TechnicalEntrySchema.validate(t, Map.of())).isEmpty();
+      assertInvalid(t, Map.of("generalNotes", "x".repeat(1001)), "generalNotes");
+      assertInvalid(t, Map.of("notes", "x".repeat(501)), "notes");
+    }
   }
 
   // ── Color: formula blocks (HU-FTE-02) ──────────────────────────────────────────────────────

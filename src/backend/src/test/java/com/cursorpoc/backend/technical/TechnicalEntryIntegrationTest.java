@@ -207,7 +207,8 @@ class TechnicalEntryIntegrationTest {
         .contains(color.getId(), cut.getId(), fresh.getId());
     assertThat(view.categories())
         .noneMatch(c -> c.name().startsWith("Productos")); // products have none
-    assertThat(view.availableTemplates()).containsExactly("COLOR", "LIBRE");
+    assertThat(view.availableTemplates())
+        .containsExactly("COLOR", "BARBERIA", "UNAS", "TRATAMIENTO", "SPA", "LIBRE");
     var assigned =
         view.categories().stream().filter(c -> c.id() == color.getId()).findFirst().orElseThrow();
     assertThat(assigned.template()).isEqualTo("COLOR");
@@ -233,16 +234,10 @@ class TechnicalEntryIntegrationTest {
   }
 
   @Test
-  void aTemplateNotAvailableOrUnknown_aProductCategory_andAnotherSalonsCategoryAreRefused() {
+  void anUnknownTemplate_aProductCategory_andAnotherSalonsCategoryAreRefused() {
     ServiceCategory products = category(tenant, "Productos", ServiceKind.PRODUCT);
     ServiceCategory theirs = category(other, "Suya", ServiceKind.SERVICE);
 
-    assertRejected(
-        () ->
-            templates.update(
-                tenant.getId(), new Update(List.of(new Assignment(cut.getId(), "BARBERIA")), null)),
-        HttpStatus.BAD_REQUEST,
-        "TECHNICAL_TEMPLATE_NOT_AVAILABLE");
     assertRejected(
         () ->
             templates.update(

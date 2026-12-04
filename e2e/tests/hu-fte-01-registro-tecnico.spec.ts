@@ -106,7 +106,7 @@ test.describe("HU-FTE-01 · Registro técnico de la visita", () => {
       availableTemplates: string[];
       warnBeforeCharge: boolean;
     };
-    expect(body.availableTemplates).toEqual(["COLOR", "LIBRE"]);
+    expect(body.availableTemplates).toEqual(["COLOR", "BARBERIA", "UNAS", "TRATAMIENTO", "SPA", "LIBRE"]);
     expect(body.warnBeforeCharge).toBe(false); // off by default
     expect(body.categories.find((c) => c.id === salon.categoryId)).toMatchObject({ template: "COLOR", suggestion: null });
     expect(body.categories.find((c) => c.id === proposed.id)).toMatchObject({ template: null, suggestion: "COLOR" });
@@ -120,9 +120,8 @@ test.describe("HU-FTE-01 · Registro técnico de la visita", () => {
     await put(request, admin, TEMPLATES, { assignments: [{ categoryId: proposed.id, template: null }], warnBeforeCharge: false });
   });
 
-  test("AC1: una plantilla que todavía no existe o de otro tipo se rechaza", async ({ request }) => {
+  test("AC1: una plantilla que no existe se rechaza", async ({ request }) => {
     for (const [template, error] of [
-      ["BARBERIA", "TECHNICAL_TEMPLATE_NOT_AVAILABLE"],
       ["NOPE", "TECHNICAL_TEMPLATE_INVALID"],
     ] as const) {
       const res = await put(request, admin, TEMPLATES, { assignments: [{ categoryId: salon.categoryId, template }] });
