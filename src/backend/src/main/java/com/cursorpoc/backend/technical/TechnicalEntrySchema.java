@@ -17,8 +17,9 @@ import java.util.Set;
  * <p>Version 1: Color carries the general data of HU-FTE-02 (technique, result, rating) and, since
  * B2, up to {@value #MAX_BLOCKS} formula blocks by zone, each with up to {@value #MAX_COMPONENTS}
  * components (catalog product with a name snapshot, or free text), an oxidizer and a pose time.
- * Libre has free notes (≤ 2000). The other templates arrive with B5. The new Color fields are
- * optional, so the records saved before B2 stay valid under the same version.
+ * Libre has free notes (≤ 2000). Barbería, Uñas, Tratamiento and Spa (B5) are flat: text, a closed
+ * list or a whole number per field (see {@code SIMPLE}). The new Color fields are optional, so the
+ * records saved before B2 stay valid under the same version.
  */
 public final class TechnicalEntrySchema {
 
@@ -71,7 +72,11 @@ public final class TechnicalEntrySchema {
         switch (template) {
           case COLOR -> Set.of("technique", "result", "rating", "blocks", "generalNotes");
           case LIBRE -> Set.of("notes", "generalNotes");
-          default -> Set.of();
+          default -> {
+            Set<String> keys = new java.util.HashSet<>(SIMPLE.get(template).keySet());
+            keys.add("generalNotes");
+            yield keys;
+          }
         };
     for (String key : input.keySet()) {
       if (!allowed.contains(key)) {
@@ -87,10 +92,102 @@ public final class TechnicalEntrySchema {
         blocks(input, out, products, snapshots(previous));
       }
       case LIBRE -> text(input, out, "notes", 2000);
-      default -> {}
+      default -> simple(template, input, out);
     }
     text(input, out, "generalNotes", GENERAL_NOTES_MAX);
     return out;
+  }
+
+  // ── Barbería, Uñas, Tratamiento y Spa (B5): flat fields of the HU-FTE-01 table ──────────────
+
+  /** A field of a flat template: free text up to {@code max}, a closed list, or a whole number. */
+  private sealed interface Spec permits Text, Choice, Whole {}
+
+  private record Text(int max) implements Spec {}
+
+  private record Choice(Set<String> options) implements Spec {}
+
+  private record Whole(int min, int max) implements Spec {}
+
+  /** The options of the closed lists, as the screen draws them (the keys of the locale files). */
+  public static final Set<String> FADES = Set.of("NONE", "LOW", "MEDIUM", "HIGH", "OTHER");
+
+  public static final Set<String> NAIL_SYSTEMS =
+      Set.of("POLISH", "SEMI_PERMANENT", "GEL", "ACRYLIC", "OTHER");
+  public static final Set<String> PRESSURES = Set.of("SOFT", "MEDIUM", "FIRM");
+
+  private static final Map<TechnicalTemplate, Map<String, Spec>> SIMPLE =
+      Map.of(
+          TechnicalTemplate.BARBERIA,
+          fields(
+              "comb", new Text(20),
+              "fade", new Choice(FADES),
+              "topLength", new Text(40),
+              "beard", new Text(60),
+              "products", new Text(120),
+              "notes", new Text(500)),
+          TechnicalTemplate.UNAS,
+          fields(
+              "system", new Choice(NAIL_SYSTEMS),
+              "shape", new Text(40),
+              "length", new Text(40),
+              "colorBrand", new Text(80),
+              "design", new Text(120),
+              "touchUpWeeks", new Whole(1, 12),
+              "notes", new Text(500)),
+          TechnicalTemplate.TRATAMIENTO,
+          fields(
+              "product", new Text(80),
+              "poseMinutes", new Whole(0, 240),
+              "temperature", new Text(20),
+              "notes", new Text(500)),
+          TechnicalTemplate.SPA,
+          fields(
+              "zone", new Text(80),
+              "method", new Text(80),
+              "pressure", new Choice(PRESSURES),
+              "products", new Text(120),
+              "contraindications", new Text(200),
+              "notes", new Text(500)));
+
+  private static Map<String, Spec> fields(Object... pairs) {
+    Map<String, Spec> out = new LinkedHashMap<>();
+    for (int i = 0; i < pairs.length; i += 2) {
+      out.put((String) pairs[i], (Spec) pairs[i + 1]);
+    }
+    return out;
+  }
+
+  private static void simple(
+      TechnicalTemplate template, Map<String, Object> in, Map<String, Object> out) {
+    for (Map.Entry<String, Spec> e : SIMPLE.get(template).entrySet()) {
+      String key = e.getKey();
+      switch (e.getValue()) {
+        case Text t -> text(in, out, key, t.max());
+        case Choice c -> {
+          Object v = in.get(key);
+          if (v != null) {
+            if (!(v instanceof String o) || !c.options().contains(o)) {
+              throw new TechnicalEntryInvalidException(key);
+            }
+            out.put(key, o);
+          }
+        }
+        case Whole w -> {
+          Object v = in.get(key);
+          if (v != null) {
+            if (!(v instanceof Number n) || n.doubleValue() != Math.rint(n.doubleValue())) {
+              throw new TechnicalEntryInvalidException(key);
+            }
+            int i = n.intValue();
+            if (i < w.min() || i > w.max()) {
+              throw new TechnicalEntryInvalidException(key);
+            }
+            out.put(key, i);
+          }
+        }
+      }
+    }
   }
 
   private static void text(Map<String, Object> in, Map<String, Object> out, String key, int max) {

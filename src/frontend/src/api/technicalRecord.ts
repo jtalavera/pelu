@@ -2,7 +2,7 @@ import { femmeJson, femmePutJson } from "./femmeClient";
 
 /** HU-FTE-01 (B1): the technical record of each visit, inside the service record (ficha). */
 
-/** Templates the system defines; today only `COLOR` and `LIBRE` are available (the rest arrive later). */
+/** Templates the system defines; all six are available since B5. */
 export type TechnicalTemplateName = "COLOR" | "BARBERIA" | "UNAS" | "TRATAMIENTO" | "SPA" | "LIBRE";
 
 export type TechnicalCategoryItem = {
@@ -158,7 +158,14 @@ export function technicalErrorField(err: unknown): string | null {
 export type TechnicalField =
   | { key: string; kind: "text"; max: number }
   | { key: string; kind: "textarea"; max: number }
-  | { key: string; kind: "rating" };
+  | { key: string; kind: "rating" }
+  /** A closed list (B5): the options are the keys of `femme.technical.entry.option.<key>.<OPTION>`. */
+  | { key: string; kind: "select"; options: string[] }
+  /** A whole number between `min` and `max` (B5). */
+  | { key: string; kind: "integer"; min: number; max: number };
+
+const NOTES: TechnicalField = { key: "notes", kind: "textarea", max: 500 };
+const GENERAL_NOTES: TechnicalField = { key: "generalNotes", kind: "textarea", max: 1000 };
 
 export function technicalFields(template: TechnicalTemplateName): TechnicalField[] {
   switch (template) {
@@ -174,8 +181,47 @@ export function technicalFields(template: TechnicalTemplateName): TechnicalField
         { key: "notes", kind: "textarea", max: 2000 },
         { key: "generalNotes", kind: "textarea", max: 1000 },
       ];
+    case "BARBERIA":
+      return [
+        { key: "comb", kind: "text", max: 20 },
+        { key: "fade", kind: "select", options: ["NONE", "LOW", "MEDIUM", "HIGH", "OTHER"] },
+        { key: "topLength", kind: "text", max: 40 },
+        { key: "beard", kind: "text", max: 60 },
+        { key: "products", kind: "text", max: 120 },
+        NOTES,
+        GENERAL_NOTES,
+      ];
+    case "UNAS":
+      return [
+        { key: "system", kind: "select", options: ["POLISH", "SEMI_PERMANENT", "GEL", "ACRYLIC", "OTHER"] },
+        { key: "shape", kind: "text", max: 40 },
+        { key: "length", kind: "text", max: 40 },
+        { key: "colorBrand", kind: "text", max: 80 },
+        { key: "design", kind: "text", max: 120 },
+        { key: "touchUpWeeks", kind: "integer", min: 1, max: 12 },
+        NOTES,
+        GENERAL_NOTES,
+      ];
+    case "TRATAMIENTO":
+      return [
+        { key: "product", kind: "text", max: 80 },
+        { key: "poseMinutes", kind: "integer", min: 0, max: 240 },
+        { key: "temperature", kind: "text", max: 20 },
+        NOTES,
+        GENERAL_NOTES,
+      ];
+    case "SPA":
+      return [
+        { key: "zone", kind: "text", max: 80 },
+        { key: "method", kind: "text", max: 80 },
+        { key: "pressure", kind: "select", options: ["SOFT", "MEDIUM", "FIRM"] },
+        { key: "products", kind: "text", max: 120 },
+        { key: "contraindications", kind: "text", max: 200 },
+        NOTES,
+        GENERAL_NOTES,
+      ];
     default:
-      return [{ key: "generalNotes", kind: "textarea", max: 1000 }];
+      return [GENERAL_NOTES];
   }
 }
 
