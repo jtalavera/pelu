@@ -28,6 +28,7 @@ import { OnlineBadge } from "./OnlineBadge";
 import { StatusBadge } from "./StatusBadge";
 import { ACTION_BUTTON } from "./actionButtons";
 import { AppointmentNoticeLine } from "./AppointmentNoticeLine";
+import { PatchAlertBanner } from "./PatchAlertBanner";
 import { ActionIcon } from "./actionIcons";
 
 function formatDateTime(isoString: string, locale: string): string {
@@ -423,6 +424,13 @@ export function AppointmentDetailModal({
                 )}
               </div>
             </div>
+
+            {/* HU-FTE-06 criterio 5: the health alert of the client, by type only. The turno's own
+                indicator tells whether its service asks for a test. */}
+            <PatchAlertBanner
+              clientId={appointment.clientId}
+              requiresTest={appointment.patchAlert === "POSITIVE" || appointment.patchAlert === "NO_VALID_TEST"}
+            />
 
             <AppointmentNoticeLine appointmentId={appointment.id} />
 

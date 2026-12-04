@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Input, Label, Text, Textarea } from "@design-system";
+import { Alert, Button, Input, Label, Modal, Text, Textarea } from "@design-system";
+import { alertKinds, getClientAlerts, type AlertKind } from "../api/patchTests";
+import { useFeatureFlag } from "../hooks/useFeatureFlags";
+import { PatchAlertBanner } from "./PatchAlertBanner";
 import { translateApiError } from "../api/parseApiErrorMessage";
 import {
   createServiceRecord,
@@ -24,6 +27,7 @@ import { billServiceRecord } from "../lib/serviceRecordBilling";
 import { TechnicalRecordSection } from "./TechnicalRecordSection";
 import { initialsOf } from "../lib/initials";
 import { ProfessionalServiceLines, ServicePickerScreen } from "./ProfessionalServiceLines";
+import { ACTION_BUTTON } from "./actionButtons";
 import { ActionIcon } from "./actionIcons";
 import type { MoreActionsItem } from "./MoreActionsMenu";
 
@@ -168,6 +172,9 @@ export function ServiceRecordEditor({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  // HU-FTE-06 criterio 5: adding a service that asks for a patch test needs the alert acknowledged.
+  const technicalOn = useFeatureFlag("TECHNICAL_RECORD");
+  const [ack, setAck] = useState<{ kinds: AlertKind[]; apply: () => void } | null>(null);
 
   const [showVoidForm, setShowVoidForm] = useState(false);
   const [voidReason, setVoidReason] = useState("");
@@ -232,6 +239,25 @@ export function ServiceRecordEditor({
   function professionalName(id: number | ""): string {
     if (id === "") return "—";
     return professionals.find((p) => p.id === id)?.fullName ?? String(id);
+  }
+
+  /**
+   * Runs {@code apply} (adding the service) at once, or — when the service asks for a patch test and
+   * the client has an alert for it — after the person acknowledges the alert («Entendido»). Never
+   * blocks by itself (the server's optional block is the only refusal) and never on a failed lookup.
+   */
+  async function addGuarded(service: SalonServiceOption, apply: () => void) {
+    if (!technicalOn || !service.requiresPatchTest || clientSelection?.type !== "client") {
+      apply();
+      return;
+    }
+    try {
+      const kinds = alertKinds(await getClientAlerts(clientSelection.client.id), true);
+      if (kinds.length === 0) apply();
+      else setAck({ kinds, apply });
+    } catch {
+      apply();
+    }
   }
 
   /** Professional mode: a service tapped in the picker joins the ficha (same service again adds one). */
@@ -642,11 +668,55 @@ export function ServiceRecordEditor({
   const CAPTION = "text-xs font-semibold text-ink-3";
 
   if (professionalMode && pickerOpen) {
-    return <ServicePickerScreen onPick={pickServiceAsProfessional} onBack={() => setPickerOpen(false)} />;
+    return (
+      <ServicePickerScreen
+        onPick={(svc) => {
+          setPickerOpen(false);
+          void addGuarded(svc, () => pickServiceAsProfessional(svc));
+        }}
+        onBack={() => setPickerOpen(false)}
+      />
+    );
   }
 
   return (
     <div ref={topRef} className="flex flex-col gap-3">
+      <PatchAlertBanner
+        clientId={clientSelection?.type === "client" ? clientSelection.client.id : null}
+        requiresTest={lines.some((l) => l.pickedService?.requiresPatchTest)}
+      />
+      <Modal
+        open={ack !== null}
+        onClose={() => setAck(null)}
+        title={t("femme.patch.alerts.ack.title")}
+        description={t("femme.patch.alerts.ack.lead")}
+        footer={
+          <>
+            <Button type="button" variant="secondary" className={`${ACTION_BUTTON} w-full sm:w-auto`} data-testid="patch-ack-cancel" onClick={() => setAck(null)}>
+              {t("femme.patch.alerts.ack.cancel")}
+            </Button>
+            <Button
+              type="button"
+              className={`${ACTION_BUTTON} w-full sm:w-auto`}
+              data-testid="patch-ack-confirm"
+              onClick={() => {
+                ack?.apply();
+                setAck(null);
+              }}
+            >
+              {t("femme.patch.alerts.ack.confirm")}
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-2" data-testid="patch-ack-alerts">
+          {ack?.kinds.map((k) => (
+            <Alert key={k} variant="warning" data-testid={`patch-ack-${k}`}>
+              {t(`femme.patch.alerts.${k}`)}
+            </Alert>
+          ))}
+        </div>
+      </Modal>
       {saveError ? (
         <Alert variant="destructive" title={t("femme.serviceRecords.errorTitle")}>
           {saveError}
@@ -763,7 +833,9 @@ export function ServiceRecordEditor({
                       labelSrOnly
                       hidePrices={professionalMode}
                       value={line.pickedService}
-                      onChange={(svc) => updateLineService(line.key, svc)}
+                      onChange={(svc) =>
+                        svc ? void addGuarded(svc, () => updateLineService(line.key, svc)) : updateLineService(line.key, null)
+                      }
                       invalid={!!lineErrors[idx]?.service}
                       errorDescribedById={`service-record-line-svc-err-${idx}`}
                     />

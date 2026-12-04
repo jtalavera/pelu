@@ -1827,6 +1827,88 @@
       "badge": "Online",
       "menuCount": "{{count}} reservas para aprobar"
     },
+    "patch": {
+      "alerts": {
+        "allergy": "Alergia registrada",
+        "missing": "Sin test de parche vigente",
+        "none": "Sin test de parche registrado",
+        "positive": "Test de parche positivo",
+        "loadError": "No pudimos cargar las alertas de la clienta.",
+        "ack": {
+          "title": "Este servicio pide test de parche",
+          "lead": "Revisá la alerta antes de agregarlo a la ficha.",
+          "confirm": "Entendido",
+          "cancel": "No agregarlo"
+        },
+        "calendar": {
+          "ALLERGY": "Alergia registrada",
+          "NO_VALID_TEST": "Sin test de parche vigente",
+          "POSITIVE": "Test de parche positivo"
+        }
+      },
+      "health": {
+        "title": "Alergias y test de parche",
+        "allergies": "Alergias y sensibilidades",
+        "allergyCodes": {
+          "PPD": "Tintes con PPD",
+          "AMMONIA": "Amoníaco",
+          "LATEX": "Látex",
+          "ACRYLIC": "Acrílico / monómero",
+          "FRAGRANCE": "Fragancias",
+          "OTHER": "Otra"
+        },
+        "notes": "Detalle (opcional)",
+        "notesCount": "{{count}} / {{max}}",
+        "notesTooLong": "Usá hasta {{max}} caracteres. Ejemplo: Reacciona al amoníaco",
+        "surveyedOn": "Último relevamiento: {{date}}",
+        "neverSurveyed": "Todavía no se relevaron alergias.",
+        "saveAllergies": "Guardar alergias",
+        "allergiesSaved": "Alergias guardadas.",
+        "tests": "Tests de parche",
+        "noTests": "Todavía no hay tests de parche registrados.",
+        "addTest": "Agregar test de parche",
+        "date": "Fecha",
+        "product": "Producto",
+        "productPlaceholder": "Ejemplo: Tinte rubio 7.1",
+        "result": "Resultado",
+        "results": {
+          "NEGATIVE": "Negativo",
+          "POSITIVE": "Positivo",
+          "PENDING": "Pendiente"
+        },
+        "testNotes": "Notas (opcional)",
+        "saveTest": "Guardar test",
+        "testSaved": "Test de parche guardado.",
+        "by": "Cargado por {{name}}",
+        "voidTest": "Cargado por error",
+        "voidReason": "Motivo",
+        "voidReasonPlaceholder": "Ejemplo: Se cargó a la clienta equivocada",
+        "voidConfirm": "Marcar como cargado por error",
+        "voidedLabel": "Cargado por error",
+        "voidedReason": "Motivo: {{reason}}",
+        "cancel": "Cancelar",
+        "errors": {
+          "dateRequired": "Elegí la fecha del test. Ejemplo: 03/12/2026",
+          "dateFuture": "La fecha no puede ser futura. Ejemplo: hoy o antes",
+          "productRequired": "Escribí el producto probado (hasta 120 caracteres). Ejemplo: Tinte rubio 7.1",
+          "productTooLong": "Usá hasta 120 caracteres. Ejemplo: Tinte rubio 7.1",
+          "reasonRequired": "Escribí el motivo (hasta 300 caracteres). Ejemplo: Se cargó a la clienta equivocada",
+          "notesTooLong": "Usá hasta {{max}} caracteres."
+        },
+        "inactive": "La clienta está inactiva: se ve el historial, pero no se pueden agregar datos."
+      },
+      "settings": {
+        "title": "Alergias y test de parche",
+        "lead": "Cuántos meses vale un test, si se impide el servicio con un test positivo y qué servicios exigen un test vigente.",
+        "validity": "Vigencia del test (meses)",
+        "validityError": "Ingresá meses enteros de 1 a 60. Ejemplo: 6",
+        "block": "Impedir servicios que requieren test cuando el último test es positivo",
+        "services": "Servicios que requieren test de parche vigente",
+        "noServices": "Todavía no hay servicios.",
+        "save": "Guardar",
+        "saved": "Ajustes guardados."
+      }
+    },
     "technical": {
     "formula": {
       "title": "Fórmula de color",
@@ -4325,6 +4407,23 @@
       }
     },
     "apiErrors": {
+      "PATCH_TEST_POSITIVE_BLOCKED": "Este servicio requiere test de parche y el último test de la clienta es positivo: no se puede agregar a la ficha. Un test negativo posterior lo habilita.",
+      "PATCH_TEST_ALREADY_VOIDED": "Ese test ya estaba marcado como cargado por error.",
+      "PATCH_TEST_NOT_FOUND": "No encontramos ese test de parche.",
+      "CLIENT_GENERIC_NO_ALERTS": "La clienta ocasional no tiene alertas: elegí una clienta registrada.",
+      "ALLERGY_INVALID": "Alguna de las alergias elegidas no es válida.",
+      "ALLERGY_NOTES_TOO_LONG": "El detalle de alergias es demasiado largo (hasta 500 caracteres).",
+      "ALLERGY_DATE_IN_FUTURE": "La fecha del relevamiento no puede ser futura.",
+      "PATCH_TEST_DATE_REQUIRED": "Elegí la fecha del test.",
+      "PATCH_TEST_DATE_IN_FUTURE": "La fecha del test no puede ser futura.",
+      "PATCH_TEST_PRODUCT_REQUIRED": "Escribí el producto probado.",
+      "PATCH_TEST_PRODUCT_TOO_LONG": "El producto es demasiado largo (hasta 120 caracteres).",
+      "PATCH_TEST_RESULT_INVALID": "Elegí el resultado del test.",
+      "PATCH_TEST_NOTES_TOO_LONG": "Las notas son demasiado largas (hasta 500 caracteres).",
+      "PATCH_TEST_VOID_REASON_REQUIRED": "Escribí el motivo.",
+      "PATCH_TEST_VOID_REASON_TOO_LONG": "El motivo es demasiado largo (hasta 300 caracteres).",
+      "PATCH_VALIDITY_INVALID": "La vigencia debe ser de 1 a 60 meses.",
+      "PATCH_SERVICE_INVALID": "Alguno de los servicios elegidos no existe.",
       "TECHNICAL_RECORD_DISABLED": "La ficha técnica no está habilitada para este salón.",
       "TECHNICAL_ENTRY_INVALID": "Hay un campo del registro que no es válido. Revisalo y probá de nuevo.",
       "TECHNICAL_ENTRY_NOT_OWN": "Solo podés editar tus propios registros técnicos.",

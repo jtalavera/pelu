@@ -13,7 +13,8 @@ resume lo que ya está implementado, incremento por incremento.
 | **B2a** | HU-FTE-02 y 03: fórmula de color estructurada (esquema), historial de la clienta y base validada — backend | Implementado (sin migración) |
 | **B2b** | HU-FTE-02 y 03: la pantalla de la fórmula (bloques, totales, «Usar la fórmula de la última visita», «Ver historial») | Implementado (frontend + `clientId` en la vista del registro) |
 | **B3** | HU-FTE-04: historial técnico en la pestaña «Ficha técnica» de la clienta | Implementado (endpoint paginado + sección en `ClientTechnicalSheetForm`) |
-| **B4a** | HU-FTE-06: alergias, tests de parche, alertas, ajustes y bloqueo (backend, V129) | Implementado (backend); la pantalla es B4b |
+| **B4a** | HU-FTE-06: alergias, tests de parche, alertas, ajustes y bloqueo (backend, V129) | Implementado (backend); pantalla en B4b |
+| **B4b** | HU-FTE-06: pantalla — alergias y tests en la pestaña «Ficha técnica», ajustes, banners con «Entendido» e ícono del calendario | Implementado |
 | B3 | HU-FTE-04 (historial en la ficha de la clienta) | Pendiente |
 | B4 | HU-FTE-06 (alergias y test de parche) | Pendiente |
 | B5 | Plantillas Barbería, Uñas, Tratamiento y Spa | Pendiente |
@@ -140,4 +141,16 @@ Detrás del flag `TECHNICAL_RECORD`. Único cambio de backend: `RecordView` (`GE
 - **Calendario** (criterio 7): `AppointmentResponse.patchAlert` trae solo el **tipo** (`POSITIVE`, `NO_VALID_TEST`, `ALLERGY`, o `null`), calculado en lote para las clientas del rango (3 consultas en total, no una por turno). «Sin test vigente» y «positivo» solo cuentan si el servicio del turno lo exige.
 - **Clienta ocasional** (criterio 8): sin alertas; cargarle datos es `409 CLIENT_GENERIC_NO_ALERTS`. Una clienta inactiva se ve, pero no se le agrega nada (`409 CLIENT_INACTIVE`).
 - **Pruebas**: `PatchTestIntegrationTest` (13), `e2e/tests/hu-fte-06-alergias-test-parche-api.spec.ts` (7) y el caso 6 de `mt-isolation/mt-ficha-tecnica.spec.ts`.
-- **Pendiente para B4b**: la pantalla (alergias y tests en la pestaña, casilla por servicio, ajustes, banners con «Entendido», ícono en el calendario) y el aviso previo al cobro.
+- **Pendiente para B4b** (ya hecho abajo): la pantalla.
+
+## Piezas de B4b (HU-FTE-06: alergias y test de parche, pantalla)
+
+- **Backend mínimo**: `ServiceResponse.requiresPatchTest`, para que la ficha sepa qué servicios exigen test sin pedir los ajustes (que son solo de la administradora).
+- **Pestaña «Ficha técnica»** (`ClientTechnicalSheetForm`, también el modal del turno y la página de la profesional): `ClientHealthSection` — lista rápida de alergias + detalle (≤ 500) + fecha del último relevamiento, y los tests de parche (fecha, producto, resultado, notas y quién lo cargó). Los tests solo se agregan; «Cargado por error» pide un motivo y deja la fila marcada. Errores de campo con la regla y un ejemplo, en rojo y con `role="alert"`. Una clienta inactiva se ve completa pero no se edita.
+- **Banner** (`PatchAlertBanner`, no bloqueante, solo el tipo): «Alergia registrada», «Sin test de parche vigente», «Sin test de parche registrado» (criterio 10) y «Test de parche positivo». Aparece en la pestaña (alergia y positivo), en el editor de la ficha y en el detalle del turno (los estados de test solo si el servicio lo exige). No dibuja nada para la clienta ocasional, con el módulo apagado ni si la consulta falla.
+- **«Entendido»** (criterio 5): en el editor de la ficha, agregar un servicio que exige test y tiene alerta abre un aviso; «Entendido» lo agrega y «No agregarlo» lo deja afuera. Sin alerta (test negativo vigente) no pregunta. El bloqueo duro sigue siendo del servidor (`409 PATCH_TEST_POSITIVE_BLOCKED`, mensaje traducido en `femme.apiErrors`).
+- **Ajustes** (`PatchTestSettingsSection`, Configuración → Catálogo → Servicios, solo administradora): vigencia en meses (1–60), «Impedir servicios que requieren test cuando el último test es positivo» y la casilla «Requiere test de parche vigente» de cada servicio.
+- **Calendario**: ícono ⚠ por turno según `patchAlert` (semana y día), con el tipo como texto accesible.
+- **Pruebas**: Vitest (`patchTests.test.ts`, `PatchAlertBanner`, `ClientHealthSection`, `PatchTestSettingsSection`: 20) y `e2e/tests/hu-fte-06-alergias-test-parche-ui.spec.ts` (9).
+- **Pendiente**: el texto de consentimiento y la retención con asesoría legal (datos de salud). El «aviso previo al cobro» de las notas de la historia no está en los criterios y queda fuera.
+
