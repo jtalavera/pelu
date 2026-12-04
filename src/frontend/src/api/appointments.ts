@@ -39,6 +39,8 @@ export type Appointment = {
   invoiceId?: number | null;
   /** RSV-07: where the turno came from; the Agenda labels the ONLINE ones. */
   source?: "STAFF" | "ONLINE" | "ASSISTANT";
+  /** HU-FTE-06: the TYPE of the client's health alert for this turno (never the detail), or null. */
+  patchAlert?: "POSITIVE" | "NO_VALID_TEST" | "ALLERGY" | null;
 };
 
 export type AppointmentCreateRequest = {

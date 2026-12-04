@@ -1827,6 +1827,88 @@
       "badge": "Online",
       "menuCount": "{{count}} bookings to approve"
     },
+    "patch": {
+      "alerts": {
+        "allergy": "Allergy on file",
+        "missing": "No valid patch test",
+        "none": "No patch test on file",
+        "positive": "Positive patch test",
+        "loadError": "We couldn't load the client's alerts.",
+        "ack": {
+          "title": "This service asks for a patch test",
+          "lead": "Review the alert before adding it to the ficha.",
+          "confirm": "Got it",
+          "cancel": "Don't add it"
+        },
+        "calendar": {
+          "ALLERGY": "Allergy on file",
+          "NO_VALID_TEST": "No valid patch test",
+          "POSITIVE": "Positive patch test"
+        }
+      },
+      "health": {
+        "title": "Allergies and patch test",
+        "allergies": "Allergies and sensitivities",
+        "allergyCodes": {
+          "PPD": "PPD dyes",
+          "AMMONIA": "Ammonia",
+          "LATEX": "Latex",
+          "ACRYLIC": "Acrylic / monomer",
+          "FRAGRANCE": "Fragrances",
+          "OTHER": "Other"
+        },
+        "notes": "Details (optional)",
+        "notesCount": "{{count}} / {{max}}",
+        "notesTooLong": "Use up to {{max}} characters. Example: Reacts to ammonia",
+        "surveyedOn": "Last survey: {{date}}",
+        "neverSurveyed": "Allergies have not been surveyed yet.",
+        "saveAllergies": "Save allergies",
+        "allergiesSaved": "Allergies saved.",
+        "tests": "Patch tests",
+        "noTests": "There are no patch tests on file yet.",
+        "addTest": "Add patch test",
+        "date": "Date",
+        "product": "Product",
+        "productPlaceholder": "Example: Blonde dye 7.1",
+        "result": "Result",
+        "results": {
+          "NEGATIVE": "Negative",
+          "POSITIVE": "Positive",
+          "PENDING": "Pending"
+        },
+        "testNotes": "Notes (optional)",
+        "saveTest": "Save test",
+        "testSaved": "Patch test saved.",
+        "by": "Added by {{name}}",
+        "voidTest": "Added by mistake",
+        "voidReason": "Reason",
+        "voidReasonPlaceholder": "Example: It was added to the wrong client",
+        "voidConfirm": "Mark as added by mistake",
+        "voidedLabel": "Added by mistake",
+        "voidedReason": "Reason: {{reason}}",
+        "cancel": "Cancel",
+        "errors": {
+          "dateRequired": "Pick the test date. Example: 12/03/2026",
+          "dateFuture": "The date cannot be in the future. Example: today or earlier",
+          "productRequired": "Enter the product tested (up to 120 characters). Example: Blonde dye 7.1",
+          "productTooLong": "Use up to 120 characters. Example: Blonde dye 7.1",
+          "reasonRequired": "Enter the reason (up to 300 characters). Example: It was added to the wrong client",
+          "notesTooLong": "Use up to {{max}} characters."
+        },
+        "inactive": "The client is inactive: the history is visible, but nothing can be added."
+      },
+      "settings": {
+        "title": "Allergies and patch test",
+        "lead": "How many months a test is valid, whether a service is refused with a positive test, and which services ask for a valid test.",
+        "validity": "Test validity (months)",
+        "validityError": "Enter whole months from 1 to 60. Example: 6",
+        "block": "Refuse services that require a test when the latest test is positive",
+        "services": "Services that require a valid patch test",
+        "noServices": "There are no services yet.",
+        "save": "Save",
+        "saved": "Settings saved."
+      }
+    },
     "technical": {
     "formula": {
       "title": "Color formula",
@@ -4365,6 +4447,23 @@
       }
     },
     "apiErrors": {
+      "PATCH_TEST_POSITIVE_BLOCKED": "This service requires a patch test and the client's latest test is positive: it cannot be added to the ficha. A later negative test enables it.",
+      "PATCH_TEST_ALREADY_VOIDED": "That test was already marked as added by mistake.",
+      "PATCH_TEST_NOT_FOUND": "We couldn't find that patch test.",
+      "CLIENT_GENERIC_NO_ALERTS": "The occasional client has no alerts: pick a registered client.",
+      "ALLERGY_INVALID": "One of the chosen allergies is not valid.",
+      "ALLERGY_NOTES_TOO_LONG": "The allergy details are too long (up to 500 characters).",
+      "ALLERGY_DATE_IN_FUTURE": "The survey date cannot be in the future.",
+      "PATCH_TEST_DATE_REQUIRED": "Pick the test date.",
+      "PATCH_TEST_DATE_IN_FUTURE": "The test date cannot be in the future.",
+      "PATCH_TEST_PRODUCT_REQUIRED": "Enter the product tested.",
+      "PATCH_TEST_PRODUCT_TOO_LONG": "The product is too long (up to 120 characters).",
+      "PATCH_TEST_RESULT_INVALID": "Pick the test result.",
+      "PATCH_TEST_NOTES_TOO_LONG": "The notes are too long (up to 500 characters).",
+      "PATCH_TEST_VOID_REASON_REQUIRED": "Enter the reason.",
+      "PATCH_TEST_VOID_REASON_TOO_LONG": "The reason is too long (up to 300 characters).",
+      "PATCH_VALIDITY_INVALID": "The validity must be 1 to 60 months.",
+      "PATCH_SERVICE_INVALID": "One of the chosen services does not exist.",
       "TECHNICAL_RECORD_DISABLED": "The technical record is not enabled for this salon.",
       "TECHNICAL_ENTRY_INVALID": "A field of the record is not valid. Check it and try again.",
       "TECHNICAL_ENTRY_NOT_OWN": "You can only edit your own technical records.",
