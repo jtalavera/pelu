@@ -10,7 +10,9 @@ import {
 } from "../api/clientTechnicalSheet";
 import { translateApiError } from "../api/parseApiErrorMessage";
 import { useDateLocale } from "../i18n/dateLocale";
+import { ClientHealthSection } from "./ClientHealthSection";
 import { ClientTechnicalHistory } from "./ClientTechnicalHistory";
+import { PatchAlertBanner } from "./PatchAlertBanner";
 import { FieldValidationError } from "./FieldValidationError";
 
 function formatEdited(iso: string, locale: string): string {
@@ -48,6 +50,7 @@ export function ClientTechnicalSheetForm({ clientId, showClientName, onCancel, o
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [alertsKey, setAlertsKey] = useState(0);
 
   const reset = useCallback((s: ClientTechnicalSheet) => {
     setSheet(s);
@@ -167,6 +170,8 @@ export function ClientTechnicalSheetForm({ clientId, showClientName, onCancel, o
 
   return (
     <div className="flex flex-col gap-6">
+    {/* HU-FTE-06 criterio 5: the alert shows above everything else on the sheet. */}
+    <PatchAlertBanner clientId={clientId} requiresTest={false} positiveAlways refreshKey={alertsKey} />
     <form
       data-testid="client-technical-sheet"
       className="flex flex-col gap-4"
@@ -215,6 +220,9 @@ export function ClientTechnicalSheetForm({ clientId, showClientName, onCancel, o
         </div>
       ) : null}
     </form>
+    {structuredFormula ? (
+      <ClientHealthSection clientId={clientId} readOnly={readOnly} onChanged={() => setAlertsKey((k) => k + 1)} />
+    ) : null}
     {structuredFormula ? <ClientTechnicalHistory clientId={clientId} /> : null}
     </div>
   );
