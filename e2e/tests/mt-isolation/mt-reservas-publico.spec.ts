@@ -133,6 +133,44 @@ test.describe("mt-reservas-publico · aislamiento del catálogo y los horarios p
     expect(b.professionals).toEqual([professionalB]);
   });
 
+  test("la foto de una profesional se sirve solo bajo la dirección de su propio salón", async ({ request }) => {
+    const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+    const create = async (token: string, label: string) => {
+      const res = await request.post(`${MT_API}/api/professionals`, {
+        headers: authHeaders(token),
+        data: { fullName: `MT Foto ${label} ${Date.now()}`, phone: null, email: null, photoDataUrl: PNG },
+      });
+      expect(res.status(), await res.text()).toBeLessThan(300);
+      return ((await res.json()) as { id: number }).id;
+    };
+    const photoA = await create(tokenA, "A");
+    const photoB = await create(tokenB, "B");
+    await putProfessionalSchedules(request, tokenA, photoA, workingWeek());
+    await putProfessionalSchedules(request, tokenB, photoB, workingWeek());
+    const offer = async (token: string, serviceId: number, professionalId: number, extra: number[]) => {
+      const res = await putBookingCatalogApi(request, token, {
+        serviceIds: [serviceId],
+        professionals: [professionalId, ...extra].map((id) => ({ id, bookable: true, serviceIds: [serviceId] })),
+      });
+      expect(res.ok(), await res.text()).toBeTruthy();
+    };
+    const photo = (slug: string, id: number) => request.get(`${MT_API}/api/public/booking/${slug}/professionals/${id}/photo`);
+    await offer(tokenA, serviceA, professionalA, [photoA]);
+    await offer(tokenB, serviceB, professionalB, [photoB]);
+    try {
+      expect((await photo(slugA, photoA)).status()).toBe(200);
+      expect((await photo(slugB, photoB)).status()).toBe(200);
+      // La de otro salón no existe bajo esta dirección: el mismo 404 vacío que una inexistente.
+      for (const res of [await photo(slugA, photoB), await photo(slugB, photoA), await photo(slugA, 99999999)]) {
+        expect(res.status()).toBe(404);
+        expect((await res.body()).length).toBe(0);
+      }
+    } finally {
+      await offer(tokenA, serviceA, professionalA, []);
+      await offer(tokenB, serviceB, professionalB, []);
+    }
+  });
+
   test("el servicio o la profesional de otro salón no existen bajo esta dirección", async ({ request }) => {
     const otherService = await getPublicDay(request, slugA, { serviceId: serviceB, professionalId: professionalA, date: tomorrow }, MT_API);
     expect(otherService.status()).toBe(404);

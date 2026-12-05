@@ -7,6 +7,7 @@ import com.cursorpoc.backend.domain.BookingSettings;
 import com.cursorpoc.backend.domain.BusinessProfile;
 import com.cursorpoc.backend.domain.Professional;
 import com.cursorpoc.backend.domain.SalonService;
+import com.cursorpoc.backend.domain.Tenant;
 import com.cursorpoc.backend.domain.enums.ServiceKind;
 import com.cursorpoc.backend.repository.BookingProfessionalServiceRepository;
 import com.cursorpoc.backend.repository.BookingSettingsRepository;
@@ -14,6 +15,7 @@ import com.cursorpoc.backend.repository.BusinessProfileRepository;
 import com.cursorpoc.backend.repository.ProfessionalRepository;
 import com.cursorpoc.backend.repository.ProfessionalScheduleRepository;
 import com.cursorpoc.backend.repository.SalonServiceRepository;
+import com.cursorpoc.backend.repository.TenantRepository;
 import com.cursorpoc.backend.service.AvailabilityService;
 import com.cursorpoc.backend.service.AvailabilityService.RangeSlot;
 import com.cursorpoc.backend.whatsapp.BookingMessagingSettings;
@@ -61,6 +63,7 @@ public class PublicBookingService {
   private final BookingMessagingSettings messagingSettings;
   private final WhatsAppAccess whatsAppAccess;
   private final ManageLinkProvider manageLinks;
+  private final TenantRepository tenants;
 
   public PublicBookingService(
       BookingSettingsRepository settingsRepository,
@@ -73,7 +76,8 @@ public class PublicBookingService {
       FemmeTimeProperties timeProperties,
       BookingMessagingSettings messagingSettings,
       WhatsAppAccess whatsAppAccess,
-      ManageLinkProvider manageLinks) {
+      ManageLinkProvider manageLinks,
+      TenantRepository tenants) {
     this.settingsRepository = settingsRepository;
     this.businessProfiles = businessProfiles;
     this.serviceRepository = serviceRepository;
@@ -85,6 +89,7 @@ public class PublicBookingService {
     this.messagingSettings = messagingSettings;
     this.whatsAppAccess = whatsAppAccess;
     this.manageLinks = manageLinks;
+    this.tenants = tenants;
   }
 
   // ── Catalog ────────────────────────────────────────────────────────────────────────────────
@@ -108,10 +113,15 @@ public class PublicBookingService {
               new PublicBookingDtos.ServiceItem(
                   sv.getId(),
                   sv.getName(),
+                  sv.getDurationMinutes(),
+                  sv.getPriceMinor() == null ? 0L : sv.getPriceMinor().longValue(),
                   pros.stream()
                       .map(
                           p ->
-                              new PublicBookingDtos.ProfessionalItem(p.getId(), p.getDisplayName()))
+                              new PublicBookingDtos.ProfessionalItem(
+                                  p.getId(),
+                                  p.getDisplayName(),
+                                  rasterType(p.getPhotoDataUrl()) != null))
                       .toList()));
     }
     List<PublicBookingDtos.CategoryItem> categories =
@@ -122,6 +132,12 @@ public class PublicBookingService {
     return new PublicBookingDtos.Catalog(
         true,
         salon.businessName(),
+        profile != null && rasterType(profile.getLogoDataUrl()) != null,
+        tenants
+            .findById(salon.tenantId())
+            .map(Tenant::getSkin)
+            .map(skin -> skin.name().toLowerCase(java.util.Locale.ROOT))
+            .orElse(null),
         blankToNull(settings.getWelcomeMessage()),
         settings.isShowAddress() && profile != null ? blankToNull(profile.getAddress()) : null,
         settings.isShowPhone() && profile != null ? blankToNull(profile.getPhone()) : null,
@@ -131,6 +147,68 @@ public class PublicBookingService {
         whatsappNotices(salon.tenantId()),
         blankToNull(settings.getCancelPolicyText()),
         categories);
+  }
+
+  // ── Images (logo and photos) ───────────────────────────────────────────────────────────────
+
+  /** The salon's logo, if it has a usable one. */
+  @Transactional(readOnly = true)
+  public Optional<PublicBookingDtos.Image> logo(OpenSalon salon) {
+    return businessProfiles
+        .findByTenantId(salon.tenantId())
+        .map(BusinessProfile::getLogoDataUrl)
+        .map(PublicBookingService::image);
+  }
+
+  /**
+   * The photo of a professional, only while she is offered online (the same people the catalog
+   * lists): anyone else — another salon's, inactive, not bookable — is as if it did not exist.
+   */
+  @Transactional(readOnly = true)
+  public Optional<PublicBookingDtos.Image> professionalPhoto(OpenSalon salon, long professionalId) {
+    return eligibleByService(salon.tenantId()).values().stream()
+        .flatMap(List::stream)
+        .filter(p -> p.getId() == professionalId)
+        .findFirst()
+        .map(p -> image(p.getPhotoDataUrl()));
+  }
+
+  /**
+   * The content type of a stored {@code data:image/…;base64,…} URL if it is a raster image, else
+   * {@code null}. Only the header is read, so the catalog never decodes a picture just to say it
+   * has one. An SVG could carry script, so it counts as no image at all.
+   */
+  static String rasterType(String dataUrl) {
+    if (dataUrl == null) {
+      return null;
+    }
+    int comma = dataUrl.indexOf(',');
+    if (comma < 0) {
+      return null;
+    }
+    String head = dataUrl.substring(0, comma).toLowerCase(java.util.Locale.ROOT);
+    return switch (head) {
+      case "data:image/jpeg;base64", "data:image/jpg;base64" -> "image/jpeg";
+      case "data:image/png;base64" -> "image/png";
+      case "data:image/webp;base64" -> "image/webp";
+      case "data:image/gif;base64" -> "image/gif";
+      default -> null;
+    };
+  }
+
+  /** Decodes a stored data URL into its bytes, or {@code null} when it is not a usable image. */
+  static PublicBookingDtos.Image image(String dataUrl) {
+    String type = rasterType(dataUrl);
+    if (type == null) {
+      return null;
+    }
+    try {
+      byte[] bytes =
+          java.util.Base64.getMimeDecoder().decode(dataUrl.substring(dataUrl.indexOf(',') + 1));
+      return bytes.length == 0 ? null : new PublicBookingDtos.Image(type, bytes);
+    } catch (IllegalArgumentException e) {
+      return null;
+    }
   }
 
   // ── Availability ───────────────────────────────────────────────────────────────────────────

@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import { Alert, Button, Card, Heading, Spinner, Text, ThemeToggle } from "@design-system";
-import { fetchPublicBooking, type PublicBookingInfo } from "../api/publicBooking";
+import { fetchPublicBooking, publicImageUrl, type PublicBookingInfo } from "../api/publicBooking";
+import { useTenantSkin } from "../hooks/useTenantSkin";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
+import { PublicBookingImage } from "../components/PublicBookingImage";
 import { PublicBookingPicker } from "../components/PublicBookingPicker";
 
 type State =
@@ -39,6 +41,8 @@ export default function PublicBookingPage() {
 
   const available = state.kind === "ready" && state.info.available;
   const name = state.kind === "ready" ? state.info.businessName : undefined;
+  // HU-RSV-03 criterio 2: the page wears the salon's skin (only while it is open).
+  useTenantSkin(available && state.kind === "ready" ? state.info.skin : null);
 
   useEffect(() => {
     document.title = available && name ? name : t("femme.publicBooking.documentTitle");
@@ -83,9 +87,20 @@ export default function PublicBookingPage() {
           {available && state.kind === "ready" ? (
             <div className="flex min-w-0 flex-col gap-6" data-testid="public-booking-open">
               <header className="flex min-w-0 flex-col gap-2">
-                <Heading as="h1" className="break-words text-2xl" data-testid="public-booking-name">
-                  {name}
-                </Heading>
+                <div className="flex min-w-0 items-center gap-3">
+                  {state.info.hasLogo && slug ? (
+                    <PublicBookingImage
+                      src={publicImageUrl(slug, "logo")}
+                      alt={t("femme.publicBooking.logoAlt", { name })}
+                      className="max-h-16 w-auto max-w-[8rem] rounded-card object-contain"
+                      testId="public-booking-logo"
+                      fallback={null}
+                    />
+                  ) : null}
+                  <Heading as="h1" className="min-w-0 break-words text-2xl" data-testid="public-booking-name">
+                    {name}
+                  </Heading>
+                </div>
                 {state.info.welcomeMessage ? (
                   <Text className="whitespace-pre-line break-words" data-testid="public-booking-welcome">
                     {state.info.welcomeMessage}

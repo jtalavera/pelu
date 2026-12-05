@@ -5,6 +5,7 @@ import {
   apiPostJson,
   authHeaders,
   createAppointmentApi,
+  ensureValidSifenIssuerProfile,
   loginAsDemoApi,
   putProfessionalSchedules,
   seedCategoryServiceProfessional,
@@ -37,9 +38,11 @@ import {
 //
 // Cobertura por criterio (el API se llama SIN sesión, como una clienta):
 // RSV-03
-//  3 servicios ........... agrupados por categoría, solo los reservables; por ahora solo el NOMBRE (sin precio ni duración)
+//  2 marca ............... logo (GET …/logo) y skin del salón (A3c)
+//  3 servicios ........... agrupados por categoría, solo los reservables, con duración y precio del catálogo (A3c)
+//  4 profesionales ....... con foto (GET …/professionals/{id}/photo) solo las que atienden online (A3c)
 //  4 profesionales ....... solo las que hacen ese servicio y están habilitadas; «Cualquiera» según el salón (sin foto por ahora)
-//  5 sin datos sensibles . lista blanca de campos; dirección y teléfono solo si el salón los muestra
+//  5 sin datos sensibles . lista blanca de campos (sin comisiones, email ni RUC; las imágenes van aparte); dirección y teléfono solo si el salón los muestra
 //  6 estados neutros ..... los horarios de un salón no disponible responden igual que la dirección inexistente
 //  (1, 2, 7, 8 son de la pantalla: A3b)
 //  Seguridad: sin caché; el límite de tasa por IP se prueba en JUnit (PublicBookingRateLimitIntegrationTest), porque
@@ -155,8 +158,12 @@ test.describe("HU-RSV-03/04 · Catálogo y horarios públicos", () => {
     expect(ids).toContain(salon.serviceId);
     expect(ids).not.toContain(notBookableServiceId); // no marcado como reservable online
 
-    const svc = mine!.services.find((s) => s.id === salon.serviceId)!;
+    const svc = mine!.services.find((s) => s.id === salon.serviceId)! as { name: string; durationMinutes: number; price: number; professionals: Array<{ id: number; hasPhoto: boolean }> };
     expect(svc.name).toBe(salon.serviceFullName);
+    // A3c · criterio 3: la duración y el precio son los del catálogo (sin costos ni comisiones).
+    expect(Number.isInteger(svc.durationMinutes) && svc.durationMinutes > 0).toBe(true);
+    expect(Number.isInteger(svc.price) && svc.price > 0).toBe(true);
+    expect(svc.professionals.every((p) => p.hasPhoto === false)).toBe(true); // ninguna cargó foto
     expect(svc.professionals.map((p) => p.id).sort()).toEqual([salon.professionalId, otherProfessionalId].sort());
   });
 
@@ -206,11 +213,11 @@ test.describe("HU-RSV-03/04 · Catálogo y horarios públicos", () => {
     }
   });
 
-  test("RSV-03 AC5: sin dirección ni teléfono ni precios ni duración, salvo que el salón los muestre", async ({ request }) => {
+  test("RSV-03 AC5: lista blanca de campos: sin comisiones, contacto ni imágenes dentro del JSON; dirección y teléfono solo si el salón los muestra", async ({ request }) => {
     const raw = await (await getPublicBooking(request, slug)).text();
     const body = JSON.parse(raw) as Record<string, unknown>;
-    expect(Object.keys(body).sort()).toEqual(["anyProfessionalAllowed", "available", "businessName", "categories", "horizonDays", "today", "whatsappNotices"]);
-    for (const forbidden of ["price", "duration", "commission", "photo", "logo", "email", "ruc"]) {
+    expect(Object.keys(body).sort()).toEqual(["anyProfessionalAllowed", "available", "businessName", "categories", "hasLogo", "horizonDays", "skin", "today", "whatsappNotices"]);
+    for (const forbidden of ["commission", "cost", "email", "ruc", "base64"]) {
       expect(raw.toLowerCase(), forbidden).not.toContain(forbidden);
     }
 
@@ -222,8 +229,127 @@ test.describe("HU-RSV-03/04 · Catálogo y horarios públicos", () => {
     if (hasAddress) {
       expect(typeof shown.address).toBe("string");
     }
-    expect(Object.keys(shown).every((k) => ["address", "phone", "anyProfessionalAllowed", "available", "businessName", "categories", "horizonDays", "today", "welcomeMessage", "whatsappNotices", "cancelPolicyText"].includes(k))).toBe(true);
+    expect(Object.keys(shown).every((k) => ["address", "phone", "anyProfessionalAllowed", "available", "businessName", "categories", "hasLogo", "horizonDays", "skin", "today", "welcomeMessage", "whatsappNotices", "cancelPolicyText"].includes(k))).toBe(true);
     await put(request, { showAddress: false, showPhone: false });
+  });
+
+  // ── A3c · marca, skin y fotos ───────────────────────────────────────────────────────────────
+
+  // A 1x1 PNG.
+  const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+  const imageUrl = (path: string) => `${API_BASE}/api/public/booking/${encodeURIComponent(slug)}/${path}`;
+
+  test("RSV-03 AC2: el catálogo trae el skin del salón y el logo se sirve como imagen mientras exista", async ({ request }) => {
+    const info = (await (await getPublicBooking(request, slug)).json()) as { skin: string; hasLogo: boolean };
+    expect(["durazno", "celeste", "rosa"]).toContain(info.skin);
+
+    await ensureValidSifenIssuerProfile(request, token); // sin logo
+    expect((await getPublicBooking(request, slug).then((r) => r.json())).hasLogo).toBe(false);
+    expect((await request.get(imageUrl("logo"))).status()).toBe(404);
+
+    const profile = {
+      businessName: "Peluqueria E2E SIFEN",
+      ruc: "80000005-6",
+      address: "Avda. Mcal. Lopez 1234",
+      phone: "0981123456",
+      contactEmail: "contacto@e2e-sifen.test",
+      logoDataUrl: PNG,
+      taxpayerType: "INDIVIDUAL",
+      economicActivityCode: "96020",
+      economicActivityDescription: "Peluqueria y otros tratamientos de belleza",
+      sifenDepartmentCode: "12",
+      sifenDepartmentName: "CENTRAL",
+      sifenCityCode: "5044",
+      sifenCityName: "FERNANDO DE LA MORA",
+      sifenFantasyName: null,
+      kudeFooterMessage: null,
+    };
+    const saved = await request.put(`${API_BASE}/api/business-profile`, { headers: authHeaders(token), data: profile });
+    expect(saved.status(), await saved.text()).toBe(200);
+    try {
+      expect(((await (await getPublicBooking(request, slug)).json()) as { hasLogo: boolean }).hasLogo).toBe(true);
+      const logo = await request.get(imageUrl("logo"));
+      expect(logo.status()).toBe(200);
+      expect(logo.headers()["content-type"]).toContain("image/png");
+      expect(logo.headers()["cache-control"]).toContain("no-cache"); // se revalida: cortar la reserva corta también la imagen
+      expect(logo.headers()["x-content-type-options"]).toBe("nosniff");
+      expect((await logo.body()).subarray(1, 4).toString()).toBe("PNG");
+      // Revalidación con ETag.
+      const again = await request.get(imageUrl("logo"), { headers: { "If-None-Match": logo.headers()["etag"] } });
+      expect(again.status()).toBe(304);
+    } finally {
+      await ensureValidSifenIssuerProfile(request, token);
+    }
+  });
+
+  test("RSV-03 AC4: la foto se sirve solo para quien atiende online; las demás, un 404 neutro", async ({ request }) => {
+    const withPhoto = await apiPostJson<{ id: number }>(request, token, "/api/professionals", {
+      fullName: `E2E Foto ${Date.now()}`,
+      phone: null,
+      email: null,
+      photoDataUrl: PNG,
+    });
+    const hidden = await apiPostJson<{ id: number }>(request, token, "/api/professionals", {
+      fullName: `E2E Oculta ${Date.now()}`,
+      phone: null,
+      email: null,
+      photoDataUrl: PNG,
+    });
+    await putProfessionalSchedules(request, token, withPhoto.id, workingWeek());
+    const offer = (extra: number[]) =>
+      putBookingCatalogApi(request, token, {
+        serviceIds: [salon.serviceId],
+        professionals: [
+          { id: salon.professionalId, bookable: true, serviceIds: [salon.serviceId] },
+          { id: otherProfessionalId, bookable: true, serviceIds: [salon.serviceId] },
+          ...extra.map((id) => ({ id, bookable: true, serviceIds: [salon.serviceId] })),
+        ],
+      });
+    try {
+      expect((await offer([withPhoto.id])).ok()).toBeTruthy();
+      const body = (await (await getPublicBooking(request, slug)).json()) as {
+        categories: Array<{ services: Array<{ id: number; professionals: Array<{ id: number; hasPhoto: boolean }> }> }>;
+      };
+      const pros = body.categories.flatMap((c) => c.services).find((s) => s.id === salon.serviceId)!.professionals;
+      expect(pros.find((p) => p.id === withPhoto.id)?.hasPhoto).toBe(true);
+      expect(pros.find((p) => p.id === salon.professionalId)?.hasPhoto).toBe(false);
+      expect(pros.some((p) => p.id === hidden.id)).toBe(false); // no atiende online: ni se lista
+
+      const ok = await request.get(imageUrl(`professionals/${withPhoto.id}/photo`));
+      expect(ok.status()).toBe(200);
+      expect(ok.headers()["content-type"]).toContain("image/png");
+      // Sin foto, sin reserva online, o inexistente: el mismo 404 vacío.
+      const none = [salon.professionalId, hidden.id, 99999999].map((id) => imageUrl(`professionals/${id}/photo`));
+      for (const url of none) {
+        const res = await request.get(url);
+        expect(res.status(), url).toBe(404);
+        expect((await res.body()).length).toBe(0);
+      }
+    } finally {
+      await putBookingCatalogApi(request, token, {
+        serviceIds: [salon.serviceId],
+        professionals: [
+          { id: salon.professionalId, bookable: true, serviceIds: [salon.serviceId] },
+          { id: otherProfessionalId, bookable: true, serviceIds: [salon.serviceId] },
+        ],
+      });
+    }
+  });
+
+  test("RSV-03 AC6 (RT-01): las imágenes de un salón no disponible o de una dirección inexistente responden igual (404 vacío)", async ({ request }) => {
+    const ghost = await request.get(`${API_BASE}/api/public/booking/no-existe-este-salon/logo`);
+    expect(ghost.status()).toBe(404);
+    expect((await ghost.body()).length).toBe(0);
+    expect((await put(request, { acceptingBookings: false })).ok()).toBeTruthy();
+    try {
+      for (const path of ["logo", `professionals/${salon.professionalId}/photo`]) {
+        const res = await request.get(imageUrl(path));
+        expect(res.status(), path).toBe(404);
+        expect((await res.body()).length).toBe(0);
+      }
+    } finally {
+      await put(request, { acceptingBookings: true });
+    }
   });
 
   test("RSV-03 AC6 (RT-01): los horarios de un salón no disponible responden igual que una dirección inexistente", async ({

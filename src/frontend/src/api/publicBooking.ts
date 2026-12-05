@@ -6,8 +6,16 @@ import { apiBaseUrl } from "./baseUrl";
  * no redirect to the login on a 401 — whoever opens a salon's link is not a user of the app.
  */
 
-export type PublicProfessional = { id: number; name: string };
-export type PublicService = { id: number; name: string; professionals: PublicProfessional[] };
+/** `hasPhoto`: the picture itself is at `publicImageUrl(slug, "professionals/{id}/photo")`. */
+export type PublicProfessional = { id: number; name: string; hasPhoto?: boolean };
+/** HU-RSV-03 criterio 3: the catalog's duration (minutes) and price (guaraníes). */
+export type PublicService = {
+  id: number;
+  name: string;
+  durationMinutes?: number;
+  price?: number;
+  professionals: PublicProfessional[];
+};
 export type PublicCategory = { name: string; services: PublicService[] };
 
 export type PublicBookingInfo = {
@@ -15,6 +23,10 @@ export type PublicBookingInfo = {
   available: boolean;
   // Everything below is present only when `available`.
   businessName?: string;
+  /** The salon has a logo: it is at `publicImageUrl(slug, "logo")`. */
+  hasLogo?: boolean;
+  /** The salon's skin (`durazno`, `celeste`, `rosa`); the page wears it like the app does. */
+  skin?: string;
   welcomeMessage?: string;
   /** Only when the salon chose to show them. */
   address?: string;
@@ -66,6 +78,11 @@ export class PublicBookingError extends Error {
   ) {
     super(code ?? `PUBLIC_BOOKING_${status}`);
   }
+}
+
+/** Address of a picture of the salon (its logo, a professional's photo); no credentials are sent. */
+export function publicImageUrl(slug: string, path: string): string {
+  return `${apiBaseUrl()}/api/public/booking/${encodeURIComponent(slug)}/${path}`;
 }
 
 async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {

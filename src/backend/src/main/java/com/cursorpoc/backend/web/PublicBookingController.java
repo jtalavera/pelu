@@ -49,6 +49,23 @@ public class PublicBookingController {
     return handle("GET /api/public/booking/{slug}", slug, request, service::catalog);
   }
 
+  /** HU-RSV-03 criterio 2: the salon's logo, or the neutral 404. */
+  @GetMapping("/{slug}/logo")
+  public ResponseEntity<byte[]> logo(@PathVariable String slug, HttpServletRequest request) {
+    return gate.runImage("GET /api/public/booking/{slug}/logo", slug, request, service::logo);
+  }
+
+  /** HU-RSV-03 criterio 4: the photo of a professional who takes online bookings. */
+  @GetMapping("/{slug}/professionals/{professionalId}/photo")
+  public ResponseEntity<byte[]> photo(
+      @PathVariable String slug, @PathVariable long professionalId, HttpServletRequest request) {
+    return gate.runImage(
+        "GET /api/public/booking/{slug}/professionals/{professionalId}/photo",
+        slug,
+        request,
+        salon -> service.professionalPhoto(salon, professionalId));
+  }
+
   /** Days of a range (max 14) with how many free times each has. */
   @GetMapping("/{slug}/availability")
   public ResponseEntity<Object> days(
