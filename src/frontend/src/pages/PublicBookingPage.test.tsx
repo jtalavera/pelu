@@ -10,6 +10,7 @@ import PublicBookingPage from "./PublicBookingPage";
 const fetchPublicBookingMock = vi.fn();
 vi.mock("../api/publicBooking", () => ({
   fetchPublicBooking: (...args: unknown[]) => fetchPublicBookingMock(...args),
+  publicImageUrl: (slug: string, path: string) => `/img/${slug}/${path}`,
 }));
 
 function renderAt(path: string) {
@@ -85,5 +86,30 @@ describe("PublicBookingPage", () => {
     fetchPublicBookingMock.mockResolvedValue({ available: false });
     renderAt("/r/nope");
     expect(await screen.findByText("This link is not available")).toBeTruthy();
+  });
+
+  // HU-RSV-03 criterio 2 (A3c)
+  it("shows the salon's logo and wears its skin while the page is open", async () => {
+    fetchPublicBookingMock.mockResolvedValue({ available: true, businessName: "Salón Bella", hasLogo: true, skin: "rosa", categories: [] });
+    renderAt("/r/bella");
+    const logo = (await screen.findByTestId("public-booking-logo")) as HTMLImageElement;
+    expect(logo.getAttribute("src")).toBe("/img/bella/logo");
+    expect(logo.getAttribute("alt")).toBe("Logo de Salón Bella");
+    expect(document.documentElement.dataset.skin).toBe("rosa");
+    cleanup();
+    expect(document.documentElement.dataset.skin).toBeUndefined();
+  });
+
+  it("has no logo and no skin when the salon has none, and the unavailable page is never skinned", async () => {
+    fetchPublicBookingMock.mockResolvedValue({ available: true, businessName: "Salón Bella", categories: [] });
+    renderAt("/r/bella");
+    await screen.findByTestId("public-booking-name");
+    expect(screen.queryByTestId("public-booking-logo")).toBeNull();
+    expect(document.documentElement.dataset.skin).toBeUndefined();
+    cleanup();
+    fetchPublicBookingMock.mockResolvedValue({ available: false });
+    renderAt("/r/nada");
+    await screen.findByTestId("public-booking-unavailable");
+    expect(document.documentElement.dataset.skin).toBeUndefined();
   });
 });

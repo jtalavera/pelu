@@ -11,9 +11,22 @@ public final class PublicBookingDtos {
 
   private PublicBookingDtos() {}
 
-  public record ProfessionalItem(long id, String name) {}
+  /** {@code hasPhoto}: the image itself is served by {@code …/professionals/{id}/photo}. */
+  public record ProfessionalItem(long id, String name, boolean hasPhoto) {}
 
-  public record ServiceItem(long id, String name, List<ProfessionalItem> professionals) {}
+  /**
+   * HU-RSV-03 criterio 3: the catalog's duration (minutes) and price (guaraníes), both of the
+   * service itself and nothing about commissions or costs (RT-03).
+   */
+  public record ServiceItem(
+      long id,
+      String name,
+      int durationMinutes,
+      long price,
+      List<ProfessionalItem> professionals) {}
+
+  /** An image of the salon (logo or a professional's photo), decoded from its stored data URL. */
+  public record Image(String contentType, byte[] bytes) {}
 
   public record CategoryItem(String name, List<ServiceItem> services) {}
 
@@ -25,6 +38,8 @@ public final class PublicBookingDtos {
   public record Catalog(
       boolean available,
       String businessName,
+      Boolean hasLogo,
+      String skin,
       String welcomeMessage,
       String address,
       String phone,

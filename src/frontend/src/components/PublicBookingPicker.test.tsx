@@ -12,6 +12,7 @@ const dayMock = vi.fn();
 vi.mock("../api/publicBooking", () => ({
   fetchPublicDays: (...a: unknown[]) => daysMock(...a),
   fetchPublicDay: (...a: unknown[]) => dayMock(...a),
+  publicImageUrl: (slug: string, path: string) => `/img/${slug}/${path}`,
 }));
 
 const slot = (date: string, time: string, professionalId = 11, professionalName = "Ana"): PublicSlot => ({
@@ -215,5 +216,47 @@ describe("PublicBookingPicker", () => {
     await userEvent.click(screen.getByTestId("public-booking-service-1"));
     expect(screen.getByTestId("public-booking-professional-any").textContent).toContain("Anyone");
     expect(screen.getByText("2. Choose who")).toBeTruthy();
+  });
+
+  // HU-RSV-03 criterio 3 y 4 (A3c)
+  it("shows each service's duration and price, in guaraníes", () => {
+    renderPicker(
+      info({
+        categories: [
+          { name: "Cabello", services: [{ id: 1, name: "Corte", durationMinutes: 45, price: 150000, professionals: [{ id: 11, name: "Ana" }] }] },
+        ],
+      }),
+    );
+    const meta = screen.getByTestId("public-booking-service-meta-1").textContent ?? "";
+    expect(meta).toContain("45 min");
+    expect(meta).toContain("150.000");
+  });
+
+  it("shows a professional's photo from the public API, or her initials when she has none", async () => {
+    renderPicker(
+      info({
+        categories: [
+          {
+            name: "Cabello",
+            services: [{ id: 1, name: "Corte", professionals: [{ id: 11, name: "Ana", hasPhoto: true }, { id: 12, name: "Betito" }] }],
+          },
+        ],
+      }),
+    );
+    await userEvent.click(screen.getByTestId("public-booking-service-1"));
+    const photo = screen.getByTestId("public-booking-professional-photo-11") as HTMLImageElement;
+    expect(photo.getAttribute("src")).toBe("/img/bella/professionals/11/photo");
+    expect(photo.getAttribute("alt")).toBe("Foto de Ana");
+    expect(screen.queryByTestId("public-booking-professional-photo-12")).toBeNull();
+    expect(screen.getByTestId("public-booking-professional-12").textContent).toContain("B"); // initials
+  });
+
+  it("falls back to her initials when the photo cannot be loaded", async () => {
+    renderPicker(info({ categories: [{ name: "C", services: [{ id: 1, name: "Corte", professionals: [{ id: 11, name: "Ana", hasPhoto: true }] }] }] }));
+    await userEvent.click(screen.getByTestId("public-booking-service-1"));
+    const photo = screen.getByTestId("public-booking-professional-photo-11");
+    photo.dispatchEvent(new Event("error"));
+    await waitFor(() => expect(screen.queryByTestId("public-booking-professional-photo-11")).toBeNull());
+    expect(screen.getByTestId("public-booking-professional-11").textContent).toContain("A");
   });
 });

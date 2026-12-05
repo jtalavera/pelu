@@ -60,10 +60,12 @@ test.describe("RSV A0 · Página pública de reservas", () => {
       "available",
       "businessName",
       "categories",
+      "hasLogo",
       "horizonDays",
+      "skin",
       "today",
       "whatsappNotices",
-    ]); // lista blanca de campos (sin dirección ni teléfono si el salón no los muestra)
+    ]); // lista blanca de campos (sin dirección ni teléfono si el salón no los muestra; el logo va aparte, A3c)
     expect(body.available).toBe(true);
     expect(String(body.businessName).length).toBeGreaterThan(0);
 

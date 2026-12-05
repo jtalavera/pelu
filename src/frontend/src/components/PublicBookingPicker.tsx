@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Heading, Spinner, Text, cn } from "@design-system";
+import { Alert, Avatar, Button, Heading, Spinner, Text, cn } from "@design-system";
 import {
   fetchPublicDay,
   fetchPublicDays,
+  publicImageUrl,
   type PublicBookingInfo,
   type PublicDaySlots,
   type PublicService,
   type PublicSlot,
 } from "../api/publicBooking";
+import { formatGuaraniesGs } from "../lib/formatMoney";
 import { addDaysYmd, formatDayLabel, minYmd } from "../lib/publicBookingDates";
+import { PublicBookingImage } from "./PublicBookingImage";
 import { PublicBookingCheckout } from "./PublicBookingCheckout";
 
 /** How many days one availability call asks for (the API allows at most 14). */
@@ -214,7 +217,17 @@ export function PublicBookingPicker({ slug, info }: { slug: string; info: Public
                   data-testid={`public-booking-service-${s.id}`}
                   onClick={() => pickService(s)}
                 >
-                  <span className="break-words">{s.name}</span>
+                  <span className="block break-words">{s.name}</span>
+                  {s.durationMinutes != null || s.price != null ? (
+                    <span className="block text-xs font-normal text-ink-2" data-testid={`public-booking-service-meta-${s.id}`}>
+                      {[
+                        s.durationMinutes != null ? t("femme.publicBooking.durationMinutes", { count: s.durationMinutes }) : null,
+                        s.price != null ? formatGuaraniesGs(s.price) : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  ) : null}
                 </button>
               ))}
             </div>
@@ -252,7 +265,20 @@ export function PublicBookingPicker({ slug, info }: { slug: string; info: Public
                 data-testid={`public-booking-professional-${p.id}`}
                 onClick={() => pickProfessional(p.id)}
               >
-                <span className="break-words">{p.name}</span>
+                <span className="flex min-w-0 items-center gap-3">
+                  {p.hasPhoto ? (
+                    <PublicBookingImage
+                      src={publicImageUrl(slug, `professionals/${p.id}/photo`)}
+                      alt={t("femme.publicBooking.photoAlt", { name: p.name })}
+                      className="size-10 rounded-full"
+                      testId={`public-booking-professional-photo-${p.id}`}
+                      fallback={<Avatar alt={p.name} size="md" />}
+                    />
+                  ) : (
+                    <Avatar alt={p.name} size="md" />
+                  )}
+                  <span className="min-w-0 break-words">{p.name}</span>
+                </span>
               </button>
             ))}
           </div>

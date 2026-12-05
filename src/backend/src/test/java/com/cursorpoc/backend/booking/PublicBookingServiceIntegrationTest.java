@@ -200,8 +200,18 @@ class PublicBookingServiceIntegrationTest {
     assertThat(pros).extracting("name").containsExactly("Ana");
   }
 
-  @Test
-  void theCatalogCarriesOnlyWhitelistedFields_noPriceNoDurationNoContactData() throws Exception {
+  // A 1x1 transparent PNG.
+  private static final String PNG =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
+  /** Reloads first: «bookable online» lives on the professional, and a stale copy would undo it. */
+  private void withPhoto(Professional p) {
+    Professional fresh = professionals.findById(p.getId()).orElseThrow();
+    fresh.setPhotoDataUrl(PNG);
+    professionals.save(fresh);
+  }
+
+  private BusinessProfile profileWithLogo(String logo) {
     BusinessProfile profile = new BusinessProfile();
     profile.setTenant(tenant);
     profile.setBusinessName("Salón X");
@@ -209,22 +219,82 @@ class PublicBookingServiceIntegrationTest {
     profile.setPhone("0981 123 456");
     profile.setRuc("80000005-6");
     profile.setContactEmail("duena@example.com");
-    profile.setLogoDataUrl("data:image/png;base64,AAAA");
-    businessProfiles.save(profile);
+    profile.setLogoDataUrl(logo);
+    return businessProfiles.save(profile);
+  }
+
+  @Test
+  void theCatalogCarriesOnlyWhitelistedFields_noCommissionNoContactDataNoPictureBytes()
+      throws Exception {
+    profileWithLogo(PNG);
+    withPhoto(ana);
 
     String body = json.writeValueAsString(publicService.catalog(salon));
 
     assertThat(body)
-        .doesNotContain("150000")
-        .doesNotContainIgnoringCase("price")
-        .doesNotContainIgnoringCase("duration")
         .doesNotContainIgnoringCase("commission")
-        .doesNotContainIgnoringCase("photo")
-        .doesNotContainIgnoringCase("logo")
+        .doesNotContainIgnoringCase("cost")
+        .doesNotContain("base64") // the pictures have their own endpoints
         .doesNotContain("80000005-6")
         .doesNotContain("duena@example.com")
         .doesNotContain("Av. Mcal.")
         .doesNotContain("0981 123 456");
+  }
+
+  @Test
+  void theCatalogShowsEachServicesDurationAndPrice_andWhichPicturesExist() {
+    profileWithLogo(PNG);
+    withPhoto(ana);
+
+    var catalog = publicService.catalog(salon);
+    var corteItem = catalog.categories().get(0).services().get(0);
+    assertThat(corteItem.name()).isEqualTo("Corte");
+    assertThat(corteItem.durationMinutes()).isEqualTo(30);
+    assertThat(corteItem.price()).isEqualTo(150000L);
+    assertThat(catalog.hasLogo()).isTrue();
+    assertThat(corteItem.professionals())
+        .extracting("name", "hasPhoto")
+        .containsExactly(
+            org.assertj.core.api.Assertions.tuple("Ana", true),
+            org.assertj.core.api.Assertions.tuple("Betito", false));
+  }
+
+  @Test
+  void theCatalogCarriesTheSalonsSkin_inLowerCase() {
+    tenant.setSkin(com.cursorpoc.backend.domain.enums.TenantSkin.ROSA);
+    tenants.save(tenant);
+    assertThat(publicService.catalog(salon).skin()).isEqualTo("rosa");
+  }
+
+  @Test
+  void theLogoIsServedDecoded_butNotWhenThereIsNoneOrItIsNotARasterImage() {
+    assertThat(publicService.logo(salon)).isEmpty(); // no profile at all
+    BusinessProfile profile = profileWithLogo(PNG);
+    var image = publicService.logo(salon).orElseThrow();
+    assertThat(image.contentType()).isEqualTo("image/png");
+    assertThat(image.bytes()).startsWith((byte) 0x89, (byte) 'P', (byte) 'N', (byte) 'G');
+    assertThat(publicService.catalog(salon).hasLogo()).isTrue();
+
+    for (String bad :
+        new String[] {"data:image/svg+xml;base64,PHN2Zy8+", "data:image/png;base64,@@@", null}) {
+      profile.setLogoDataUrl(bad);
+      businessProfiles.save(profile);
+      assertThat(publicService.logo(salon)).as(String.valueOf(bad)).isEmpty();
+      assertThat(publicService.catalog(salon).hasLogo()).as(String.valueOf(bad)).isNotEqualTo(null);
+    }
+  }
+
+  @Test
+  void aPhotoIsServedOnlyForAProfessionalOfferedOnline() {
+    withPhoto(ana);
+    Professional hidden = professional("Oculta", null);
+    hidden.setPhotoDataUrl(PNG);
+    professionals.save(hidden); // never enabled for online booking
+
+    assertThat(publicService.professionalPhoto(salon, ana.getId())).isPresent();
+    assertThat(publicService.professionalPhoto(salon, hidden.getId())).isEmpty();
+    assertThat(publicService.professionalPhoto(salon, beto.getId())).isEmpty(); // no photo
+    assertThat(publicService.professionalPhoto(salon, 999_999L)).isEmpty();
   }
 
   @Test

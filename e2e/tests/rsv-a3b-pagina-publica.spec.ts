@@ -1,7 +1,9 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
 import {
+  API_BASE,
   apiPostJson,
+  apiPutJson,
   ensureValidSifenIssuerProfile,
   loginAsDemoApi,
   putProfessionalSchedules,
@@ -30,9 +32,9 @@ import {
 // Cobertura por criterio (el navegador corre en inglés; el español se prueba con el selector de idioma):
 // RSV-03
 //  1 ruta pública ......... `/r/:slug` abre sin sesión y no redirige al login
-//  2 marca ................ nombre del salón y selector es/en (el logo y el skin quedan para después)
-//  3 servicios ............ agrupados por categoría, solo el nombre (sin precio ni duración)
-//  4 profesional .......... las que hacen ese servicio y «Cualquiera» si el salón lo permite (sin foto por ahora)
+//  2 marca ................ nombre del salón, logo y skin (A3c) y selector es/en
+//  3 servicios ............ agrupados por categoría, con duración y precio del catálogo (A3c)
+//  4 profesional .......... las que hacen ese servicio, con su foto o sus iniciales (A3c), y «Cualquiera» si el salón lo permite
 //  5 sin datos sensibles .. dirección y teléfono solo si el salón los muestra
 //  6 estados neutros ...... ya cubierto en `rsv-a0-pagina-publica.spec.ts`
 //  7 cliente HTTP propio .. los pedidos a `/api/public/booking` no llevan `Authorization` ni cookies, aunque haya sesión
@@ -46,6 +48,9 @@ import {
 
 test.describe.configure({ mode: "serial" });
 
+// A 1x1 PNG, for the logo and a professional's photo.
+const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
 const TENANT_ID = 1;
 
 test.describe("HU-RSV-03/04 · Pantalla pública de reservas", () => {
@@ -54,6 +59,8 @@ test.describe("HU-RSV-03/04 · Pantalla pública de reservas", () => {
   let other: SeededSalon; // second category and service, same professional pool
   let slug: string;
   let tomorrow: string;
+  let pricedId: number;
+  let photoProfessionalId: number;
 
   const put = (request: APIRequestContext, changes: Record<string, unknown>) =>
     putBookingSettingsApi(request, token, changes);
@@ -86,9 +93,21 @@ test.describe("HU-RSV-03/04 · Pantalla pública de reservas", () => {
       durationMinutes: 45,
     });
 
+    pricedId = priced.id;
+    // A professional with a photo, offered only for the priced service (the others keep their pool).
+    const photoPro = await apiPostJson<{ id: number }>(request, token, "/api/professionals", {
+      fullName: `E2E Con foto ${Date.now()}`,
+      phone: null,
+      email: null,
+      photoDataUrl: PNG,
+    });
+    photoProfessionalId = photoPro.id;
+    await putProfessionalSchedules(request, token, photoProfessionalId, workingWeek());
+
     const catalog = await putBookingCatalogApi(request, token, {
       serviceIds: [salon.serviceId, other.serviceId, priced.id],
       professionals: [
+        { id: photoProfessionalId, bookable: true, serviceIds: [priced.id] },
         { id: salon.professionalId, bookable: true, serviceIds: [salon.serviceId, priced.id] },
         { id: other.professionalId, bookable: true, serviceIds: [salon.serviceId, other.serviceId] },
       ],
@@ -133,7 +152,7 @@ test.describe("HU-RSV-03/04 · Pantalla pública de reservas", () => {
     await expect(page.getByRole("heading", { name: "1. Choose the service" })).toBeVisible();
   });
 
-  test("RSV-03 AC3: los servicios van agrupados por categoría y solo muestran su nombre", async ({ page }) => {
+  test("RSV-03 AC3: los servicios van agrupados por categoría y muestran su duración y su precio", async ({ page }) => {
     await openPage(page);
     const groups = page.getByTestId("public-booking-category");
     await expect(groups).toHaveCount(2);
@@ -141,12 +160,61 @@ test.describe("HU-RSV-03/04 · Pantalla pública de reservas", () => {
     const text = (await page.getByTestId("public-booking-picker").innerText()).toLowerCase();
     expect(text).toContain(salon.serviceFullName.toLowerCase());
     expect(text).toContain(other.serviceFullName.toLowerCase());
-    // The price of the priced service (987654) in any format; a bare "987" can appear inside a timestamped name.
-    expect(text).not.toMatch(/987[.,\s]?654/);
-    expect(text).not.toMatch(/gs\.?|₲|\bmin\b/);
+    // The priced service (987654 Gs., 45 min) shows both, in guaraníes with thousands separators.
+    const meta = (await page.getByTestId(`public-booking-service-meta-${pricedId}`).innerText()).toLowerCase();
+    expect(meta).toContain("45 min");
+    expect(meta).toMatch(/987[.,\s]?654/);
+    expect(meta).toMatch(/gs\.?|₲/);
+    expect(meta).not.toMatch(/commission|comisi/);
 
     await expect(groups.filter({ hasText: salon.serviceFullName })).toHaveCount(1);
     await expect(groups.filter({ hasText: other.serviceFullName })).toHaveCount(1);
+  });
+
+  test("RSV-03 AC2: el salón muestra su logo y viste su skin; sin logo no hay imagen", async ({ page, request }) => {
+    await openPage(page);
+    await expect(page.getByTestId("public-booking-logo")).toHaveCount(0);
+    const info = (await (await request.get(`${API_BASE}/api/public/booking/${slug}`)).json()) as { skin: string };
+    await expect(page.locator("html")).toHaveAttribute("data-skin", info.skin);
+
+    await apiPutJson(request, token, "/api/business-profile", {
+      businessName: "Peluqueria E2E SIFEN",
+      ruc: "80000005-6",
+      address: "Avda. Mcal. Lopez 1234",
+      phone: "0981123456",
+      contactEmail: "contacto@e2e-sifen.test",
+      logoDataUrl: PNG,
+      taxpayerType: "INDIVIDUAL",
+      economicActivityCode: "96020",
+      economicActivityDescription: "Peluqueria y otros tratamientos de belleza",
+      sifenDepartmentCode: "12",
+      sifenDepartmentName: "CENTRAL",
+      sifenCityCode: "5044",
+      sifenCityName: "FERNANDO DE LA MORA",
+      sifenFantasyName: null,
+      kudeFooterMessage: null,
+    });
+    try {
+      await page.reload();
+      const logo = page.getByTestId("public-booking-logo");
+      await expect(logo).toBeVisible();
+      await expect(logo).toHaveAttribute("src", new RegExp(`/api/public/booking/${slug}/logo$`));
+      await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0); // la imagen cargó
+    } finally {
+      await ensureValidSifenIssuerProfile(request, token);
+    }
+  });
+
+  test("RSV-03 AC4: la profesional con foto la muestra; sin foto, sus iniciales", async ({ page }) => {
+    await openPage(page);
+    await page.getByTestId(`public-booking-service-${pricedId}`).click();
+    const photo = page.getByTestId(`public-booking-professional-photo-${photoProfessionalId}`);
+    await expect(photo).toBeVisible();
+    await expect(photo).toHaveAttribute("src", new RegExp(`/professionals/${photoProfessionalId}/photo$`));
+    await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    // The other one has no photo: no <img>, but her initials.
+    await expect(page.getByTestId(`public-booking-professional-photo-${salon.professionalId}`)).toHaveCount(0);
+    await expect(page.getByTestId(`public-booking-professional-${salon.professionalId}`)).toContainText(/\S/);
   });
 
   test("RSV-03 AC4: ofrece las profesionales de ese servicio y «Cualquiera» si el salón lo permite", async ({ page, request }) => {
