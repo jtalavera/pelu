@@ -71,7 +71,7 @@ export function WhatsAppConsentSwitch({
       : null;
 
   return (
-    <div data-testid="client-whatsapp-consent" className="flex items-start gap-3">
+    <div data-testid="client-whatsapp-consent" data-tour="client-detail-whatsapp" className="flex items-start gap-3">
       <Switch
         id={`client-whatsapp-consent-${clientId}`}
         className="min-h-11 min-w-11 justify-center"

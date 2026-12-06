@@ -5626,6 +5626,15 @@
           "content": "Los días en que todo el salón cierra (feriados, refacciones). Afectan a todas las profesionales."
         }
       },
+      "clientTechnicalSheet": {
+        "header": { "title": "Ficha técnica", "content": "Acá ves y editás la ficha técnica de la clienta: notas, fórmula de color, alergias e historial." },
+        "form": { "title": "Notas de la ficha", "content": "Escribí las notas técnicas y la fórmula de color de la clienta y hacé clic en Guardar para confirmar los cambios." },
+        "health": { "title": "Alergias y test de parche", "content": "Registrá las alergias de la clienta y sus tests de parche. Si hay una alerta vigente, aparece resaltada arriba de la ficha." },
+        "history": { "title": "Historial técnico", "content": "Todos los registros técnicos de cada visita, del más reciente al más antiguo. Podés repetir o ajustar una fórmula anterior." }
+      },
+      "onlineRequests": {
+        "panel": { "title": "Solicitudes online", "content": "Las reservas pedidas desde la página pública esperan acá tu aprobación, y los turnos que requieren atención se avisan en este panel." }
+      },
       "helpButton": {
         "label": "Tour",
         "aria": "Iniciar recorrido guiado"
@@ -5713,6 +5722,7 @@
         "header": { "title": "Encabezado del cliente", "content": "Muestra el nombre del cliente, cantidad de visitas y un botón para volver a la lista." },
         "tabs": { "title": "Pestañas de información", "content": "Datos para editar contacto, datos fiscales y perfil; los Turnos y Comprobantes de la cliente; Ficha técnica con notas y fórmula de color; e Historial con sus visitas, gasto y servicios habituales." },
         "editInfo": { "title": "Editar datos del cliente", "content": "Actualizá la información de contacto del cliente aquí y hacé clic en Guardar para confirmar los cambios." },
+        "whatsapp": { "title": "Consentimiento de WhatsApp", "content": "Activá este interruptor solo si la clienta aceptó recibir avisos por WhatsApp. Podés retirarlo cuando quiera y el cambio es inmediato." },
         "status": { "title": "Activar / desactivar", "content": "Desactivá un cliente para ocultarlo de las reservas, o reactivalo cuando vuelva." }
       },
       "professionals": {

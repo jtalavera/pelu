@@ -5626,6 +5626,15 @@
           "content": "Days the whole salon is closed (holidays, renovations). They affect every professional."
         }
       },
+      "clientTechnicalSheet": {
+        "header": { "title": "Technical sheet", "content": "View and edit the client's technical sheet here: notes, color formula, allergies and history." },
+        "form": { "title": "Sheet notes", "content": "Write the client's technical notes and color formula, then click Save to confirm the changes." },
+        "health": { "title": "Allergies and patch test", "content": "Record the client's allergies and patch tests. An active alert is highlighted above the sheet." },
+        "history": { "title": "Technical history", "content": "Every technical record from each visit, newest first. You can repeat or adjust a previous formula." }
+      },
+      "onlineRequests": {
+        "panel": { "title": "Online requests", "content": "Bookings requested from the public page wait here for your approval, and appointments that need attention are flagged in this panel." }
+      },
       "helpButton": {
         "label": "Tour",
         "aria": "Start guided tour"
@@ -5713,6 +5722,7 @@
         "header": { "title": "Client header", "content": "Shows the client's name, visit count, and a back button to return to the full list." },
         "tabs": { "title": "Info tabs", "content": "Details to edit contact, tax and profile data; the client's Appointments and Invoices; Technical sheet with notes and color formula; and History with their visits, spending and usual services." },
         "editInfo": { "title": "Edit client info", "content": "Update the client's contact details here and click Save to confirm the changes." },
+        "whatsapp": { "title": "WhatsApp consent", "content": "Turn this on only if the client agreed to receive WhatsApp messages. You can withdraw it at any time and it takes effect immediately." },
         "status": { "title": "Activate / deactivate", "content": "Deactivate a client to hide them from booking, or reactivate them when they return." }
       },
       "professionals": {

@@ -174,6 +174,7 @@ export function ClientTechnicalSheetForm({ clientId, showClientName, onCancel, o
     <PatchAlertBanner clientId={clientId} requiresTest={false} positiveAlways refreshKey={alertsKey} />
     <form
       data-testid="client-technical-sheet"
+      data-tour="technical-sheet-form"
       className="flex flex-col gap-4"
       onSubmit={(e) => void onSubmit(e)}
     >
@@ -221,9 +222,15 @@ export function ClientTechnicalSheetForm({ clientId, showClientName, onCancel, o
       ) : null}
     </form>
     {structuredFormula ? (
-      <ClientHealthSection clientId={clientId} readOnly={readOnly} onChanged={() => setAlertsKey((k) => k + 1)} />
+      <div data-tour="technical-sheet-health">
+        <ClientHealthSection clientId={clientId} readOnly={readOnly} onChanged={() => setAlertsKey((k) => k + 1)} />
+      </div>
     ) : null}
-    {structuredFormula ? <ClientTechnicalHistory clientId={clientId} /> : null}
+    {structuredFormula ? (
+      <div data-tour="technical-sheet-history">
+        <ClientTechnicalHistory clientId={clientId} />
+      </div>
+    ) : null}
     </div>
   );
 }

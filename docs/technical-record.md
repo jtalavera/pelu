@@ -168,3 +168,10 @@ Sin migración: los valores siguen guardándose como JSON por registro (`schemaV
 - **Sugerencia por nombre** (`suggestionFor`): «Barbería», «Uñas/Manicura/Pedicura», «Tratamiento/Keratina/Botox» y «Spa/Masaje/Facial» proponen su plantilla.
 - **Frontend**: `technicalFields()` agrega los tipos de campo `select` (opciones traducidas en `femme.technical.entry.option.<campo>.<OPCIÓN>`) e `integer` (rango y ejemplo en rojo, sin llamar al servidor). `TechnicalEntryModal` los dibuja; en solo lectura muestra la etiqueta de la opción, no el código.
 - **Pruebas**: `TechnicalTemplateAndSchemaTest`, `TechnicalEntryModal.test.tsx` y `e2e/tests/hu-fte-01-plantillas-otros-rubros.spec.ts` (API por plantilla + pantallas).
+
+## RT-09 (tours guiados de las pantallas nuevas)
+
+- **Ficha técnica de la clienta** (`/app/clients/:id/technical-sheet`): tour `client-technical-sheet` (encabezado, notas, alergias y test de parche, historial técnico; los pasos de las secciones solo existen con `TECHNICAL_RECORD`).
+- **Ficha de la clienta**: paso «Consentimiento de WhatsApp» (`client-detail-whatsapp`) en el tour `client-detail`.
+- **Hoy**: paso «Solicitudes online» (`online-requests`) en el tour `dashboard`; solo aparece si hay solicitudes que mostrar.
+- Prueba: `e2e/tests/rt-09-tours-ficha-tecnica-y-solicitudes.spec.ts`. La pantalla de WhatsApp de la plataforma no tiene tour (ninguna pantalla de la plataforma lo tiene).
