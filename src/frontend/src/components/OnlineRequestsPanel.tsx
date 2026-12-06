@@ -110,6 +110,7 @@ export function OnlineRequestsPanel({ testId = "online-requests" }: { testId?: s
     <section
       aria-label={t("femme.onlineRequests.title")}
       data-testid={testId}
+      data-tour="online-requests"
       className="flex min-w-0 flex-col gap-3.5 rounded-card border border-line bg-surface p-5 sm:p-6"
     >
       {error && !rejecting ? (

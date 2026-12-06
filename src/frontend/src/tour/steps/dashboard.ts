@@ -29,6 +29,12 @@ export const dashboardSteps: FemmeTourStepDef[] = [
     placement: "bottom",
   },
   {
+    target: "[data-tour='online-requests']",
+    titleKey: "femme.tour.onlineRequests.panel.title",
+    contentKey: "femme.tour.onlineRequests.panel.content",
+    placement: "bottom",
+  },
+  {
     target: "[data-tour='dashboard-view-agenda']",
     titleKey: "femme.tour.dashboard.viewAgenda.title",
     contentKey: "femme.tour.dashboard.viewAgenda.content",

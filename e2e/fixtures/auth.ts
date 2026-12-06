@@ -34,6 +34,7 @@ function markToursSeenScript() {
     "business-settings",
     "calendar",
     "client-detail",
+    "client-technical-sheet",
     "clients",
     "dashboard",
     "fiscal-stamp",
