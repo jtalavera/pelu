@@ -18,6 +18,7 @@ import {
 import { downloadSifenKude } from "../../api/downloadSifenKude";
 import { validateRuc } from "../../lib/validateRuc";
 import { isValidEmail } from "../../lib/validateEmail";
+import { formatDocumentNumber, stripDocumentSeparators } from "../../lib/documentNumberMask";
 import { ClientSearchField, type ClientSelection } from "../../components/ClientSearchField";
 import { SearchableSelect } from "../../components/SearchableSelect";
 import { ServiceSearchField, type SalonServiceOption } from "../../components/ServiceSearchField";
@@ -200,8 +201,9 @@ export function NewInvoiceFlow({
   const [clientIdentityDocumentType, setClientIdentityDocumentType] = useState(
     initialDocTypeAndNumber.type,
   );
+  // Shown with the thousands separator (80.000.005-6); `stripDocumentSeparators` before validating/sending.
   const [clientIdentityDocumentNumber, setClientIdentityDocumentNumber] = useState(
-    initialDocTypeAndNumber.number,
+    formatDocumentNumber(initialDocTypeAndNumber.type, initialDocTypeAndNumber.number),
   );
   const [clientTaxpayerType, setClientTaxpayerType] = useState(
     effectiveInitialClient?.taxpayerType ?? "PERSONA_FISICA",
@@ -363,7 +365,7 @@ export function NewInvoiceFlow({
       setClientIdentityDocumentNumber("");
     } else {
       setClientIdentityDocumentType(resolved.type);
-      setClientIdentityDocumentNumber(resolved.number);
+      setClientIdentityDocumentNumber(formatDocumentNumber(resolved.type, resolved.number));
     }
     setClientTaxpayerType(client.taxpayerType ?? "PERSONA_FISICA");
   }
@@ -849,7 +851,7 @@ export function NewInvoiceFlow({
     {
       const isRucType = clientIdentityDocumentType === "RUC";
       const isInnominado = clientIdentityDocumentType === "INNOMINADO";
-      const numberTrim = isInnominado ? "" : clientIdentityDocumentNumber.trim();
+      const numberTrim = isInnominado ? "" : stripDocumentSeparators(clientIdentityDocumentNumber.trim());
       if (isRucType && numberTrim && !validateRuc(numberTrim)) {
         newClientFieldErrors.documentNumber = t("femme.clients.rucInvalid");
       }
@@ -985,7 +987,7 @@ export function NewInvoiceFlow({
     }
 
     const isInnominado = clientIdentityDocumentType === "INNOMINADO";
-    const numberTrim = isInnominado ? "" : clientIdentityDocumentNumber.trim();
+    const numberTrim = isInnominado ? "" : stripDocumentSeparators(clientIdentityDocumentNumber.trim());
     const isRucType = clientIdentityDocumentType === "RUC";
     const payload = {
       clientId: clientSelection?.type === "client" ? clientSelection.client.id : null,
@@ -1463,6 +1465,7 @@ export function NewInvoiceFlow({
               value={clientSelection}
               onChange={handleClientSelectionChange}
               activeOnly
+              hideSelectedSummary
               onCreateNew={(q) =>
                 navigate("/app/clients", {
                   state: {
@@ -1571,90 +1574,98 @@ export function NewInvoiceFlow({
             )}
             {identified && (
               <>
-                {/* The fiscal data the comprobante is issued to: highlighted. */}
+                <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-line pb-1.5">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-primary">
+                    {t("femme.billing.invoice.clientFiscalSection")}
+                  </span>
+                  <span className="text-sm text-ink-3" data-testid="billing-client-fiscal-hint">
+                    {t("femme.billing.invoice.clientFiscalHint")}
+                  </span>
+                </div>
+                {/* Name / document type / number on one row. */}
                 <div
-                  className="grid grid-cols-1 gap-3 rounded-card bg-primary-lt p-3 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] sm:p-4"
+                  className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.2fr)]"
                   data-testid="billing-client-fiscal-block"
                 >
-                <div>
-                  <Label htmlFor="client-display-name" className="font-bold text-primary-dk">{t("femme.billing.invoice.clientDisplayName")}</Label>
-                  <Input
-                    id="client-display-name"
-                    value={clientDisplayName}
-                    onChange={(e) => {
-                      setClientDisplayName(e.target.value);
-                      setClientFieldErrors((prev) => ({ ...prev, displayName: undefined }));
-                    }}
-                    placeholder={t("femme.billing.invoice.clientDisplayNamePlaceholder")}
-                    className="mt-1 w-full border-primary text-[17px] font-bold"
-                    aria-invalid={clientFieldErrors.displayName ? true : undefined}
-                    aria-describedby={clientFieldErrors.displayName ? "client-display-name-err" : undefined}
-                  />
-                  <FieldValidationError id="client-display-name-err">
-                    {clientFieldErrors.displayName}
-                  </FieldValidationError>
-                </div>
-                <div>
-                  <Label htmlFor="client-identity-document-number" className="font-bold text-primary-dk">{t("femme.clients.identityDocumentNumber")}</Label>
-                  <Input
-                    id="client-identity-document-number"
-                    value={clientIdentityDocumentNumber}
-                    onChange={(e) => {
-                      setClientIdentityDocumentNumber(e.target.value);
-                      setClientFieldErrors((prev) => ({ ...prev, documentNumber: undefined }));
-                    }}
-                    placeholder={t("femme.clients.identityDocumentNumberPlaceholder")}
-                    className="mt-1 w-full border-primary text-[17px] font-bold"
-                    aria-invalid={clientFieldErrors.documentNumber ? true : undefined}
-                    aria-describedby={
-                      clientFieldErrors.documentNumber ? "client-identity-document-number-err" : undefined
-                    }
-                  />
-                  <FieldValidationError id="client-identity-document-number-err">
-                    {clientFieldErrors.documentNumber}
-                  </FieldValidationError>
-                </div>
-                  <Text variant="muted" className="text-sm sm:col-span-2" data-testid="billing-client-fiscal-hint">
-                    {t("femme.billing.invoice.clientFiscalHint")}
-                  </Text>
-                </div>
-                {/* The rest of the client's data: visible and editable, but secondary. */}
-                <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3" data-testid="billing-client-secondary">
-                <div>
-                  <Label htmlFor="client-identity-document-type">{t("femme.clients.identityDocumentType")}</Label>
-                  <Select
-                    id="client-identity-document-type"
-                    value={clientIdentityDocumentType}
-                    onChange={(e) => {
-                      setClientIdentityDocumentType(e.target.value);
-                      setClientFieldErrors((prev) => ({ ...prev, documentNumber: undefined }));
-                    }}
-                    className="mt-1 w-full"
-                  >
-                    {IDENTITY_DOCUMENT_TYPE_OPTIONS.filter((opt) => opt.value !== "INNOMINADO").map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {t(opt.labelKey)}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-                {clientIdentityDocumentType === "RUC" && (
-                  <div>
-                    <Label htmlFor="client-taxpayer-type">{t("femme.clients.taxpayerType")}</Label>
+                  <div className="min-w-0">
+                    <Label htmlFor="client-display-name">{t("femme.billing.invoice.clientDisplayName")}</Label>
+                    <Input
+                      id="client-display-name"
+                      value={clientDisplayName}
+                      onChange={(e) => {
+                        setClientDisplayName(e.target.value);
+                        setClientFieldErrors((prev) => ({ ...prev, displayName: undefined }));
+                      }}
+                      placeholder={t("femme.billing.invoice.clientDisplayNamePlaceholder")}
+                      className="mt-1 w-full font-bold"
+                      aria-invalid={clientFieldErrors.displayName ? true : undefined}
+                      aria-describedby={clientFieldErrors.displayName ? "client-display-name-err" : undefined}
+                    />
+                    <FieldValidationError id="client-display-name-err">
+                      {clientFieldErrors.displayName}
+                    </FieldValidationError>
+                  </div>
+                  <div className="min-w-0">
+                    <Label htmlFor="client-identity-document-type">{t("femme.clients.identityDocumentType")}</Label>
                     <Select
-                      id="client-taxpayer-type"
-                      value={clientTaxpayerType}
-                      onChange={(e) => setClientTaxpayerType(e.target.value)}
+                      id="client-identity-document-type"
+                      value={clientIdentityDocumentType}
+                      onChange={(e) => {
+                        setClientIdentityDocumentType(e.target.value);
+                        setClientIdentityDocumentNumber((prev) => formatDocumentNumber(e.target.value, prev));
+                        setClientFieldErrors((prev) => ({ ...prev, documentNumber: undefined }));
+                      }}
                       className="mt-1 w-full"
                     >
-                      <option value="PERSONA_FISICA">{t("femme.clients.taxpayerTypePersonaFisica")}</option>
-                      <option value="PERSONA_JURIDICA">{t("femme.clients.taxpayerTypePersonaJuridica")}</option>
+                      {IDENTITY_DOCUMENT_TYPE_OPTIONS.filter((opt) => opt.value !== "INNOMINADO").map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {t(opt.labelKey)}
+                        </option>
+                      ))}
                     </Select>
                   </div>
-                )}
-                  {sifenEnabled && (
-                    <div className="min-w-0">
-                        <Label htmlFor="billing-client-email" className="text-xs text-ink-3">{t("femme.billing.invoice.clientEmailLabel")}</Label>
+                  <div className="min-w-0">
+                    <Label htmlFor="client-identity-document-number">{t("femme.clients.identityDocumentNumber")}</Label>
+                    <Input
+                      id="client-identity-document-number"
+                      value={clientIdentityDocumentNumber}
+                      onChange={(e) => {
+                        setClientIdentityDocumentNumber(formatDocumentNumber(clientIdentityDocumentType, e.target.value));
+                        setClientFieldErrors((prev) => ({ ...prev, documentNumber: undefined }));
+                      }}
+                      placeholder={t("femme.clients.identityDocumentNumberPlaceholder")}
+                      className="mt-1 w-full font-bold tabular-nums"
+                      aria-invalid={clientFieldErrors.documentNumber ? true : undefined}
+                      aria-describedby={
+                        clientFieldErrors.documentNumber ? "client-identity-document-number-err" : undefined
+                      }
+                    />
+                    <FieldValidationError id="client-identity-document-number-err">
+                      {clientFieldErrors.documentNumber}
+                    </FieldValidationError>
+                  </div>
+                </div>
+                {(clientIdentityDocumentType === "RUC" || sifenEnabled) && (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="billing-client-contact-row">
+                    {clientIdentityDocumentType === "RUC" && (
+                      <div className="min-w-0">
+                        <Label htmlFor="client-taxpayer-type">{t("femme.clients.taxpayerType")}</Label>
+                        <Select
+                          id="client-taxpayer-type"
+                          value={clientTaxpayerType}
+                          onChange={(e) => setClientTaxpayerType(e.target.value)}
+                          className="mt-1 w-full"
+                        >
+                          <option value="PERSONA_FISICA">{t("femme.clients.taxpayerTypePersonaFisica")}</option>
+                          <option value="PERSONA_JURIDICA">{t("femme.clients.taxpayerTypePersonaJuridica")}</option>
+                        </Select>
+                      </div>
+                    )}
+                    {sifenEnabled && (
+                      <div
+                        className={`min-w-0 ${clientIdentityDocumentType === "RUC" ? "sm:col-span-2" : "sm:col-span-3"}`}
+                      >
+                        <Label htmlFor="billing-client-email">{t("femme.billing.invoice.clientEmailLabel")}</Label>
                         <Input
                           id="billing-client-email"
                           type="email"
@@ -1677,9 +1688,10 @@ export function NewInvoiceFlow({
                             {t("femme.billing.invoice.clientEmailHint")}
                           </Text>
                         )}
-                    </div>
-                  )}
-                </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </>
             )}
           </Card>

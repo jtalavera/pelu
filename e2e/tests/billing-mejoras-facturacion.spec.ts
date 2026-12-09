@@ -194,7 +194,7 @@ test.describe("2 · Razón social del cliente", () => {
     await chooseClient(page, client.fullName);
 
     await expect(page.locator("#client-display-name")).toHaveValue("CARLA EMPRESA SA");
-    await expect(page.locator("#client-identity-document-number")).toHaveValue("80000005-6");
+    await expect(page.locator("#client-identity-document-number")).toHaveValue("80.000.005-6");
 
     // Edited only for this comprobante.
     await page.locator("#client-display-name").fill("Otra Razon SRL");
@@ -238,7 +238,7 @@ test.describe("3 · Resumen con los datos fiscales", () => {
 
     await chooseClient(page, client.fullName);
     await expect(summary.getByTestId("billing-summary-business-name")).toHaveText("EVA HOLDING SA");
-    await expect(summary.getByTestId("billing-summary-document")).toHaveText("80000005-6");
+    await expect(summary.getByTestId("billing-summary-document")).toHaveText("80.000.005-6");
     await expect(summary).toContainText("RUC / Document");
 
     await page.locator("#client-display-name").fill("Eva Editada");
@@ -247,7 +247,7 @@ test.describe("3 · Resumen con los datos fiscales", () => {
     // Another document type is named in the summary.
     await page.locator("#client-identity-document-type").selectOption("CEDULA_PARAGUAYA");
     await page.locator("#client-identity-document-number").fill("4123456");
-    await expect(summary.getByTestId("billing-summary-document")).toHaveText("4123456");
+    await expect(summary.getByTestId("billing-summary-document")).toHaveText("4.123.456");
     await expect(summary.getByTestId("billing-summary-fiscal")).toContainText(/Paraguayan ID|Cédula/i);
   });
 });
@@ -319,8 +319,8 @@ test.describe("4 · Ítems de servicio: lista numerada con el nombre resaltado",
   });
 });
 
-test.describe("5 · Datos del cliente: lo importante resaltado", () => {
-  test("razón social y RUC van en un bloque destacado; tipo de documento, contribuyente y correo, aparte", async ({
+test.describe("5 · Datos del cliente: una fila con razón social, tipo y número", () => {
+  test("el cliente no se repite y razón social, tipo y número van en una fila bajo «Datos del comprobante»", async ({
     page,
     request,
   }) => {
@@ -329,22 +329,58 @@ test.describe("5 · Datos del cliente: lo importante resaltado", () => {
     await openNewInvoice(page);
     await chooseClient(page, client.fullName);
 
-    const fiscal = page.getByTestId("billing-client-fiscal-block");
-    await expect(fiscal.locator("#client-display-name")).toHaveValue("FINA BLOQUE SA");
-    await expect(fiscal.locator("#client-identity-document-number")).toHaveValue("80000005-6");
-    const secondary = page.getByTestId("billing-client-secondary");
-    await expect(secondary.locator("#client-identity-document-type")).toBeVisible();
-    await expect(secondary.locator("#client-taxpayer-type")).toBeVisible();
-    // The secondary fields stay editable and are not part of the highlighted block.
-    await expect(fiscal.locator("#client-identity-document-type")).toHaveCount(0);
+    // The "Selected client: …" line is gone (the data is right below).
+    await expect(page.getByText(/^Selected client:/)).toHaveCount(0);
+    await expect(page.getByText("Invoice details", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("billing-client-fiscal-hint")).toHaveText("They don’t change the client’s record");
 
-    const keyFont = await fiscal
-      .locator("#client-display-name")
-      .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-    const secondaryFont = await secondary
-      .locator("#client-identity-document-type")
-      .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-    expect(keyFont).toBeGreaterThan(secondaryFont);
+    const row = page.getByTestId("billing-client-fiscal-block");
+    await expect(row.locator("#client-display-name")).toHaveValue("FINA BLOQUE SA");
+    await expect(row.locator("#client-identity-document-type")).toHaveValue("RUC");
+    await expect(row.locator("#client-identity-document-number")).toHaveValue("80.000.005-6");
+    // Same row: the three controls share the same top edge.
+    const tops = await Promise.all(
+      ["#client-display-name", "#client-identity-document-type", "#client-identity-document-number"].map(
+        async (sel) => (await row.locator(sel).boundingBox())!.y,
+      ),
+    );
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(2);
+    // The taxpayer type stays editable below.
+    await expect(page.getByTestId("billing-client-contact-row").locator("#client-taxpayer-type")).toBeVisible();
+  });
+
+  test("el número de documento se muestra con separador de miles y se envía sin puntos", async ({
+    page,
+    request,
+  }) => {
+    await loginAdminUi(page, w);
+    await openNewInvoice(page);
+    await chooseOccasional(page);
+    const number = page.locator("#client-identity-document-number");
+    await page.locator("#client-display-name").fill("Cliente Miles");
+
+    await number.fill("80000005-6");
+    await expect(number).toHaveValue("80.000.005-6");
+    await expect(page.getByTestId("billing-summary-document")).toHaveText("80.000.005-6");
+
+    await page.locator("#client-identity-document-type").selectOption("CEDULA_PARAGUAYA");
+    await number.fill("2254296");
+    await expect(number).toHaveValue("2.254.296");
+
+    // A passport has no separator.
+    await page.locator("#client-identity-document-type").selectOption("PASAPORTE");
+    await expect(number).toHaveValue("2254296");
+
+    await page.locator("#client-identity-document-type").selectOption("RUC");
+    await number.fill("80000005-6");
+    await expect(number).toHaveValue("80.000.005-6");
+    await pickServiceLine(page, w.service.name, 0);
+    const inv = await clickIssueInvoiceAndExpectSuccess(page);
+    const issued = await apiGetJson<{ clientRucOverride: string | null }>(
+      request,
+      w.adminToken,
+      `/api/invoices/${inv.id}`,
+    );
+    expect(issued.clientRucOverride).toBe("80000005-6");
   });
 });
-
