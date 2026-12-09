@@ -98,6 +98,14 @@ public class ClientSummaryService {
 
     Instant lastVisitAt =
         serviceLines.isEmpty() ? null : performedAt(serviceLines.get(0).getServiceRecord());
+    // An invoice issued without a ficha (and with a service) is a visit too.
+    for (Object[] row :
+        serviceRecordRepository.countInvoiceOnlyVisitsByClientIds(tenantId, List.of(clientId))) {
+      Instant invoiceVisitAt = (Instant) row[2];
+      if (invoiceVisitAt != null && (lastVisitAt == null || invoiceVisitAt.isAfter(lastVisitAt))) {
+        lastVisitAt = invoiceVisitAt;
+      }
+    }
 
     List<ServiceRecord> inWindow =
         records.stream().filter(r -> !performedAt(r).isBefore(windowStart)).toList();

@@ -431,8 +431,9 @@ public class ClientService {
   }
 
   /**
-   * Visits = CLOSED service records, counted on read. The stored {@code clients.visit_count} was
-   * never incremented anywhere (always 0), so it is no longer used.
+   * Visits = CLOSED service records plus ISSUED invoices without a ficha that billed a service,
+   * counted on read. The stored {@code clients.visit_count} was never incremented anywhere (always
+   * 0), so it is no longer used.
    */
   record Visits(int count, Instant lastVisitAt) {
     static final Visits NONE = new Visits(0, null);
@@ -449,6 +450,21 @@ public class ClientService {
     for (Object[] row :
         serviceRecordRepository.countByClientIds(tenantId, ServiceRecordStatus.CLOSED, clientIds)) {
       visits.put((Long) row[0], new Visits(((Number) row[1]).intValue(), (Instant) row[2]));
+    }
+    // Invoices issued without a ficha also count, when they billed at least one service.
+    for (Object[] row :
+        serviceRecordRepository.countInvoiceOnlyVisitsByClientIds(tenantId, clientIds)) {
+      Visits other = new Visits(((Number) row[1]).intValue(), (Instant) row[2]);
+      visits.merge(
+          (Long) row[0],
+          other,
+          (a, b) ->
+              new Visits(
+                  a.count() + b.count(),
+                  a.lastVisitAt() == null
+                          || (b.lastVisitAt() != null && b.lastVisitAt().isAfter(a.lastVisitAt()))
+                      ? b.lastVisitAt()
+                      : a.lastVisitAt()));
     }
     return visits;
   }

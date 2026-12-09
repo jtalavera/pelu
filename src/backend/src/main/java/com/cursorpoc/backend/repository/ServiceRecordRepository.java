@@ -135,4 +135,26 @@ public interface ServiceRecordRepository extends JpaRepository<ServiceRecord, Lo
       @Param("tenantId") Long tenantId,
       @Param("status") ServiceRecordStatus status,
       @Param("clientIds") Collection<Long> clientIds);
+
+  /**
+   * Visits that never had a ficha: ISSUED invoices with no linked service record and at least one
+   * SERVICE line (a products-only sale is not a visit). Rows of {@code [clientId, count,
+   * lastIssuedAt]}; the invoices that do close a ficha are already counted by {@link
+   * #countByClientIds}, so nothing is counted twice.
+   */
+  @Query(
+      """
+      SELECT i.client.id, COUNT(i), MAX(i.issuedAt) FROM Invoice i
+      WHERE i.tenant.id = :tenantId
+      AND i.status = com.cursorpoc.backend.domain.enums.InvoiceStatus.ISSUED
+      AND i.serviceRecord IS NULL
+      AND i.client.id IN :clientIds
+      AND EXISTS (
+        SELECT 1 FROM InvoiceLine l
+        WHERE l.invoice = i
+        AND l.salonService.kind = com.cursorpoc.backend.domain.enums.ServiceKind.SERVICE)
+      GROUP BY i.client.id
+      """)
+  List<Object[]> countInvoiceOnlyVisitsByClientIds(
+      @Param("tenantId") Long tenantId, @Param("clientIds") Collection<Long> clientIds);
 }

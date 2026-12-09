@@ -618,6 +618,43 @@ class ClientServiceTest {
   }
 
   @Test
+  void invoicesWithoutFichaAddToTheVisitsAndTheLastVisit() {
+    Client c = new Client();
+    c.setId(7L);
+    c.setFullName("ANA");
+    c.setActive(true);
+    when(clientRepository.findByIdAndTenant_Id(7L, 1L)).thenReturn(Optional.of(c));
+    when(serviceRecordRepository.countByClientIds(1L, ServiceRecordStatus.CLOSED, List.of(7L)))
+        .thenReturn(
+            List.<Object[]>of(new Object[] {7L, 2L, Instant.parse("2026-10-20T15:00:00Z")}));
+    when(serviceRecordRepository.countInvoiceOnlyVisitsByClientIds(1L, List.of(7L)))
+        .thenReturn(
+            List.<Object[]>of(new Object[] {7L, 1L, Instant.parse("2026-11-02T10:00:00Z")}));
+
+    var res = clientService.getById(1L, 7L);
+
+    assertThat(res.visitCount()).isEqualTo(3);
+    assertThat(res.lastVisitAt()).isEqualTo("2026-11-02T10:00:00Z");
+  }
+
+  @Test
+  void aClientWithOnlyInvoiceVisitsStillGetsTheirCountAndDate() {
+    Client c = new Client();
+    c.setId(7L);
+    c.setFullName("ANA");
+    c.setActive(true);
+    when(clientRepository.findByIdAndTenant_Id(7L, 1L)).thenReturn(Optional.of(c));
+    when(serviceRecordRepository.countInvoiceOnlyVisitsByClientIds(1L, List.of(7L)))
+        .thenReturn(
+            List.<Object[]>of(new Object[] {7L, 2L, Instant.parse("2026-11-02T10:00:00Z")}));
+
+    var res = clientService.getById(1L, 7L);
+
+    assertThat(res.visitCount()).isEqualTo(2);
+    assertThat(res.lastVisitAt()).isEqualTo("2026-11-02T10:00:00Z");
+  }
+
+  @Test
   void searchCountsVisitsForEveryClientInOneQuery() {
     Client a = new Client();
     a.setId(1L);
