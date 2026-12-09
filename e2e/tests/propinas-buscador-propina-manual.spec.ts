@@ -3,6 +3,7 @@ import {
   apiGetJson,
   apiPostJson,
   apiPostJsonStatus,
+  ensureCashSessionOpenApi,
   loginAsDemoApi,
 } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
@@ -19,6 +20,7 @@ test.describe.configure({ mode: "serial" });
 // sure the demo salon has enough of them, whatever specs ran before.
 test.beforeAll(async ({ request }) => {
   const token = await loginAsDemoApi(request);
+  await ensureCashSessionOpenApi(request, token);
   const options = await apiGetJson<Array<{ active: boolean }>>(request, token, "/api/professionals/options");
   let missing = 7 - options.filter((p) => p.active).length;
   for (let i = 0; missing > 0; i++, missing--) {
@@ -51,6 +53,7 @@ async function seedManualTip(
     amount,
     tippedAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
     note,
+    paymentMethod: "CASH",
   });
 }
 
@@ -71,6 +74,7 @@ test.describe("Buscador de profesionales con total acumulado", () => {
   test("filtra la lista al buscar (Enter o botón) y el total refleja lo que se ve", async ({ page, request }) => {
     test.setTimeout(90_000);
     const token = await loginAsDemoApi(request);
+    await ensureCashSessionOpenApi(request, token);
     const stamp = Date.now();
     const alfa = await seedProfessional(request, token, `Zzbus Alfa ${stamp}`);
     const beta = await seedProfessional(request, token, `Zzbus Beta ${stamp}`);
@@ -116,6 +120,7 @@ test.describe("Propina manual (solo admin)", () => {
   }) => {
     test.setTimeout(90_000);
     const token = await loginAsDemoApi(request);
+    await ensureCashSessionOpenApi(request, token);
     const stamp = Date.now();
     const pro = await seedProfessional(request, token, `Zzman Uno ${stamp}`);
 
@@ -162,6 +167,7 @@ test.describe("Propina manual (solo admin)", () => {
   }) => {
     test.setTimeout(90_000);
     const token = await loginAsDemoApi(request);
+    await ensureCashSessionOpenApi(request, token);
     const stamp = Date.now();
     const pro = await seedProfessional(request, token, `Zzman Dos ${stamp}`);
 
@@ -204,6 +210,7 @@ test.describe("Propina manual (solo admin)", () => {
   }) => {
     test.setTimeout(120_000);
     const token = await loginAsDemoApi(request);
+    await ensureCashSessionOpenApi(request, token);
     const stamp = Date.now();
     const pro = await seedProfessional(request, token, `Zzman Tres ${stamp}`);
     await seedManualTip(request, token, pro.id, 20000, `Nota ${stamp}`);
@@ -255,6 +262,7 @@ test.describe("Propina manual (solo admin)", () => {
 
   test("el API valida con códigos propios y todo queda en auditoría", async ({ request }) => {
     const token = await loginAsDemoApi(request);
+    await ensureCashSessionOpenApi(request, token);
     const stamp = Date.now();
     const pro = await seedProfessional(request, token, `Zzman Audit ${stamp}`);
     const tippedAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
@@ -300,5 +308,103 @@ test.describe("Propina manual (solo admin)", () => {
         (r) => r.httpMethod === "POST" && r.operation === "void" && r.entityId === String(created.tip.id),
       ),
     ).toBeTruthy();
+  });
+});
+
+test.describe("Propina manual → caja abierta", () => {
+  type CashDetail = {
+    expectedCashAmount: number | string;
+    paymentSummary: Array<{ method: string; total: number | string }>;
+  };
+
+  async function cashDetail(request: APIRequestContext, token: string): Promise<CashDetail> {
+    const current = await apiGetJson<{ id: number }>(request, token, "/api/cash-sessions/current");
+    return apiGetJson<CashDetail>(request, token, `/api/cash-sessions/${current.id}`);
+  }
+
+  const methodTotal = (d: CashDetail, method: string) =>
+    Number(d.paymentSummary.find((p) => p.method === method)?.total ?? 0);
+
+  test("una propina manual en efectivo cargada desde la pantalla suma al efectivo esperado de la caja", async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(90_000);
+    const token = await loginAsDemoApi(request);
+    await ensureCashSessionOpenApi(request, token);
+    const pro = await seedProfessional(request, token, `Zzman Caja ${Date.now()}`);
+    const before = await cashDetail(request, token);
+
+    await openPropinas(page);
+    await page.getByTestId("propinas-add-manual").click();
+    await page.getByTestId("propinas-manual-professional").selectOption(String(pro.id));
+    // Cash is the default; the dialog says where the money goes.
+    await expect(page.getByTestId("propinas-manual-method")).toHaveValue("CASH");
+    await expect(page.getByTestId("propinas-manual-payment")).toContainText("open cash register");
+    await page.getByTestId("propinas-manual-amount").fill("25000");
+    await page.getByTestId("propinas-manual-confirm").click();
+    await expect(page.getByTestId("propinas-toast")).toContainText("Manual tip added.");
+
+    const after = await cashDetail(request, token);
+    expect(Number(after.expectedCashAmount) - Number(before.expectedCashAmount)).toBe(25_000);
+    expect(methodTotal(after, "CASH") - methodTotal(before, "CASH")).toBe(25_000);
+  });
+
+  test("una propina manual por transferencia entra al desglose pero no al efectivo; la tarjeta pide la marca", async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(90_000);
+    const token = await loginAsDemoApi(request);
+    await ensureCashSessionOpenApi(request, token);
+    const pro = await seedProfessional(request, token, `Zzman Transf ${Date.now()}`);
+    const before = await cashDetail(request, token);
+
+    await openPropinas(page);
+    await page.getByTestId("propinas-add-manual").click();
+    await page.getByTestId("propinas-manual-professional").selectOption(String(pro.id));
+    await page.getByTestId("propinas-manual-amount").fill("9000");
+
+    // A card needs its brand: the message says so and nothing is sent.
+    await page.getByTestId("propinas-manual-method").selectOption("CREDIT_CARD");
+    await page.getByTestId("propinas-manual-confirm").click();
+    await expect(page.locator("#propinas-manual-brand-err")).toBeVisible();
+    await expect(page.getByTestId("propinas-manual-dialog")).toBeVisible();
+
+    await page.getByTestId("propinas-manual-method").selectOption("TRANSFER");
+    await expect(page.getByTestId("propinas-manual-brand")).toHaveCount(0);
+    await page.getByTestId("propinas-manual-confirm").click();
+    await expect(page.getByTestId("propinas-toast")).toContainText("Manual tip added.");
+
+    const after = await cashDetail(request, token);
+    expect(Number(after.expectedCashAmount)).toBe(Number(before.expectedCashAmount));
+    expect(methodTotal(after, "TRANSFER") - methodTotal(before, "TRANSFER")).toBe(9_000);
+  });
+
+  test("al anular la propina manual deja de sumar a la caja; sin forma de pago el API la rechaza", async ({
+    request,
+  }) => {
+    test.setTimeout(90_000);
+    const token = await loginAsDemoApi(request);
+    await ensureCashSessionOpenApi(request, token);
+    const pro = await seedProfessional(request, token, `Zzman Anula ${Date.now()}`);
+    const before = await cashDetail(request, token);
+
+    const created = await seedManualTip(request, token, pro.id, 6000);
+    const during = await cashDetail(request, token);
+    expect(Number(during.expectedCashAmount) - Number(before.expectedCashAmount)).toBe(6_000);
+
+    await apiPostJson(request, token, `/api/propinas/manual/${created.tip.id}/void`, { reason: "Prueba" });
+    const afterVoid = await cashDetail(request, token);
+    expect(Number(afterVoid.expectedCashAmount)).toBe(Number(before.expectedCashAmount));
+
+    const noMethod = await apiPostJsonStatus(request, token, "/api/propinas/manual", {
+      professionalId: pro.id,
+      amount: 1000,
+      tippedAt: new Date(Date.now() - 3_600_000).toISOString(),
+      note: null,
+    });
+    expect(noMethod.status).toBe(400);
+    expect(noMethod.text).toContain("INVALID_PAYMENT_METHOD");
   });
 });

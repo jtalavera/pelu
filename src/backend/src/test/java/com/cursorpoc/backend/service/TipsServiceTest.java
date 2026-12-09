@@ -19,6 +19,7 @@ import com.cursorpoc.backend.domain.Tenant;
 import com.cursorpoc.backend.domain.TipWithdrawal;
 import com.cursorpoc.backend.domain.enums.CashMovementType;
 import com.cursorpoc.backend.domain.enums.InvoiceStatus;
+import com.cursorpoc.backend.domain.enums.PaymentMethod;
 import com.cursorpoc.backend.domain.enums.ServiceRecordStatus;
 import com.cursorpoc.backend.repository.AppUserRepository;
 import com.cursorpoc.backend.repository.CashMovementRepository;
@@ -32,6 +33,7 @@ import com.cursorpoc.backend.repository.TenantRepository;
 import com.cursorpoc.backend.repository.TipWithdrawalRepository;
 import com.cursorpoc.backend.web.dto.CreateTipWithdrawalResponse;
 import com.cursorpoc.backend.web.dto.ManualTipMutationResponse;
+import com.cursorpoc.backend.web.dto.ManualTipPaymentRequest;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -264,6 +266,9 @@ class TipsServiceTest {
     return tip;
   }
 
+  private static final ManualTipPaymentRequest CASH_PAYMENT =
+      new ManualTipPaymentRequest("CASH", null, null);
+
   private static void assertCode(Runnable call, String code) {
     assertThatThrownBy(call::run)
         .isInstanceOf(ResponseStatusException.class)
@@ -273,6 +278,10 @@ class TipsServiceTest {
 
   @Test
   void createManualTip_savesTrimmedNoteAndAddsToTheBalance() {
+    CashSession open = new CashSession();
+    open.setId(77L);
+    when(cashSessionRepository.findFirstByTenant_IdAndClosedAtIsNullOrderByOpenedAtDesc(1L))
+        .thenReturn(Optional.of(open));
     when(manualTipRepository.sumForProfessional(1L, 20L)).thenReturn(new BigDecimal("20000.00"));
     when(manualTipRepository.save(any(ManualTip.class)))
         .thenAnswer(
@@ -289,12 +298,17 @@ class TipsServiceTest {
             20L,
             new BigDecimal("20000"),
             Instant.now().minus(Duration.ofHours(2)),
-            "  Propina en efectivo  ");
+            "  Propina en efectivo  ",
+            CASH_PAYMENT);
 
     ArgumentCaptor<ManualTip> captor = ArgumentCaptor.forClass(ManualTip.class);
     verify(manualTipRepository).save(captor.capture());
     assertThat(captor.getValue().getNote()).isEqualTo("Propina en efectivo");
     assertThat(captor.getValue().getCreatedBy()).isEqualTo(user);
+    // The tip enters the register that is open, with the way it was paid.
+    assertThat(captor.getValue().getCashSession()).isSameAs(open);
+    assertThat(captor.getValue().getPaymentMethod()).isEqualTo(PaymentMethod.CASH);
+    assertThat(response.tip().paymentMethod()).isEqualTo("CASH");
     assertThat(response.tip().id()).isEqualTo(5L);
     assertThat(response.tip().voided()).isFalse();
     // 50.000 from fichas + 20.000 manual
@@ -305,22 +319,78 @@ class TipsServiceTest {
   void createManualTip_rejectsInvalidAmountFutureDateAndLongNote() {
     Instant ok = Instant.now().minus(Duration.ofHours(1));
     assertCode(
-        () -> service.createManualTip(1L, 10L, 20L, BigDecimal.ZERO, ok, null),
+        () -> service.createManualTip(1L, 10L, 20L, BigDecimal.ZERO, ok, null, CASH_PAYMENT),
         "MANUAL_TIP_AMOUNT_INVALID");
     assertCode(
-        () -> service.createManualTip(1L, 10L, 20L, null, ok, null), "MANUAL_TIP_AMOUNT_INVALID");
+        () -> service.createManualTip(1L, 10L, 20L, null, ok, null, CASH_PAYMENT),
+        "MANUAL_TIP_AMOUNT_INVALID");
     assertCode(
-        () -> service.createManualTip(1L, 10L, 20L, BigDecimal.TEN, null, null),
+        () -> service.createManualTip(1L, 10L, 20L, BigDecimal.TEN, null, null, CASH_PAYMENT),
         "MANUAL_TIP_DATE_REQUIRED");
     assertCode(
         () ->
             service.createManualTip(
-                1L, 10L, 20L, BigDecimal.TEN, Instant.now().plus(Duration.ofDays(3)), null),
+                1L,
+                10L,
+                20L,
+                BigDecimal.TEN,
+                Instant.now().plus(Duration.ofDays(3)),
+                null,
+                CASH_PAYMENT),
         "MANUAL_TIP_DATE_IN_FUTURE");
     assertCode(
-        () -> service.createManualTip(1L, 10L, 20L, BigDecimal.TEN, ok, "x".repeat(201)),
+        () ->
+            service.createManualTip(
+                1L, 10L, 20L, BigDecimal.TEN, ok, "x".repeat(201), CASH_PAYMENT),
         "MANUAL_TIP_NOTE_TOO_LONG");
     verify(manualTipRepository, never()).save(any());
+  }
+
+  @Test
+  void createManualTip_withoutAnOpenCashSession_isRefused() {
+    when(cashSessionRepository.findFirstByTenant_IdAndClosedAtIsNullOrderByOpenedAtDesc(1L))
+        .thenReturn(Optional.empty());
+    assertCode(
+        () ->
+            service.createManualTip(
+                1L,
+                10L,
+                20L,
+                BigDecimal.TEN,
+                Instant.now().minus(Duration.ofHours(1)),
+                null,
+                CASH_PAYMENT),
+        "MANUAL_TIP_NO_OPEN_CASH_SESSION");
+    verify(manualTipRepository, never()).save(any());
+  }
+
+  @Test
+  void createManualTip_requiresAValidPaymentMethodAndTheCardBrand() {
+    Instant ok = Instant.now().minus(Duration.ofHours(1));
+    assertCode(
+        () -> service.createManualTip(1L, 10L, 20L, BigDecimal.TEN, ok, null, null),
+        "INVALID_PAYMENT_METHOD");
+    assertCode(
+        () ->
+            service.createManualTip(
+                1L,
+                10L,
+                20L,
+                BigDecimal.TEN,
+                ok,
+                null,
+                new ManualTipPaymentRequest("CREDIT_CARD", null, null)),
+        "CARD_BRAND_REQUIRED");
+    verify(manualTipRepository, never()).save(any());
+  }
+
+  @Test
+  void voidManualTip_whenItsRegisterIsClosed_isRefused() {
+    ManualTip tip = savedManualTip(5L, "20000", false);
+    CashSession closed = new CashSession();
+    closed.setClosedAt(Instant.now());
+    tip.setCashSession(closed);
+    assertCode(() -> service.voidManualTip(1L, 10L, 5L, "error"), "MANUAL_TIP_CASH_SESSION_CLOSED");
   }
 
   @Test
@@ -329,7 +399,13 @@ class TipsServiceTest {
     assertCode(
         () ->
             service.createManualTip(
-                1L, 10L, 20L, BigDecimal.TEN, Instant.now().minus(Duration.ofHours(1)), null),
+                1L,
+                10L,
+                20L,
+                BigDecimal.TEN,
+                Instant.now().minus(Duration.ofHours(1)),
+                null,
+                CASH_PAYMENT),
         "MANUAL_TIP_PROFESSIONAL_INACTIVE");
   }
 
