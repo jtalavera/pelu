@@ -1761,7 +1761,7 @@ export function NewInvoiceFlow({
                           min="1"
                           value={line.quantity}
                           onChange={(e) => updateLine(idx, "quantity", e.target.value)}
-                          className="mt-1 w-full"
+                          className="mt-1 w-full sm:mt-0"
                         />
                       </div>
                       <div className="min-w-0">
@@ -1772,7 +1772,7 @@ export function NewInvoiceFlow({
                           value={line.unitPrice}
                           onChange={(e) => updateLine(idx, "unitPrice", e.target.value)}
                           placeholder={t("femme.billing.invoice.lineUnitPricePlaceholder")}
-                          className="mt-1 w-full"
+                          className="mt-1 w-full sm:mt-0"
                           aria-invalid={!!lineErrors[idx]?.unitPrice}
                           aria-describedby={lineErrors[idx]?.unitPrice ? `line-price-err-${idx}` : undefined}
                         />
@@ -1804,7 +1804,7 @@ export function NewInvoiceFlow({
                         />
                       </div>
                       <span
-                        className="pt-8 text-right font-heading font-extrabold tabular-nums text-ink sm:pt-3"
+                        className="pt-8 text-right font-heading font-extrabold tabular-nums text-ink sm:pt-1.5"
                         data-testid={`line-total-${idx}`}
                       >
                         {formatDecimalGs(Math.max(0, lineGross(line) - lineDiscountAmount(line)))}
