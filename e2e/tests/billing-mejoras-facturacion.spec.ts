@@ -445,3 +445,26 @@ test.describe("7 · Descuento sobre factura sin valor no se muestra", () => {
     await expect(modal.getByText("10%", { exact: true })).toBeVisible();
   });
 });
+
+test.describe("8 · Ítems: cantidad, precio, profesional y total alineados", () => {
+  test("en pantalla ancha los tres campos tienen el mismo borde superior y el total queda centrado con ellos", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await loginAdminUi(page, w);
+    await openNewInvoice(page);
+    await pickServiceLine(page, w.service.name, 0);
+
+    const qty = (await page.locator("#line-qty-0").boundingBox())!;
+    const price = (await page.locator("#line-price-0").boundingBox())!;
+    const pro = (await page.locator("#line-professional-0").boundingBox())!;
+    expect(Math.abs(qty.y - price.y)).toBeLessThan(1);
+    expect(Math.abs(qty.y - pro.y)).toBeLessThan(1);
+    expect(Math.abs(qty.height - pro.height)).toBeLessThan(1);
+
+    // The row total is vertically centred on the fields.
+    const total = (await page.getByTestId("line-total-0").boundingBox())!;
+    const fieldsCentre = qty.y + qty.height / 2;
+    expect(Math.abs(total.y + total.height / 2 - fieldsCentre)).toBeLessThan(3);
+  });
+});
