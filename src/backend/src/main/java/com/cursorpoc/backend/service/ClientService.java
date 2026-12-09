@@ -169,6 +169,7 @@ public class ClientService {
     client.setIdentityDocumentNumber(identityDocumentNumber);
     client.setIdentityDocumentType(type);
     client.setTaxpayerType(parseTaxpayerType(request.taxpayerType()));
+    client.setBusinessName(businessName(request.businessName()));
     client.setAddress(blankToNull(request.address()));
     client.setDepartmentCode(blankToNull(request.departmentCode()));
     client.setDepartmentName(blankToNull(request.departmentName()));
@@ -221,6 +222,7 @@ public class ClientService {
     client.setIdentityDocumentNumber(identityDocumentNumber);
     client.setIdentityDocumentType(type);
     client.setTaxpayerType(parseTaxpayerType(request.taxpayerType()));
+    client.setBusinessName(businessName(request.businessName()));
     client.setAddress(blankToNull(request.address()));
     client.setDepartmentCode(blankToNull(request.departmentCode()));
     client.setDepartmentName(blankToNull(request.departmentName()));
@@ -389,6 +391,12 @@ public class ClientService {
     client.setAcquisitionChannelOther(channelOther);
   }
 
+  /** Razón social: trimmed and upper-cased like the name; blank = none (bill to the name). */
+  private static String businessName(String raw) {
+    String trimmed = blankToNull(raw);
+    return trimmed == null ? null : trimmed.trim().toUpperCase(Locale.ROOT);
+  }
+
   private static ClientTaxpayerType parseTaxpayerType(String raw) {
     if (raw == null || raw.isBlank()) return null;
     try {
@@ -479,6 +487,7 @@ public class ClientService {
         visits.lastVisitAt() == null ? null : visits.lastVisitAt().toString(),
         c.isWhatsappOptIn(),
         c.getWhatsappOptInAt() == null ? null : c.getWhatsappOptInAt().toString(),
-        c.getWhatsappOptInSource());
+        c.getWhatsappOptInSource(),
+        c.getBusinessName());
   }
 }

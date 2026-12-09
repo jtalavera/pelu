@@ -40,6 +40,7 @@ export async function billingStateForAppointment(
             identityDocumentNumber: (client.identityDocumentNumber as string | null) ?? null,
             identityDocumentType: (client.identityDocumentType as string | null) ?? null,
             taxpayerType: (client.taxpayerType as string | null) ?? null,
+            businessName: (client.businessName as string | null) ?? null,
           }
         : null,
       lines: [

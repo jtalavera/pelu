@@ -112,6 +112,13 @@ public class Client {
   @Column(name = "taxpayer_type", length = 20)
   private ClientTaxpayerType taxpayerType;
 
+  /**
+   * Razón social para los comprobantes, cuando difiere del nombre del cliente. Null: se factura a
+   * nombre del cliente.
+   */
+  @Column(name = "business_name", length = 255)
+  private String businessName;
+
   @Column(length = 500)
   private String address;
 
@@ -273,6 +280,14 @@ public class Client {
 
   public void setIdentityDocumentType(ClientIdentityDocumentType identityDocumentType) {
     this.identityDocumentType = identityDocumentType;
+  }
+
+  public String getBusinessName() {
+    return businessName;
+  }
+
+  public void setBusinessName(String businessName) {
+    this.businessName = businessName;
   }
 
   public ClientTaxpayerType getTaxpayerType() {

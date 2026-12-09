@@ -242,7 +242,7 @@ describe("BillingPage (HU-13, HU-14, HU-15, HU-16, HU-17, HU-18)", () => {
       expect(screen.getByTestId("billing-tips-section")).toBeTruthy();
     });
 
-    it("issues the invoice 'No name' by default and blocks Issue until a payment method is chosen", async () => {
+    it("issues the invoice 'No name' by default; Issue with nothing filled goes to the missing item", async () => {
       renderPage();
       await screen.findAllByText(/cash register is open/i);
 
@@ -250,7 +250,11 @@ describe("BillingPage (HU-13, HU-14, HU-15, HU-16, HU-17, HU-18)", () => {
       // No client identity fields while the invoice is anonymous.
       expect(document.querySelector("#client-display-name")).toBeNull();
       const submit = screen.getByTestId("billing-invoice-submit") as HTMLButtonElement;
-      expect(submit.disabled).toBe(true);
+      // Always clickable: pressing it validates and takes the user to the first missing field.
+      expect(submit.disabled).toBe(false);
+      fireEvent.click(submit);
+      await waitFor(() => expect(document.activeElement?.id).toBe("billing-line-svc-0"));
+      expect(femmePostJson).not.toHaveBeenCalledWith("/api/invoices", expect.anything());
     });
 
     it("renders the recipient email field once a client is identified (issue #173)", async () => {

@@ -615,7 +615,7 @@ public class AssistantInvoiceDrafts {
                 null));
     return new InvoiceCreateRequest(
         client.id(),
-        client.fullName(),
+        isBlank(client.businessName()) ? client.fullName() : client.businessName(),
         ruc,
         document,
         null,

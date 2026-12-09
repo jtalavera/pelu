@@ -62,6 +62,8 @@ type Client = {
   cityName?: string | null;
   identityDocumentNumber?: string | null;
   identityDocumentType?: string | null;
+  taxpayerType?: string | null;
+  businessName?: string | null;
 };
 
 const IDENTITY_DOCUMENT_TYPE_OPTIONS = [
@@ -153,6 +155,7 @@ export default function ClientsPage() {
   const [identityDocumentType, setIdentityDocumentType] = useState("RUC");
   const [identityDocumentNumber, setIdentityDocumentNumber] = useState("");
   const [taxpayerType, setTaxpayerType] = useState("PERSONA_FISICA");
+  const [businessName, setBusinessName] = useState("");
   const [address, setAddress]       = useState("");
   const [locality, setLocality]     = useState<Locality | null>(null);
   const [extras, setExtras]         = useState<ClientProfileExtras>(EMPTY_PROFILE_EXTRAS);
@@ -234,6 +237,7 @@ export default function ClientsPage() {
       setIdentityDocumentType("RUC");
       setIdentityDocumentNumber("");
       setTaxpayerType("PERSONA_FISICA");
+      setBusinessName("");
       setAddress("");
       setLocality(null);
       setFieldError(null);
@@ -258,6 +262,7 @@ export default function ClientsPage() {
     setIdentityDocumentType("RUC");
     setIdentityDocumentNumber("");
     setTaxpayerType("PERSONA_FISICA");
+    setBusinessName("");
     setAddress("");
     setLocality(null);
     setExtras(EMPTY_PROFILE_EXTRAS);
@@ -301,6 +306,7 @@ export default function ClientsPage() {
         identityDocumentNumber: !isRucType && !isInnominado ? documentNumberTrim || null : null,
         identityDocumentType: documentNumberTrim ? identityDocumentType : null,
         taxpayerType: isRucType ? taxpayerType : null,
+        businessName: !isInnominado ? businessName.trim() || null : null,
         address: address.trim() || null,
         departmentCode: locality?.departmentCode ?? null,
         departmentName: locality?.departmentName ?? null,
@@ -323,6 +329,8 @@ export default function ClientsPage() {
               ruc: created.ruc,
               identityDocumentNumber: created.identityDocumentNumber,
               identityDocumentType: created.identityDocumentType,
+              taxpayerType: created.taxpayerType,
+              businessName: created.businessName,
             },
           },
         });
@@ -755,6 +763,22 @@ export default function ClientsPage() {
                   {fieldError?.identityDocumentNumber}
                 </FieldValidationError>
               </div>
+
+              {identityDocumentType !== "INNOMINADO" && (
+                <div>
+                  <Label htmlFor="client-business-name">{t("femme.clients.businessName")}</Label>
+                  <Input
+                    id="client-business-name"
+                    value={businessName}
+                    onChange={(e) => setBusinessName(e.target.value)}
+                    placeholder={t("femme.clients.businessNamePlaceholder")}
+                    aria-describedby="client-business-name-hint"
+                  />
+                  <Text id="client-business-name-hint" variant="muted" className="mt-1 text-sm">
+                    {t("femme.clients.businessNameHint")}
+                  </Text>
+                </div>
+              )}
 
               <div>
                 <Label htmlFor="client-address">{t("femme.clients.address")}</Label>

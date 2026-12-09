@@ -154,6 +154,47 @@ class ClientServiceTest {
   }
 
   @Test
+  void create_withBusinessName_persistsItUpperCasedApartFromTheName() {
+    var response =
+        clientService.create(
+            1L,
+            new ClientRequest(
+                "Ana García",
+                null,
+                null,
+                "80000005-6",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                "RUC",
+                "PERSONA_JURIDICA",
+                null,
+                null,
+                null,
+                null,
+                null,
+                "  Acme s.a. "));
+
+    assertThat(response.fullName()).isEqualTo("ANA GARCÍA");
+    assertThat(response.businessName()).isEqualTo("ACME S.A.");
+  }
+
+  @Test
+  void create_withBlankBusinessName_storesNone() {
+    var response =
+        clientService.create(
+            1L,
+            new ClientRequest(
+                "Ana", null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, "   "));
+
+    assertThat(response.businessName()).isNull();
+  }
+
+  @Test
   void create_withInvalidTaxpayerType_throwsBadRequest() {
     assertThatThrownBy(
             () ->

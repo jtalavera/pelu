@@ -12,6 +12,8 @@ type Client = {
   identityDocumentNumber?: string | null;
   identityDocumentType?: string | null;
   taxpayerType?: string | null;
+  /** Razón social for invoices when it differs from the name. */
+  businessName?: string | null;
   active?: boolean;
 };
 
