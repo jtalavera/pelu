@@ -3667,7 +3667,7 @@
         "unnamedInvoice": "Comprobante sin nominar",
         "clientEmailLabel": "Correo electrónico",
         "clientEmailPlaceholder": "cliente@ejemplo.com",
-        "clientEmailHint": "Se le enviará el KuDE a esta dirección. Se guarda en la ficha del cliente solo si aún no tiene email.",
+        "clientEmailHint": "Acá se envía el KuDE.",
         "clientEmailRequired": "Ingresá el correo electrónico del cliente: es obligatorio para emitir un comprobante electrónico (salvo \"Sin identificar\").",
         "clientDisplayName": "Nombre o Razón social",
         "clientDisplayNamePlaceholder": "CONSUMIDOR FINAL",
