@@ -35,6 +35,8 @@ type Props = {
   hideOccasional?: boolean;
   /** Restricts search results to active clients only (e.g. invoice issuance). */
   activeOnly?: boolean;
+  /** Hides the "Selected client: …" line (for forms that already show the client's data below). */
+  hideSelectedSummary?: boolean;
 };
 
 const DEBOUNCE_MS = 300;
@@ -48,6 +50,7 @@ export function ClientSearchField({
   placeholder,
   hideOccasional,
   activeOnly,
+  hideSelectedSummary,
 }: Props) {
   const { t } = useTranslation();
   const inputId = id ?? "client-search-field";
@@ -179,7 +182,7 @@ export function ClientSearchField({
         ) : null}
       </div>
 
-      {value?.type === "client" ? (
+      {value?.type === "client" && !hideSelectedSummary ? (
         <Text variant="muted" className="mt-1 text-sm" aria-live="polite">
           {t("femme.clients.inlineSearch.selected")}: <strong>{value.client.fullName}</strong>
           {value.client.phone ? ` · ${value.client.phone}` : ""}

@@ -13,7 +13,7 @@ import { DEMO_EMAIL, DEMO_PASSWORD, loginAs, loginAsDemo } from "../fixtures/aut
 import { openDashboardMore } from "../fixtures/dashboard";
 import { setControlledInputValue } from "../fixtures/ui";
 import { ensurePaymentMethodChosen } from "../fixtures/invoice";
-import { showPaymentAmounts } from "../fixtures/billing";
+import { showPaymentAmounts, withThousands } from "../fixtures/billing";
 import {
   addFichaLine,
   expandFichaLine,
@@ -234,7 +234,7 @@ test.describe("Issue #53 · Ficha de servicio", () => {
     await expect(page.getByText(client.fullName)).toBeVisible();
     // Issue #119 AC9: the client's RUC is carried over from the ficha into the invoice form.
     await expect(page.locator("#client-identity-document-type")).toHaveValue("RUC");
-    await expect(page.locator("#client-identity-document-number")).toHaveValue(clientRuc);
+    await expect(page.locator("#client-identity-document-number")).toHaveValue(withThousands(clientRuc));
     await expect(page.locator("#line-price-0")).toHaveValue("50.000");
     // Issue #137: Propinas is a read-only text value (like Subtotal/Pendiente), not an input.
     await expect(page.locator("#billing-tips-amount")).toHaveText("4.000");
