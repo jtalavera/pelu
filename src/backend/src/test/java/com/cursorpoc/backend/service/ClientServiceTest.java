@@ -188,8 +188,8 @@ class ClientServiceTest {
         clientService.create(
             1L,
             new ClientRequest(
-                "Ana", null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, "   "));
+                "Ana", null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, "   "));
 
     assertThat(response.businessName()).isNull();
   }
