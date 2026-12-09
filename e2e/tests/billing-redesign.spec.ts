@@ -229,7 +229,7 @@ test.describe("Facturación rediseñada · nueva factura", () => {
     await expect(page.getByRole("heading", { name: "Discount", exact: true })).toBeHidden();
   });
 
-  test("RD-6 emitir exige ítem y método de pago; ningún método viene preseleccionado", async ({
+  test("RD-6 emitir exige ítem y método de pago (lleva al campo que falta); ningún método viene preseleccionado", async ({
     page,
     request,
   }) => {
@@ -241,14 +241,21 @@ test.describe("Facturación rediseñada · nueva factura", () => {
     await page.getByRole("button", { name: "+ New invoice" }).click();
 
     const submit = page.getByTestId("billing-invoice-submit");
-    await expect(submit).toBeDisabled();
+    // Always clickable: with no item, "Issue" takes the user to the item search.
+    await expect(submit).toBeEnabled();
+    await submit.click();
+    await expect(page.locator("#billing-line-svc-0")).toBeFocused();
+    await expect(page.locator("#line-svc-err-0")).toBeVisible();
     await pickServiceLine(page, seed.serviceFullName, 0);
     // Item picked, total known, but the method is still undecided (issue #284).
     for (const m of ["CASH", "DEBIT_CARD", "CREDIT_CARD", "TRANSFER", "OTHER"]) {
       await expect(page.locator(`#pay-method-${m}`)).toHaveAttribute("aria-pressed", "false");
     }
     await expect(page.locator("#pay-method-err-0")).toHaveText("Select a payment method.");
-    await expect(submit).toBeDisabled();
+    // With the method still missing, "Issue" takes the user to the payment methods.
+    await submit.click();
+    await expect(page.locator("#pay-method-CASH")).toBeFocused();
+    await expect(page.getByTestId("billing-invoice-success")).toHaveCount(0);
 
     await page.locator("#pay-method-CASH").click();
     await expect(page.locator("#pay-method-CASH")).toHaveAttribute("aria-pressed", "true");
@@ -279,7 +286,7 @@ test.describe("Facturación rediseñada · nueva factura", () => {
 
     // "+ New invoice" starts again with an empty form (same default client, nothing chosen).
     await success.getByRole("button", { name: "+ New invoice" }).click();
-    await expect(page.getByTestId("billing-invoice-submit")).toBeDisabled();
+    await expect(page.getByTestId("billing-step-items").locator("#billing-line-svc-0")).toHaveValue("");
     await expect(page.getByTestId("billing-client-default")).toBeVisible();
     await expect(page.locator("#pay-method-CASH")).toHaveAttribute("aria-pressed", "false");
 

@@ -30,7 +30,63 @@ public record ClientResponse(
     boolean whatsappOptIn,
     String whatsappOptInAt,
     /** ONLINE_BOOKING, STAFF, EMAIL_LINK or REPLY. */
-    String whatsappOptInSource) {
+    String whatsappOptInSource,
+    /** Razón social para los comprobantes, cuando difiere del nombre; null = el nombre. */
+    String businessName) {
+
+  /** Without the razón social. */
+  public ClientResponse(
+      long id,
+      String fullName,
+      String phone,
+      String email,
+      String ruc,
+      boolean active,
+      int visitCount,
+      String identityDocumentNumber,
+      String address,
+      String departmentCode,
+      String departmentName,
+      String cityCode,
+      String cityName,
+      String identityDocumentType,
+      String taxpayerType,
+      Integer birthdayDay,
+      Integer birthdayMonth,
+      Integer birthdayYear,
+      String acquisitionChannel,
+      String acquisitionChannelOther,
+      String lastVisitAt,
+      boolean whatsappOptIn,
+      String whatsappOptInAt,
+      String whatsappOptInSource) {
+    this(
+        id,
+        fullName,
+        phone,
+        email,
+        ruc,
+        active,
+        visitCount,
+        identityDocumentNumber,
+        address,
+        departmentCode,
+        departmentName,
+        cityCode,
+        cityName,
+        identityDocumentType,
+        taxpayerType,
+        birthdayDay,
+        birthdayMonth,
+        birthdayYear,
+        acquisitionChannel,
+        acquisitionChannelOther,
+        lastVisitAt,
+        whatsappOptIn,
+        whatsappOptInAt,
+        whatsappOptInSource,
+        null);
+  }
 
   /** Without the WhatsApp consent fields (professional view, tests): no consent. */
   public ClientResponse(

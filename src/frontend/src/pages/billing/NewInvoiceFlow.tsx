@@ -53,7 +53,14 @@ export type InitialClientForBilling = {
   identityDocumentNumber?: string | null;
   identityDocumentType?: string | null;
   taxpayerType?: string | null;
+  /** Razón social for invoices when it differs from the name (falls back to fullName). */
+  businessName?: string | null;
 };
+
+/** The name the comprobante is issued to: the client's razón social, else the client's name. */
+function invoiceNameOf(client: { fullName: string; businessName?: string | null }): string {
+  return client.businessName?.trim() || client.fullName;
+}
 
 /**
  * Same legacy derivation the backend uses (ClientIdentityDocumentType.resolve): an explicit type
@@ -174,14 +181,17 @@ export function NewInvoiceFlow({
           identityDocumentNumber: effectiveInitialClient.identityDocumentNumber,
           identityDocumentType: effectiveInitialClient.identityDocumentType,
           taxpayerType: effectiveInitialClient.taxpayerType,
+          businessName: effectiveInitialClient.businessName,
         },
       }
     : null;
   const [clientSelection, setClientSelection] = useState<ClientSelection>(initialSelection);
   const [clientSearchKey, setClientSearchKey] = useState(0);
   const [linesKey, setLinesKey] = useState(0);
+  // Razón social printed on the comprobante: prefilled from the client's fiscal data, editable here
+  // without touching the client's record.
   const [clientDisplayName, setClientDisplayName] = useState(
-    effectiveInitialClient?.fullName ?? "",
+    effectiveInitialClient ? invoiceNameOf(effectiveInitialClient) : "",
   );
   // Billing redesign: with no client chosen the invoice goes out "Sin nombre" (INNOMINADO).
   const initialDocTypeAndNumber = effectiveInitialClient
@@ -296,6 +306,8 @@ export function NewInvoiceFlow({
   const [lineErrors, setLineErrors] = useState<Record<number, Record<string, string>>>({});
   const [paymentErrors, setPaymentErrors] = useState<Record<number, string>>({});
   const [globalErrors, setGlobalErrors] = useState<string[]>([]);
+  // Client identity errors shown under their own field (not only as a banner at the top).
+  const [clientFieldErrors, setClientFieldErrors] = useState<{ documentNumber?: string; displayName?: string }>({});
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [rucValidForInvoicing, setRucValidForInvoicing] = useState<boolean>(true);
 
@@ -335,13 +347,14 @@ export function NewInvoiceFlow({
    */
   function loadClientIdentity(client: {
     fullName: string;
+    businessName?: string | null;
     email?: string | null;
     ruc?: string | null;
     identityDocumentNumber?: string | null;
     identityDocumentType?: string | null;
     taxpayerType?: string | null;
   }) {
-    setClientDisplayName(client.fullName);
+    setClientDisplayName(invoiceNameOf(client));
     setClientEmail(client.email ?? "");
     setClientEmailError(null);
     const resolved = resolveIdentityDocumentTypeAndNumber(client);
@@ -470,6 +483,7 @@ export function NewInvoiceFlow({
 
   function handleClientSelectionChange(sel: ClientSelection) {
     setClientSelection(sel);
+    setClientFieldErrors({});
     if (sel?.type === "client") {
       clearDetectedRecord();
       void detectOpenRecord(sel.client.id);
@@ -581,30 +595,8 @@ export function NewInvoiceFlow({
     });
   }, [amountToCollect]);
 
-  /**
-   * Whether all mandatory fields are filled to enable the "Emit" button:
-   *   1. A client is selected from the directory, marked as occasional, or the invoice is
-   *      marked "sin nominar".
-   *   2. At least one service line with serviceId + valid unit price.
-   *   3. At least one payment with method + valid positive amount.
-   */
-  // Issue #96: a selected client's name/RUC may be left blank on purpose (the PDF then prints
-  // "Sin nombre" and a blank RUC) — selecting a client or marking it occasional is enough.
-  // "Sin nominar" is its own way of skipping client identification entirely, so it also satisfies
-  // this — otherwise the checkbox's whole point (no client lookup needed) can never enable submit.
-  const hasClientData =
-    clientSelection?.type === "client" ||
-    clientSelection?.type === "occasional" ||
-    clientIdentityDocumentType === "INNOMINADO";
-  const hasServiceLine = lines.some((l) => {
-    const price = parseMaskedMoney(l.unitPrice);
-    return l.serviceId.trim() !== "" && Number.isFinite(price) && price > 0;
-  });
-  const hasPayment = payments.some((p) => {
-    const amount = parseMaskedMoney(p.amount);
-    return p.method.trim() !== "" && Number.isFinite(amount) && amount > 0;
-  });
-  const canSubmit = hasClientData && hasServiceLine && hasPayment;
+  // The "Emit" button is always clickable (except while sending): pressing it with something
+  // missing runs the validation, which shows every error and takes the user to the first one.
 
   function removeLine(idx: number) {
     setLines((prev) => {
@@ -758,7 +750,18 @@ export function NewInvoiceFlow({
     }
   }
 
-  function validate(): { ok: boolean; lineErrors: Record<number, Record<string, string>>; paymentErrors: Record<number, string>; globalErrors: string[] } {
+  /**
+   * Validates the form and returns, besides the errors, the id of the FIRST control in error in the
+   * order the form is laid out (date → client → items → payment → more options), so the submit
+   * can take the user straight to it.
+   */
+  function validate(): {
+    ok: boolean;
+    lineErrors: Record<number, Record<string, string>>;
+    paymentErrors: Record<number, string>;
+    globalErrors: string[];
+    firstErrorId: string | null;
+  } {
     const newLineErrors: Record<number, Record<string, string>> = {};
     const newPaymentErrors: Record<number, string> = {};
     const errors: string[] = [];
@@ -841,28 +844,33 @@ export function NewInvoiceFlow({
       }
     });
 
+    const newClientFieldErrors: { documentNumber?: string; displayName?: string } = {};
+    let identificationMissing = false;
     {
       const isRucType = clientIdentityDocumentType === "RUC";
       const isInnominado = clientIdentityDocumentType === "INNOMINADO";
       const numberTrim = isInnominado ? "" : clientIdentityDocumentNumber.trim();
       if (isRucType && numberTrim && !validateRuc(numberTrim)) {
-        errors.push(t("femme.clients.rucInvalid"));
+        newClientFieldErrors.documentNumber = t("femme.clients.rucInvalid");
       }
       // Issue #101: name is required only when a RUC is provided; a blank RUC allows a blank
       // name too (Issue #96: the PDF then prints "Sin nombre" for a selected client).
       if (isRucType && numberTrim && !clientDisplayName.trim()) {
-        errors.push(t("femme.billing.invoice.clientDisplayNameRequiredWithRuc"));
+        newClientFieldErrors.displayName = t("femme.billing.invoice.clientDisplayNameRequiredWithRuc");
       }
-      // SIFEN HU-02 AC-05: Gs. 7.000.000+ requires identifying the client, sin excepción.
+      // SIFEN HU-02 AC-05: Gs. 7.000.000+ requires identifying the client, sin excepción. It has
+      // its own inline warning in the client step.
       if (total >= SIFEN_CLIENT_IDENTIFICATION_THRESHOLD && (isInnominado || !numberTrim)) {
         errors.push(t("femme.billing.invoice.clientIdentificationRequiredThreshold"));
+        identificationMissing = true;
       }
       // Issue #174 AC-01: a diplomatic-exoneration receiver must carry its card number, so the
       // exoneration the form is already applying to the amounts also reaches SIFEN.
       if (taxExemptReceiver && !numberTrim) {
-        errors.push(t("femme.billing.invoice.diplomaticCardNumberRequired"));
+        newClientFieldErrors.documentNumber ??= t("femme.billing.invoice.diplomaticCardNumberRequired");
       }
     }
+    setClientFieldErrors(newClientFieldErrors);
 
     // Issue #173: with SIFEN e-invoicing enabled the KuDE is auto-emailed after approval, so a
     // recipient email is mandatory — except for a "Sin identificar" (INNOMINADO) comprobante.
@@ -903,14 +911,65 @@ export function NewInvoiceFlow({
     setPaymentErrors(newPaymentErrors);
     setGlobalErrors(errors);
 
+    // First control in error, in the order the form is laid out.
+    const firstErrorId = ((): string | null => {
+      if (newIssueDateError) return "billing-issue-date";
+      if (identificationMissing) {
+        return clientIdentityDocumentType === "INNOMINADO"
+          ? "billing-client-search"
+          : "client-identity-document-number";
+      }
+      if (newClientFieldErrors.displayName) return "client-display-name";
+      if (newClientFieldErrors.documentNumber) return "client-identity-document-number";
+      if (newClientEmailError) return "billing-client-email";
+      for (let i = 0; i < lines.length; i++) {
+        const fe = newLineErrors[i];
+        if (!fe) continue;
+        if (fe.service) return `billing-line-svc-${i}`;
+        if (fe.unitPrice) return `line-price-${i}`;
+        if (fe.discountValue) return `line-disc-val-${i}`;
+      }
+      for (let i = 0; i < payments.length; i++) {
+        if (!newPaymentErrors[i]) continue;
+        const p = payments[i];
+        const amount = parseMaskedMoney(p.amount);
+        if (!Number.isFinite(amount) || amount <= 0) {
+          // Single-payment mode has no amount box: the total is what is missing (no items yet).
+          return splitPayments ? `pay-amount-${i}` : null;
+        }
+        if (!p.method.trim()) return splitPayments ? `pay-method-${i}` : `pay-method-${PAYMENT_METHODS[0]}`;
+        if (CARD_PAYMENT_METHODS.has(p.method) && !p.cardBrand.trim()) return `pay-card-brand-${i}`;
+        return `pay-card-brand-other-${i}`;
+      }
+      if (newDiscountValueError) return "discount-value";
+      return null;
+    })();
+
     const ok =
       Object.keys(newLineErrors).length === 0 &&
       Object.keys(newPaymentErrors).length === 0 &&
+      Object.keys(newClientFieldErrors).length === 0 &&
       newDiscountValueError === null &&
       newClientEmailError === null &&
       newIssueDateError === null &&
       errors.length === 0;
-    return { ok, lineErrors: newLineErrors, paymentErrors: newPaymentErrors, globalErrors: errors };
+    return {
+      ok,
+      lineErrors: newLineErrors,
+      paymentErrors: newPaymentErrors,
+      globalErrors: errors,
+      firstErrorId,
+    };
+  }
+
+  /** Scrolls to a control and focuses it once React has painted the errors (and opened folds). */
+  function goToField(id: string) {
+    window.setTimeout(() => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.focus({ preventScroll: true });
+      el.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    }, 0);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -920,51 +979,8 @@ export function NewInvoiceFlow({
 
     const validationResult = validate();
     if (!validationResult.ok) {
-      // Build an ordered list of candidate field IDs and focus the first with an error
-      const firstErrorId = (() => {
-        {
-          const isRucType = clientIdentityDocumentType === "RUC";
-          const numberTrim = clientIdentityDocumentNumber.trim();
-          if (isRucType && numberTrim && !validateRuc(numberTrim)) {
-            return "client-identity-document-number";
-          }
-          if (isRucType && numberTrim && !clientDisplayName.trim()) return "client-display-name";
-        }
-        {
-          const emailTrim = clientEmail.trim();
-          const emailRequired = sifenEnabled && clientIdentityDocumentType !== "INNOMINADO";
-          if (
-            (emailRequired && !emailTrim) ||
-            (emailTrim && !isValidEmail(emailTrim))
-          ) {
-            return "billing-client-email";
-          }
-        }
-        for (let i = 0; i < lines.length; i++) {
-          if (validationResult.lineErrors[i]?.service) return `billing-line-svc-${i}`;
-          if (validationResult.lineErrors[i]?.unitPrice) return `line-price-${i}`;
-          if (validationResult.lineErrors[i]?.discountValue) return `line-disc-val-${i}`;
-        }
-        for (let i = 0; i < payments.length; i++) {
-          if (validationResult.paymentErrors[i]) {
-            if (payments[i].method.trim() === "") {
-              return splitPayments ? `pay-method-${i}` : `pay-method-${PAYMENT_METHODS[0]}`;
-            }
-            return `pay-amount-${i}`;
-          }
-        }
-        return null;
-      })();
-      if (firstErrorId) {
-        // Use setTimeout to allow React to commit the state update before we focus
-        setTimeout(() => {
-          const el = document.getElementById(firstErrorId);
-          if (el) {
-            el.scrollIntoView({ behavior: "smooth", block: "center" });
-            el.focus();
-          }
-        }, 0);
-      }
+      if (validationResult.firstErrorId) goToField(validationResult.firstErrorId);
+      else window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
 
@@ -1072,6 +1088,7 @@ export function NewInvoiceFlow({
       setLineErrors({});
       setPaymentErrors({});
       setGlobalErrors([]);
+      setClientFieldErrors({});
       onIssued();
     } catch (err) {
       setSubmitError(translateApiError(err, t, "femme.apiErrors.GENERIC"));
@@ -1559,17 +1576,28 @@ export function NewInvoiceFlow({
                   <Input
                     id="client-display-name"
                     value={clientDisplayName}
-                    onChange={(e) => setClientDisplayName(e.target.value)}
+                    onChange={(e) => {
+                      setClientDisplayName(e.target.value);
+                      setClientFieldErrors((prev) => ({ ...prev, displayName: undefined }));
+                    }}
                     placeholder={t("femme.billing.invoice.clientDisplayNamePlaceholder")}
                     className="mt-1 w-full"
+                    aria-invalid={clientFieldErrors.displayName ? true : undefined}
+                    aria-describedby={clientFieldErrors.displayName ? "client-display-name-err" : undefined}
                   />
+                  <FieldValidationError id="client-display-name-err">
+                    {clientFieldErrors.displayName}
+                  </FieldValidationError>
                 </div>
                 <div>
                   <Label htmlFor="client-identity-document-type">{t("femme.clients.identityDocumentType")}</Label>
                   <Select
                     id="client-identity-document-type"
                     value={clientIdentityDocumentType}
-                    onChange={(e) => setClientIdentityDocumentType(e.target.value)}
+                    onChange={(e) => {
+                      setClientIdentityDocumentType(e.target.value);
+                      setClientFieldErrors((prev) => ({ ...prev, documentNumber: undefined }));
+                    }}
                     className="mt-1 w-full"
                   >
                     {IDENTITY_DOCUMENT_TYPE_OPTIONS.filter((opt) => opt.value !== "INNOMINADO").map((opt) => (
@@ -1584,10 +1612,20 @@ export function NewInvoiceFlow({
                   <Input
                     id="client-identity-document-number"
                     value={clientIdentityDocumentNumber}
-                    onChange={(e) => setClientIdentityDocumentNumber(e.target.value)}
+                    onChange={(e) => {
+                      setClientIdentityDocumentNumber(e.target.value);
+                      setClientFieldErrors((prev) => ({ ...prev, documentNumber: undefined }));
+                    }}
                     placeholder={t("femme.clients.identityDocumentNumberPlaceholder")}
                     className="mt-1 w-full"
+                    aria-invalid={clientFieldErrors.documentNumber ? true : undefined}
+                    aria-describedby={
+                      clientFieldErrors.documentNumber ? "client-identity-document-number-err" : undefined
+                    }
                   />
+                  <FieldValidationError id="client-identity-document-number-err">
+                    {clientFieldErrors.documentNumber}
+                  </FieldValidationError>
                 </div>
                 {clientIdentityDocumentType === "RUC" && (
                   <div>
@@ -2096,6 +2134,38 @@ export function NewInvoiceFlow({
             <Heading as="h2" className="text-base">
               {t("femme.billing.invoice.summary")}
             </Heading>
+            {/* Fiscal data the comprobante is issued to (razón social + RUC / document). */}
+            <dl
+              className="flex flex-col gap-1 border-b border-line pb-3"
+              data-testid="billing-summary-fiscal"
+              aria-label={t("femme.billing.invoice.summaryFiscal")}
+            >
+              <div className="flex min-w-0 justify-between gap-3">
+                <dt className="shrink-0 text-ink-3">{t("femme.billing.invoice.summaryBusinessName")}</dt>
+                <dd
+                  className="min-w-0 break-words text-right font-semibold text-ink"
+                  data-testid="billing-summary-business-name"
+                >
+                  {(identified && clientDisplayName.trim()) || t("femme.billing.invoice.noName")}
+                </dd>
+              </div>
+              <div className="flex min-w-0 justify-between gap-3">
+                <dt className="shrink-0 text-ink-3">
+                  {identified && clientIdentityDocumentType !== "RUC"
+                    ? t(
+                        IDENTITY_DOCUMENT_TYPE_OPTIONS.find((o) => o.value === clientIdentityDocumentType)
+                          ?.labelKey ?? "femme.billing.invoice.summaryDocument",
+                      )
+                    : t("femme.billing.invoice.summaryDocument")}
+                </dt>
+                <dd
+                  className="min-w-0 break-words text-right font-semibold tabular-nums text-ink"
+                  data-testid="billing-summary-document"
+                >
+                  {(identified && clientIdentityDocumentNumber.trim()) || "—"}
+                </dd>
+              </div>
+            </dl>
             {taxExemptReceiver && (
               <Text data-testid="billing-tax-exempt-note" variant="muted" className="text-sm">
                 {t("femme.billing.invoice.taxExemptNote")}
@@ -2157,7 +2227,7 @@ export function NewInvoiceFlow({
             variant="primary"
             size="lg"
             className="min-h-12 min-w-40"
-            disabled={submitting || !canSubmit}
+            disabled={submitting}
             data-testid="billing-invoice-submit"
           >
             {submitting ? t("femme.billing.invoice.submitting") : t("femme.billing.invoice.submit")}

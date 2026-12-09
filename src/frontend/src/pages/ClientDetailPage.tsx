@@ -73,6 +73,7 @@ type Client = {
   identityDocumentNumber?: string | null;
   identityDocumentType?: string | null;
   taxpayerType?: string | null;
+  businessName?: string | null;
   birthdayDay?: number | null;
   birthdayMonth?: number | null;
   birthdayYear?: number | null;
@@ -391,6 +392,7 @@ export default function ClientDetailPage() {
   const [identityDocumentType, setIdentityDocumentType] = useState("RUC");
   const [identityDocumentNumber, setIdentityDocumentNumber] = useState("");
   const [taxpayerType, setTaxpayerType] = useState("PERSONA_FISICA");
+  const [businessName, setBusinessName] = useState("");
   const [address, setAddress] = useState("");
   const [locality, setLocality] = useState<Locality | null>(null);
   const [extras, setExtras] = useState<ClientProfileExtras>(EMPTY_PROFILE_EXTRAS);
@@ -442,6 +444,7 @@ export default function ClientDetailPage() {
       setIdentityDocumentType(resolved.type);
       setIdentityDocumentNumber(resolved.number);
       setTaxpayerType(data.taxpayerType ?? "PERSONA_FISICA");
+      setBusinessName(data.businessName ?? "");
       setAddress(data.address ?? "");
       setLocality(localityFromClient(data));
       setExtras(profileExtrasFromClient(data));
@@ -616,6 +619,7 @@ export default function ClientDetailPage() {
         identityDocumentNumber: !isRucType && !isInnominado ? documentNumberTrim || null : null,
         identityDocumentType: documentNumberTrim ? identityDocumentType : null,
         taxpayerType: isRucType ? taxpayerType : null,
+        businessName: !isInnominado ? businessName.trim() || null : null,
         address: address.trim() || null,
         departmentCode: locality?.departmentCode ?? null,
         departmentName: locality?.departmentName ?? null,
@@ -1132,6 +1136,22 @@ export default function ClientDetailPage() {
                         {fieldError?.identityDocumentNumber}
                       </FieldValidationError>
                     </div>
+
+                    {identityDocumentType !== "INNOMINADO" && (
+                      <div className="md:col-span-2">
+                        <Label htmlFor="detail-business-name">{t("femme.clients.businessName")}</Label>
+                        <Input
+                          id="detail-business-name"
+                          value={businessName}
+                          onChange={(e) => setBusinessName(e.target.value)}
+                          placeholder={t("femme.clients.businessNamePlaceholder")}
+                          aria-describedby="detail-business-name-hint"
+                        />
+                        <Text id="detail-business-name-hint" variant="muted" className="mt-1 text-sm">
+                          {t("femme.clients.businessNameHint")}
+                        </Text>
+                      </div>
+                    )}
 
                     <div className="md:col-span-2">
                       <Label htmlFor="detail-address">{t("femme.clients.address")}</Label>
