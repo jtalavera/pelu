@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import { apiGetJson, apiPostJson } from "../fixtures/api";
 import { clickIssueInvoiceAndExpectSuccess, pickServiceLine } from "../fixtures/invoice";
 import { loginAdminUi, provisionCommissionWorld, type CommissionWorld } from "../fixtures/commissions";
-import { goToBillingHome, openMoreOptions, pickInvoiceLineProfessional } from "../fixtures/billing";
+import { goToBillingHome, goToInvoiceHistory, openMoreOptions, pickInvoiceLineProfessional } from "../fixtures/billing";
 
 /**
  * Mejoras de la página de Facturación:
@@ -382,5 +382,66 @@ test.describe("5 · Datos del cliente: una fila con razón social, tipo y númer
       `/api/invoices/${inv.id}`,
     );
     expect(issued.clientRucOverride).toBe("80000005-6");
+  });
+});
+
+test.describe("7 · Descuento sobre factura sin valor no se muestra", () => {
+  test("un descuento elegido sin porcentaje no queda en el comprobante ni en su detalle", async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(120_000);
+    const client = await createClientApi(request, `Gina Descuento ${Date.now()}`, null, null);
+    await loginAdminUi(page, w);
+    await openNewInvoice(page);
+    await chooseClient(page, client.fullName);
+    await pickServiceLine(page, w.service.name, 0);
+    await page.locator("#pay-method-CASH").click();
+    // «Invoice discount» chosen as a percentage but left empty.
+    await openMoreOptions(page);
+    await page.locator("#discount-type").selectOption("PERCENT");
+    await expect(page.locator("#discount-value")).toHaveValue("");
+    const inv = await clickIssueInvoiceAndExpectSuccess(page);
+
+    const issued = await apiGetJson<{ discountType: string; discountValue: number | null }>(
+      request,
+      w.adminToken,
+      `/api/invoices/${inv.id}`,
+    );
+    expect(issued.discountType).toBe("NONE");
+    expect(issued.discountValue).toBeNull();
+
+    // The detail shows the total without any «Invoice discount 0%» row.
+    await page.goto("/app/billing");
+    await goToInvoiceHistory(page);
+    await page.locator('[data-testid^="invoice-history-row-"]').filter({ hasText: client.fullName }).first().click();
+    const modal = page.getByRole("dialog");
+    await expect(modal).toBeVisible({ timeout: 15_000 });
+    await expect(modal.getByText("Invoice discount")).toHaveCount(0);
+    await expect(modal.getByText("0%", { exact: true })).toHaveCount(0);
+  });
+
+  test("un descuento con valor sí se muestra en el detalle", async ({ page, request }) => {
+    test.setTimeout(120_000);
+    const client = await createClientApi(request, `Hugo Descuento ${Date.now()}`, null, null);
+    await apiPostJson(request, w.adminToken, "/api/invoices", {
+      clientId: client.id,
+      clientDisplayName: null,
+      clientRucOverride: null,
+      discountType: "PERCENT",
+      discountValue: 10,
+      lines: [
+        { serviceId: w.service.id, description: "E2E dto", quantity: 1, unitPrice: 110_000, discountType: null, discountValue: null },
+      ],
+      payments: [{ method: "CASH", amount: 99_000 }],
+      tipsAmount: 0,
+    });
+    await loginAdminUi(page, w);
+    await page.goto("/app/billing");
+    await goToInvoiceHistory(page);
+    await page.locator('[data-testid^="invoice-history-row-"]').filter({ hasText: client.fullName }).first().click();
+    const modal = page.getByRole("dialog");
+    await expect(modal.getByText("Invoice discount")).toBeVisible({ timeout: 15_000 });
+    await expect(modal.getByText("10%", { exact: true })).toBeVisible();
   });
 });

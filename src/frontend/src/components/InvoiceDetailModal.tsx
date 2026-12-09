@@ -262,6 +262,14 @@ function discountMonetaryAmount(line: {
   return String(amount);
 }
 
+/** An invoice-level discount is shown only when it has an amount (older invoices may carry 0%). */
+function hasInvoiceDiscount(type: string | null | undefined, value: string | null | undefined): boolean {
+  if (!type || type === "NONE") return false;
+  if (value == null || String(value).trim() === "") return false;
+  const n = Number(String(value).replace(",", "."));
+  return !Number.isFinite(n) || n > 0;
+}
+
 /** Used for the invoice-level discount label in the totals section. */
 function discountLabel(type: string, value: string | null): string {
   if (!type || type === "NONE") return "";
@@ -1995,7 +2003,7 @@ export function InvoiceDetailModal({
                 })}
               </ul>
               <div className="flex flex-col items-end gap-1 border-t border-line pt-2 text-sm">
-                {invoice.discountType !== "NONE" && (
+                {hasInvoiceDiscount(invoice.discountType, invoice.discountValue) && (
                   <>
                     <div className="flex gap-8">
                       <span className="text-ink-3">{t("femme.billing.history.detail.subtotal")}</span>
