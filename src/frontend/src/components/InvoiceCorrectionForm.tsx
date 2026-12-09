@@ -313,9 +313,10 @@ export function InvoiceCorrectionForm({
       clientIdentityDocumentTypeOverride: numberTrim ? clientFields.identityDocumentType : null,
       clientTaxpayerTypeOverride: isRuc && numberTrim ? clientFields.taxpayerType : null,
       email: clientFields.email.trim() || null,
-      discountType: discountType !== "NONE" ? discountType : null,
+      // A discount with no amount is no discount: neither field is sent.
+      discountType: discountType !== "NONE" && discountValue.trim() !== "" ? discountType : null,
       discountValue:
-        discountType !== "NONE" && discountValue
+        discountType !== "NONE" && discountValue.trim() !== ""
           ? discountType === "FIXED"
             ? parseMaskedMoney(discountValue)
             : parseFloat(discountValue)

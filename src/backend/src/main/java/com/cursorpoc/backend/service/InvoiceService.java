@@ -742,6 +742,13 @@ public class InvoiceService implements ApplicationEventPublisherAware {
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_DISCOUNT_TYPE");
       }
     }
+    // A discount type with no amount (or 0) is no discount: store none, so the detail never shows
+    // a «Descuento sobre factura 0%».
+    if (discountType != DiscountType.NONE
+        && (discountValue == null || discountValue.signum() <= 0)) {
+      discountType = DiscountType.NONE;
+      discountValue = null;
+    }
     if (discountType == DiscountType.FIXED && discountValue != null) {
       discountAmount = discountValue.setScale(2, RoundingMode.HALF_UP);
       if (discountAmount.compareTo(subtotal) > 0) {
@@ -752,9 +759,7 @@ public class InvoiceService implements ApplicationEventPublisherAware {
           subtotal.multiply(discountValue).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
     }
     invoice.setDiscountType(discountType);
-    if (discountType != DiscountType.NONE) {
-      invoice.setDiscountValue(discountValue);
-    }
+    invoice.setDiscountValue(discountType != DiscountType.NONE ? discountValue : null);
 
     BigDecimal total = subtotal.subtract(discountAmount).setScale(2, RoundingMode.HALF_UP);
     if (total.compareTo(BigDecimal.ZERO) < 0) {

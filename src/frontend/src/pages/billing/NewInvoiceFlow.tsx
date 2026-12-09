@@ -1003,9 +1003,10 @@ export function NewInvoiceFlow({
         issueDateEditable && issueDate && issueDate !== localTodayYmd()
           ? new Date(`${issueDate}T12:00:00`).toISOString()
           : null,
-      discountType: discountType !== "NONE" ? discountType : null,
+      // A discount with no amount is no discount: neither field is sent.
+      discountType: discountType !== "NONE" && discountValue.trim() !== "" ? discountType : null,
       discountValue:
-        discountType !== "NONE" && discountValue
+        discountType !== "NONE" && discountValue.trim() !== ""
           ? discountType === "FIXED"
             ? parseMaskedMoney(discountValue)
             : parseFloat(discountValue)
