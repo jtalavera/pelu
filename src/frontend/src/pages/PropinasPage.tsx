@@ -38,7 +38,7 @@ import { useMe } from "../hooks/useMe";
 import { useDateLocale } from "../i18n/dateLocale";
 import { formatGuaraniesGs } from "../lib/formatMoney";
 import { maskMoneyInput, parseMaskedMoney } from "../lib/moneyInputMask";
-import { capitalize } from "./billing/billingShared";
+import { CARD_BRANDS, CARD_PAYMENT_METHODS, PAYMENT_METHODS, capitalize } from "./billing/billingShared";
 
 type Professional = { id: number; fullName: string; displayName?: string | null; active: boolean };
 type Period = 7 | 30 | 90;
@@ -167,7 +167,12 @@ export default function PropinasPage() {
   const [manualAmount, setManualAmount] = useState("");
   const [manualDate, setManualDate] = useState("");
   const [manualNote, setManualNote] = useState("");
+  const [manualMethod, setManualMethod] = useState("CASH");
+  const [manualBrand, setManualBrand] = useState("");
+  const [manualBrandOther, setManualBrandOther] = useState("");
   const [manualErrors, setManualErrors] = useState<{
+    brand?: string;
+    brandOther?: string;
     professional?: string;
     amount?: string;
     date?: string;
@@ -558,6 +563,9 @@ export default function PropinasPage() {
     setManualAmount("");
     setManualDate(fmtYmd(new Date()));
     setManualNote("");
+    setManualMethod("CASH");
+    setManualBrand("");
+    setManualBrandOther("");
     setManualErrors({});
     setManualSubmitError(null);
   }
@@ -598,7 +606,18 @@ export default function PropinasPage() {
 
   async function submitManual() {
     if (!manualDialog) return;
-    const errors: { professional?: string; amount?: string; date?: string } = {};
+    const errors: {
+      professional?: string;
+      amount?: string;
+      date?: string;
+      brand?: string;
+      brandOther?: string;
+    } = {};
+    const isCardMethod = manualDialog.mode === "create" && CARD_PAYMENT_METHODS.has(manualMethod);
+    if (isCardMethod && manualBrand === "") errors.brand = t("femme.billing.invoice.cardBrandRequired");
+    if (isCardMethod && manualBrand === "OTHER" && manualBrandOther.trim() === "") {
+      errors.brandOther = t("femme.billing.invoice.cardBrandOtherDescriptionLabel");
+    }
     if (manualDialog.professionalId === "") {
       errors.professional = t("femme.propinas.manual.professionalRequired");
     }
@@ -624,7 +643,12 @@ export default function PropinasPage() {
         await updateManualTip(manualDialog.tipId, payload);
         setNotice(t("femme.propinas.manual.edited"));
       } else {
-        await createManualTip(Number(manualDialog.professionalId), payload);
+        await createManualTip(Number(manualDialog.professionalId), {
+          ...payload,
+          paymentMethod: manualMethod,
+          cardBrand: isCardMethod ? manualBrand : null,
+          cardBrandOtherDescription: isCardMethod && manualBrand === "OTHER" ? manualBrandOther.trim() : null,
+        });
         setNotice(t("femme.propinas.manual.added"));
       }
       setManualDialog(null);
@@ -1339,6 +1363,79 @@ export default function PropinasPage() {
                 <FieldValidationError id="propinas-manual-date-err">{manualErrors.date}</FieldValidationError>
               </div>
             </div>
+            {manualDialog.mode === "create" ? (
+              <div className="flex flex-col gap-3" data-testid="propinas-manual-payment">
+                <div>
+                  <Label htmlFor="propinas-manual-method">{t("femme.propinas.manual.paymentMethod")}</Label>
+                  <Select
+                    id="propinas-manual-method"
+                    data-testid="propinas-manual-method"
+                    value={manualMethod}
+                    onChange={(e) => {
+                      setManualMethod(e.target.value);
+                      setManualBrand("");
+                      setManualBrandOther("");
+                      setManualErrors((prev) => ({ ...prev, brand: undefined, brandOther: undefined }));
+                    }}
+                  >
+                    {PAYMENT_METHODS.map((m) => (
+                      <option key={m} value={m}>
+                        {t(`femme.billing.invoice.paymentMethod${capitalize(m)}`)}
+                      </option>
+                    ))}
+                  </Select>
+                  <Text variant="muted" className="mt-1 text-xs">
+                    {t("femme.propinas.manual.paymentHint")}
+                  </Text>
+                </div>
+                {CARD_PAYMENT_METHODS.has(manualMethod) ? (
+                  <div>
+                    <Label htmlFor="propinas-manual-brand">{t("femme.billing.invoice.cardBrandLabel")}</Label>
+                    <Select
+                      id="propinas-manual-brand"
+                      data-testid="propinas-manual-brand"
+                      value={manualBrand}
+                      aria-invalid={manualErrors.brand ? "true" : "false"}
+                      aria-describedby={manualErrors.brand ? "propinas-manual-brand-err" : undefined}
+                      onChange={(e) => {
+                        setManualBrand(e.target.value);
+                        setManualErrors((prev) => ({ ...prev, brand: undefined }));
+                      }}
+                    >
+                      <option value="">{t("femme.billing.invoice.cardBrandPlaceholder")}</option>
+                      {CARD_BRANDS.map((b) => (
+                        <option key={b} value={b}>
+                          {t(`femme.billing.invoice.cardBrand${capitalize(b)}`)}
+                        </option>
+                      ))}
+                    </Select>
+                    <FieldValidationError id="propinas-manual-brand-err">{manualErrors.brand}</FieldValidationError>
+                  </div>
+                ) : null}
+                {CARD_PAYMENT_METHODS.has(manualMethod) && manualBrand === "OTHER" ? (
+                  <div>
+                    <Label htmlFor="propinas-manual-brand-other">
+                      {t("femme.billing.invoice.cardBrandOtherDescriptionLabel")}
+                    </Label>
+                    <Input
+                      id="propinas-manual-brand-other"
+                      data-testid="propinas-manual-brand-other"
+                      maxLength={100}
+                      value={manualBrandOther}
+                      aria-invalid={manualErrors.brandOther ? "true" : "false"}
+                      aria-describedby={manualErrors.brandOther ? "propinas-manual-brand-other-err" : undefined}
+                      onChange={(e) => {
+                        setManualBrandOther(e.target.value);
+                        setManualErrors((prev) => ({ ...prev, brandOther: undefined }));
+                      }}
+                    />
+                    <FieldValidationError id="propinas-manual-brand-other-err">
+                      {manualErrors.brandOther}
+                    </FieldValidationError>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
             <div>
               <Label htmlFor="propinas-manual-note">
                 {t("femme.propinas.manual.note")}{" "}

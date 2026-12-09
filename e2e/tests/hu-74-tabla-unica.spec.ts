@@ -79,6 +79,7 @@ test.describe("HU-74 · Una sola tabla para todo el sistema", () => {
       amount: 15000,
       tippedAt: new Date(Date.now() - 3_600_000).toISOString(),
       note: null,
+      paymentMethod: "CASH",
     });
   });
 

@@ -7,6 +7,7 @@ import com.cursorpoc.backend.service.TipsService;
 import com.cursorpoc.backend.web.dto.CreateTipWithdrawalResponse;
 import com.cursorpoc.backend.web.dto.InvoiceTipsResponse;
 import com.cursorpoc.backend.web.dto.ManualTipMutationResponse;
+import com.cursorpoc.backend.web.dto.ManualTipPaymentRequest;
 import com.cursorpoc.backend.web.dto.ManualTipRequest;
 import com.cursorpoc.backend.web.dto.PagedTipWithdrawalsResponse;
 import com.cursorpoc.backend.web.dto.ProfessionalTipBalanceResponse;
@@ -225,7 +226,11 @@ public class TipsController {
               request.professionalId(),
               request.amount(),
               request.tippedAt(),
-              request.note());
+              request.note(),
+              new ManualTipPaymentRequest(
+                  request.paymentMethod(),
+                  request.cardBrand(),
+                  request.cardBrandOtherDescription()));
       log.info("POST /api/propinas/manual tenantId={} status=201", principal.getTenantId());
       return ResponseEntity.status(HttpStatus.CREATED).body(response);
     } catch (ResponseStatusException ex) {
