@@ -284,3 +284,67 @@ test.describe("6 · Propina en efectivo y la caja", () => {
     );
   });
 });
+
+test.describe("4 · Ítems de servicio: lista numerada con el nombre resaltado", () => {
+  test("cada ítem lleva número y nombre destacado; la cabecera de columnas aparece con el primer ítem", async ({
+    page,
+  }) => {
+    await loginAdminUi(page, w);
+    await openNewInvoice(page);
+    await expect(page.getByTestId("billing-lines-header")).toHaveCount(0);
+
+    await pickServiceLine(page, w.service.name, 0);
+    await pickServiceLine(page, w.service2.name, 1);
+
+    await expect(page.getByTestId("billing-lines-header")).toBeVisible();
+    await expect(page.getByTestId("billing-line-number-0")).toHaveText("1");
+    await expect(page.getByTestId("billing-line-number-1")).toHaveText("2");
+    // The service name is heavier and larger than the field labels, so items tell apart at a glance.
+    const nameWeight = await page
+      .getByTestId("billing-line-name-0")
+      .evaluate((el) => Number(getComputedStyle(el).fontWeight));
+    const labelWeight = await page
+      .locator("label[for='line-price-0']")
+      .evaluate((el) => Number(getComputedStyle(el).fontWeight));
+    expect(nameWeight).toBeGreaterThanOrEqual(800);
+    expect(nameWeight).toBeGreaterThan(labelWeight);
+    // Alternating row background.
+    const bg0 = await page.getByTestId("billing-line-0").evaluate((el) => getComputedStyle(el).backgroundColor);
+    const bg1 = await page.getByTestId("billing-line-1").evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(bg0).not.toBe(bg1);
+
+    // Removing the first renumbers the rest.
+    await page.getByTestId("billing-line-0").getByRole("button", { name: "Remove" }).click();
+    await expect(page.getByTestId("billing-line-number-0")).toHaveText("1");
+  });
+});
+
+test.describe("5 · Datos del cliente: lo importante resaltado", () => {
+  test("razón social y RUC van en un bloque destacado; tipo de documento, contribuyente y correo, aparte", async ({
+    page,
+    request,
+  }) => {
+    const client = await createClientApi(request, `Fina Bloque ${Date.now()}`, "80000005-6", "Fina Bloque SA");
+    await loginAdminUi(page, w);
+    await openNewInvoice(page);
+    await chooseClient(page, client.fullName);
+
+    const fiscal = page.getByTestId("billing-client-fiscal-block");
+    await expect(fiscal.locator("#client-display-name")).toHaveValue("FINA BLOQUE SA");
+    await expect(fiscal.locator("#client-identity-document-number")).toHaveValue("80000005-6");
+    const secondary = page.getByTestId("billing-client-secondary");
+    await expect(secondary.locator("#client-identity-document-type")).toBeVisible();
+    await expect(secondary.locator("#client-taxpayer-type")).toBeVisible();
+    // The secondary fields stay editable and are not part of the highlighted block.
+    await expect(fiscal.locator("#client-identity-document-type")).toHaveCount(0);
+
+    const keyFont = await fiscal
+      .locator("#client-display-name")
+      .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    const secondaryFont = await secondary
+      .locator("#client-identity-document-type")
+      .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    expect(keyFont).toBeGreaterThan(secondaryFont);
+  });
+});
+
