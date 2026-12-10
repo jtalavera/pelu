@@ -288,6 +288,9 @@ Per environment, by hand (values never in Terraform), read at boot, so restart t
    (e.g. `openssl rand -base64 48`). It signs the management links sent to clients (RSV-06). Without it a
    salon cannot turn bookings on (`BOOKING_NOT_CONFIGURED`). Use a different value per environment, and do
    not rotate it lightly: every link already sent stops working.
+   `scripts/set-booking-token-secret.sh [--env dev|prod|all] [--dry-run] [--force]` does step 1 and the
+   restart for dev and/or prod (macOS/bash; never prints the value; leaves an existing secret alone unless
+   `--force`; asks before touching prod).
 2. **Flag** `ONLINE_BOOKING`: starts OFF globally; a Platform Admin enables it per tier or salon.
 
 ## Conversational assistant (Azure AI Foundry)
