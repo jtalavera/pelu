@@ -343,3 +343,16 @@ export async function openSettingsMoreItem(
   await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("menuitem", { name }).click();
 }
+
+export type BookingSettingsTab = "catalog" | "rules" | "presentation" | "whatsapp" | "share";
+
+/**
+ * Configuración → Reservas online shows one topic at a time: «What can be booked» (default), «Rules»,
+ * «Presentation and notices», «WhatsApp» (only with the flag) and «Share» (only once the salon has its address).
+ * The status and the address above the tabs are always visible; everything else needs its tab open.
+ */
+export async function openBookingTab(page: Page, tab: BookingSettingsTab): Promise<void> {
+  const trigger = page.getByTestId(`booking-tab-${tab}`);
+  await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-selected", "true");
+}

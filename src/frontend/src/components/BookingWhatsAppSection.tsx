@@ -52,9 +52,9 @@ export function BookingWhatsAppSection({ info, form, onChange }: Props) {
   ];
 
   return (
-    <section className="flex min-w-0 flex-col gap-3" data-tour="booking-whatsapp" data-testid="booking-whatsapp">
+    <section className="flex min-w-0 flex-col gap-3 rounded-card border border-line bg-surface p-4 sm:p-5" data-tour="booking-whatsapp" data-testid="booking-whatsapp">
       <div>
-        <h2 className="font-heading text-lg font-extrabold text-ink">{t("femme.booking.whatsapp.title")}</h2>
+        <h3 className="font-heading text-base font-extrabold text-ink">{t("femme.booking.whatsapp.title")}</h3>
         <Text variant="muted">{t("femme.booking.whatsapp.lead")}</Text>
       </div>
       {disabled ? (
@@ -65,9 +65,9 @@ export function BookingWhatsAppSection({ info, form, onChange }: Props) {
       <Text data-testid="booking-whatsapp-consent">
         {t("femme.booking.whatsapp.consent", { count: info.consentCount, total: info.clientCount })}
       </Text>
-      <ul className="flex flex-col divide-y divide-line rounded-card border border-line">
+      <ul className="flex flex-col divide-y divide-line border-t border-line">
         {rows.map((r) => (
-          <li key={r.key} className="flex min-w-0 items-start justify-between gap-3 px-3 py-3">
+          <li key={r.key} className="flex min-w-0 items-start justify-between gap-3 py-3">
             <div className="min-w-0">
               <Label htmlFor={`booking-wa-${r.key}`}>{r.label}</Label>
               <p className="text-sm text-ink-3">{r.hint}</p>

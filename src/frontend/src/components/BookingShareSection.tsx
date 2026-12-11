@@ -96,91 +96,92 @@ export function BookingShareSection() {
 
   return (
     <section className="flex min-w-0 flex-col gap-4" data-testid="booking-share">
-      <div>
-        <h2 className="font-heading text-lg font-extrabold text-ink">{t("femme.booking.share.title")}</h2>
-        <Text variant="muted">{t("femme.booking.share.lead")}</Text>
-      </div>
+      <Text variant="muted">{t("femme.booking.share.lead")}</Text>
 
-      <div className="flex min-w-0 flex-col gap-2">
-        <label htmlFor="booking-share-text" className="text-sm font-semibold text-ink">
-          {t("femme.booking.share.instagramTitle")}
-        </label>
-        <Textarea id="booking-share-text" value={share.instagramText} readOnly rows={3} data-testid="booking-share-text" />
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Button type="button" variant="outline" className={ACTION_BUTTON} onClick={() => void copyText()} data-testid="booking-share-copy">
-            {copied ? t("femme.booking.share.copied") : t("femme.booking.share.copyText")}
-          </Button>
-          <a
-            href={whatsappShareUrl(share.whatsappText)}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-primary-md px-4 text-sm font-semibold text-ink hover:bg-primary-lt"
-            data-testid="booking-share-whatsapp"
-          >
-            {t("femme.booking.share.whatsapp")}
-          </a>
-        </div>
-        <p className="text-sm text-ink-3">{t("femme.booking.share.whatsappHint")}</p>
-      </div>
-
-      <div className="flex min-w-0 flex-col gap-2">
-        <h3 className="font-heading text-base font-extrabold text-ink">{t("femme.booking.share.qrTitle")}</h3>
-        <p className="text-sm text-ink-3">{t("femme.booking.share.qrHint")}</p>
-        {qrError ? (
-          <Alert variant="destructive">
-            <p role="alert">{t("femme.booking.share.qrError")}</p>
-          </Alert>
-        ) : qrUrl ? (
-          <img
-            src={qrUrl}
-            alt={t("femme.booking.share.qrAlt")}
-            width={192}
-            height={192}
-            className="h-48 w-48 rounded-lg border border-line bg-white p-2"
-            data-testid="booking-share-qr"
-          />
-        ) : (
-          <div className="flex items-center gap-2 text-sm text-ink-3">
-            <Spinner size="sm" /> {t("femme.booking.share.qrLoading")}
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-start">
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-2 rounded-card border border-line bg-surface p-4 sm:p-5">
+            <label htmlFor="booking-share-text" className="font-heading text-base font-extrabold text-ink">
+              {t("femme.booking.share.instagramTitle")}
+            </label>
+            <Textarea id="booking-share-text" value={share.instagramText} readOnly rows={3} data-testid="booking-share-text" />
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button type="button" variant="outline" className={ACTION_BUTTON} onClick={() => void copyText()} data-testid="booking-share-copy">
+                {copied ? t("femme.booking.share.copied") : t("femme.booking.share.copyText")}
+              </Button>
+              <a
+                href={whatsappShareUrl(share.whatsappText)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-primary-md px-4 text-sm font-semibold text-ink hover:bg-primary-lt"
+                data-testid="booking-share-whatsapp"
+              >
+                {t("femme.booking.share.whatsapp")}
+              </a>
+            </div>
+            <p className="text-sm text-ink-3">{t("femme.booking.share.whatsappHint")}</p>
           </div>
-        )}
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Button type="button" variant="outline" className={ACTION_BUTTON} disabled={!qrBlob} onClick={download} data-testid="booking-share-download">
-            {t("femme.booking.share.download")}
-          </Button>
-          <Button type="button" variant="outline" className={ACTION_BUTTON} disabled={!qrUrl} onClick={() => setPrintOpen(true)} data-testid="booking-share-print">
-            {t("femme.booking.share.print")}
-          </Button>
-        </div>
-      </div>
 
-      <div className="flex min-w-0 flex-col gap-2" data-testid="booking-share-stats">
-        <h3 className="font-heading text-base font-extrabold text-ink">
-          {t("femme.booking.share.statsTitle", { days: share.days })}
-        </h3>
-        <p className="text-sm text-ink-3">{t("femme.booking.share.statsHint")}</p>
-        {total === 0 ? (
-          <p className="text-sm text-ink-2" data-testid="booking-share-stats-empty">
-            {t("femme.booking.share.statsEmpty")}
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-0 text-sm">
-              <tbody>
-                {shown.map((c) => (
-                  <tr key={c.origin} data-testid={`booking-share-count-${c.origin}`} className="border-b border-line">
-                    <td className="py-2 pr-4 text-ink">{t(`femme.booking.share.origin.${c.origin}`)}</td>
-                    <td className="py-2 text-right font-bold tabular-nums text-ink">{c.count}</td>
-                  </tr>
-                ))}
-                <tr data-testid="booking-share-count-total">
-                  <td className="py-2 pr-4 font-bold text-ink">{t("femme.booking.share.statsTotal")}</td>
-                  <td className="py-2 text-right font-bold tabular-nums text-ink">{total}</td>
-                </tr>
-              </tbody>
-            </table>
+          <div className="flex min-w-0 flex-col gap-2 rounded-card border border-line bg-surface p-4 sm:p-5" data-testid="booking-share-stats">
+            <h3 className="font-heading text-base font-extrabold text-ink">
+              {t("femme.booking.share.statsTitle", { days: share.days })}
+            </h3>
+            <p className="text-sm text-ink-3">{t("femme.booking.share.statsHint")}</p>
+            {total === 0 ? (
+              <p className="text-sm text-ink-2" data-testid="booking-share-stats-empty">
+                {t("femme.booking.share.statsEmpty")}
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-0 text-sm">
+                  <tbody>
+                    {shown.map((c) => (
+                      <tr key={c.origin} data-testid={`booking-share-count-${c.origin}`} className="border-b border-line">
+                        <td className="py-2 pr-4 text-ink">{t(`femme.booking.share.origin.${c.origin}`)}</td>
+                        <td className="py-2 text-right font-bold tabular-nums text-ink">{c.count}</td>
+                      </tr>
+                    ))}
+                    <tr data-testid="booking-share-count-total">
+                      <td className="py-2 pr-4 font-bold text-ink">{t("femme.booking.share.statsTotal")}</td>
+                      <td className="py-2 text-right font-bold tabular-nums text-ink">{total}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
-        )}
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-2 rounded-card border border-line bg-surface p-4 sm:p-5">
+          <h3 className="font-heading text-base font-extrabold text-ink">{t("femme.booking.share.qrTitle")}</h3>
+          <p className="text-sm text-ink-3">{t("femme.booking.share.qrHint")}</p>
+          {qrError ? (
+            <Alert variant="destructive">
+              <p role="alert">{t("femme.booking.share.qrError")}</p>
+            </Alert>
+          ) : qrUrl ? (
+            <img
+              src={qrUrl}
+              alt={t("femme.booking.share.qrAlt")}
+              width={192}
+              height={192}
+              className="h-48 w-48 rounded-lg border border-line bg-white p-2"
+              data-testid="booking-share-qr"
+            />
+          ) : (
+            <div className="flex items-center gap-2 text-sm text-ink-3">
+              <Spinner size="sm" /> {t("femme.booking.share.qrLoading")}
+            </div>
+          )}
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button type="button" variant="outline" className={ACTION_BUTTON} disabled={!qrBlob} onClick={download} data-testid="booking-share-download">
+              {t("femme.booking.share.download")}
+            </Button>
+            <Button type="button" variant="outline" className={ACTION_BUTTON} disabled={!qrUrl} onClick={() => setPrintOpen(true)} data-testid="booking-share-print">
+              {t("femme.booking.share.print")}
+            </Button>
+          </div>
+        </div>
       </div>
 
       <Modal

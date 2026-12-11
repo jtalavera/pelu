@@ -35,6 +35,7 @@ import {
   type PublicSlot,
 } from "../fixtures/booking";
 import { enableWhatsAppFlags, getClientApi, resetFake, restoreWhatsAppFlags, setManageLinks } from "../fixtures/whatsapp";
+import { openBookingTab } from "../fixtures/ui";
 
 // HU-RSV-10 · Enlace, QR y origen de la reserva
 // requirements/user_stories/Especificacion_Reserva_Online_y_Ficha_Tecnica.md
@@ -156,6 +157,7 @@ test.describe("HU-RSV-10 · Compartir, QR y origen", () => {
   test("AC1/2/5 pantalla: texto copiable, botón de WhatsApp, QR, descarga e impresión", async ({ page }) => {
     await loginAsDemo(page);
     await page.goto("/app/settings/booking");
+    await openBookingTab(page, "share"); // «Share» is a tab of the screen
     const section = page.getByTestId("booking-share");
     await expect(section).toBeVisible({ timeout: 15_000 });
 
@@ -259,6 +261,7 @@ test.describe("HU-RSV-10 · Compartir, QR y origen", () => {
     const s = await share(request);
     await loginAsDemo(page);
     await page.goto("/app/settings/booking");
+    await openBookingTab(page, "share");
     const stats = page.getByTestId("booking-share-stats");
     await expect(stats).toContainText("last 30 days", { timeout: 15_000 });
     for (const origin of ["instagram", "local", "whatsapp", "facebook", "direct"]) {
