@@ -5,12 +5,14 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.Mockito.when;
 
 import com.cursorpoc.backend.domain.Appointment;
+import com.cursorpoc.backend.domain.BusinessProfile;
 import com.cursorpoc.backend.domain.Client;
 import com.cursorpoc.backend.domain.Professional;
 import com.cursorpoc.backend.domain.SalonService;
 import com.cursorpoc.backend.domain.Tenant;
 import com.cursorpoc.backend.domain.enums.AppointmentStatus;
 import com.cursorpoc.backend.repository.AppointmentRepository;
+import com.cursorpoc.backend.repository.BusinessProfileRepository;
 import com.cursorpoc.backend.service.AppointmentReminderPersistenceService.ReminderContext;
 import java.time.Duration;
 import java.time.Instant;
@@ -31,6 +33,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class AppointmentReminderPersistenceServiceTest {
 
   @Mock private AppointmentRepository appointmentRepository;
+  @Mock private BusinessProfileRepository businessProfileRepository;
 
   private AppointmentReminderPersistenceService service;
 
@@ -40,7 +43,8 @@ class AppointmentReminderPersistenceServiceTest {
 
   @BeforeEach
   void setUp() {
-    service = new AppointmentReminderPersistenceService(appointmentRepository);
+    service =
+        new AppointmentReminderPersistenceService(appointmentRepository, businessProfileRepository);
 
     tenant = new Tenant();
     tenant.setId(1L);
@@ -91,6 +95,29 @@ class AppointmentReminderPersistenceServiceTest {
     assertThat(context.serviceName()).isEqualTo("Corte");
     assertThat(context.professionalName()).isEqualTo("Ana Gomez");
     assertThat(context.startAt()).isEqualTo(appointment.getStartAt());
+  }
+
+  @Test
+  void resolveReminderContext_namesTheSalonByItsFantasyName() {
+    Appointment appointment = buildAppointment(1L, clientWithEmail("cliente@example.com"));
+    when(appointmentRepository.findById(1L)).thenReturn(Optional.of(appointment));
+    BusinessProfile profile = new BusinessProfile();
+    profile.setBusinessName("Demo Salon S.A.");
+    profile.setSifenFantasyName("Femme Studio");
+    when(businessProfileRepository.findByTenantId(1L)).thenReturn(Optional.of(profile));
+
+    assertThat(service.resolveReminderContext(1L).tenantName()).isEqualTo("Femme Studio");
+  }
+
+  @Test
+  void resolveReminderContext_withoutFantasyNameUsesTheBusinessName() {
+    Appointment appointment = buildAppointment(1L, clientWithEmail("cliente@example.com"));
+    when(appointmentRepository.findById(1L)).thenReturn(Optional.of(appointment));
+    BusinessProfile profile = new BusinessProfile();
+    profile.setBusinessName("Demo Salon S.A.");
+    when(businessProfileRepository.findByTenantId(1L)).thenReturn(Optional.of(profile));
+
+    assertThat(service.resolveReminderContext(1L).tenantName()).isEqualTo("Demo Salon S.A.");
   }
 
   @Test

@@ -4,6 +4,7 @@ import com.cursorpoc.backend.domain.AppUser;
 import com.cursorpoc.backend.domain.Professional;
 import com.cursorpoc.backend.domain.Tenant;
 import com.cursorpoc.backend.repository.AppUserRepository;
+import com.cursorpoc.backend.repository.BusinessProfileRepository;
 import com.cursorpoc.backend.repository.ProfessionalRepository;
 import com.cursorpoc.backend.repository.TenantRepository;
 import com.cursorpoc.backend.security.FemmeUserPrincipal;
@@ -12,6 +13,7 @@ import com.cursorpoc.backend.web.dto.ChangePasswordRequest;
 import com.cursorpoc.backend.web.dto.MeProfileResponse;
 import com.cursorpoc.backend.web.dto.MeProfileUpdateRequest;
 import com.cursorpoc.backend.web.dto.MeResponse;
+import com.cursorpoc.backend.whatsapp.SalonDisplayName;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -35,16 +37,19 @@ public class MeController {
   private final ProfessionalRepository professionalRepository;
   private final AppUserRepository appUserRepository;
   private final TenantRepository tenantRepository;
+  private final BusinessProfileRepository businessProfileRepository;
   private final PasswordEncoder passwordEncoder;
 
   public MeController(
       ProfessionalRepository professionalRepository,
       AppUserRepository appUserRepository,
       TenantRepository tenantRepository,
+      BusinessProfileRepository businessProfileRepository,
       PasswordEncoder passwordEncoder) {
     this.professionalRepository = professionalRepository;
     this.appUserRepository = appUserRepository;
     this.tenantRepository = tenantRepository;
+    this.businessProfileRepository = businessProfileRepository;
     this.passwordEncoder = passwordEncoder;
   }
 
@@ -76,7 +81,13 @@ public class MeController {
         principal.getTenantIdOrNull() == null
             ? null
             : tenantRepository.findById(principal.getTenantIdOrNull()).orElse(null);
-    String tenantName = tenant == null ? null : tenant.getName();
+    String tenantName =
+        tenant == null
+            ? null
+            : businessProfileRepository
+                .findByTenantId(tenant.getId())
+                .map(p -> SalonDisplayName.pick(p, tenant.getName()))
+                .orElse(tenant.getName());
     String skin = tenant == null ? null : tenant.getSkin().name();
 
     // HU-41 follow-up: unified human name — the linked Professional's name when there is one,

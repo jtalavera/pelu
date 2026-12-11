@@ -7,11 +7,11 @@ export function toLocalYmd(d: Date): string {
   return `${d.getFullYear()}-${m}-${day}`;
 }
 
-/** `yyyy-MM-ddTHH:mm` (the value of a datetime-local input) of a local date. */
-export function toLocalInput(d: Date): string {
+/** `HH:mm` (the value of a time input) of a local date. */
+export function toLocalHm(d: Date): string {
   const hh = String(d.getHours()).padStart(2, "0");
   const mm = String(d.getMinutes()).padStart(2, "0");
-  return `${toLocalYmd(d)}T${hh}:${mm}`;
+  return `${hh}:${mm}`;
 }
 
 /**

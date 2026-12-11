@@ -47,8 +47,9 @@ test.describe("mt-auth · identity & routing isolation", () => {
     await loginAsPlatformAdmin(page);
 
     // Each tenant admin lands on /app and sees ITS OWN tenant name in the top bar — and never the
-    // other tenant's. `MeController` returns `tenant.getName()` as `tenantName`, which `AppShell`
-    // renders in the top-bar logo span (src/frontend/src/layout/AppShell.tsx ~L279); that equals
+    // other tenant's. `MeController` returns the salon's display name as `tenantName` (fantasy name,
+    // else business name, else `tenant.getName()`), which `AppShell` renders in the top bar. These
+    // tenants set no fantasy name and their business name is the tenant's, so it equals
     // `world.tenant*.name` exactly.
     for (const tenant of [world.tenantA, world.tenantB]) {
       const other = tenant.key === "A" ? world.tenantB : world.tenantA;
