@@ -166,23 +166,31 @@ resource "azurerm_static_web_app_custom_domain" "frontend" {
   }
 }
 
-# Marketing website SWA (separate resource group, not managed here): only its custom domain
-# lives in this stack so the flowbit.tech DNS cut-over is declared next to the pelu domains.
+# Marketing website SWA (separate resource group, not managed here): only its custom domains
+# live in this stack so the flowbit.tech DNS cut-over is declared next to the pelu domains.
+# The apex flowbit.tech was moved from the pelu SWA to this one in the Portal; adopt it with
+# terraform import 'azurerm_static_web_app_custom_domain.website["flowbit.tech"]' '<website_swa_id>/customDomains/flowbit.tech'.
 data "azurerm_static_web_app" "website" {
-  count               = var.website_custom_domain != "" ? 1 : 0
+  count               = length(var.website_custom_domains) > 0 ? 1 : 0
   name                = var.website_swa_name
   resource_group_name = var.website_swa_resource_group
 }
 
 resource "azurerm_static_web_app_custom_domain" "website" {
-  count             = var.website_custom_domain != "" ? 1 : 0
+  for_each          = toset(var.website_custom_domains)
   static_web_app_id = data.azurerm_static_web_app.website[0].id
-  domain_name       = var.website_custom_domain
-  validation_type   = "cname-delegation"
+  domain_name       = each.value
+  validation_type   = length(split(".", each.value)) == 2 ? "dns-txt-token" : "cname-delegation"
 
   lifecycle {
     ignore_changes = [validation_type]
   }
+}
+
+# website_custom_domain (single string) became website_custom_domains (list).
+moved {
+  from = azurerm_static_web_app_custom_domain.website[0]
+  to   = azurerm_static_web_app_custom_domain.website["www.flowbit.tech"]
 }
 
 # ---------------------------------------------------------------------------

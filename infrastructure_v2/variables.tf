@@ -161,7 +161,7 @@ variable "tags" {
 }
 
 variable "frontend_custom_domains" {
-  description = "Custom domains served by the pelu Static Web App (e.g. [\"flowbit.tech\"]). Each one is registered on the SWA by azurerm_static_web_app_custom_domain (DNS records are created by hand at the external DNS provider) and added as an allowed CORS origin. Two-label hostnames are treated as apex domains (TXT-token validation); anything deeper uses CNAME validation."
+  description = "Custom domains served by the pelu Static Web App (e.g. [\"sistema.flowbit.tech\"]). Each one is registered on the SWA by azurerm_static_web_app_custom_domain (DNS records are created by hand at the external DNS provider) and added as an allowed CORS origin. Two-label hostnames are treated as apex domains (TXT-token validation); anything deeper uses CNAME validation."
   type        = list(string)
   default     = []
 }
@@ -184,10 +184,10 @@ variable "website_swa_resource_group" {
   default     = ""
 }
 
-variable "website_custom_domain" {
-  description = "Subdomain registered on the marketing-website Static Web App (e.g. \"www.flowbit.tech\"). Must be a subdomain: the CNAME at the DNS provider has to point to the website SWA's default hostname before apply, and the hostname must not be registered on the pelu SWA."
-  type        = string
-  default     = ""
+variable "website_custom_domains" {
+  description = "Custom domains registered on the marketing-website Static Web App (e.g. [\"www.flowbit.tech\", \"flowbit.tech\"]). A hostname can live on only one SWA, so none of these may also be in frontend_custom_domains. DNS is manual at the external provider: subdomains need a CNAME to the website SWA's default hostname before apply; two-label hostnames are treated as apex domains (TXT-token validation, then an ALIAS/A record)."
+  type        = list(string)
+  default     = []
 }
 
 variable "email_custom_domain" {
