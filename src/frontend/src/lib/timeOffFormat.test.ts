@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { allDayRange, toLocalInput, toLocalYmd } from "./timeOffFormat";
+import { allDayRange, toLocalHm, toLocalYmd } from "./timeOffFormat";
 
 describe("timeOffFormat", () => {
-  it("formats a local date as yyyy-MM-dd and as a datetime-local value", () => {
+  it("formats a local date as yyyy-MM-dd and its time as HH:mm", () => {
     const d = new Date(2026, 10, 7, 9, 5);
     expect(toLocalYmd(d)).toBe("2026-11-07");
-    expect(toLocalInput(d)).toBe("2026-11-07T09:05");
+    expect(toLocalHm(d)).toBe("09:05");
   });
 
   it("the last day of an all-day block is the day before its exclusive end", () => {

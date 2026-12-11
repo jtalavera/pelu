@@ -5,6 +5,7 @@ import com.cursorpoc.backend.web.dto.CommissionDtos.EntryView;
 import com.cursorpoc.backend.web.dto.CommissionDtos.SettlementDetail;
 import com.cursorpoc.backend.web.dto.CommissionDtos.SettlementView;
 import com.cursorpoc.backend.web.dto.CommissionDtos.Subtotal;
+import com.cursorpoc.backend.whatsapp.SalonDisplayName;
 import com.lowagie.text.Document;
 import com.lowagie.text.DocumentException;
 import com.lowagie.text.Element;
@@ -147,7 +148,7 @@ public class CommissionExportService {
     String business =
         businessProfileRepository
             .findByTenantId(tenantId)
-            .map(bp -> bp.getBusinessName())
+            .map(bp -> SalonDisplayName.pick(bp, ""))
             .orElse("");
     try (ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
       Document document = new Document(PageSize.A4, 36, 36, 36, 36);

@@ -3,6 +3,8 @@ package com.cursorpoc.backend.service;
 import com.cursorpoc.backend.domain.Appointment;
 import com.cursorpoc.backend.domain.Client;
 import com.cursorpoc.backend.repository.AppointmentRepository;
+import com.cursorpoc.backend.repository.BusinessProfileRepository;
+import com.cursorpoc.backend.whatsapp.SalonDisplayName;
 import java.time.Instant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,9 +36,13 @@ class AppointmentReminderPersistenceService {
       LoggerFactory.getLogger(AppointmentReminderPersistenceService.class);
 
   private final AppointmentRepository appointmentRepository;
+  private final BusinessProfileRepository businessProfileRepository;
 
-  AppointmentReminderPersistenceService(AppointmentRepository appointmentRepository) {
+  AppointmentReminderPersistenceService(
+      AppointmentRepository appointmentRepository,
+      BusinessProfileRepository businessProfileRepository) {
     this.appointmentRepository = appointmentRepository;
+    this.businessProfileRepository = businessProfileRepository;
   }
 
   /**
@@ -74,9 +80,16 @@ class AppointmentReminderPersistenceService {
       return null;
     }
 
+    // The salon's own name (fantasy name first), not the razón social.
+    String salonName =
+        businessProfileRepository
+            .findByTenantId(tenantId)
+            .map(p -> SalonDisplayName.pick(p, appointment.getTenant().getName()))
+            .orElse(appointment.getTenant().getName());
+
     return new ReminderContext(
         tenantId,
-        appointment.getTenant().getName(),
+        salonName,
         email.trim(),
         client.getFullName(),
         appointment.getSalonService().getName(),

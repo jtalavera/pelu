@@ -5,6 +5,7 @@ import com.cursorpoc.backend.repository.AppointmentRepository;
 import com.cursorpoc.backend.repository.BookingSettingsRepository;
 import com.cursorpoc.backend.repository.BusinessProfileRepository;
 import com.cursorpoc.backend.service.SifenQrImageService;
+import com.cursorpoc.backend.whatsapp.SalonDisplayName;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -123,9 +124,7 @@ public class BookingShareService {
   private String salonName(long tenantId) {
     return businessProfiles
         .findByTenantId(tenantId)
-        .map(b -> b.getBusinessName())
-        .filter(n -> n != null && !n.isBlank())
-        .map(String::trim)
+        .map(SalonDisplayName::fromProfile)
         .orElse("nuestro salón");
   }
 

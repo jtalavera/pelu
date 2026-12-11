@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Alert, Button, Input, Label, Modal, Select, Switch, Textarea } from "@design-system";
+import { Alert, Button, Input, Label, Modal, Radio, RadioGroup, Select, Textarea } from "@design-system";
 import {
   TIME_OFF_REASONS,
   fetchTimeOffConflicts,
@@ -11,7 +11,7 @@ import {
   type TimeOffReason,
 } from "../api/timeOff";
 import { translateApiError } from "../api/parseApiErrorMessage";
-import { allDayRange, toLocalInput, toLocalYmd } from "../lib/timeOffFormat";
+import { allDayRange, toLocalHm, toLocalYmd } from "../lib/timeOffFormat";
 import { ACTION_BUTTON } from "./actionButtons";
 import { FieldValidationError } from "./FieldValidationError";
 
@@ -36,6 +36,9 @@ type Props = {
 };
 
 const NOTE_MAX = 300;
+/** A half day to start from when she switches to «Por horas». */
+const DEFAULT_START_TIME = "09:00";
+const DEFAULT_END_TIME = "13:00";
 
 /**
  * RSV-01 criterio 1, 2, 6 and 8: create or edit an absence or a closure. Before saving, the turnos it
@@ -61,8 +64,8 @@ export function TimeOffFormDialog({
   const [allDay, setAllDay] = useState(true);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  const [startAt, setStartAt] = useState("");
-  const [endAt, setEndAt] = useState("");
+  const [startTime, setStartTime] = useState(DEFAULT_START_TIME);
+  const [endTime, setEndTime] = useState(DEFAULT_END_TIME);
   const [reason, setReason] = useState<TimeOffReason>("VACATION");
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState<{ professional?: string; period?: string; other?: string }>({});
@@ -84,13 +87,15 @@ export function TimeOffFormDialog({
         const r = allDayRange(entry.startAt, entry.endAt);
         setStartDate(r.first);
         setEndDate(r.last);
-        setStartAt("");
-        setEndAt("");
+        setStartTime(DEFAULT_START_TIME);
+        setEndTime(DEFAULT_END_TIME);
       } else {
-        setStartAt(toLocalInput(new Date(entry.startAt)));
-        setEndAt(toLocalInput(new Date(entry.endAt)));
-        setStartDate("");
-        setEndDate("");
+        const start = new Date(entry.startAt);
+        const end = new Date(entry.endAt);
+        setStartDate(toLocalYmd(start));
+        setEndDate(toLocalYmd(end));
+        setStartTime(toLocalHm(start));
+        setEndTime(toLocalHm(end));
       }
     } else {
       const today = initialDate ?? toLocalYmd(new Date());
@@ -98,8 +103,8 @@ export function TimeOffFormDialog({
       setAllDay(true);
       setStartDate(today);
       setEndDate(today);
-      setStartAt("");
-      setEndAt("");
+      setStartTime(DEFAULT_START_TIME);
+      setEndTime(DEFAULT_END_TIME);
       setReason("VACATION");
       setNote("");
     }
@@ -110,13 +115,16 @@ export function TimeOffFormDialog({
     if (kind === "absence" && !professionalId) {
       next.professional = t("femme.timeOff.form.errorProfessional");
     }
-    if (allDay) {
-      if (!startDate || !endDate) next.period = t("femme.timeOff.form.errorDates");
-      else if (endDate < startDate) next.period = t("femme.timeOff.form.errorEndBeforeStart");
-    } else if (!startAt || !endAt) {
+    if (!startDate || !endDate) {
       next.period = t("femme.timeOff.form.errorDates");
-    } else if (new Date(endAt).getTime() <= new Date(startAt).getTime()) {
-      next.period = t("femme.timeOff.form.errorEndBeforeStart");
+    } else if (allDay) {
+      if (endDate < startDate) next.period = t("femme.timeOff.form.errorEndBeforeStart");
+    } else if (!startTime || !endTime) {
+      next.period = t("femme.timeOff.form.errorTimes");
+    } else if (
+      new Date(`${endDate}T${endTime}`).getTime() <= new Date(`${startDate}T${startTime}`).getTime()
+    ) {
+      next.period = t("femme.timeOff.form.errorEndBeforeStartHours");
     }
     setErrors(next);
     if (next.professional || next.period) return null;
@@ -125,10 +133,20 @@ export function TimeOffFormDialog({
       allDay,
       ...(allDay
         ? { startDate, endDate }
-        : { startAt: new Date(startAt).toISOString(), endAt: new Date(endAt).toISOString() }),
+        : {
+            startAt: new Date(`${startDate}T${startTime}`).toISOString(),
+            endAt: new Date(`${endDate}T${endTime}`).toISOString(),
+          }),
       reason,
       note: note.trim() || null,
     };
+  }
+
+  /** Moving the first day drags the last one along while she is still on a single day. */
+  function changeStartDate(value: string) {
+    setStartDate(value);
+    if (!endDate || endDate < value || endDate === startDate) setEndDate(value);
+    setConflicts(null);
   }
 
   async function submit(e: React.FormEvent) {
@@ -235,67 +253,97 @@ export function TimeOffFormDialog({
           </div>
         ) : null}
 
-        <div className="flex min-h-11 items-center justify-between gap-3">
-          <Label htmlFor="time-off-all-day">{t("femme.timeOff.form.allDay")}</Label>
-          <Switch
-            id="time-off-all-day"
-            checked={allDay}
-            onChange={(e) => setAllDay(e.target.checked)}
-            data-testid="time-off-all-day"
-          />
+        <div className="flex min-w-0 flex-col gap-1">
+          <Label id="time-off-span-label">{t("femme.timeOff.form.span")}</Label>
+          <RadioGroup
+            name="time-off-span"
+            value={allDay ? "day" : "hours"}
+            onChange={(v) => {
+              setAllDay(v === "day");
+              setConflicts(null);
+            }}
+            aria-labelledby="time-off-span-label"
+            className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+          >
+            {(["day", "hours"] as const).map((mode) => {
+              const selected = (mode === "day") === allDay;
+              return (
+                <label
+                  key={mode}
+                  className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border px-3 py-2 transition-colors ${
+                    selected ? "border-primary bg-primary-lt" : "border-line hover:bg-primary-lt/50"
+                  }`}
+                >
+                  <Radio value={mode} data-testid={`time-off-span-${mode}`} />
+                  <span>
+                    <span className="block text-sm font-semibold text-ink">{t(`femme.timeOff.form.span_${mode}`)}</span>
+                    <span className="block text-sm text-ink-3">{t(`femme.timeOff.form.span_${mode}Hint`)}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </RadioGroup>
         </div>
 
-        {allDay ? (
-          <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="flex min-w-0 flex-col gap-1">
-              <Label htmlFor="time-off-start-date">{t("femme.timeOff.form.startDate")}</Label>
-              <Input
-                id="time-off-start-date"
-                type="date"
-                value={startDate}
-                aria-invalid={Boolean(errors.period)}
-                aria-describedby={errors.period ? "time-off-period-error" : undefined}
-                onChange={(e) => setStartDate(e.target.value)}
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1">
-              <Label htmlFor="time-off-end-date">{t("femme.timeOff.form.endDate")}</Label>
-              <Input
-                id="time-off-end-date"
-                type="date"
-                value={endDate}
-                aria-invalid={Boolean(errors.period)}
-                aria-describedby={errors.period ? "time-off-period-error" : undefined}
-                onChange={(e) => setEndDate(e.target.value)}
-              />
-            </div>
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-1">
+            <Label htmlFor="time-off-start-date">{t("femme.timeOff.form.startDate")}</Label>
+            <Input
+              id="time-off-start-date"
+              type="date"
+              value={startDate}
+              aria-invalid={Boolean(errors.period)}
+              aria-describedby={errors.period ? "time-off-period-error" : undefined}
+              onChange={(e) => changeStartDate(e.target.value)}
+            />
           </div>
-        ) : (
-          <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="flex min-w-0 flex-col gap-1">
-              <Label htmlFor="time-off-start-at">{t("femme.timeOff.form.start")}</Label>
-              <Input
-                id="time-off-start-at"
-                type="datetime-local"
-                value={startAt}
-                aria-invalid={Boolean(errors.period)}
-                aria-describedby={errors.period ? "time-off-period-error" : undefined}
-                onChange={(e) => setStartAt(e.target.value)}
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1">
-              <Label htmlFor="time-off-end-at">{t("femme.timeOff.form.end")}</Label>
-              <Input
-                id="time-off-end-at"
-                type="datetime-local"
-                value={endAt}
-                aria-invalid={Boolean(errors.period)}
-                aria-describedby={errors.period ? "time-off-period-error" : undefined}
-                onChange={(e) => setEndAt(e.target.value)}
-              />
-            </div>
+          <div className="flex min-w-0 flex-col gap-1">
+            <Label htmlFor="time-off-end-date">{t("femme.timeOff.form.endDate")}</Label>
+            <Input
+              id="time-off-end-date"
+              type="date"
+              value={endDate}
+              aria-invalid={Boolean(errors.period)}
+              aria-describedby={errors.period ? "time-off-period-error" : undefined}
+              onChange={(e) => {
+                setEndDate(e.target.value);
+                setConflicts(null);
+              }}
+            />
           </div>
-        )}
+          {allDay ? null : (
+            <>
+              <div className="flex min-w-0 flex-col gap-1">
+                <Label htmlFor="time-off-start-time">{t("femme.timeOff.form.startTime")}</Label>
+                <Input
+                  id="time-off-start-time"
+                  type="time"
+                  value={startTime}
+                  aria-invalid={Boolean(errors.period)}
+                  aria-describedby={errors.period ? "time-off-period-error" : undefined}
+                  onChange={(e) => {
+                    setStartTime(e.target.value);
+                    setConflicts(null);
+                  }}
+                />
+              </div>
+              <div className="flex min-w-0 flex-col gap-1">
+                <Label htmlFor="time-off-end-time">{t("femme.timeOff.form.endTime")}</Label>
+                <Input
+                  id="time-off-end-time"
+                  type="time"
+                  value={endTime}
+                  aria-invalid={Boolean(errors.period)}
+                  aria-describedby={errors.period ? "time-off-period-error" : undefined}
+                  onChange={(e) => {
+                    setEndTime(e.target.value);
+                    setConflicts(null);
+                  }}
+                />
+              </div>
+            </>
+          )}
+        </div>
         {errors.period ? <FieldValidationError id="time-off-period-error">{errors.period}</FieldValidationError> : null}
 
         <div className="flex flex-col gap-1">

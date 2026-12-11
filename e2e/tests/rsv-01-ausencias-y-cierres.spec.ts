@@ -124,28 +124,71 @@ test.describe("HU-RSV-01 · Ausencias y cierres", () => {
     cleanup.push(() => deleteTimeOffApi(request, token, created.id));
   });
 
-  test("AC1: también se puede ausentar por horas", async ({ page, request }) => {
+  test("AC1: también se puede ausentar por horas (medio día): día + hora desde/hasta", async ({ page, request }) => {
     const pro = await newProfessional(request);
     await loginAsDemo(page);
     await page.goto("/app/settings/time-off");
 
     await page.getByTestId("time-off-new-absence").click();
     await form(page).getByLabel("Professional", { exact: true }).selectOption({ label: pro.name });
-    await form(page).locator("label", { has: page.getByTestId("time-off-all-day") }).click(); // «Todo el día» off
-    await form(page).getByLabel("Start", { exact: true }).fill(`${addDays(FAR, 5)}T10:00`);
-    await form(page).getByLabel("End", { exact: true }).fill(`${addDays(FAR, 5)}T12:30`);
+    // «Whole days» is the default and shows no time fields; «Only some hours» adds them.
+    await expect(form(page).getByTestId("time-off-span-day")).toBeChecked();
+    await expect(form(page).getByLabel("From (time)")).toHaveCount(0);
+    await form(page).getByTestId("time-off-span-hours").check();
+    await expect(form(page).getByLabel("From (time)")).toBeVisible();
+    await expect(form(page).getByLabel("Until (time)")).toBeVisible();
+
+    const day = addDays(FAR, 5);
+    await form(page).getByLabel("From (day)").fill(day);
+    // Moving the first day drags the last one along while she is on a single day.
+    await expect(form(page).getByLabel("Until (day, included)")).toHaveValue(day);
+    await form(page).getByLabel("From (time)").fill("10:00");
+    await form(page).getByLabel("Until (time)").fill("12:30");
     await form(page).getByLabel("Reason").selectOption("LEAVE");
     await page.getByTestId("time-off-save").click();
 
     const row = page.getByTestId("time-off-absence-list").locator("li", { hasText: pro.name });
     await expect(row).toBeVisible();
     await expect(row).toContainText("Leave");
+    await expect(row).toContainText("10:00");
+    await expect(row).toContainText("12:30");
     await expect(row).not.toContainText("All day");
     const list = (await (await request.get(`${API_BASE}/api/time-off`, { headers: authHeaders(token) })).json()) as Array<{
       id: number;
       professionalName: string;
+      allDay: boolean;
     }>;
-    cleanup.push(() => deleteTimeOffApi(request, token, list.find((a) => a.professionalName === pro.name)!.id));
+    const saved = list.find((a) => a.professionalName === pro.name)!;
+    expect(saved.allDay).toBe(false);
+    cleanup.push(() => deleteTimeOffApi(request, token, saved.id));
+
+    // Editing it reopens in «Only some hours» with the same day and times.
+    await row.getByRole("button", { name: "Edit" }).click();
+    await expect(form(page).getByTestId("time-off-span-hours")).toBeChecked();
+    await expect(form(page).getByLabel("From (day)")).toHaveValue(day);
+    await expect(form(page).getByLabel("From (time)")).toHaveValue("10:00");
+    await expect(form(page).getByLabel("Until (time)")).toHaveValue("12:30");
+  });
+
+  test("AC8: por horas, la hora de fin debe ser posterior a la de inicio, con un ejemplo", async ({ page, request }) => {
+    const ana = await newProfessional(request);
+    await loginAsDemo(page);
+    await page.goto("/app/settings/time-off");
+    await page.getByTestId("time-off-new-absence").click();
+    await form(page).getByLabel("Professional", { exact: true }).selectOption({ label: ana.name });
+    await form(page).getByTestId("time-off-span-hours").check();
+    await form(page).getByLabel("From (day)").fill(addDays(FAR, 40));
+    await form(page).getByLabel("From (time)").fill("13:00");
+    await form(page).getByLabel("Until (time)").fill("09:00");
+    await page.getByTestId("time-off-save").click();
+
+    const error = page.getByText(/The end time must be after the start\. Example: from 09:00 to 13:00/);
+    await expect(error.first()).toBeVisible();
+    await expect(error.first()).toHaveAttribute("role", "alert");
+
+    await form(page).getByLabel("Until (time)").fill("");
+    await page.getByTestId("time-off-save").click();
+    await expect(page.getByText(/Fill in both times\. Example: from 09:00 to 13:00/).first()).toBeVisible();
   });
 
   test("AC2: un cierre del salón puede abarcar varios días y se edita y se elimina", async ({ page, request }) => {
