@@ -72,6 +72,11 @@ function renderPage() {
   );
 }
 
+/** The panel of a tab is only visible while its tab is selected. */
+async function openTab(name: "catalog" | "rules" | "presentation" | "whatsapp" | "share") {
+  await userEvent.click(await screen.findByTestId(`booking-tab-${name}`));
+}
+
 const ready: BookingSettings = {
   ...base,
   slug: "salon-bella",
@@ -132,7 +137,8 @@ describe("BookingSettingsPage", () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     renderPage();
-    expect(((await screen.findByTestId("booking-url")) as HTMLInputElement).value).toBe("https://app.test/r/salon-bella");
+    expect(((await screen.findByTestId("booking-open")) as HTMLAnchorElement).href).toBe("https://app.test/r/salon-bella");
+    expect((screen.getByLabelText("Your page address") as HTMLInputElement).value).toBe("salon-bella");
 
     await userEvent.click(screen.getByTestId("booking-copy"));
     expect(writeText).toHaveBeenCalledWith("https://app.test/r/salon-bella");
@@ -165,6 +171,7 @@ describe("BookingSettingsPage", () => {
 
   it("validates the numbers, each with its limit and an example", async () => {
     renderPage();
+    await openTab("rules");
     const minNotice = await screen.findByLabelText("Minimum notice (hours)");
     await userEvent.clear(minNotice);
     await userEvent.type(minNotice, "999");
@@ -180,8 +187,9 @@ describe("BookingSettingsPage", () => {
 
   it("saves the rules, the approval and the policy as typed", async () => {
     renderPage();
-    const welcome = await screen.findByLabelText("Welcome message (optional)");
-    await userEvent.type(welcome, "Hola");
+    await openTab("presentation");
+    await userEvent.type(await screen.findByLabelText("Welcome message (optional)"), "Hola");
+    await openTab("rules");
     await userEvent.selectOptions(screen.getByLabelText("Gap between times"), "15");
     await userEvent.click(screen.getByTestId("booking-approval-auto"));
     await userEvent.click(screen.getByTestId("booking-any-professional"));
@@ -205,6 +213,7 @@ describe("BookingSettingsPage", () => {
 
   it("manual approval asks for the hours to answer; automatic does not", async () => {
     renderPage();
+    await openTab("rules");
     expect(await screen.findByLabelText("Hours to answer before the request expires")).toBeTruthy();
     await userEvent.click(screen.getByTestId("booking-approval-auto"));
     expect(screen.queryByLabelText("Hours to answer before the request expires")).toBeNull();
@@ -218,14 +227,14 @@ describe("BookingSettingsPage", () => {
     await userEvent.click(screen.getByTestId("booking-service-2"));
     await userEvent.click(screen.getByTestId("booking-pro-check-7"));
     await userEvent.click(screen.getByTestId("booking-pro-all-7")); // «All»
-    await userEvent.click(screen.getByTestId("booking-catalog-save"));
+    await userEvent.click(screen.getByTestId("booking-save"));
 
     await waitFor(() => expect(api.updateBookingCatalog).toHaveBeenCalledTimes(1));
     expect(api.updateBookingCatalog.mock.calls[0][0]).toEqual({
       serviceIds: [1, 2],
       professionals: [{ id: 7, bookable: true, serviceIds: [1, 2] }],
     });
-    expect(await screen.findByTestId("booking-catalog-saved")).toBeTruthy();
+    expect(await screen.findByTestId("booking-saved")).toBeTruthy();
   });
 
   it("a service that is no longer offered is taken off the professional", async () => {
@@ -235,7 +244,7 @@ describe("BookingSettingsPage", () => {
     });
     renderPage();
     await userEvent.click(await screen.findByTestId("booking-service-2")); // turn Tintura off
-    await userEvent.click(screen.getByTestId("booking-catalog-save"));
+    await userEvent.click(screen.getByTestId("booking-save"));
 
     await waitFor(() => expect(api.updateBookingCatalog).toHaveBeenCalledTimes(1));
     expect(api.updateBookingCatalog.mock.calls[0][0]).toEqual({
@@ -253,8 +262,9 @@ describe("BookingSettingsPage", () => {
     renderPage();
     expect(await screen.findByTestId("booking-pro-no-schedule-7")).toBeTruthy();
     await userEvent.click(screen.getByTestId("booking-pro-check-7"));
-    await userEvent.click(screen.getByTestId("booking-catalog-save"));
+    await userEvent.click(screen.getByTestId("booking-save"));
     expect((await screen.findByTestId("booking-catalog-error")).textContent).toContain("at least one service");
+    expect(api.updateBookingSettings).not.toHaveBeenCalled(); // nothing else is saved behind a refusal
   });
 
   // ── WhatsApp ───────────────────────────────────────────────────────────────────────────────
@@ -271,6 +281,7 @@ describe("BookingSettingsPage", () => {
       whatsapp: { ...base.whatsapp, available: true, consentCount: 12, clientCount: 40 },
     });
     renderPage();
+    await openTab("whatsapp");
     expect((await screen.findByTestId("booking-whatsapp-consent")).textContent).toContain("12 of 40 clients");
     await userEvent.click(screen.getByTestId("booking-wa-reminders"));
     await userEvent.click(screen.getByTestId("booking-save"));
@@ -290,6 +301,7 @@ describe("BookingSettingsPage", () => {
       whatsapp: { ...base.whatsapp, available: true, platformConfigured: false },
     });
     renderPage();
+    await openTab("whatsapp");
     expect((await screen.findByTestId("booking-whatsapp-unconfigured")).textContent).toContain("not set up on the platform");
     expect((screen.getByTestId("booking-wa-reminders") as HTMLInputElement).disabled).toBe(true);
     await userEvent.click(screen.getByTestId("booking-save"));
@@ -303,9 +315,91 @@ describe("BookingSettingsPage", () => {
       whatsapp: { ...base.whatsapp, available: true, salonPhoneAvailable: false },
     });
     renderPage();
+    await openTab("whatsapp");
     const toggle = (await screen.findByTestId("booking-wa-showSalonPhone")) as HTMLInputElement;
     expect(toggle.disabled).toBe(true);
     expect(screen.getByText(/Enter the phone in Settings/)).toBeTruthy();
+  });
+
+  // ── Tabs and the single save bar ───────────────────────────────────────────────────────────
+
+  it("shows one topic at a time and keeps the status and the address above the tabs", async () => {
+    renderPage();
+    expect(await screen.findByTestId("booking-accepting")).toBeTruthy();
+    expect(screen.getByLabelText("Your page address")).toBeTruthy();
+
+    const tabs = within(screen.getByRole("tablist")).getAllByRole("tab");
+    // No WhatsApp (flag off) and no «Share» (no address yet).
+    expect(tabs.map((t) => t.textContent)).toEqual(["What can be booked", "Rules", "Presentation and notices"]);
+    expect(screen.getByRole("tab", { name: "What can be booked" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tabpanel", { name: "What can be booked" })).toBeTruthy();
+    expect(screen.queryByRole("tabpanel", { name: "Rules" })).toBeNull(); // hidden panels are not exposed
+
+    await openTab("rules");
+    expect(screen.getByRole("tabpanel", { name: "Rules" })).toBeTruthy();
+    expect(screen.queryByRole("tabpanel", { name: "What can be booked" })).toBeNull();
+  });
+
+  it("adds «Share» once the salon has its address and «WhatsApp» when it is available", async () => {
+    api.getBookingSettings.mockResolvedValue({ ...ready, whatsapp: { ...base.whatsapp, available: true } });
+    renderPage();
+    await screen.findByTestId("booking-tab-share");
+    const names = within(screen.getByRole("tablist"))
+      .getAllByRole("tab")
+      .map((t) => t.textContent);
+    expect(names).toEqual(["What can be booked", "Rules", "Presentation and notices", "WhatsApp", "Share"]);
+  });
+
+  it("says when there are unsaved changes and «Discard» brings the saved values back, in every tab", async () => {
+    renderPage();
+    await openTab("rules");
+    expect(screen.queryByTestId("booking-unsaved")).toBeNull();
+    expect((screen.getByTestId("booking-discard") as HTMLButtonElement).disabled).toBe(true);
+
+    const horizon = screen.getByLabelText("How many days ahead (days)") as HTMLInputElement;
+    await userEvent.clear(horizon);
+    await userEvent.type(horizon, "90");
+    await userEvent.click(screen.getByTestId("booking-service-1")); // and in another tab
+    expect(screen.getByTestId("booking-unsaved").textContent).toContain("unsaved changes");
+
+    await userEvent.click(screen.getByTestId("booking-discard"));
+    expect(screen.queryByTestId("booking-unsaved")).toBeNull();
+    expect((screen.getByLabelText("How many days ahead (days)") as HTMLInputElement).value).toBe("30");
+    expect((screen.getByTestId("booking-service-1") as HTMLInputElement).checked).toBe(false);
+    expect(api.updateBookingSettings).not.toHaveBeenCalled();
+  });
+
+  it("one save sends what is bookable first and then the rest, and says it was saved", async () => {
+    renderPage();
+    await userEvent.click(await screen.findByTestId("booking-service-1"));
+    await userEvent.click(screen.getByTestId("booking-pro-check-7"));
+    await userEvent.click(screen.getByTestId("booking-pro-all-7"));
+    await openTab("rules");
+    const horizon = screen.getByLabelText("How many days ahead (days)");
+    await userEvent.clear(horizon);
+    await userEvent.type(horizon, "90");
+    await userEvent.click(screen.getByTestId("booking-save"));
+
+    await waitFor(() => expect(api.updateBookingSettings).toHaveBeenCalledTimes(1));
+    expect(api.updateBookingCatalog).toHaveBeenCalledTimes(1);
+    expect(api.updateBookingCatalog.mock.invocationCallOrder[0]).toBeLessThan(api.updateBookingSettings.mock.invocationCallOrder[0]);
+    expect(api.updateBookingSettings.mock.calls[0][0]).toMatchObject({ horizonDays: 90 });
+    expect((await screen.findByTestId("booking-saved")).textContent).toContain("Changes saved");
+    expect(screen.queryByTestId("booking-unsaved")).toBeNull();
+  });
+
+  it("opens the tab of the field with an error, and marks it", async () => {
+    renderPage();
+    await openTab("presentation");
+    await userEvent.type(screen.getByLabelText("Email for booking notices"), "no-es-un-email");
+    await openTab("catalog");
+    await userEvent.click(screen.getByTestId("booking-save"));
+
+    expect(await screen.findByRole("tabpanel", { name: /Presentation and notices/ })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /Presentation and notices/ }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByTestId("booking-tab-presentation").textContent).toContain("has errors");
+    expect(api.updateBookingSettings).not.toHaveBeenCalled();
+    expect(api.updateBookingCatalog).not.toHaveBeenCalled();
   });
 
   it("is translated to Spanish", async () => {

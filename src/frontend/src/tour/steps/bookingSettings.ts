@@ -8,21 +8,21 @@ export const bookingSettingsSteps: FemmeTourStepDef[] = [
     placement: "bottom",
   },
   {
-    target: "[data-tour='booking-catalog']",
-    titleKey: "femme.tour.bookingSettings.catalog.title",
-    contentKey: "femme.tour.bookingSettings.catalog.content",
-    placement: "top",
-  },
-  {
     target: "[data-tour='booking-link']",
     titleKey: "femme.tour.bookingSettings.link.title",
     contentKey: "femme.tour.bookingSettings.link.content",
-    placement: "top",
+    placement: "bottom",
   },
   {
-    target: "[data-tour='booking-rules']",
+    target: "[data-tour='booking-tab-catalog']",
+    titleKey: "femme.tour.bookingSettings.catalog.title",
+    contentKey: "femme.tour.bookingSettings.catalog.content",
+    placement: "bottom",
+  },
+  {
+    target: "[data-tour='booking-tab-rules']",
     titleKey: "femme.tour.bookingSettings.rules.title",
     contentKey: "femme.tour.bookingSettings.rules.content",
-    placement: "top",
+    placement: "bottom",
   },
 ];

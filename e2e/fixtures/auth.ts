@@ -31,6 +31,7 @@ function markToursSeenScript() {
   const PREFIX = "femme.tour.seen.";
   const keys = [
     "billing",
+    "booking-settings",
     "business-settings",
     "calendar",
     "client-detail",

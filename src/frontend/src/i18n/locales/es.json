@@ -29,13 +29,30 @@
       "saving": "Guardando…",
       "save": "Guardar cambios",
       "saved": "Cambios guardados.",
+      "summaryAria": "Estado y enlace de tu página de reservas",
+      "tabs": {
+        "aria": "Secciones de reservas online",
+        "catalog": "Qué se reserva",
+        "rules": "Reglas",
+        "presentation": "Presentación y avisos",
+        "whatsapp": "WhatsApp",
+        "share": "Compartir",
+        "hasErrors": "(tiene errores)"
+      },
+      "saveBar": {
+        "unsaved": "Tenés cambios sin guardar",
+        "clean": "No hay cambios pendientes",
+        "discard": "Descartar"
+      },
       "accepting": {
         "label": "Aceptar reservas",
+        "statusOpen": "Abierta",
+        "statusClosed": "Cerrada",
         "on": "Tu página está abierta: las clientas pueden reservar.",
         "off": "Tu página está cerrada: nadie puede reservar.",
         "missingTitle": "Para aceptar reservas falta:",
         "missing": {
-          "SLUG": "Elegir la dirección de tu página (abajo, en «Tu enlace»).",
+          "SLUG": "Elegir la dirección de tu página (arriba, en «Dirección de tu página»).",
           "SERVICE": "Marcar al menos un servicio reservable.",
           "PROFESSIONAL": "Marcar al menos una profesional reservable y los servicios que hace.",
           "SCHEDULE": "Cargar el horario de trabajo de esa profesional (Catálogo → Profesionales)."
@@ -47,7 +64,9 @@
         "servicesTitle": "Servicios",
         "noServices": "Todavía no tenés servicios activos. Cargalos en el Catálogo.",
         "minutes": "{{count}} min",
+        "servicesCount": "{{count}} de {{total}} se ofrecen",
         "professionalsTitle": "Profesionales",
+        "professionalsLead": "Quién se puede elegir online y qué servicios hace cada una.",
         "noProfessionals": "Todavía no tenés profesionales activas. Cargalas en el Catálogo.",
         "noSchedule": "Sin horario de trabajo cargado: no tendrá horarios para ofrecer.",
         "doesServices": "Servicios que hace",
@@ -134,6 +153,8 @@
         "title": "Presentación y avisos",
         "welcome": "Mensaje de bienvenida (opcional)",
         "welcomeCount": "{{count}} de 300 caracteres",
+        "pageTitle": "Cómo se ve tu página",
+        "noticesTitle": "Avisos para el salón",
         "showAddress": "Mostrar la dirección del negocio en la página",
         "showPhone": "Mostrar el teléfono del negocio en la página",
         "notifyEmail": "Email para los avisos de reservas",
