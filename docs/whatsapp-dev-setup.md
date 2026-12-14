@@ -8,12 +8,20 @@ Complementa `docs/whatsapp-channel.md` (diseño) e `infrastructure_v2/infrastruc
 
 ## Estado actual
 
-### Ya hecho
+### Ya hecho (al 14/12/2026)
+
+El canal está **operativo en dev**. Quedan la prueba en un salón (paso 6) y las «Decisiones pendientes».
 
 - El número de prueba de Meta envía: la plantilla «Hola mundo» desde «Configurar y enviar mensajes» llegó al celular de prueba.
 - Un celular está cargado como destinatario verificado (el número de prueba solo envía a un máximo de 5 destinatarios verificados).
 - Se generó un token de acceso de **usuario de sistema** (`type: SYSTEM_USER`, `expires_at: 0`): es permanente y tiene los permisos
   `whatsapp_business_management` y `whatsapp_business_messaging`. No hace falta pedir otro token «permanente».
+- **Paso 1:** los 3 secretos están en `femme-kv-b10via` (11/12).
+- **Paso 2:** `whatsapp_enabled = true` y los dos IDs en `environments/dev/terraform.tfvars`, aplicado (revisión `femme-backend--0000404`).
+- **Paso 3:** webhook de la app `Flowbit notifications` apuntando a dev, activo y con los 4 campos. Llegan los estados firmados
+  (`sent`, `delivered`) y el backend los acepta.
+- **Paso 4:** flags `ONLINE_BOOKING` y `WHATSAPP_REMINDERS` encendidos.
+- **Paso 5:** Plataforma → WhatsApp con el canal operativo; las 7 plantillas `APPROVED` y un envío de prueba de cada una llegó al celular.
 
 ### Datos de Meta para dev (no son secretos)
 
@@ -34,12 +42,22 @@ Complementa `docs/whatsapp-channel.md` (diseño) e `infrastructure_v2/infrastruc
    fijos en `WhatsAppTemplate.java` (no hay prefijo configurable). No edites las plantillas existentes para cambiarles la URL: afectaría a producción.
 3. **El token es de un usuario de sistema con acceso también al número real.** En dev usá siempre el Phone number ID de **prueba**
    (`1402541992953476`), para que dev no pueda enviar desde el número real.
-4. **El webhook de Meta se configura por app.** Hoy producción no usa WhatsApp con esa app, así que se puede apuntar a dev. El día que
+4. **El webhook de Meta se configura por app.** Hoy producción no usa WhatsApp con esa app, así que **está apuntando a dev**. El día que
    producción lo use, hay que decidir: cambiar el callback de la app, o que producción use otra app de Meta.
+5. **Todas las plantillas tienen que estar en Español (`es`).** El sistema busca cada plantilla por nombre **e idioma `es`**; Meta trata
+   cada idioma como una versión aparte. `pelu_codigo_verificacion` estaba aprobada solo en inglés (`en`): figuraba «No presentada» y el
+   envío daba «La plantilla no está aprobada por Meta». Se arregló agregándole el idioma Español en Meta. No sirven «Español (ARG)»,
+   «(ESP)» ni «(MEX)» (`es_AR`, `es_ES`, `es_MX`), y no hay que borrar la versión en inglés (Meta bloquea el nombre por un tiempo).
+6. **El backend de dev escala a cero:** el primer pedido puede tardar casi un minuto. Antes de verificar el webhook en Meta, despertalo con
+   `curl https://<api-de-dev>/health`, o la verificación puede vencer.
 
-## Pasos pendientes
+## Pasos
 
+En dev ya están hechos del 1 al 5 (ver «Ya hecho»); se dejan como referencia para otro ambiente.
 Orden obligatorio: **secretos → tfvars + apply → webhook → flags → verificación → prueba de punta a punta**.
+
+Antes de `terraform`, `az` tiene que estar en la suscripción del ambiente (`az account set --subscription flowbit-peluqueria-dev`):
+el estado de Terraform se busca en la suscripción activa de `az`.
 
 ### 1. Cargar los 3 secretos en el Key Vault de dev
 
@@ -96,7 +114,8 @@ Si falta algún valor con `WHATSAPP_ENABLED=true`, el canal queda **apagado** y 
 
 En la app `Flowbit notifications` → WhatsApp → Configuración (Webhooks):
 
-- **Callback URL**: `https://<api-de-dev>/api/whatsapp/webhook` (la URL del Container App de dev).
+- **Callback URL**: `https://<api-de-dev>/api/whatsapp/webhook` (la URL del Container App de dev; hoy
+  `https://femme-backend.proudocean-11e7de0c.centralus.azurecontainerapps.io/api/whatsapp/webhook`).
 - **Verify token**: el mismo valor guardado en `app-femme-whatsapp-webhook-verify-token`.
 - **Campos a suscribir**:
   - `message_template_status_update` y `message_template_quality_update` (estado y calidad de plantillas),
@@ -148,4 +167,6 @@ Los flags `ONLINE_BOOKING` y `WHATSAPP_REMINDERS` nacen **apagados** globalmente
 | `409 BOOKING_SALON_PHONE_MISSING` | El perfil del negocio no tiene teléfono y se intentó activar «Incluir el teléfono del negocio» |
 | El mensaje sale por email y no por WhatsApp | La clienta no dio consentimiento, está de baja, la plantilla no está `APPROVED` o el canal está apagado |
 | Meta rechaza el envío | Destinatario no verificado en el número de prueba, o token inválido (alerta `WHATSAPP_CREDENTIAL_EXPIRED`) |
+| «La plantilla no está aprobada por Meta», pero en Meta figura aprobada | La plantilla está aprobada en otro idioma: tiene que existir en Español (`es`) (ver «Cosas que hay que saber», punto 5) |
+| Meta no puede verificar el webhook | El backend estaba escalado a cero y tardó en arrancar: despertalo con `/health` y reintentá |
 | No llegan estados ni respuestas a botones | El webhook no está configurado, el verify token no coincide, o el app secret del Key Vault no es el de la app |
