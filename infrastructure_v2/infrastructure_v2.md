@@ -272,7 +272,9 @@ What Terraform does **not** manage, by design, per environment:
    If `WHATSAPP_ENABLED=true` but a value is missing the channel stays OFF and the Platform → WhatsApp
    page lists the missing names (never their values).
 3. **Meta webhook**: callback `https://<api>/api/whatsapp/webhook`, the verify token above, and the
-   `message_template_status_update` and `message_template_quality_update` fields subscribed.
+   `messages` (delivery statuses, button replies and «BAJA»), `message_template_status_update`,
+   `message_template_quality_update` and `phone_number_quality_update` fields subscribed. With
+   scale-to-zero, call `/health` first so Meta's verification request does not time out on a cold start.
 4. **Flags**: `ONLINE_BOOKING` and `WHATSAPP_REMINDERS` start OFF globally; the channel only works for a
    salon with both on. Check the template statuses in Platform → WhatsApp before enabling any salon.
 
