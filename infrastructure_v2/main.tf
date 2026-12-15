@@ -168,8 +168,8 @@ resource "azurerm_static_web_app_custom_domain" "frontend" {
 
 # Marketing website SWA (separate resource group, not managed here): only its custom domains
 # live in this stack so the flowbit.tech DNS cut-over is declared next to the pelu domains.
-# The apex flowbit.tech was moved from the pelu SWA to this one in the Portal; adopt it with
-# terraform import 'azurerm_static_web_app_custom_domain.website["flowbit.tech"]' '<website_swa_id>/customDomains/flowbit.tech'.
+# The apex flowbit.tech was moved from the pelu SWA to this one in the Portal; it is adopted by the
+# import block below.
 data "azurerm_static_web_app" "website" {
   count               = length(var.website_custom_domains) > 0 ? 1 : 0
   name                = var.website_swa_name
@@ -191,6 +191,15 @@ resource "azurerm_static_web_app_custom_domain" "website" {
 moved {
   from = azurerm_static_web_app_custom_domain.website[0]
   to   = azurerm_static_web_app_custom_domain.website["www.flowbit.tech"]
+}
+
+# The apex flowbit.tech was added to the website SWA by hand in prod (Portal), so it exists in
+# Azure but not in state: adopt it instead of creating it. Only prod has it; dev and staging have
+# no website domains, so the import is a no-op there. Safe to delete once prod has been applied.
+import {
+  for_each = var.environment == "prod" ? toset(["flowbit.tech"]) : toset([])
+  to       = azurerm_static_web_app_custom_domain.website[each.value]
+  id       = "${data.azurerm_static_web_app.website[0].id}/customDomains/${each.value}"
 }
 
 # ---------------------------------------------------------------------------
