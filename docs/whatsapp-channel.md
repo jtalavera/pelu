@@ -11,8 +11,8 @@ plantillas para Meta: `requirements/user_stories/Plantillas_WhatsApp_para_Meta.m
 | **C0** HU-WAP-01 y HU-WAP-02 | Implementado. Falta la **prueba manual contra el número real** (Definición de terminado, punto 8) |
 | **C1** HU-WAP-03 y HU-WAP-07 | Implementado. Quedan criterios que dependen de otros incrementos (ver abajo) |
 | **C2** HU-WAP-04 | Implementado el **motor** de mensajes de la reserva. Todavía no lo dispara ningún flujo real (depende de A4, A5 y A6) |
-| **C3** HU-WAP-05 | Implementado el recordatorio por WhatsApp para todos los turnos. **Inerte en producción** hasta que existan el enlace de gestión (A0/A5); mientras tanto el email sigue igual (ver «Piezas de C3») |
-| **C4** HU-WAP-06 | Implementadas las respuestas de la clienta (botones, baja/alta, mensajes libres). Mismas dependencias que C3: sin enlace de gestión (A0/A5) ningún recordatorio con botones sale en producción; BAJA/ALTA y el texto fijo sí funcionan hoy |
+| **C3** HU-WAP-05 | Implementado el recordatorio por WhatsApp para todos los turnos. El enlace de gestión ya existe (`SignedManageLinkProvider`, RSV-06): en producción hay enlace cuando el salón tiene dirección de reservas y el secreto `app-femme-booking-token-secret` está en el Key Vault; si falta alguno, el aviso sale por email (ver «Piezas de C3») |
+| **C4** HU-WAP-06 | Implementadas las respuestas de la clienta (botones, baja/alta, mensajes libres). Mismas dependencias que C3: sin enlace de gestión (ver C3) el recordatorio con botones no sale; BAJA/ALTA y el texto fijo no dependen de él |
 | C5 | Pendiente |
 
 ## Piezas de C4 (respuestas de la clienta)
@@ -54,8 +54,9 @@ plantillas para Meta: `requirements/user_stories/Plantillas_WhatsApp_para_Meta.m
 - Horas de silencio (`ReminderQuietHours`, propiedades `app.femme.whatsapp.quiet-hours-start|end|override-hours`, por defecto
   21:00, 08:00 y 12 h): solo afectan a WhatsApp.
 - `AppointmentService.update` (cambio de horario) y `updateStatus` (cancelado / ausente) anulan el recordatorio en cola.
-- **Enlace de gestión** (`ManageLinkProvider`): producción usa `NoManageLinkProvider` (nunca hay enlace hasta A0/A5), así que **hoy
-  ningún recordatorio sale por WhatsApp en producción** y el email no cambia. El proveedor falso (e2e) devuelve un enlace inventado.
+- **Enlace de gestión** (`ManageLinkProvider`): con el proveedor real (`SignedManageLinkProvider`) hay enlace cuando el salón tiene
+  dirección de reservas y el servidor tiene el secreto `app-femme-booking-token-secret`; si falta alguno, el recordatorio sale por
+  email. El proveedor falso (e2e) devuelve un enlace inventado.
 - **Turnos online sin aprobar** (criterio 4): `AwaitingApprovalPolicy` (hoy `NeverAwaitingApprovalPolicy`) lo implementa A4.
 - **Botones**: con C4, «Confirmo» / «No puedo ir» se incluyen si el salón tiene «Respuestas por botón» encendido; si no, solo «Ver mi turno».
 

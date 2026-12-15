@@ -61,3 +61,12 @@ sifen_environment = "PRODUCTION"
 # VITE_STOCK_SPA_URL GitHub variable are not managed by Terraform).
 stock_enabled = true
 # stock_api_base_url = ""
+
+# WhatsApp channel (HU-WAP-01..08), production number +595 972 754419 ("Flowbit"). Both ids are public
+# identifiers, not secrets. The business account is the Meta messaging account that owns the 7
+# approved templates (es); the phone number id is the 419's, not the Meta test number's. The channel
+# stays OFF (every message goes by email) until the three Key Vault secrets exist and the revision is
+# restarted: see infrastructure_v2.md -> "WhatsApp channel" -> "Production number (+595 972 754419)".
+whatsapp_enabled             = true
+whatsapp_business_account_id = "1475598017397051"
+whatsapp_phone_number_id     = "1550088868177531"

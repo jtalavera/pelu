@@ -8,6 +8,12 @@ Complementa `docs/whatsapp-channel.md` (diseño) e `infrastructure_v2/infrastruc
 
 ## Estado actual
 
+> **15/12/2026 — dev ya no es el ambiente de prueba de WhatsApp.** Se borraron las plantillas de la cuenta del número de prueba y la
+> prueba real pasa a **producción con el +595 972 754419** (ver `infrastructure_v2/infrastructure_v2.md` → «Production number»).
+> Mientras dev siga con `whatsapp_enabled = true` y sin plantillas aprobadas en su cuenta, sus envíos fallan y salen por email.
+> Para dejar de intentarlos, poner `whatsapp_enabled = false` en `environments/dev/terraform.tfvars`. Lo de abajo describe cómo
+> quedó dev hasta el 14/12/2026 y sirve de referencia para otro ambiente.
+
 ### Ya hecho (al 14/12/2026)
 
 El canal está **operativo en dev**. Quedan la prueba en un salón (paso 6) y las «Decisiones pendientes».

@@ -278,6 +278,31 @@ What Terraform does **not** manage, by design, per environment:
 4. **Flags**: `ONLINE_BOOKING` and `WHATSAPP_REMINDERS` start OFF globally; the channel only works for a
    salon with both on. Check the template statuses in Platform → WhatsApp before enabling any salon.
 
+### Production number (+595 972 754419)
+
+Production uses the real number, not the Meta test number. Meta ids (public, not secrets): messaging account
+`1475598017397051`, phone number id `1550088868177531` (both in `environments/prod/terraform.tfvars`). The 7 templates
+are approved in that account in Spanish (`es`); the cancellation one is **`pelu_turno_cancelado_v2`** (the first version
+was created as Marketing by mistake and Meta blocks the old name for about four weeks), so the release that ships
+this tfvars must also ship the code that looks for `_v2`.
+
+First production test, in this order (each step is by hand; nothing here is applied by Terraform):
+
+1. **Key Vault secrets** (prod vault): `app-femme-whatsapp-access-token` (permanent token of a system user that has
+   the account `1475598017397051` assigned with full control), `app-femme-whatsapp-app-secret`,
+   `app-femme-whatsapp-webhook-verify-token` and **`app-femme-booking-token-secret`** (>= 32 chars). Without the last
+   one there is no management link, the template buttons cannot be built and every notice goes by email.
+2. Apply Terraform for prod and **restart the revision** (secrets are read at boot).
+3. **Meta webhook** of the app `Flowbit notifications`: callback `https://<api prod>/api/whatsapp/webhook` (see the
+   `container_app_fqdn` output), the verify token, the four fields. One app has one callback: pointing it at prod
+   stops dev from receiving delivery statuses.
+4. **Platform -> WhatsApp**: channel operational, no missing names, "Actualizar estado en Meta" shows the 7 templates
+   `APPROVED`, then a test send of each one to your own phone.
+5. **Flags**: `ONLINE_BOOKING` and `WHATSAPP_REMINDERS` globally, then on a single pilot salon, which needs a booking
+   address (slug) and its "Recordatorios de turnos" and "Respuestas por botón" switches on.
+
+Rollback without a deploy: Platform -> WhatsApp "Interruptor de plataforma" (everything goes by email).
+
 ## Online booking (public page)
 
 `requirements/user_stories/Especificacion_Reserva_Online_y_Ficha_Tecnica.md`, track A (RSV). Terraform
