@@ -119,7 +119,7 @@ test.describe("HU-WAP-01 · Base técnica del canal de WhatsApp", () => {
       await failNext(request, tenantToken, c.code);
       const res = await request.post(`${API_BASE}/api/platform/whatsapp/test-send`, {
         headers: authHeaders(platformToken),
-        data: { to: "0981123456", template: "pelu_turno_cancelado" },
+        data: { to: "0981123456", template: "pelu_turno_cancelado_v2" },
       });
       expect(res.status()).toBe(c.status);
       expect(await res.text()).toContain(c.reason);
@@ -128,7 +128,7 @@ test.describe("HU-WAP-01 · Base técnica del canal de WhatsApp", () => {
       await failNext(request, tenantToken, c.code);
       await loginAsPlatformAdmin(page);
       await page.goto("/platform/whatsapp");
-      await page.getByLabel("Template", { exact: true }).selectOption("pelu_turno_cancelado");
+      await page.getByLabel("Template", { exact: true }).selectOption("pelu_turno_cancelado_v2");
       await page.getByLabel("Destination phone").fill("0981123456");
       await page.getByTestId("whatsapp-test-send").click();
       await expect(page.getByTestId("whatsapp-test-error")).toContainText(c.ui);
@@ -182,7 +182,7 @@ test.describe("HU-WAP-01 · Base técnica del canal de WhatsApp", () => {
   test("AC3: un mismo evento se envía una sola vez aunque se encole varias", async ({ request }) => {
     const dedupKey = key("dedup");
     const body = {
-      template: "pelu_turno_cancelado",
+      template: "pelu_turno_cancelado_v2",
       to: "0981123456",
       variables: ["María", "Salón Bella", "Corte", "viernes 28/11"],
       buttons: [URL_BTN(0, "bella")],
@@ -325,7 +325,7 @@ test.describe("HU-WAP-01 · Base técnica del canal de WhatsApp", () => {
     }
     const send = await request.post(`${API_BASE}/api/platform/whatsapp/test-send`, {
       headers: authHeaders(tenantToken),
-      data: { to: "0981123456", template: "pelu_turno_cancelado" },
+      data: { to: "0981123456", template: "pelu_turno_cancelado_v2" },
     });
     expect(send.status()).toBe(403);
     const anon = await request.get(`${API_BASE}/api/platform/whatsapp/status`);

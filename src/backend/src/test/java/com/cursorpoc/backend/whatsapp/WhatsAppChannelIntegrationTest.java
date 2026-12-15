@@ -217,7 +217,7 @@ class WhatsAppChannelIntegrationTest {
 
   @Test
   void aTemplateThatRecovers_closesItsAlert() {
-    gateway.setTemplateStatus("pelu_turno_cancelado", "REJECTED", "INCORRECT_CATEGORY");
+    gateway.setTemplateStatus("pelu_turno_cancelado_v2", "REJECTED", "INCORRECT_CATEGORY");
     templateStatus.refresh();
     assertThat(alerts.listOpen()).hasSize(1);
 

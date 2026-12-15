@@ -58,8 +58,13 @@ public enum WhatsAppTemplate {
           ButtonSpec.url("Ver mi turno")),
       "Hola {{1}}, te recordamos tu turno en {{2}}: {{3}}, el {{4}} a las {{5}}. ¿Podés venir?",
       Texts.FOOTER),
+  /**
+   * The "_v2" suffix is deliberate: the first version (pelu_turno_cancelado) was created in Meta as
+   * MARKETING by mistake and Meta blocks re-creating a deleted name with another category for four
+   * weeks. Never reuse the old name.
+   */
   TURNO_CANCELADO(
-      "pelu_turno_cancelado",
+      "pelu_turno_cancelado_v2",
       Category.UTILITY,
       4,
       List.of(ButtonSpec.url("Ver horarios")),

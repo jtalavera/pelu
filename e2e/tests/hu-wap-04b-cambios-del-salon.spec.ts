@@ -200,7 +200,7 @@ test.describe("HU-WAP-04 · Cambios del salón en el turno", () => {
 
     await expect.poll(async () => (await toMe(request, w)).length).toBe(1);
     const sent = (await toMe(request, w))[0];
-    expect(sent.template).toBe("pelu_turno_cancelado");
+    expect(sent.template).toBe("pelu_turno_cancelado_v2");
     expect(sent.bodyParameters).toHaveLength(4);
     expect(sent.buttons[0].value).not.toContain("/turno/");
   });

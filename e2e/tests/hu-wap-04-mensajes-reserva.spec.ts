@@ -163,7 +163,7 @@ test.describe("HU-WAP-04 · Mensajes de la reserva", () => {
     ["PENDING", "pelu_turno_pendiente", 5],
     ["REJECTED", "pelu_turno_no_disponible", 4],
     ["PROPOSAL", "pelu_propuesta_horario", 4],
-    ["CANCELLED", "pelu_turno_cancelado", 4],
+    ["CANCELLED", "pelu_turno_cancelado_v2", 4],
   ];
 
   for (const [event, template, variables] of EVENTS) {
@@ -445,7 +445,7 @@ test.describe("HU-WAP-04 · Mensajes de la reserva", () => {
     await waitForFinalStatus(request, token, cancelled.messageId as number);
     const sent = await toMe(request, w);
     expect(sent).toHaveLength(1);
-    expect(sent[0].template).toBe("pelu_turno_cancelado");
+    expect(sent[0].template).toBe("pelu_turno_cancelado_v2");
   });
 
   test("AC5: un aviso que ya salió no se toca al cancelar", async ({ request }) => {

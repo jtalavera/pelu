@@ -301,7 +301,7 @@ class SalonChangeNoticesIntegrationTest {
 
     awaitSent(1);
     WhatsAppOutboundMessage sent = sentToMe().get(0).message();
-    assertThat(sent.templateName()).isEqualTo("pelu_turno_cancelado");
+    assertThat(sent.templateName()).isEqualTo("pelu_turno_cancelado_v2");
     assertThat(sent.bodyParameters()).hasSize(4);
     assertThat(sent.buttons()).containsExactly(WhatsAppButton.url(0, "bella-" + tenantId()));
   }

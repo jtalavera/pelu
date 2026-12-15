@@ -46,7 +46,7 @@ function status(overrides: Partial<WhatsAppStatus> = {}): WhatsAppStatus {
     apiVersion: "v21.0",
     templates: [
       template("pelu_turno_confirmado", "APPROVED"),
-      template("pelu_turno_cancelado", "PAUSED", { reason: "LOW_QUALITY" }),
+      template("pelu_turno_cancelado_v2", "PAUSED", { reason: "LOW_QUALITY" }),
     ],
     alerts: [],
     ...overrides,
@@ -80,7 +80,7 @@ describe("PlatformWhatsAppPage", () => {
     renderPage();
     const ok = await screen.findByTestId("whatsapp-template-status-pelu_turno_confirmado");
     expect(ok.textContent).toBe("Approved");
-    const paused = screen.getByTestId("whatsapp-template-pelu_turno_cancelado");
+    const paused = screen.getByTestId("whatsapp-template-pelu_turno_cancelado_v2");
     expect(within(paused).getByText("Paused")).toBeTruthy();
     expect(within(paused).getByText("LOW_QUALITY")).toBeTruthy();
   });
@@ -103,7 +103,7 @@ describe("PlatformWhatsAppPage", () => {
     const alert = {
       id: 7,
       category: "WHATSAPP_TEMPLATE_PAUSED",
-      subject: "pelu_turno_cancelado",
+      subject: "pelu_turno_cancelado_v2",
       detail: "LOW_QUALITY",
       createdAt: "2026-11-26T12:00:00Z",
     };
