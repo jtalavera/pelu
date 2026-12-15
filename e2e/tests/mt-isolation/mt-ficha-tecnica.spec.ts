@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { API_BASE, apiPostJson, authHeaders, seedCategoryServiceProfessional, seedClient, setTenantFeatureFlag } from "../../fixtures/api";
+import { API_BASE, apiPostJson, authHeaders, salonTodayYmd, seedCategoryServiceProfessional, seedClient, setTenantFeatureFlag } from "../../fixtures/api";
 import { setGlobalFlag } from "../../fixtures/commissions";
 import { getMtWorld, mtLoginToken } from "../../fixtures/mt/world";
 
@@ -164,7 +164,7 @@ test.describe("mt-ficha-tecnica · aislamiento de la ficha técnica", () => {
     await setTenantFeatureFlag(request, world.tenantB.id, FLAG, true);
     const clientA = await seedClient(request, tokenA, `MT FTE alerta A ${Date.now()}`);
     const base = `${API_BASE}/api/clients/${clientA.id}`;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = salonTodayYmd();
 
     const allergy = await request.put(`${base}/allergies`, { headers: authHeaders(tokenA), data: { allergens: ["PPD"] } });
     expect(allergy.status(), await allergy.text()).toBe(200);
