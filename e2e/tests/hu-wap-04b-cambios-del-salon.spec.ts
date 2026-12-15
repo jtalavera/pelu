@@ -37,7 +37,7 @@ import {
 //  10f otro estado (en curso) ..... no avisa
 //  10g sin consentimiento ......... va por email
 //  10h cupo mensual de WhatsApp ... agotado, el aviso sale por email y la edición se guarda igual
-//  10i sin enlace de gestión ...... no hay aviso, y la edición se guarda igual
+//  10i sin enlace de gestión ...... el aviso va por email, sin enlace, y la edición se guarda igual
 //  8   crear un turno ............. sigue sin avisar (cubierto en hu-wap-04)
 
 test.describe.configure({ mode: "serial" });
@@ -239,15 +239,20 @@ test.describe("HU-WAP-04 · Cambios del salón en el turno", () => {
     await resetQuotas(request, platformToken, TENANT_ID);
   });
 
-  test("10i: sin enlace de gestión no hay aviso y el cambio se guarda igual", async ({ request }) => {
+  test("10i: sin dirección de reservas ni enlace el aviso va por email, sin enlace, y el cambio se guarda", async ({ request }) => {
     const w = await world(request);
     await setManageLinks(request, token, false);
     try {
       const res = await edit(request, w, { startAt: calendarVisibleWeekSlotIso(15, 0) });
       expect(res.ok(), await res.text()).toBeTruthy();
-      await quiet();
+
+      await expect.poll(async () => (await emailsToMe(request, w)).length).toBe(1);
+      const mail = (await emailsToMe(request, w))[0];
+      expect(mail.subject).toBe("Tu turno está confirmado");
+      expect(mail.body).not.toContain("botón");
+      expect(mail.body).not.toContain("/r/");
+      // La plantilla de WhatsApp necesita un enlace: sin él no sale por WhatsApp.
       expect(await toMe(request, w)).toHaveLength(0);
-      expect(await emailsToMe(request, w)).toHaveLength(0);
     } finally {
       await setManageLinks(request, token, true);
     }

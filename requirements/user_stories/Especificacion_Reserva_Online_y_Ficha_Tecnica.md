@@ -534,7 +534,7 @@ Texto base de ejemplo (`pelu_turno_confirmado`): «Hola {{1}}, tu turno en {{2}}
     - **Nueva hora, otro profesional u otro servicio** (aunque la hora sea la misma): se envía una confirmación nueva con la plantilla `pelu_turno_confirmado` (sin plantilla nueva en Meta) y el enlace de gestión nuevo (el anterior dejó de funcionar con el cambio). Un turno online que todavía espera aprobación recibe en su lugar el aviso de «pendiente», nunca una confirmación falsa. Dos cambios seguidos son dos avisos.
     - **Cancelación desde la agenda**: plantilla `pelu_turno_cancelado`, con el enlace para reservar de nuevo.
     - **No avisa** cuando nada relevante cambió, ni en otros cambios de estado (por ejemplo «En curso»).
-    - Mismo canal y mismas reglas que el resto: WhatsApp con consentimiento, si no email; el turno online usa su contacto propio. Cuenta para el cupo mensual de WhatsApp del salón (agotado, pasa a email). Sin enlace de gestión no se avisa.
+    - Mismo canal y mismas reglas que el resto: WhatsApp con consentimiento, si no email; el turno online usa su contacto propio. Cuenta para el cupo mensual de WhatsApp del salón (agotado, pasa a email). Un salón sin dirección de reservas no tiene enlace para el botón de la plantilla: el aviso va solo por email, sin enlace (y, si la clienta tampoco tiene email, queda registrado para que el salón llame).
     - Un aviso que falla nunca deshace ni impide el cambio del salón (RT-14).
 
 ### Notas

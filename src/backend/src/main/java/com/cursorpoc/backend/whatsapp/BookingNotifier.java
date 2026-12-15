@@ -53,6 +53,9 @@ public class BookingNotifier {
   public static final String REASON_NO_CONSENT = "NO_CONSENT";
   public static final String REASON_SUPERSEDED = "SUPERSEDED";
 
+  /** The salon has no booking address, so there is no link for the template's button. */
+  public static final String REASON_NO_LINK = "NO_LINK";
+
   /** Where the notice went. */
   public enum Channel {
     WHATSAPP,
@@ -100,6 +103,10 @@ public class BookingNotifier {
       BookingEvent event,
       BookingContact contact,
       String linkSuffix) {
+    if (linkSuffix == null || linkSuffix.isBlank()) {
+      throw new IllegalArgumentException(
+          "linkSuffix is required: the templates have a link button");
+    }
     return notify(tenantId, appointmentId, event, contact, linkSuffix, null);
   }
 
@@ -109,6 +116,10 @@ public class BookingNotifier {
    * is unchanged, so {@code revision} tells one change from the next. It goes AFTER the schedule
    * version in the dedup key, so the queued reminder of the same schedule (whose key ends with the
    * version) is not voided by it.
+   *
+   * <p>{@code linkSuffix} may be null or blank here: the salon has no booking address, so there is
+   * no link for the template's button. The notice then cannot go over WhatsApp ({@link
+   * #REASON_NO_LINK}) and goes by email, without a link.
    */
   @Transactional
   public Outcome notify(
@@ -118,10 +129,6 @@ public class BookingNotifier {
       BookingContact contact,
       String linkSuffix,
       String revision) {
-    if (linkSuffix == null || linkSuffix.isBlank()) {
-      throw new IllegalArgumentException(
-          "linkSuffix is required: the templates have a link button");
-    }
     Appointment appt =
         appointments
             .findByIdAndTenant_Id(appointmentId, tenantId)
@@ -155,6 +162,7 @@ public class BookingNotifier {
           event);
     }
 
+    boolean hasLink = linkSuffix != null && !linkSuffix.isBlank();
     String normalizedPhone = PhoneNumberNormalizer.normalize(contact.phone()).orElse(null);
     WhatsAppOutboundMessage message =
         build(
@@ -169,7 +177,10 @@ public class BookingNotifier {
         contact.basis() == BookingContact.Basis.CLIENT && appt.getClient() != null
             ? appt.getClient().getId()
             : null;
-    String reason = whyNotWhatsApp(tenantId, contact, normalizedPhone, clientIdForConsent);
+    String reason =
+        hasLink
+            ? whyNotWhatsApp(tenantId, contact, normalizedPhone, clientIdForConsent)
+            : REASON_NO_LINK;
 
     WhatsAppMessage row;
     if (reason == null) {
@@ -255,6 +266,9 @@ public class BookingNotifier {
           case PENDING -> List.of(name, salon, service, date, time);
           case REJECTED, PROPOSAL, CANCELLED -> List.of(name, salon, service, date);
         };
+    if (linkSuffix == null || linkSuffix.isBlank()) {
+      return event.template().messageForEmailOnly(to, variables);
+    }
     return event
         .template()
         .message(to, variables, List.of(WhatsAppButton.url(0, linkSuffix.trim())));

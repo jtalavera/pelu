@@ -103,7 +103,17 @@ public class WhatsAppFallbackService {
       text = text.replace("{{" + (i + 1) + "}}", vars.get(i));
     }
     // The email has no buttons: the sentence that points at "the button below" is rewritten.
-    text = text.replace(" con el botón de abajo", " con el enlace de abajo");
+    boolean hasLink =
+        p.buttons().stream()
+            .anyMatch(
+                b -> b.kind() == WhatsAppButton.Kind.URL && b.index() < template.buttons().size());
+    if (hasLink) {
+      text = text.replace(" con el botón de abajo", " con el enlace de abajo");
+    } else {
+      // A notice without a link (the salon has no booking address): drop the sentence that points
+      // at a button or link that is not there.
+      text = text.replaceAll("\\s*[^.]*botón de abajo\\.", "");
+    }
     StringBuilder sb = new StringBuilder(text);
     for (WhatsAppButton b : p.buttons()) {
       if (b.kind() == WhatsAppButton.Kind.URL && b.index() < template.buttons().size()) {

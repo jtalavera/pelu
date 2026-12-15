@@ -181,4 +181,21 @@ public enum WhatsAppTemplate {
     }
     return new WhatsAppOutboundMessage(to, templateName, LANGUAGE, sanitized, given);
   }
+
+  /**
+   * The same message WITHOUT its link buttons, for a notice that can only go by email (the salon
+   * has no booking address, so there is no link to put in the button). It is never sent over
+   * WhatsApp: only recorded and rendered into the fallback email.
+   */
+  public WhatsAppOutboundMessage messageForEmailOnly(String to, List<String> variables) {
+    List<String> body = variables == null ? List.of() : variables;
+    if (body.size() != bodyVariables) {
+      throw new WhatsAppSendException(WhatsAppErrorCode.INVALID_REQUEST);
+    }
+    List<String> sanitized = body.stream().map(WhatsAppTemplateVariables::sanitize).toList();
+    if (sanitized.stream().anyMatch(String::isEmpty)) {
+      throw new WhatsAppSendException(WhatsAppErrorCode.INVALID_REQUEST);
+    }
+    return new WhatsAppOutboundMessage(to, templateName, LANGUAGE, sanitized, List.of());
+  }
 }

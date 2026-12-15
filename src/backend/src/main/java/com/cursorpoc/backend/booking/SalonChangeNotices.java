@@ -30,6 +30,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *   <li>A cancellation sends the cancelled notice, with the link to book again.
  *   <li>It applies to EVERY turno, booked online or made in the agenda: the client's own phone and
  *       consent, or the online turno's own contact, as for the other notices.
+ *   <li>A salon without a booking address has no link for the template's button, so the notice goes
+ *       by email, without a link.
  *   <li>Nothing else (notes, a status such as «En curso») tells the client anything.
  *   <li>It is not transactional and never throws: a failed notice is logged and never undoes or
  *       fails the salon's edit (RT-14).
@@ -103,14 +105,8 @@ public class SalonChangeNotices {
 
   private void send(
       long tenantId, long id, BookingEvent event, Optional<String> suffix, String revision) {
-    if (suffix.isEmpty()) {
-      log.info(
-          "BOOKING salon change notice skipped (no link) tenantId={} appointmentId={} event={}",
-          tenantId,
-          id,
-          event);
-      return;
-    }
+    // Without a booking address there is no link for the template's button: the notice goes by
+    // email, without a link (BookingNotifier.REASON_NO_LINK).
     BookingContact contact =
         readTx.execute(
             s ->
@@ -122,7 +118,7 @@ public class SalonChangeNotices {
       return;
     }
     BookingNotifier.Outcome outcome =
-        notifier.notify(tenantId, id, event, contact, suffix.get(), revision);
+        notifier.notify(tenantId, id, event, contact, suffix.orElse(null), revision);
     log.info(
         "BOOKING salon change notice tenantId={} appointmentId={} event={} channel={} reason={}",
         tenantId,
