@@ -51,5 +51,12 @@ public interface WhatsAppUsageDailyRepository extends JpaRepository<WhatsAppUsag
           + " ORDER BY u.tenantId, u.purpose")
   List<Object[]> totalsBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
+  /** Messages of one salon, every purpose, in a date range (the monthly quota). */
+  @Query(
+      "SELECT COALESCE(SUM(u.messages), 0) FROM WhatsAppUsageDaily u WHERE u.tenantId = :tenantId"
+          + " AND u.usageDate >= :from AND u.usageDate < :to")
+  long sumForSalonBetween(
+      @Param("tenantId") Long tenantId, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
   long deleteByTenantId(Long tenantId);
 }

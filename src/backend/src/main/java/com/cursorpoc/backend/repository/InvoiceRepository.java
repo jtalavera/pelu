@@ -204,6 +204,19 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
   List<Invoice> findByCashSession_IdAndTenant_Id(Long cashSessionId, Long tenantId);
 
+  /** Every invoice of the salon issued in the range, voided ones included (the monthly quota). */
+  @Query(
+      "SELECT COUNT(i) FROM Invoice i WHERE i.tenant.id = :tenantId AND i.issuedAt >= :from"
+          + " AND i.issuedAt < :to")
+  long countIssuedBetween(
+      @Param("tenantId") Long tenantId, @Param("from") Instant from, @Param("to") Instant to);
+
+  /** Per salon, the invoices issued in the range (voided included): rows {@code [tenantId, n]}. */
+  @Query(
+      "SELECT i.tenant.id, COUNT(i) FROM Invoice i WHERE i.issuedAt >= :from AND i.issuedAt < :to"
+          + " GROUP BY i.tenant.id")
+  List<Object[]> countIssuedPerTenantBetween(@Param("from") Instant from, @Param("to") Instant to);
+
   @Query(
       """
       SELECT COALESCE(SUM(i.total), 0) FROM Invoice i

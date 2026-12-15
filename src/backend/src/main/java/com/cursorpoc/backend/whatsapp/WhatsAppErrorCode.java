@@ -20,6 +20,8 @@ public enum WhatsAppErrorCode {
   CHANNEL_UNAVAILABLE(false),
   /** A daily cap of the platform (HU-WAP-08) was reached: the caller falls back to email. */
   DAILY_CAP_REACHED(false),
+  /** The salon used up its monthly WhatsApp quota: the caller falls back to email. */
+  MONTHLY_CAP_REACHED(false),
   /** The request itself is wrong (variable count, format). A bug on our side. */
   INVALID_REQUEST(false);
 

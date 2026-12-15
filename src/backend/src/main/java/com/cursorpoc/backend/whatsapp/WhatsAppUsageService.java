@@ -3,6 +3,7 @@ package com.cursorpoc.backend.whatsapp;
 import com.cursorpoc.backend.config.FemmeTimeProperties;
 import com.cursorpoc.backend.domain.WhatsAppPlatformConfig;
 import com.cursorpoc.backend.domain.WhatsAppUsageDaily;
+import com.cursorpoc.backend.quota.UsageQuotaService;
 import com.cursorpoc.backend.repository.WhatsAppMessageRepository;
 import com.cursorpoc.backend.repository.WhatsAppUsageDailyRepository;
 import java.time.Duration;
@@ -52,6 +53,7 @@ public class WhatsAppUsageService {
   private final PlatformAlertService alerts;
   private final FemmeTimeProperties timeProperties;
   private final PlatformTransactionManager txManager;
+  private final UsageQuotaService quota;
 
   public WhatsAppUsageService(
       WhatsAppUsageDailyRepository usage,
@@ -59,8 +61,10 @@ public class WhatsAppUsageService {
       WhatsAppPlatformConfigService config,
       PlatformAlertService alerts,
       FemmeTimeProperties timeProperties,
-      PlatformTransactionManager txManager) {
+      PlatformTransactionManager txManager,
+      UsageQuotaService quota) {
     this.txManager = txManager;
+    this.quota = quota;
     this.usage = usage;
     this.messages = messages;
     this.config = config;
@@ -94,6 +98,7 @@ public class WhatsAppUsageService {
         }
         inNewTx(() -> usage.increment(tenantId, day, p));
       }
+      quota.onWhatsappSent(tenantId); // monthly quota: warns near it, alerts at it
       if (REMINDER_PURPOSES.contains(p)) {
         long n = usage.sumForSalon(tenantId, day, p);
         int threshold = config.get().getRemindersAlertPerSalonDay();
@@ -119,11 +124,17 @@ public class WhatsAppUsageService {
   // ── Caps ──────────────────────────────────────────────────────────────────────────────────
 
   /**
-   * Throws {@link WhatsAppErrorCode#DAILY_CAP_REACHED} when a daily cap applies and is reached: the
+   * Throws {@link WhatsAppErrorCode#MONTHLY_CAP_REACHED} when the salon used its monthly quota, and
+   * {@link WhatsAppErrorCode#DAILY_CAP_REACHED} when a daily cap applies and is reached: the
    * salon's verification codes, the platform's verification codes, or every message of the
    * platform. The platform is alerted once per day and cap.
    */
   public void requireWithinCap(long tenantId, String purpose) {
+    // The salon's monthly quota (every purpose): reached → the caller falls back to email.
+    if (quota.whatsappQuotaReached(tenantId)) {
+      quota.alertWhatsappReached(tenantId);
+      throw new WhatsAppSendException(WhatsAppErrorCode.MONTHLY_CAP_REACHED);
+    }
     WhatsAppPlatformConfig c = config.get();
     LocalDate day = today();
     String p = bucket(purpose);

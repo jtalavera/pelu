@@ -1,5 +1,6 @@
 package com.cursorpoc.backend.service;
 
+import com.cursorpoc.backend.quota.UsageQuotaService;
 import com.cursorpoc.backend.web.dto.InvoiceCreateRequest;
 import com.cursorpoc.backend.web.dto.InvoiceResponse;
 import org.slf4j.Logger;
@@ -27,16 +28,19 @@ public class InvoiceEmissionService {
   private final InvoiceIssuanceService invoiceIssuanceService;
   private final FeatureFlagService featureFlagService;
   private final SifenCertificateService sifenCertificateService;
+  private final UsageQuotaService quota;
 
   public InvoiceEmissionService(
       InvoiceService invoiceService,
       InvoiceIssuanceService invoiceIssuanceService,
       FeatureFlagService featureFlagService,
-      SifenCertificateService sifenCertificateService) {
+      SifenCertificateService sifenCertificateService,
+      UsageQuotaService quota) {
     this.invoiceService = invoiceService;
     this.invoiceIssuanceService = invoiceIssuanceService;
     this.featureFlagService = featureFlagService;
     this.sifenCertificateService = sifenCertificateService;
+    this.quota = quota;
   }
 
   public boolean isSifenEnabled(long tenantId) {
@@ -59,9 +63,13 @@ public class InvoiceEmissionService {
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "SIFEN_RECIPIENT_EMAIL_REQUIRED");
       }
     }
-    return sifenEnabled
-        ? invoiceIssuanceService.issueWithSifen(tenantId, request)
-        : invoiceService.issueInvoice(tenantId, request);
+    InvoiceResponse issued =
+        sifenEnabled
+            ? invoiceIssuanceService.issueWithSifen(tenantId, request)
+            : invoiceService.issueInvoice(tenantId, request);
+    // Monthly quota: only ever ALERTS the platform owners — issuing is never blocked. Never throws.
+    quota.onInvoiceIssued(tenantId);
+    return issued;
   }
 
   /**

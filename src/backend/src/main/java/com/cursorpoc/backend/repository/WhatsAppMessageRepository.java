@@ -85,12 +85,12 @@ public interface WhatsAppMessageRepository extends JpaRepository<WhatsAppMessage
       "SELECT COUNT(m) FROM WhatsAppMessage m WHERE m.queuedAt >= :since AND m.attempts > 0"
           + " AND m.status IN ('SENT', 'DELIVERED', 'READ', 'FAILED')"
           + " AND (m.errorCode IS NULL OR m.errorCode NOT IN ('DAILY_CAP_REACHED',"
-          + " 'CHANNEL_UNAVAILABLE'))")
+          + " 'MONTHLY_CAP_REACHED', 'CHANNEL_UNAVAILABLE'))")
   long countAttemptedSince(@Param("since") Instant since);
 
   @Query(
       "SELECT COUNT(m) FROM WhatsAppMessage m WHERE m.queuedAt >= :since AND m.attempts > 0"
           + " AND m.status = 'FAILED' AND m.errorCode NOT IN ('DAILY_CAP_REACHED',"
-          + " 'CHANNEL_UNAVAILABLE')")
+          + " 'MONTHLY_CAP_REACHED', 'CHANNEL_UNAVAILABLE')")
   long countFailedSince(@Param("since") Instant since);
 }

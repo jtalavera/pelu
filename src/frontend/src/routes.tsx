@@ -62,6 +62,7 @@ import PlatformTiersPage from "./pages/PlatformTiersPage";
 import PlatformImportPage from "./pages/PlatformImportPage";
 import PlatformStockIntegrationPage from "./pages/PlatformStockIntegrationPage";
 import PlatformWhatsAppPage from "./pages/PlatformWhatsAppPage";
+import PlatformQuotasPage from "./pages/PlatformQuotasPage";
 
 export function AppRoutes() {
   return (
@@ -188,6 +189,7 @@ export function AppRoutes() {
         <Route path="/platform/import" element={<PlatformImportPage />} />
         <Route path="/platform/stock" element={<PlatformStockIntegrationPage />} />
         <Route path="/platform/whatsapp" element={<PlatformWhatsAppPage />} />
+        <Route path="/platform/quotas" element={<PlatformQuotasPage />} />
         <Route path="/platform/audit" element={<PlatformAuditPage />} />
       </Route>
       <Route path="/" element={<Navigate to="/app" replace />} />
