@@ -330,9 +330,9 @@ variable "assistant_model_version" {
 }
 
 variable "assistant_model_sku" {
-  description = "Deployment SKU. gpt-5-mini has no regional (\"Standard\") SKU in centralus (checked with `az cognitiveservices model list`), so the default is \"DataZoneStandard\" (US data zone). GlobalStandard would let Azure route the data outside the US."
+  description = "Deployment SKU. gpt-5-mini has no regional (\"Standard\") SKU in centralus (checked with `az cognitiveservices model list`). GlobalStandard (default): Azure may process prompts in any region, ~10% cheaper than DataZoneStandard and a larger quota pool; there is no data-residency requirement. DataZoneStandard keeps processing inside the US data zone."
   type        = string
-  default     = "DataZoneStandard"
+  default     = "GlobalStandard"
 
   validation {
     condition     = contains(["Standard", "DataZoneStandard", "GlobalStandard"], var.assistant_model_sku)
