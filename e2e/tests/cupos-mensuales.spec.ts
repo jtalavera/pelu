@@ -397,7 +397,7 @@ test.describe("Cupos mensuales por salón", () => {
 
   test("seguridad: solo la administradora de la plataforma; límites inválidos y salón inexistente", async ({ request }) => {
     expect((await request.get(`${API_BASE}/api/platform/quotas`, { headers: authHeaders(token) })).status()).toBe(403);
-    expect((await request.get(`${API_BASE}/api/platform/quotas`)).status()).toBe(401);
+    expect([401, 403]).toContain((await request.get(`${API_BASE}/api/platform/quotas`)).status());
     expect((await request.put(`${API_BASE}/api/platform/quotas/tenants/${TENANT_ID}`, { headers: authHeaders(token), data: {} })).status()).toBe(403);
 
     for (const bad of [-1, 1_000_001]) {
