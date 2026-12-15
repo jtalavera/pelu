@@ -237,8 +237,11 @@ test.describe("HU-WAP-05 · Recordatorio por WhatsApp", () => {
 
     await runReminders(request, token, hoursBefore(moved, 7));
     const rows = await rowsOf(request, w);
-    expect(rows).toHaveLength(2);
-    const last = (await toMe(request, w)).at(-1);
+    // Two reminders (one per horario) plus the confirmation the salon's edit sends on its own
+    // (HU-WAP-04, criterio 10).
+    expect(rows.filter((m) => m.purpose === "REMINDER")).toHaveLength(2);
+    expect(rows.filter((m) => m.purpose === "BOOKING")).toHaveLength(1);
+    const last = (await toMe(request, w)).filter((m) => m.template === "pelu_recordatorio_turno").at(-1);
     expect(last?.bodyParameters[4]).toBe("16:00");
   });
 
@@ -300,7 +303,9 @@ test.describe("HU-WAP-05 · Recordatorio por WhatsApp", () => {
 
     await runReminders(request, token, dayRunAt(w));
 
-    expect(await rowsOf(request, w)).toHaveLength(0);
-    expect(await toMe(request, w)).toHaveLength(0);
+    // What this test is about: no REMINDER. (The salon's own cancel may send the cancellation notice
+    // of HU-WAP-04, criterio 10, if the salon has a booking address; that is covered in hu-wap-04b.)
+    expect((await rowsOf(request, w)).filter((m) => m.purpose === "REMINDER")).toHaveLength(0);
+    expect((await toMe(request, w)).filter((m) => m.template === "pelu_recordatorio_turno")).toHaveLength(0);
   });
 });

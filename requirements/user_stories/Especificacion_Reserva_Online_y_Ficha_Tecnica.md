@@ -530,9 +530,15 @@ Texto base de ejemplo (`pelu_turno_confirmado`): «Hola {{1}}, tu turno en {{2}}
 7. **Contenido mínimo** — Solo lo que lleva la plantilla (RT-13). Nunca montos, notas ni datos de salud.
 8. **Turnos del salón** — Crear un turno desde la agenda **no** envía confirmación en esta fase. Solo reciben recordatorio (HU-WAP-05).
 9. **Mensajes del salón sobre su propio rechazo** — El motivo que escribe la administradora al rechazar **no** se incluye en el mensaje (es texto libre y la plantilla no lo admite); queda visible solo en la app.
+10. **Cambios del salón sobre un turno existente** — Cuando el salón modifica o cancela desde la agenda un turno ya creado (de cualquier origen: reserva online o agenda), la clienta se entera:
+    - **Nueva hora, otro profesional u otro servicio** (aunque la hora sea la misma): se envía una confirmación nueva con la plantilla `pelu_turno_confirmado` (sin plantilla nueva en Meta) y el enlace de gestión nuevo (el anterior dejó de funcionar con el cambio). Un turno online que todavía espera aprobación recibe en su lugar el aviso de «pendiente», nunca una confirmación falsa. Dos cambios seguidos son dos avisos.
+    - **Cancelación desde la agenda**: plantilla `pelu_turno_cancelado`, con el enlace para reservar de nuevo.
+    - **No avisa** cuando nada relevante cambió, ni en otros cambios de estado (por ejemplo «En curso»).
+    - Mismo canal y mismas reglas que el resto: WhatsApp con consentimiento, si no email; el turno online usa su contacto propio. Cuenta para el cupo mensual de WhatsApp del salón (agotado, pasa a email). Sin enlace de gestión no se avisa.
+    - Un aviso que falla nunca deshace ni impide el cambio del salón (RT-14).
 
 ### Notas
-- **E2E:** `hu-wap-04-mensajes-reserva.spec.ts` apoyado en el proveedor falso de HU-WAP-01.
+- **E2E:** `hu-wap-04-mensajes-reserva.spec.ts` apoyado en el proveedor falso de HU-WAP-01; `hu-wap-04b-cambios-del-salon.spec.ts` para el criterio 10.
 
 ---
 
