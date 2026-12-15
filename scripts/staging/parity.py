@@ -42,6 +42,9 @@ ALLOWED_DEVIATIONS = {
     "email_custom_domain": "prod's sender domain must not be used (and can't be verified) from staging",
     "email_domain_verification_enabled": "follows email_custom_domain",
     "stock_api_base_url": "staging must never call a real Stock system (must stay empty)",
+    "whatsapp_enabled": "staging must never send from prod's real WhatsApp number (must stay off)",
+    "whatsapp_phone_number_id": "prod's real WhatsApp number must not be reachable from staging (must stay empty)",
+    "whatsapp_business_account_id": "prod's WhatsApp business account must not be reachable from staging (must stay empty)",
     "manage_resource_providers": "the dev state owns the subscription's provider registrations",
     "ci_deployer_principal_id": "staging's RG is recreated, so the CI grant lives in its state",
     "deployer_ip": "operator machine (same variable as dev)",
@@ -68,6 +71,9 @@ def _staging_rules(v: dict) -> list[str]:
     want("website_custom_domains", [], "flowbit.tech belongs to prod")
     want("email_custom_domain", "", "AzureManaged sender domain only")
     want("stock_api_base_url", "", "no Stock calls from staging")
+    want("whatsapp_enabled", False, "never send from prod's real WhatsApp number")
+    want("whatsapp_phone_number_id", "", "no access to prod's WhatsApp number")
+    want("whatsapp_business_account_id", "", "no access to prod's WhatsApp business account")
     return errors
 
 
