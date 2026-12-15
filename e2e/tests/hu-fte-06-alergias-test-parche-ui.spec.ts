@@ -7,6 +7,7 @@ import {
   calendarVisibleWeekSlotIso,
   createAppointmentApi,
   loginAsDemoApi,
+  salonTodayYmd,
   seedCategoryServiceProfessional,
   seedClient,
   type SeededSalon,
@@ -38,7 +39,7 @@ test.describe.configure({ mode: "serial" });
 const TENANT_ID = 1;
 const FLAG = "TECHNICAL_RECORD";
 const SETTINGS = `${API_BASE}/api/settings/patch-tests`;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => salonTodayYmd();
 
 test.describe("HU-FTE-06 · alergias y test de parche (pantalla)", () => {
   let admin: string;
