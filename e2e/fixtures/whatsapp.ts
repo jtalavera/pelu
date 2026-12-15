@@ -34,7 +34,7 @@ export const TEMPLATE_NAMES = [
   "pelu_turno_no_disponible",
   "pelu_propuesta_horario",
   "pelu_recordatorio_turno",
-  "pelu_turno_cancelado",
+  "pelu_turno_cancelado_v2",
 ] as const;
 
 export type FakeSentMessage = {

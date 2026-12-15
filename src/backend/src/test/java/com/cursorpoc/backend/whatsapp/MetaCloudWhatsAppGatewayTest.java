@@ -283,7 +283,7 @@ class MetaCloudWhatsAppGatewayTest {
               if (r.path().contains("page=2")) {
                 return new String[] {
                   "200",
-                  "{\"data\":[{\"name\":\"pelu_turno_cancelado\",\"language\":\"es\","
+                  "{\"data\":[{\"name\":\"pelu_turno_cancelado_v2\",\"language\":\"es\","
                       + "\"status\":\"PAUSED\",\"category\":\"UTILITY\"}]}"
                 };
               }
@@ -306,7 +306,7 @@ class MetaCloudWhatsAppGatewayTest {
         .containsExactly(
             org.assertj.core.groups.Tuple.tuple("pelu_turno_confirmado", "APPROVED"),
             org.assertj.core.groups.Tuple.tuple("pelu_turno_pendiente", "REJECTED"),
-            org.assertj.core.groups.Tuple.tuple("pelu_turno_cancelado", "PAUSED"));
+            org.assertj.core.groups.Tuple.tuple("pelu_turno_cancelado_v2", "PAUSED"));
     assertThat(templates.get(0).reason()).isNull();
     assertThat(templates.get(1).reason()).isEqualTo("INCORRECT_CATEGORY");
     assertThat(received.get(0).path()).startsWith("/v21.0/WABA456/message_templates");

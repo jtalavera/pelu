@@ -45,7 +45,7 @@ const EXPECTED: Record<string, { category: string; variables: string; buttons: s
   pelu_turno_no_disponible: { category: "Utility", variables: "4", buttons: "1" },
   pelu_propuesta_horario: { category: "Utility", variables: "4", buttons: "1" },
   pelu_recordatorio_turno: { category: "Utility", variables: "5", buttons: "3" },
-  pelu_turno_cancelado: { category: "Utility", variables: "4", buttons: "1" },
+  pelu_turno_cancelado_v2: { category: "Utility", variables: "4", buttons: "1" },
 };
 
 let n = 0;
@@ -111,19 +111,19 @@ test.describe("HU-WAP-02 · Catálogo de plantillas y su aprobación en Meta", (
     page,
     request,
   }) => {
-    await setFakeTemplateStatus(request, tenantToken, "pelu_turno_cancelado", "PAUSED", "LOW_QUALITY");
+    await setFakeTemplateStatus(request, tenantToken, "pelu_turno_cancelado_v2", "PAUSED", "LOW_QUALITY");
     await openCatalog(page);
     await page.getByTestId("whatsapp-refresh").click();
 
-    const status = page.getByTestId("whatsapp-template-status-pelu_turno_cancelado");
+    const status = page.getByTestId("whatsapp-template-status-pelu_turno_cancelado_v2");
     await expect(status).toHaveText("Paused");
-    await expect(page.getByTestId("whatsapp-template-pelu_turno_cancelado")).toContainText("LOW_QUALITY");
+    await expect(page.getByTestId("whatsapp-template-pelu_turno_cancelado_v2")).toContainText("LOW_QUALITY");
     await expect(page.getByTestId("whatsapp-template-status-pelu_turno_confirmado")).toHaveText("Approved");
     await expect(page.getByTestId("whatsapp-alerts")).toContainText("Template paused");
-    await expect(page.getByTestId("whatsapp-alerts")).toContainText("pelu_turno_cancelado");
+    await expect(page.getByTestId("whatsapp-alerts")).toContainText("pelu_turno_cancelado_v2");
 
     // The test send of that template is refused and nothing reaches the provider.
-    await page.getByLabel("Template", { exact: true }).selectOption("pelu_turno_cancelado");
+    await page.getByLabel("Template", { exact: true }).selectOption("pelu_turno_cancelado_v2");
     await page.getByLabel("Destination phone").fill("0981 123 456");
     await page.getByTestId("whatsapp-test-send").click();
     await expect(page.getByTestId("whatsapp-test-error")).toContainText("not approved by Meta");
@@ -286,7 +286,7 @@ test.describe("HU-WAP-02 · Catálogo de plantillas y su aprobación en Meta", (
     request,
   }) => {
     const base = {
-      template: "pelu_turno_cancelado",
+      template: "pelu_turno_cancelado_v2",
       to: "0981123456",
       buttons: [{ kind: "URL" as const, index: 0, value: "bella" }],
     };

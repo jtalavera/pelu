@@ -324,7 +324,7 @@ class PublicManageIntegrationTest {
     assertThat(links.verify(tenant.getId(), "x")).isEmpty();
     // She is told (WhatsApp with consent; the notice is recorded either way).
     assertThat(messages.findByTenantIdAndAppointmentIdOrderByIdDesc(tenant.getId(), appt.getId()))
-        .anySatisfy(m -> assertThat(m.getTemplate()).isEqualTo("pelu_turno_cancelado"));
+        .anySatisfy(m -> assertThat(m.getTemplate()).isEqualTo("pelu_turno_cancelado_v2"));
   }
 
   @Test

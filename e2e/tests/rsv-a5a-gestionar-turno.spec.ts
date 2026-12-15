@@ -253,7 +253,7 @@ test.describe("HU-RSV-06 · Gestionar el turno desde el enlace", () => {
 
     // With her consent she gets the cancellation notice on WhatsApp.
     await expect
-      .poll(async () => (await sentMessages(request, token)).filter((m) => m.template === "pelu_turno_cancelado").length, { timeout: 15_000 })
+      .poll(async () => (await sentMessages(request, token)).filter((m) => m.template === "pelu_turno_cancelado_v2").length, { timeout: 15_000 })
       .toBeGreaterThan(0);
   });
 

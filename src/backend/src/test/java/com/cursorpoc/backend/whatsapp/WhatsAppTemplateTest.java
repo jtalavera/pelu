@@ -25,7 +25,7 @@ class WhatsAppTemplateTest {
             "pelu_turno_no_disponible",
             "pelu_propuesta_horario",
             "pelu_recordatorio_turno",
-            "pelu_turno_cancelado");
+            "pelu_turno_cancelado_v2");
   }
 
   @Test
@@ -101,7 +101,7 @@ class WhatsAppTemplateTest {
     assertThat(m.bodyParameters())
         .containsExactly("Ana", "Salón Bella Centro", "Corte y brushing", "viernes 28/11");
     assertThat(m.languageCode()).isEqualTo("es");
-    assertThat(m.templateName()).isEqualTo("pelu_turno_cancelado");
+    assertThat(m.templateName()).isEqualTo("pelu_turno_cancelado_v2");
   }
 
   @Test

@@ -57,7 +57,8 @@ Se crean en el administrador de WhatsApp de Meta (Message templates → Create t
   2. Respuesta rápida: `No puedo ir`
   3. Enlace: texto `Ver mi turno` · URL `https://DOMINIO/r/{{1}}` · ejemplo `bella/turno/abc123`
 
-## 7. `pelu_turno_cancelado`
+## 7. `pelu_turno_cancelado_v2`
+- **Por qué `_v2`:** la primera versión (`pelu_turno_cancelado`) se creó por error como «Marketing». Meta bloquea unas 4 semanas la recreación de un nombre borrado con otra categoría, así que esta se presenta con otro nombre. No reutilizar el nombre viejo.
 - **Categoría:** Utilidad
 - **Cuerpo:**
   `Hola {{1}}, tu turno en {{2}} de {{3}} del {{4}} quedó cancelado.`
@@ -76,7 +77,7 @@ Se crean en el administrador de WhatsApp de Meta (Message templates → Create t
 | `pelu_turno_no_disponible` | nombre | salón | servicio | fecha | — | — |
 | `pelu_propuesta_horario` | nombre | salón | servicio | fecha | — | — |
 | `pelu_recordatorio_turno` | nombre | salón | servicio | fecha | hora | — |
-| `pelu_turno_cancelado` | nombre | salón | servicio | fecha | — | — |
+| `pelu_turno_cancelado_v2` | nombre | salón | servicio | fecha | — | — |
 
 Si Meta pide cambiar un texto, el **orden de las variables no debe cambiar** sin avisar, porque el código las envía por posición.
 

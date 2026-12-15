@@ -479,7 +479,7 @@ La ficha técnica actual (HU-68) pertenece a la **clienta** y se sobrescribe. El
 | `pelu_turno_no_disponible` | Utilidad | nombre, salón, servicio, fecha | URL «Elegir otro horario» (slug) | Solicitud rechazada o vencida |
 | `pelu_propuesta_horario` | Utilidad | nombre, salón, servicio, fecha | URL «Elegir nuevo horario» (token) | «Proponer otro horario» |
 | `pelu_recordatorio_turno` | Utilidad | nombre, salón, servicio, fecha, hora | Respuesta rápida «Confirmo» y «No puedo ir»; URL «Ver mi turno» (token) | Recordatorio |
-| `pelu_turno_cancelado` | Utilidad | nombre, salón, servicio, fecha | URL «Reservar otro turno» (slug) | Cancelación |
+| `pelu_turno_cancelado_v2` | Utilidad | nombre, salón, servicio, fecha | URL «Reservar otro turno» (slug) | Cancelación |
 
 Texto base de ejemplo (`pelu_turno_confirmado`): «Hola {{1}}, tu turno en {{2}} está confirmado: {{3}}, el {{4}} a las {{5}} con {{6}}. Podés verlo o cambiarlo con el botón.» Las demás siguen el mismo estilo breve y neutro.
 
@@ -532,7 +532,7 @@ Texto base de ejemplo (`pelu_turno_confirmado`): «Hola {{1}}, tu turno en {{2}}
 9. **Mensajes del salón sobre su propio rechazo** — El motivo que escribe la administradora al rechazar **no** se incluye en el mensaje (es texto libre y la plantilla no lo admite); queda visible solo en la app.
 10. **Cambios del salón sobre un turno existente** — Cuando el salón modifica o cancela desde la agenda un turno ya creado (de cualquier origen: reserva online o agenda), la clienta se entera:
     - **Nueva hora, otro profesional u otro servicio** (aunque la hora sea la misma): se envía una confirmación nueva con la plantilla `pelu_turno_confirmado` (sin plantilla nueva en Meta) y el enlace de gestión nuevo (el anterior dejó de funcionar con el cambio). Un turno online que todavía espera aprobación recibe en su lugar el aviso de «pendiente», nunca una confirmación falsa. Dos cambios seguidos son dos avisos.
-    - **Cancelación desde la agenda**: plantilla `pelu_turno_cancelado`, con el enlace para reservar de nuevo.
+    - **Cancelación desde la agenda**: plantilla `pelu_turno_cancelado_v2`, con el enlace para reservar de nuevo.
     - **No avisa** cuando nada relevante cambió, ni en otros cambios de estado (por ejemplo «En curso»).
     - Mismo canal y mismas reglas que el resto: WhatsApp con consentimiento, si no email; el turno online usa su contacto propio. Cuenta para el cupo mensual de WhatsApp del salón (agotado, pasa a email). Un salón sin dirección de reservas no tiene enlace para el botón de la plantilla: el aviso va solo por email, sin enlace (y, si la clienta tampoco tiene email, queda registrado para que el salón llame).
     - Un aviso que falla nunca deshace ni impide el cambio del salón (RT-14).

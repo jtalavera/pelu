@@ -388,7 +388,7 @@ class BookingNotifierIntegrationTest {
     assertThat(row(waiting.messageId()).getErrorCode()).isEqualTo("SUPERSEDED");
     awaitStatus(cancelled.messageId(), WhatsAppMessage.SENT);
     assertThat(sentToMe()).hasSize(1);
-    assertThat(sentToMe().get(0).message().templateName()).isEqualTo("pelu_turno_cancelado");
+    assertThat(sentToMe().get(0).message().templateName()).isEqualTo("pelu_turno_cancelado_v2");
   }
 
   @Test
