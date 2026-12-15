@@ -72,6 +72,7 @@ into `environments/staging/terraform.tfvars`, and T2 verifies them.
 | `ci_deployer_principal_id` (new, T4) | CI app's object id | Contributor on the recreated RG lives in the staging state |
 | `email_custom_domain`, `email_domain_verification_enabled` | unset | Never send from prod's domain. Prod sets none today, but if it ever does, staging must not follow |
 | `stock_api_base_url` | unset (enforced) | Never call a real Stock system, even after prod gets its Stock URL |
+| `whatsapp_enabled`, `whatsapp_phone_number_id`, `whatsapp_business_account_id` | `false` / unset / unset (enforced) | Never send from prod's real WhatsApp number or read its templates: staging messages go by e-mail |
 | `deployer_ip`, `entra_sql_admin_*` | same as dev | Operator machine / admin group. `up.sh` overrides `deployer_ip` with the current public IP |
 | State key | `staging.tfstate` in the dev state account | Separate state |
 | Container Apps environment type (**known, not chosen**) | workload profiles (built-in `Consumption` profile) | Azure now creates new environments with workload profiles. Prod and dev were created on 2026-07-01 as consumption-only. Same pricing, scaling, and 0.5 vCPU / 1 GiB limits, but a newer platform generation: cold starts and networking may differ slightly. Prod will switch whenever its environment is recreated. Kept visible, not hidden: every staging apply shows a `workload_profile` drift (`0 added, 2 changed`), the live check prints both types, and the `up.sh` report records them. Mention it next to cold-start numbers in load-test reports. |

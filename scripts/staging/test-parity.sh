@@ -44,4 +44,17 @@ reset
 echo 'stock_api_base_url = "https://stock.example"' >> "$TMP/prod.tfvars"
 expect pass "prod gets a Stock URL — staging must stay empty (allowed deviation)"
 
+reset
+echo 'whatsapp_phone_number_id = "1550088868177531"' >> "$TMP/prod.tfvars"
+echo 'whatsapp_enabled = true' >> "$TMP/prod.tfvars"
+expect pass "prod gets a WhatsApp number — staging must stay off and empty (allowed deviation)"
+
+reset
+echo 'whatsapp_enabled = true' >> "$TMP/staging.tfvars"
+expect fail "staging turns the WhatsApp channel on"
+
+reset
+echo 'whatsapp_phone_number_id = "1550088868177531"' >> "$TMP/staging.tfvars"
+expect fail "staging points at prod's WhatsApp number"
+
 echo "All parity self-tests passed."
