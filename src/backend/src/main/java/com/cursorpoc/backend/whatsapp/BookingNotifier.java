@@ -100,6 +100,24 @@ public class BookingNotifier {
       BookingEvent event,
       BookingContact contact,
       String linkSuffix) {
+    return notify(tenantId, appointmentId, event, contact, linkSuffix, null);
+  }
+
+  /**
+   * Same as {@link #notify(long, long, BookingEvent, BookingContact, String)} for a change the
+   * salon made that does NOT move the time (another professional or service): the schedule version
+   * is unchanged, so {@code revision} tells one change from the next. It goes AFTER the schedule
+   * version in the dedup key, so the queued reminder of the same schedule (whose key ends with the
+   * version) is not voided by it.
+   */
+  @Transactional
+  public Outcome notify(
+      long tenantId,
+      long appointmentId,
+      BookingEvent event,
+      BookingContact contact,
+      String linkSuffix,
+      String revision) {
     if (linkSuffix == null || linkSuffix.isBlank()) {
       throw new IllegalArgumentException(
           "linkSuffix is required: the templates have a link button");
@@ -111,7 +129,13 @@ public class BookingNotifier {
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "APPOINTMENT_NOT_FOUND"));
 
     String version = ":" + appt.getStartAt().getEpochSecond();
-    String dedupKey = "appt:" + appointmentId + ":" + event.name() + version;
+    String dedupKey =
+        "appt:"
+            + appointmentId
+            + ":"
+            + event.name()
+            + version
+            + (revision == null || revision.isBlank() ? "" : ":" + revision.trim());
 
     // A cancellation voids everything still queued; any other event only voids the notices of an
     // OLDER schedule (a reschedule).

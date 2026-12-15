@@ -7,9 +7,11 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.cursorpoc.backend.booking.SalonChangeNotices;
 import com.cursorpoc.backend.domain.enums.UserRole;
 import com.cursorpoc.backend.security.FemmeUserPrincipal;
 import com.cursorpoc.backend.service.AppointmentService;
@@ -43,9 +45,10 @@ class AppointmentControllerOwnershipTest {
       new FemmeUserPrincipal(2L, TENANT, "admin@salon.test", UserRole.ADMIN, null);
 
   @Mock private AppointmentService service;
+  @Mock private SalonChangeNotices changeNotices;
 
   private AppointmentController controller() {
-    return new AppointmentController(service);
+    return new AppointmentController(service, changeNotices);
   }
 
   private static AppointmentResponse appointmentOf(long id, long professionalId) {
@@ -144,6 +147,7 @@ class AppointmentControllerOwnershipTest {
     var request = new AppointmentUpdateRequest(null, OTHER, 1L, FROM);
     controller().update(ADMIN, 1L, request);
     verify(service).update(TENANT, 1L, request);
-    verify(service, never()).get(anyLong(), anyLong());
+    // The only read is the snapshot taken before the edit, to tell the client what changed.
+    verify(service, times(1)).get(TENANT, 1L);
   }
 }

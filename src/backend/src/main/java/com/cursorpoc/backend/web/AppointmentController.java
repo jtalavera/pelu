@@ -1,5 +1,6 @@
 package com.cursorpoc.backend.web;
 
+import com.cursorpoc.backend.booking.SalonChangeNotices;
 import com.cursorpoc.backend.domain.enums.UserRole;
 import com.cursorpoc.backend.security.FemmeUserPrincipal;
 import com.cursorpoc.backend.service.AppointmentService;
@@ -36,9 +37,12 @@ public class AppointmentController {
   static final String NOT_OWN_APPOINTMENT = "APPOINTMENT_NOT_OWNED_BY_PROFESSIONAL";
 
   private final AppointmentService appointmentService;
+  private final SalonChangeNotices changeNotices;
 
-  public AppointmentController(AppointmentService appointmentService) {
+  public AppointmentController(
+      AppointmentService appointmentService, SalonChangeNotices changeNotices) {
     this.appointmentService = appointmentService;
+    this.changeNotices = changeNotices;
   }
 
   /** Paged client appointment history (past, ≤6 months). Used by the client detail page. */
@@ -104,7 +108,12 @@ public class AppointmentController {
       @Valid @RequestBody AppointmentStatusUpdateRequest request) {
     requirePrincipal(principal);
     requireOwnAppointment(principal, id);
-    return appointmentService.updateStatus(principal.getTenantId(), id, request);
+    long tenantId = principal.getTenantId();
+    AppointmentResponse before = appointmentService.get(tenantId, id);
+    AppointmentResponse after = appointmentService.updateStatus(tenantId, id, request);
+    // HU-WAP-04 criterio 10: the client hears of a cancellation made from the agenda.
+    changeNotices.afterStatusChange(tenantId, before, after);
+    return after;
   }
 
   @PutMapping("/{id}")
@@ -117,7 +126,12 @@ public class AppointmentController {
     // a professional can neither edit someone else's appointment nor take it over / hand hers off.
     requireOwnAppointment(principal, id);
     requireOwnProfessional(principal, request.professionalId());
-    return appointmentService.update(principal.getTenantId(), id, request);
+    long tenantId = principal.getTenantId();
+    AppointmentResponse before = appointmentService.get(tenantId, id);
+    AppointmentResponse after = appointmentService.update(tenantId, id, request);
+    // HU-WAP-04 criterio 10: the client hears of a new time, professional or service.
+    changeNotices.afterEdit(tenantId, before, after);
+    return after;
   }
 
   /** HU-24 AC-8/10: a professional only books for herself. No-op for any other role. */
