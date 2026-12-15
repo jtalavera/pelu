@@ -7,6 +7,7 @@ import {
   calendarVisibleWeekSlotIso,
   createAppointmentApi,
   loginAsDemoApi,
+  salonTodayYmd,
   seedCategoryServiceProfessional,
   seedClient,
   type SeededSalon,
@@ -29,7 +30,7 @@ const TENANT_ID = 1;
 const FLAG = "TECHNICAL_RECORD";
 const SETTINGS = `${API_BASE}/api/settings/patch-tests`;
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => salonTodayYmd();
 const WEEK = () => `${API_BASE}/api/appointments?from=${encodeURIComponent(new Date(Date.now() - 2 * 86_400_000).toISOString())}&to=${encodeURIComponent(new Date(Date.now() + 21 * 86_400_000).toISOString())}`;
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
 
