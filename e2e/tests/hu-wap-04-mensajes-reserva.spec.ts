@@ -402,21 +402,26 @@ test.describe("HU-WAP-04 · Mensajes de la reserva", () => {
       .toBe(1);
     expect((await rowsOf(request, w))[0].status).toBe("QUEUED");
 
+    // Desde que el salón avisa solo (criterio 10) la edición misma genera la confirmación nueva:
+    // ya no hace falta pedirla con el disparador de soporte.
     await apiPutJson(request, token, `/api/appointments/${w.appointmentId}`, {
       clientId: w.clientId,
       professionalId: w.professionalId,
       serviceId: w.serviceId,
       startAt: calendarVisibleWeekSlotIso(15, 0),
     });
-    const fresh = await notify(request, w, "CONFIRMED");
 
-    expect(fresh.messageId).not.toBe(old.messageId);
+    await expect
+      .poll(async () =>
+        (await rowsOf(request, w)).find((m) => m.id !== old.messageId && m.template === "pelu_turno_confirmado")?.status,
+      )
+      .toBe("SENT");
     const rows = await rowsOf(request, w);
+    const fresh = rows.find((m) => m.id !== old.messageId) as WhatsAppLogRow;
     const voided = rows.find((m) => m.id === old.messageId) as WhatsAppLogRow;
     expect(voided.status).toBe("CANCELLED");
     expect(voided.errorCode).toBe("SUPERSEDED");
-    const sentRow = await waitForFinalStatus(request, token, fresh.messageId as number);
-    expect(sentRow.status).toBe("SENT");
+    expect(fresh.status).toBe("SENT");
     expect(await toMe(request, w)).toHaveLength(1); // only the new one ever left
     await expediteRetries(request, token);
     expect(await toMe(request, w)).toHaveLength(1); // the voided one is not resurrected by the sweep
