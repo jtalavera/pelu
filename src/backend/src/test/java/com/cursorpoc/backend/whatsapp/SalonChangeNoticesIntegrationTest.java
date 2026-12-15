@@ -349,7 +349,7 @@ class SalonChangeNoticesIntegrationTest {
   }
 
   @Test
-  void aSalonWithoutALink_skipsTheNoticeAndTheEditStillWorks() {
+  void aSalonWithoutALink_sendsTheEditNoticeByEmail_withoutALink_andTheEditStillWorks() {
     links.setAvailable(false);
     Client c = client("Ana", phoneForm, email, true);
     Appointment a = appointment(c, START, AppointmentStatus.CONFIRMED);
@@ -357,8 +357,43 @@ class SalonChangeNoticesIntegrationTest {
     AppointmentResponse after = edit(a, professional.getId(), START.plus(1, ChronoUnit.HOURS));
 
     assertThat(after.startAt()).isEqualTo(START.plus(1, ChronoUnit.HOURS).toString());
+    await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(emailsToMe()).hasSize(1));
+    FakeFallbackEmailSender.SentEmail mail = emailsToMe().get(0);
+    assertThat(mail.subject()).isEqualTo("Tu turno está confirmado");
+    assertThat(mail.body()).contains("Corte").doesNotContain("botón").doesNotContain("/r/");
+    assertThat(sentToMe()).isEmpty(); // WhatsApp cannot carry it: the template needs a link
     assertThat(messages.findByTenantIdAndAppointmentIdOrderByIdDesc(tenantId(), a.getId()))
-        .isEmpty();
+        .singleElement()
+        .satisfies(m -> assertThat(m.getErrorCode()).isEqualTo(BookingNotifier.REASON_NO_LINK));
+  }
+
+  @Test
+  void aCancellationOfASalonWithoutABookingAddress_goesByEmail() {
+    // This tenant has no BookingSettings at all: no slug, so no link for the button.
+    Client c = client("Ana", phoneForm, email, true);
+    Appointment a = appointment(c, START, AppointmentStatus.CONFIRMED);
+
+    cancel(a);
+
+    await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(emailsToMe()).hasSize(1));
+    assertThat(emailsToMe().get(0).subject()).isEqualTo("Tu turno fue cancelado");
+    assertThat(emailsToMe().get(0).body()).contains("quedó cancelado").doesNotContain("/r/");
+    assertThat(sentToMe()).isEmpty();
+  }
+
+  @Test
+  void noLinkAndNoEmail_isOnlyRecorded_andNothingIsSent() {
+    links.setAvailable(false);
+    Client c = client("Ana", phoneForm, null, true);
+    Appointment a = appointment(c, START, AppointmentStatus.CONFIRMED);
+
+    edit(a, professional.getId(), START.plus(1, ChronoUnit.HOURS));
+
+    assertThat(messages.findByTenantIdAndAppointmentIdOrderByIdDesc(tenantId(), a.getId()))
+        .singleElement()
+        .satisfies(m -> assertThat(m.getErrorCode()).isEqualTo(BookingNotifier.REASON_NO_LINK));
+    assertThat(sentToMe()).isEmpty();
+    assertThat(emailsToMe()).isEmpty();
   }
 
   @Test
