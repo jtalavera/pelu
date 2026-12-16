@@ -1,7 +1,11 @@
 package com.cursorpoc.backend.domain;
 
+import com.cursorpoc.backend.domain.enums.CardBrand;
+import com.cursorpoc.backend.domain.enums.PaymentMethod;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -44,6 +48,25 @@ public class ManualTip {
 
   @Column(length = 200)
   private String note;
+
+  /**
+   * How the tip was paid; null on tips loaded before it was recorded (they never hit a register).
+   */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "payment_method", length = 20)
+  private PaymentMethod paymentMethod;
+
+  @Enumerated(EnumType.STRING)
+  @Column(name = "card_brand", length = 20)
+  private CardBrand cardBrand;
+
+  @Column(name = "card_brand_other_description", length = 100)
+  private String cardBrandOtherDescription;
+
+  /** The cash session that was open when the tip was loaded (the one the money entered). */
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "cash_session_id")
+  private CashSession cashSession;
 
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "created_by_user_id")
@@ -178,5 +201,37 @@ public class ManualTip {
 
   public void setVoidReason(String voidReason) {
     this.voidReason = voidReason;
+  }
+
+  public PaymentMethod getPaymentMethod() {
+    return paymentMethod;
+  }
+
+  public void setPaymentMethod(PaymentMethod paymentMethod) {
+    this.paymentMethod = paymentMethod;
+  }
+
+  public CardBrand getCardBrand() {
+    return cardBrand;
+  }
+
+  public void setCardBrand(CardBrand cardBrand) {
+    this.cardBrand = cardBrand;
+  }
+
+  public String getCardBrandOtherDescription() {
+    return cardBrandOtherDescription;
+  }
+
+  public void setCardBrandOtherDescription(String cardBrandOtherDescription) {
+    this.cardBrandOtherDescription = cardBrandOtherDescription;
+  }
+
+  public CashSession getCashSession() {
+    return cashSession;
+  }
+
+  public void setCashSession(CashSession cashSession) {
+    this.cashSession = cashSession;
   }
 }

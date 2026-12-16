@@ -60,14 +60,32 @@ locals {
 # Resource provider registrations (one-time per subscription)
 # ---------------------------------------------------------------------------
 
+# Registrations are subscription-wide, so only one state per subscription may own them:
+# dev and prod do (manage_resource_providers = true); staging shares the dev subscription and
+# does not, or its destroy would unregister Microsoft.App under the dev environment.
+
 # Required for Container Apps (Microsoft.App).
 resource "azurerm_resource_provider_registration" "app" {
-  name = "Microsoft.App"
+  count = var.manage_resource_providers ? 1 : 0
+  name  = "Microsoft.App"
 }
 
 # Required for Azure Communication Services.
 resource "azurerm_resource_provider_registration" "communication" {
-  name = "Microsoft.Communication"
+  count = var.manage_resource_providers ? 1 : 0
+  name  = "Microsoft.Communication"
+}
+
+# The registrations used to be unconditional; these keep the existing dev/prod states from
+# planning a destroy + create when they gained `count`. No-op in a fresh (staging) state.
+moved {
+  from = azurerm_resource_provider_registration.app
+  to   = azurerm_resource_provider_registration.app[0]
+}
+
+moved {
+  from = azurerm_resource_provider_registration.communication
+  to   = azurerm_resource_provider_registration.communication[0]
 }
 
 # ---------------------------------------------------------------------------
@@ -78,6 +96,16 @@ resource "azurerm_resource_group" "main" {
   name     = "${var.name_prefix}-${var.environment}-rg"
   location = var.location
   tags     = local.tags
+}
+
+# CI/CD deploy rights on this RG (deploy-azure.yml: az containerapp update, SWA deploy). Only set
+# for staging: its RG is deleted and recreated per run, so the grant has to live with it.
+resource "azurerm_role_assignment" "ci_deployer_contributor" {
+  count                = var.ci_deployer_principal_id != "" ? 1 : 0
+  scope                = azurerm_resource_group.main.id
+  role_definition_name = "Contributor"
+  principal_id         = var.ci_deployer_principal_id
+  principal_type       = "ServicePrincipal"
 }
 
 # ---------------------------------------------------------------------------
@@ -138,23 +166,40 @@ resource "azurerm_static_web_app_custom_domain" "frontend" {
   }
 }
 
-# Marketing website SWA (separate resource group, not managed here): only its custom domain
-# lives in this stack so the flowbit.tech DNS cut-over is declared next to the pelu domains.
+# Marketing website SWA (separate resource group, not managed here): only its custom domains
+# live in this stack so the flowbit.tech DNS cut-over is declared next to the pelu domains.
+# The apex flowbit.tech was moved from the pelu SWA to this one in the Portal; it is adopted by the
+# import block below.
 data "azurerm_static_web_app" "website" {
-  count               = var.website_custom_domain != "" ? 1 : 0
+  count               = length(var.website_custom_domains) > 0 ? 1 : 0
   name                = var.website_swa_name
   resource_group_name = var.website_swa_resource_group
 }
 
 resource "azurerm_static_web_app_custom_domain" "website" {
-  count             = var.website_custom_domain != "" ? 1 : 0
+  for_each          = toset(var.website_custom_domains)
   static_web_app_id = data.azurerm_static_web_app.website[0].id
-  domain_name       = var.website_custom_domain
-  validation_type   = "cname-delegation"
+  domain_name       = each.value
+  validation_type   = length(split(".", each.value)) == 2 ? "dns-txt-token" : "cname-delegation"
 
   lifecycle {
     ignore_changes = [validation_type]
   }
+}
+
+# website_custom_domain (single string) became website_custom_domains (list).
+moved {
+  from = azurerm_static_web_app_custom_domain.website[0]
+  to   = azurerm_static_web_app_custom_domain.website["www.flowbit.tech"]
+}
+
+# The apex flowbit.tech was added to the website SWA by hand in prod (Portal), so it exists in
+# Azure but not in state: adopt it instead of creating it. Only prod has it; dev and staging have
+# no website domains, so the import is a no-op there. Safe to delete once prod has been applied.
+import {
+  for_each = var.environment == "prod" ? toset(["flowbit.tech"]) : toset([])
+  to       = azurerm_static_web_app_custom_domain.website[each.value]
+  id       = "${data.azurerm_static_web_app.website[0].id}/customDomains/${each.value}"
 }
 
 # ---------------------------------------------------------------------------
@@ -396,6 +441,133 @@ resource "azurerm_monitor_diagnostic_setting" "key_vault" {
 
   enabled_log {
     category = "AuditEvent"
+  }
+}
+
+# ---------------------------------------------------------------------------
+# Conversational assistant (requirements/asistente/plan_asistente.md, phase 0): Azure AI Foundry
+# (kind AIServices — also hosts Speech and Content Safety). The backend orchestrates the agent
+# loop itself, so only the model endpoint is needed, not a Foundry Agent Service project.
+# Access is Entra ID only (Managed Identity / `az login`): no API keys exist.
+# ---------------------------------------------------------------------------
+
+resource "azurerm_cognitive_account" "foundry" { # nosemgrep: terraform.azure.security.cognitiveservices.cognitiveservices-public-network-access.cognitiveservices-public-network-access
+  name                = "${var.name_prefix}-foundry-${random_string.suffix.result}"
+  location            = azurerm_resource_group.main.location
+  resource_group_name = azurerm_resource_group.main.name
+  kind                = "AIServices"
+  sku_name            = "S0"
+
+  # Required for Entra ID (token) authentication against the data plane; also makes the endpoint
+  # https://<subdomain>.cognitiveservices.azure.com/.
+  custom_subdomain_name = "${var.name_prefix}-foundry-${random_string.suffix.result}"
+
+  # Same trade-off as the Key Vault above: Container Apps runs outside a VNet, so access control
+  # is RBAC + Managed Identity, not network isolation. API keys are disabled entirely.
+  local_auth_enabled            = false
+  public_network_access_enabled = true
+
+  tags = local.tags
+}
+
+# Content filter with Prompt Shields (user-prompt jailbreak + indirect/document attacks) on top of
+# the default harm categories. Indirect-attack detection matters here: salon data (client names,
+# notes) flows into the model through tool results.
+resource "azurerm_cognitive_account_rai_policy" "assistant" {
+  name                 = "femme-assistant-policy"
+  cognitive_account_id = azurerm_cognitive_account.foundry.id
+  base_policy_name     = "Microsoft.DefaultV2"
+
+  dynamic "content_filter" {
+    for_each = setproduct(["Hate", "Sexual", "SelfHarm", "Violence"], ["Prompt", "Completion"])
+    content {
+      name               = content_filter.value[0]
+      filter_enabled     = true
+      block_enabled      = true
+      severity_threshold = "Medium"
+      source             = content_filter.value[1]
+    }
+  }
+
+  content_filter {
+    name               = "Jailbreak"
+    filter_enabled     = true
+    block_enabled      = true
+    severity_threshold = "High"
+    source             = "Prompt"
+  }
+
+  content_filter {
+    name               = "Indirect Attack"
+    filter_enabled     = true
+    block_enabled      = true
+    severity_threshold = "High"
+    source             = "Prompt"
+  }
+
+  tags = local.tags
+}
+
+resource "azurerm_cognitive_deployment" "assistant" {
+  name                   = var.assistant_model_deployment_name
+  cognitive_account_id   = azurerm_cognitive_account.foundry.id
+  rai_policy_name        = azurerm_cognitive_account_rai_policy.assistant.name
+  version_upgrade_option = "NoAutoUpgrade"
+
+  model {
+    format  = "OpenAI"
+    name    = var.assistant_model_name
+    version = var.assistant_model_version
+  }
+
+  sku {
+    name     = var.assistant_model_sku
+    capacity = var.assistant_model_capacity
+  }
+}
+
+# The backend calls the model (OpenAI User) and, from phase 4, issues Speech tokens (Cognitive
+# Services User). The same grants go to the developer group so the backend can run locally
+# against the real dev Foundry (see CLAUDE.md), mirroring the Key Vault / Service Bus pattern.
+resource "azurerm_role_assignment" "backend_ai_openai_user" {
+  scope                = azurerm_cognitive_account.foundry.id
+  role_definition_name = "Cognitive Services OpenAI User"
+  principal_id         = azurerm_container_app.backend.identity[0].principal_id
+}
+
+resource "azurerm_role_assignment" "backend_ai_cognitive_user" {
+  scope                = azurerm_cognitive_account.foundry.id
+  role_definition_name = "Cognitive Services User"
+  principal_id         = azurerm_container_app.backend.identity[0].principal_id
+}
+
+resource "azurerm_role_assignment" "deployer_ai_openai_user" {
+  scope                = azurerm_cognitive_account.foundry.id
+  role_definition_name = "Cognitive Services OpenAI User"
+  principal_id         = var.entra_sql_admin_object_id
+}
+
+resource "azurerm_role_assignment" "deployer_ai_cognitive_user" {
+  scope                = azurerm_cognitive_account.foundry.id
+  role_definition_name = "Cognitive Services User"
+  principal_id         = var.entra_sql_admin_object_id
+}
+
+resource "azurerm_monitor_diagnostic_setting" "foundry" {
+  name                       = "foundry-diag"
+  target_resource_id         = azurerm_cognitive_account.foundry.id
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.main.id
+
+  enabled_log {
+    category = "Audit"
+  }
+
+  enabled_log {
+    category = "RequestResponse"
+  }
+
+  enabled_metric {
+    category = "AllMetrics"
   }
 }
 
@@ -696,9 +868,49 @@ resource "azurerm_container_app" "backend" {
         value = var.stock_client_id
       }
 
+      # WhatsApp channel (HU-WAP-01). The three secrets (access token, Meta app secret, webhook
+      # verify token) come from Key Vault at boot (KeyVaultSecretsEnvironmentPostProcessor), never
+      # from env vars. Off by default: with WHATSAPP_ENABLED=false everything falls back to email.
+      env {
+        name  = "WHATSAPP_ENABLED"
+        value = tostring(var.whatsapp_enabled)
+      }
+
+      env {
+        name  = "WHATSAPP_PHONE_NUMBER_ID"
+        value = var.whatsapp_phone_number_id
+      }
+
+      env {
+        name  = "WHATSAPP_BUSINESS_ACCOUNT_ID"
+        value = var.whatsapp_business_account_id
+      }
+
+      env {
+        name  = "WHATSAPP_API_VERSION"
+        value = var.whatsapp_api_version
+      }
+
       env {
         name  = "FEMME_REPORT_WARMUP_ENABLED"
         value = tostring(var.backend_report_warmup_enabled)
+      }
+
+      # Conversational assistant (plan_asistente.md): Foundry endpoint + model deployment. No
+      # secrets — the backend authenticates with its Managed Identity (Entra ID).
+      env {
+        name  = "FEMME_AI_ENDPOINT"
+        value = azurerm_cognitive_account.foundry.endpoint
+      }
+
+      env {
+        name  = "FEMME_AI_DEPLOYMENT"
+        value = azurerm_cognitive_deployment.assistant.name
+      }
+
+      env {
+        name  = "FEMME_SPEECH_REGION"
+        value = azurerm_cognitive_account.foundry.location
       }
 
       # Issue #268: minimum log level the App Insights Java agent captures into `traces`

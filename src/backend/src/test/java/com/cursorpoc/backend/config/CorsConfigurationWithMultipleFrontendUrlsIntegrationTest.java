@@ -14,7 +14,9 @@ import org.springframework.web.cors.CorsConfigurationSource;
 
 @SpringBootTest
 @ActiveProfiles("test")
-@TestPropertySource(properties = "app.frontend.url=https://flowbit.tech, https://www.flowbit.tech")
+@TestPropertySource(
+    properties =
+        "app.frontend.url=https://witty-forest-06d2f8110.7.azurestaticapps.net, https://sistema.flowbit.tech")
 class CorsConfigurationWithMultipleFrontendUrlsIntegrationTest {
 
   @Autowired private CorsConfigurationSource corsConfigurationSource;
@@ -28,7 +30,7 @@ class CorsConfigurationWithMultipleFrontendUrlsIntegrationTest {
         .containsExactlyInAnyOrder(
             "http://localhost:5173",
             "http://127.0.0.1:5173",
-            "https://flowbit.tech",
-            "https://www.flowbit.tech");
+            "https://witty-forest-06d2f8110.7.azurestaticapps.net",
+            "https://sistema.flowbit.tech");
   }
 }

@@ -7,6 +7,8 @@ import { useIdleLogout } from "../auth/useIdleLogout";
 import { useThemeContext } from "../context/ThemeContext";
 import { persistLanguage, type SupportedLanguage } from "../i18n/languagePreference";
 import { FeatureFlagProvider, useFeatureFlag } from "../hooks/useFeatureFlags";
+import { useBookingRequestCount } from "../hooks/useBookingRequestCount";
+import { TechnicalChargeGateHost } from "../components/TechnicalChargeGateHost";
 import { useMe } from "../hooks/useMe";
 import { useTenantSkin } from "../hooks/useTenantSkin";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -18,6 +20,10 @@ import { translateApiError } from "../api/parseApiErrorMessage";
 import { onBroadcastLogout } from "../auth/sessionBroadcast";
 import { openStockInNewTab, stockSpaBaseUrl } from "../stock/openStock";
 import { Alert, Button, FlowbitLogo } from "@design-system";
+import { AssistantProvider } from "../assistant/AssistantContext";
+import { AssistantButton } from "../components/assistant/AssistantButton";
+import { AssistantPanel, ASSISTANT_PANEL_WIDTH, useAssistantDocked } from "../components/assistant/AssistantPanel";
+import { TOPBAR_HEIGHT } from "./layoutConstants";
 
 function getInitials(email: string): string {
   const parts = email.split("@")[0].split(/[._-]/);
@@ -60,7 +66,6 @@ function SectionLabel({ label }: { label: string }) {
 const DrawerNavContext = createContext(false);
 
 /** Fixed topbar height (px); the sidebar and main content are offset by it. */
-const TOPBAR_HEIGHT = 56;
 
 function SideNavItem({
   to,
@@ -68,14 +73,18 @@ function SideNavItem({
   label,
   icon,
   tourId,
+  badge,
 }: {
   to: string;
   end?: boolean;
   label: string;
   icon: React.ReactNode;
   tourId?: string;
+  /** RSV-07: a counter at the right of the label (hidden when 0 or missing). */
+  badge?: number;
 }) {
   const inDrawer = useContext(DrawerNavContext);
+  const { t } = useTranslation();
   return (
     <div data-tour={tourId}>
     <NavLink
@@ -106,6 +115,26 @@ function SideNavItem({
     >
       {icon}
       {label}
+      {badge ? (
+        <span
+          data-testid="nav-requests-badge"
+          aria-label={t("femme.onlineRequests.menuCount", { count: badge })}
+          style={{
+            marginLeft: "auto",
+            minWidth: 20,
+            padding: "0 6px",
+            borderRadius: 999,
+            background: "var(--color-warning)",
+            color: "var(--color-on-primary)",
+            fontSize: 12,
+            fontWeight: 800,
+            textAlign: "center",
+            lineHeight: "20px",
+          }}
+        >
+          {badge}
+        </span>
+      ) : null}
     </NavLink>
     </div>
   );
@@ -135,6 +164,13 @@ const DashboardIcon = () => (
   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" />
     <rect x="14" y="14" width="7" height="7" /><rect x="3" y="14" width="7" height="7" />
+  </svg>
+);
+
+const TodayIcon = () => (
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="4" y="5" width="16" height="16" rx="2" />
+    <path d="M8 3v4M16 3v4M4 10h16M9 15l2 2 4-4" />
   </svg>
 );
 
@@ -330,7 +366,9 @@ const PIN_SESSION_IDLE_MS = 5 * 60 * 1000;
 export function AppShell() {
   return (
     <FeatureFlagProvider>
-      <AppShellInner />
+      <AssistantProvider>
+        <AppShellInner />
+      </AssistantProvider>
     </FeatureFlagProvider>
   );
 }
@@ -347,6 +385,9 @@ function AppShellInner() {
   const stockEnabled = useFeatureFlag("STOCK_MODULE") && stockSpaBaseUrl() !== "";
   // HU-COM-11: commissions module, enabled per tier / tenant by the platform admin.
   const commissionsEnabled = useFeatureFlag("COMMISSIONS");
+  // RSV-07: online requests waiting for the administrator's answer, as a counter on «Hoy».
+  const bookingFlag = useFeatureFlag("ONLINE_BOOKING");
+  const requestCount = useBookingRequestCount(bookingFlag && me?.role !== "PROFESSIONAL");
   const { clearTour, startTour, tourKey, seenVersion, hasSeenTour } = useTourContext();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -360,6 +401,8 @@ function AppShellInner() {
   useSessionRefresh(true, () => logout("expired"));
   // HU-66: a PIN session on a shared device is calendar-only and ends after 5 idle minutes.
   const pinMode = isPinSession();
+  // Conversational assistant: on desktop its panel docks to the right and pushes the content.
+  const assistantDocked = useAssistantDocked();
   useIdleLogout(true, () => logout("idle"), pinMode ? PIN_SESSION_IDLE_MS : undefined);
 
   // HU-65: signing out of Stock signs out of Femme too (broadcast by /login?reason=stock_logout).
@@ -705,6 +748,9 @@ function AppShellInner() {
           </button>
           )}
 
+          {/* Conversational assistant (ASSISTANT_CHATBOT flag; never in a shared-device PIN session) */}
+          <AssistantButton isPhone={isPhone} />
+
           {/* User profile */}
           {pinMode ? (
             <div data-testid="pin-session-bar" style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
@@ -989,7 +1035,24 @@ function AppShellInner() {
         }}
       >
         <SectionLabel label={t("femme.nav.sectionMain")} />
-        <SideNavItem to="/app" end label={t("femme.nav.dashboard")} icon={<DashboardIcon />} tourId="nav-dashboard" />
+        {/* Admin: «Resumen» (how the salon is doing) and «Hoy» (the working-day screen). Professionals
+            have a single home, their working-day screen. */}
+        <SideNavItem
+          to="/app"
+          end
+          label={isProfessional ? t("femme.nav.today") : t("femme.nav.dashboard")}
+          icon={<DashboardIcon />}
+          tourId="nav-dashboard"
+        />
+        {!isProfessional && (
+          <SideNavItem
+            to="/app/hoy"
+            label={t("femme.nav.today")}
+            icon={<TodayIcon />}
+            tourId="nav-today"
+            badge={requestCount}
+          />
+        )}
         <SideNavItem to="/app/calendar" label={t("femme.nav.calendar")} icon={<CalendarIcon />} tourId="nav-calendar" />
         {!isProfessional && (
           <SideNavItem
@@ -1130,6 +1193,8 @@ function AppShellInner() {
       <main
         style={{
           marginLeft: isDesktop ? 220 : 0,
+          marginRight: assistantDocked ? ASSISTANT_PANEL_WIDTH : 0,
+          transition: "margin-right 150ms ease",
           marginTop: TOPBAR_HEIGHT,
           padding: isPhone ? "12px 12px calc(80px + env(safe-area-inset-bottom))" : isDesktop ? 24 : 16,
           minWidth: 0,
@@ -1165,6 +1230,11 @@ function AppShellInner() {
         )}
         <Outlet />
       </main>
+
+      {/* HU-FTE-01 criterio 8: the warning before charging a ficha with a missing technical record. */}
+      {!isProfessional && <TechnicalChargeGateHost />}
+
+      <AssistantPanel />
 
       {isPhone && !navOpen && (
         <nav

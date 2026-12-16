@@ -44,6 +44,8 @@ class ProfessionalAccessPolicyTest {
     "GET, /api/feature-flags",
     "GET, /api/appointments",
     "GET, /api/appointments/12",
+    "GET, /api/appointments/12/messages",
+    "GET, /api/calendar-blocks",
     "POST, /api/appointments",
     "PUT, /api/appointments/12",
     "PATCH, /api/appointments/12/status",
@@ -56,11 +58,20 @@ class ProfessionalAccessPolicyTest {
     "GET, /api/clients",
     "GET, /api/clients/3/technical-sheet",
     "PUT, /api/clients/3/technical-sheet",
+    "GET, /api/technical-record/access",
+    "GET, /api/service-records/8/technical-entries",
+    "PUT, /api/service-records/8/technical-entries",
+    "DELETE, /api/service-records/8/technical-entries",
+    "DELETE, /api/service-records/8/technical-entries/4",
+    "GET, /api/clients/3/technical-entries",
     "GET, /api/service-records",
     "GET, /api/service-records/8",
     "PUT, /api/service-records/8",
     "GET, /api/commissions/me",
     "GET, /api/commissions/me/settlements/5",
+    "GET, /api/assistant/conversations/current",
+    "POST, /api/assistant/conversations",
+    "POST, /api/assistant/messages",
   })
   void professional_reachesCalendarProfileAndOwnCommissions(String method, String uri) {
     assertThat(allowed(auth(PROFESSIONAL), method, uri)).isTrue();
@@ -69,14 +80,32 @@ class ProfessionalAccessPolicyTest {
   @ParameterizedTest
   @CsvSource({
     "GET, /api/appointments/history",
+    "GET, /api/booking/settings",
+    "PUT, /api/booking/settings",
+    "GET, /api/booking/catalog",
+    "PUT, /api/booking/catalog",
+    "GET, /api/time-off",
+    "POST, /api/time-off",
+    "PUT, /api/time-off/4",
+    "DELETE, /api/time-off/4",
+    "GET, /api/time-off/conflicts",
+    "GET, /api/salon-closures",
+    "POST, /api/salon-closures",
+    "DELETE, /api/salon-closures/4",
     "GET, /api/professionals/page",
     "PUT, /api/professionals/9",
     "POST, /api/professionals/9/grant-access",
     "POST, /api/clients",
     "PUT, /api/clients/3",
+    "PUT, /api/clients/3/whatsapp-consent",
     "GET, /api/clients/3",
     "GET, /api/clients/3/summary",
     "POST, /api/clients/3/technical-sheet",
+    "GET, /api/settings/technical-templates",
+    "PUT, /api/settings/technical-templates",
+    "POST, /api/clients/3/technical-entries",
+    "PUT, /api/clients/3/technical-entries",
+    "GET, /api/service-records/8/technical-entriesx",
     "POST, /api/services",
     "GET, /api/services/price-list/pdf",
     "GET, /api/business-profile",
@@ -132,5 +161,43 @@ class ProfessionalAccessPolicyTest {
     assertThat(allowed(auth(pin), "PUT", "/api/clients/3/technical-sheet")).isTrue();
     assertThat(allowed(auth(pin), "GET", "/api/clients/3")).isFalse();
     assertThat(allowed(auth(pin), "GET", "/api/clients/3/summary")).isFalse();
+  }
+
+  @Test
+  void pinSession_reachesTheTechnicalRecord_butNotTheSalonsTemplates() {
+    FemmeUserPrincipal pin =
+        new FemmeUserPrincipal(3L, 7L, "pro@salon.test", UserRole.PROFESSIONAL, 9L, false, 4L, 1);
+    assertThat(allowed(auth(pin), "GET", "/api/technical-record/access")).isTrue();
+    assertThat(allowed(auth(pin), "GET", "/api/service-records/8/technical-entries")).isTrue();
+    assertThat(allowed(auth(pin), "PUT", "/api/service-records/8/technical-entries")).isTrue();
+    assertThat(allowed(auth(pin), "GET", "/api/clients/3/technical-entries")).isTrue();
+    assertThat(allowed(auth(pin), "GET", "/api/settings/technical-templates")).isFalse();
+    assertThat(allowed(auth(pin), "PUT", "/api/settings/technical-templates")).isFalse();
+  }
+
+  @Test
+  void pinSession_seesTheCalendarBlocks_butCannotManageAbsences() {
+    FemmeUserPrincipal pin =
+        new FemmeUserPrincipal(3L, 7L, "pro@salon.test", UserRole.PROFESSIONAL, 9L, false, 4L, 1);
+    assertThat(allowed(auth(pin), "GET", "/api/calendar-blocks")).isTrue();
+    assertThat(allowed(auth(pin), "GET", "/api/time-off")).isFalse();
+    assertThat(allowed(auth(pin), "POST", "/api/time-off")).isFalse();
+  }
+
+  @Test
+  void pinSession_cannotUseTheAssistant() {
+    // A PIN session has no real user row to own a conversation (userId 0 breaks the FK).
+    FemmeUserPrincipal pin =
+        new FemmeUserPrincipal(3L, 7L, "pro@salon.test", UserRole.PROFESSIONAL, 9L, false, 4L, 1);
+    assertThat(allowed(auth(pin), "GET", "/api/assistant/conversations/current")).isFalse();
+    assertThat(allowed(auth(pin), "POST", "/api/assistant/messages")).isFalse();
+  }
+
+  @Test
+  void pinSession_seesWhetherANoticeWentOut_butCannotChangeAConsent() {
+    FemmeUserPrincipal pin =
+        new FemmeUserPrincipal(3L, 7L, "pro@salon.test", UserRole.PROFESSIONAL, 9L, false, 4L, 1);
+    assertThat(allowed(auth(pin), "GET", "/api/appointments/12/messages")).isTrue();
+    assertThat(allowed(auth(pin), "PUT", "/api/clients/3/whatsapp-consent")).isFalse();
   }
 }

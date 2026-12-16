@@ -25,6 +25,7 @@ import com.cursorpoc.backend.repository.CashMovementRepository;
 import com.cursorpoc.backend.repository.CashSessionRepository;
 import com.cursorpoc.backend.repository.InvoiceLateTipRepository;
 import com.cursorpoc.backend.repository.InvoiceRepository;
+import com.cursorpoc.backend.repository.ManualTipRepository;
 import com.cursorpoc.backend.repository.TenantRepository;
 import com.cursorpoc.backend.web.dto.CashMovementCreateRequest;
 import com.cursorpoc.backend.web.dto.CashMovementResponse;
@@ -56,6 +57,7 @@ class CashSessionServiceTest {
   @Mock private InvoiceRepository invoiceRepository;
   @Mock private CashMovementRepository cashMovementRepository;
   @Mock private InvoiceLateTipRepository invoiceLateTipRepository;
+  @Mock private ManualTipRepository manualTipRepository;
 
   @InjectMocks private CashSessionService service;
 
@@ -401,6 +403,39 @@ class CashSessionServiceTest {
     assertThat(result.paymentSummary()).hasSize(1);
     assertThat(result.paymentSummary().get(0).method()).isEqualTo("CASH");
     assertThat(result.paymentSummary().get(0).total()).isEqualByComparingTo("510000.00");
+  }
+
+  @Test
+  void getSessionDetail_manualTipsPaidInCash_addToExpectedCashAndToTheCashBreakdown() {
+    CashSession session = buildSession(7L, new BigDecimal("50000.00"));
+    when(cashSessionRepository.findByIdAndTenant_Id(7L, 1L)).thenReturn(Optional.of(session));
+    when(cashSessionRepository.sumPaymentsByMethodForSession(7L))
+        .thenReturn(singleRow("CASH", new BigDecimal("500000.00")));
+    when(cashSessionRepository.sumMovementsByTypeForSession(7L)).thenReturn(List.of());
+    when(manualTipRepository.sumByMethodForSession(7L))
+        .thenReturn(singleRow("CASH", new BigDecimal("15000.00")));
+
+    CashSessionDetailResponse result = service.getSessionDetail(1L, 7L);
+
+    // 50.000 opening + 500.000 cash sales + 15.000 manual cash tip
+    assertThat(result.expectedCashAmount()).isEqualByComparingTo("565000.00");
+    assertThat(result.paymentSummary().get(0).total()).isEqualByComparingTo("515000.00");
+  }
+
+  @Test
+  void getSessionDetail_manualTipsNotPaidInCash_doNotTouchTheExpectedCash() {
+    CashSession session = buildSession(7L, new BigDecimal("50000.00"));
+    when(cashSessionRepository.findByIdAndTenant_Id(7L, 1L)).thenReturn(Optional.of(session));
+    when(cashSessionRepository.sumPaymentsByMethodForSession(7L)).thenReturn(List.of());
+    when(cashSessionRepository.sumMovementsByTypeForSession(7L)).thenReturn(List.of());
+    when(manualTipRepository.sumByMethodForSession(7L))
+        .thenReturn(singleRow("TRANSFER", new BigDecimal("8000.00")));
+
+    CashSessionDetailResponse result = service.getSessionDetail(1L, 7L);
+
+    assertThat(result.expectedCashAmount()).isEqualByComparingTo("50000.00");
+    assertThat(result.paymentSummary()).hasSize(1);
+    assertThat(result.paymentSummary().get(0).method()).isEqualTo("TRANSFER");
   }
 
   @Test

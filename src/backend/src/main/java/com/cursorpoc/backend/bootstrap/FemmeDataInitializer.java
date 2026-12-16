@@ -120,6 +120,33 @@ public class FemmeDataInitializer {
           "Commissions module (rules, accrual on invoice issue, settlements). Off -> API answers"
               + " 403 FEATURE_NOT_ENABLED.");
 
+      // Asistente conversacional: same flag as V105, OFF globally until a Platform Admin enables it
+      // (Flyway is disabled for `e2e`).
+      seedFlag(
+          "ASSISTANT_CHATBOT",
+          false,
+          "Conversational assistant in the side panel (queries; later invoicing and booking).");
+
+      // Reserva online + canal WhatsApp: same flags as V107 / V108, OFF globally until a Platform
+      // Admin enables them (Flyway is disabled for `e2e`).
+      seedFlag(
+          "ONLINE_BOOKING",
+          false,
+          "Online booking page for clients (public link, verification code, manage-your-appointment"
+              + " link).");
+      seedFlag(
+          "WHATSAPP_REMINDERS",
+          false,
+          "WhatsApp channel: booking confirmations, reminders and replies (needs ONLINE_BOOKING).");
+
+      // Ficha técnica y fórmulas (Épica B): same flag as V127, OFF globally until a Platform Admin
+      // enables it (Flyway is disabled for `e2e`).
+      seedFlag(
+          "TECHNICAL_RECORD",
+          false,
+          "Technical record of each visit (templates, color formula, history and patch tests)"
+              + " inside the service record.");
+
       // Comprobante no fiscal (tier Estándar): same flag as V97 (Flyway is disabled for `e2e`).
       seedFlag(
           "NON_FISCAL_RECEIPT",

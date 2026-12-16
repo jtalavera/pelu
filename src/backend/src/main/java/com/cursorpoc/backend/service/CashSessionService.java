@@ -12,6 +12,7 @@ import com.cursorpoc.backend.repository.CashMovementRepository;
 import com.cursorpoc.backend.repository.CashSessionRepository;
 import com.cursorpoc.backend.repository.InvoiceLateTipRepository;
 import com.cursorpoc.backend.repository.InvoiceRepository;
+import com.cursorpoc.backend.repository.ManualTipRepository;
 import com.cursorpoc.backend.repository.TenantRepository;
 import com.cursorpoc.backend.web.dto.CashMovementCreateRequest;
 import com.cursorpoc.backend.web.dto.CashMovementResponse;
@@ -44,6 +45,7 @@ public class CashSessionService {
   private final InvoiceRepository invoiceRepository;
   private final CashMovementRepository cashMovementRepository;
   private final InvoiceLateTipRepository invoiceLateTipRepository;
+  private final ManualTipRepository manualTipRepository;
 
   public CashSessionService(
       CashSessionRepository cashSessionRepository,
@@ -51,13 +53,15 @@ public class CashSessionService {
       AppUserRepository appUserRepository,
       InvoiceRepository invoiceRepository,
       CashMovementRepository cashMovementRepository,
-      InvoiceLateTipRepository invoiceLateTipRepository) {
+      InvoiceLateTipRepository invoiceLateTipRepository,
+      ManualTipRepository manualTipRepository) {
     this.cashSessionRepository = cashSessionRepository;
     this.tenantRepository = tenantRepository;
     this.appUserRepository = appUserRepository;
     this.invoiceRepository = invoiceRepository;
     this.cashMovementRepository = cashMovementRepository;
     this.invoiceLateTipRepository = invoiceLateTipRepository;
+    this.manualTipRepository = manualTipRepository;
   }
 
   @Transactional(readOnly = true)
@@ -310,10 +314,15 @@ public class CashSessionService {
       }
     }
 
-    // HU-73: tips left after the invoice was issued enter the register with their own payment
-    // method: they join the per-method breakdown and, when paid in cash, the expected cash.
-    for (Object[] row :
-        invoiceLateTipRepository.sumByMethodForSession(sessionId, InvoiceStatus.ISSUED)) {
+    // HU-73: tips left after the invoice was issued — and tips loaded by hand on the Propinas page
+    // —
+    // enter the register with their own payment method: they join the per-method breakdown and,
+    // when paid in cash, the expected cash.
+    List<Object[]> extraTipRows = new ArrayList<>();
+    extraTipRows.addAll(
+        invoiceLateTipRepository.sumByMethodForSession(sessionId, InvoiceStatus.ISSUED));
+    extraTipRows.addAll(manualTipRepository.sumByMethodForSession(sessionId));
+    for (Object[] row : extraTipRows) {
       String method = String.valueOf(row[0]);
       BigDecimal amount = (BigDecimal) row[1];
       boolean merged = false;

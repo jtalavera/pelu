@@ -15,6 +15,8 @@ export type SalonServiceOption = {
   active: boolean;
   /** HU-59: only PRODUCT items move stock. */
   kind?: "SERVICE" | "PRODUCT";
+  /** HU-FTE-06: the service asks for a valid patch test (adding it needs the alert acknowledged). */
+  requiresPatchTest?: boolean;
 };
 
 type Props = {

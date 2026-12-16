@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { apiPostJson, loginAsDemoApi } from "../fixtures/api";
+import { apiPostJson, ensureCashSessionOpenApi, loginAsDemoApi } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
 
 /**
@@ -14,6 +14,7 @@ test.describe("Propinas · cambio de período sin salto", () => {
   }) => {
     test.setTimeout(90_000);
     const token = await loginAsDemoApi(request);
+    await ensureCashSessionOpenApi(request, token);
     const pro = await apiPostJson<{ id: number }>(request, token, "/api/professionals", {
       fullName: `Zzperiodo ${Date.now()}`,
       phone: null,
@@ -26,6 +27,7 @@ test.describe("Propinas · cambio de período sin salto", () => {
         amount: 1000 * (i + 1),
         tippedAt: new Date(Date.now() - (i + 1) * 3_600_000).toISOString(),
         note: null,
+        paymentMethod: "CASH",
       });
     }
 
@@ -70,6 +72,7 @@ test.describe("Propinas · Movimientos en celular", () => {
   test("son una lista de filas de dos líneas y el monto se ve sin deslizar", async ({ page, request }) => {
     test.setTimeout(90_000);
     const token = await loginAsDemoApi(request);
+    await ensureCashSessionOpenApi(request, token);
     const pro = await apiPostJson<{ id: number }>(request, token, "/api/professionals", {
       fullName: `Zzcelu ${Date.now()}`,
       phone: null,
@@ -81,6 +84,7 @@ test.describe("Propinas · Movimientos en celular", () => {
       amount: 12000,
       tippedAt: new Date(Date.now() - 3_600_000).toISOString(),
       note: "Efectivo",
+      paymentMethod: "CASH",
     });
 
     await page.setViewportSize({ width: 390, height: 844 });

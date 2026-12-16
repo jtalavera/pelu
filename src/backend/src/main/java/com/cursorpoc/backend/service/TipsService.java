@@ -10,8 +10,10 @@ import com.cursorpoc.backend.domain.Professional;
 import com.cursorpoc.backend.domain.ServiceRecordTip;
 import com.cursorpoc.backend.domain.Tenant;
 import com.cursorpoc.backend.domain.TipWithdrawal;
+import com.cursorpoc.backend.domain.enums.CardBrand;
 import com.cursorpoc.backend.domain.enums.CashMovementType;
 import com.cursorpoc.backend.domain.enums.InvoiceStatus;
+import com.cursorpoc.backend.domain.enums.PaymentMethod;
 import com.cursorpoc.backend.domain.enums.ServiceRecordStatus;
 import com.cursorpoc.backend.repository.AppUserRepository;
 import com.cursorpoc.backend.repository.CashMovementRepository;
@@ -25,6 +27,7 @@ import com.cursorpoc.backend.repository.TenantRepository;
 import com.cursorpoc.backend.repository.TipWithdrawalRepository;
 import com.cursorpoc.backend.web.dto.CreateTipWithdrawalResponse;
 import com.cursorpoc.backend.web.dto.ManualTipMutationResponse;
+import com.cursorpoc.backend.web.dto.ManualTipPaymentRequest;
 import com.cursorpoc.backend.web.dto.ManualTipResponse;
 import com.cursorpoc.backend.web.dto.PagedTipWithdrawalsResponse;
 import com.cursorpoc.backend.web.dto.ProfessionalTipBalanceResponse;
@@ -320,7 +323,8 @@ public class TipsService {
       long professionalId,
       BigDecimal amount,
       Instant tippedAt,
-      String note) {
+      String note,
+      ManualTipPaymentRequest payment) {
     Professional professional = requireProfessional(tenantId, professionalId);
     if (!professional.isActive()) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "MANUAL_TIP_PROFESSIONAL_INACTIVE");
@@ -328,6 +332,34 @@ public class TipsService {
     requireValidAmount(amount);
     requireValidDate(tippedAt);
     String cleanNote = cleanText(note, "MANUAL_TIP_NOTE_TOO_LONG");
+    PaymentMethod method = parsePaymentMethod(payment == null ? null : payment.method());
+    CardBrand brand = null;
+    String brandOther = null;
+    if (method == PaymentMethod.CREDIT_CARD || method == PaymentMethod.DEBIT_CARD) {
+      brand = parseCardBrand(payment.cardBrand());
+      if (brand == CardBrand.OTHER) {
+        brandOther =
+            payment.cardBrandOtherDescription() == null
+                ? ""
+                : payment.cardBrandOtherDescription().trim();
+        if (brandOther.isEmpty()) {
+          throw new ResponseStatusException(
+              HttpStatus.BAD_REQUEST, "CARD_BRAND_OTHER_DESCRIPTION_REQUIRED");
+        }
+        if (brandOther.length() > 100) {
+          throw new ResponseStatusException(
+              HttpStatus.BAD_REQUEST, "CARD_BRAND_OTHER_DESCRIPTION_TOO_LONG");
+        }
+      }
+    }
+    // The money enters the register that is open now.
+    CashSession session =
+        cashSessionRepository
+            .findFirstByTenant_IdAndClosedAtIsNullOrderByOpenedAtDesc(tenantId)
+            .orElseThrow(
+                () ->
+                    new ResponseStatusException(
+                        HttpStatus.CONFLICT, "MANUAL_TIP_NO_OPEN_CASH_SESSION"));
 
     Tenant tenant =
         tenantRepository
@@ -340,6 +372,10 @@ public class TipsService {
     tip.setAmount(amount);
     tip.setTippedAt(tippedAt);
     tip.setNote(cleanNote);
+    tip.setPaymentMethod(method);
+    tip.setCardBrand(brand);
+    tip.setCardBrandOtherDescription(brandOther);
+    tip.setCashSession(session);
     tip.setCreatedBy(appUserRepository.findById(userId).orElse(null));
     tip.setCreatedAt(Instant.now());
     manualTipRepository.save(tip);
@@ -365,6 +401,12 @@ public class TipsService {
     requireValidAmount(amount);
     requireValidDate(tippedAt);
     String cleanNote = cleanText(note, "MANUAL_TIP_NOTE_TOO_LONG");
+    // A closed register never changes its figures: its money can no longer be edited.
+    if (tip.getCashSession() != null
+        && tip.getCashSession().getClosedAt() != null
+        && tip.getAmount().compareTo(amount) != 0) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "MANUAL_TIP_CASH_SESSION_CLOSED");
+    }
 
     long professionalId = tip.getProfessional().getId();
     BigDecimal newBalance =
@@ -395,6 +437,9 @@ public class TipsService {
     String cleanReason = cleanText(reason, "MANUAL_TIP_VOID_REASON_TOO_LONG");
     if (cleanReason == null) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "MANUAL_TIP_VOID_REASON_REQUIRED");
+    }
+    if (tip.getCashSession() != null && tip.getCashSession().getClosedAt() != null) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "MANUAL_TIP_CASH_SESSION_CLOSED");
     }
     long professionalId = tip.getProfessional().getId();
     BigDecimal newBalance = computeBalance(tenantId, professionalId).subtract(tip.getAmount());
@@ -463,7 +508,26 @@ public class TipsService {
         userName(m.getCreatedBy()),
         m.isVoided(),
         m.getVoidReason(),
-        userName(m.getVoidedBy()));
+        userName(m.getVoidedBy()),
+        m.getPaymentMethod() != null ? m.getPaymentMethod().name() : null,
+        m.getCardBrand() != null ? m.getCardBrand().name() : null,
+        m.getCardBrandOtherDescription());
+  }
+
+  private static PaymentMethod parsePaymentMethod(String value) {
+    try {
+      return PaymentMethod.valueOf(value == null ? "" : value.toUpperCase());
+    } catch (IllegalArgumentException e) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_PAYMENT_METHOD");
+    }
+  }
+
+  private static CardBrand parseCardBrand(String value) {
+    try {
+      return CardBrand.valueOf(value == null ? "" : value.toUpperCase());
+    } catch (IllegalArgumentException e) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "CARD_BRAND_REQUIRED");
+    }
   }
 
   private static TipReportRowResponse toReportRow(ManualTip m) {

@@ -51,8 +51,16 @@ public class AuditLogService {
           "/api/integration",
           "/api/admin/seed",
           "/api/whatsapp/webhook",
+          // Public booking: nobody is logged in; what changes a salon's data is recorded where it
+          // happens (the booking itself), not as an anonymous HTTP row.
+          "/api/public/",
           "/api/me/tour-state",
-          "/api/sso/");
+          "/api/sso/",
+          // The assistant: chat traffic would be an audit row per message and carries no business
+          // change. What a person CONFIRMS from a draft (an invoice, an appointment) is recorded by
+          // the confirm endpoint itself, as the business action it is, with source ASSISTANT (see
+          // recordBusinessAction) — not as an opaque "assistant/confirm" HTTP row.
+          "/api/assistant/");
 
   /** Routing prefixes that say who may call, not what is touched: skipped to find the resource. */
   private static final Set<String> PREFIX_SEGMENTS = Set.of("platform", "admin");
@@ -141,6 +149,114 @@ public class AuditLogService {
       auditLogRepository.save(row);
     } catch (RuntimeException e) {
       log.error("audit: could not record {} {} ({})", method, pattern, e.toString());
+    }
+  }
+
+  /** Where an audited action came from, when it did not come straight from the API. */
+  public static final String SOURCE_ASSISTANT = "ASSISTANT";
+
+  /**
+   * Records a business action performed on the person's behalf by a feature that is not a plain
+   * REST call — today the assistant's confirmed drafts — as the resource it touched ({@code
+   * invoices}/{@code issue}, {@code appointments}/{@code create}) with its {@code source}. Same
+   * guarantees as {@link #record}: never throws, own transaction (call it after the action
+   * committed).
+   */
+  @Transactional(propagation = Propagation.REQUIRES_NEW)
+  public void recordBusinessAction(
+      FemmeUserPrincipal principal,
+      String resource,
+      String operation,
+      String entityId,
+      String source) {
+    try {
+      AuditLog row = new AuditLog();
+      row.setTenantId(principal.getTenantIdOrNull());
+      row.setUserId(principal.getUserId());
+      row.setUserEmail(principal.getUsername());
+      row.setUserRole(
+          principal.isImpersonation()
+              ? UserRole.PLATFORM_ADMIN.name()
+              : principal.getRole() != null ? principal.getRole().name() : null);
+      row.setHttpMethod("POST");
+      row.setResource(truncate(resource, 64));
+      row.setOperation(truncate(operation, 64));
+      row.setPathPattern(truncate("/api/" + resource + "/" + operation, 255));
+      row.setEntityId(truncate(entityId, 64));
+      row.setStatusCode(201);
+      row.setSource(truncate(source, 16));
+      row.setCreatedAt(Instant.now());
+      auditLogRepository.save(row);
+    } catch (RuntimeException e) {
+      log.error("audit: could not record {}/{} ({})", resource, operation, e.toString());
+    }
+  }
+
+  /**
+   * As {@link #recordBusinessAction} with the free-text reason the person gave (RT-08), kept in
+   * {@code audit_log.detail}: e.g. the correction of a technical record of a charged ficha.
+   */
+  @Transactional(propagation = Propagation.REQUIRES_NEW)
+  public void recordBusinessActionWithDetail(
+      FemmeUserPrincipal principal,
+      String resource,
+      String operation,
+      String entityId,
+      String detail) {
+    try {
+      AuditLog row = new AuditLog();
+      row.setTenantId(principal.getTenantIdOrNull());
+      row.setUserId(principal.getUserId());
+      row.setUserEmail(principal.getUsername());
+      row.setUserRole(principal.getRole() != null ? principal.getRole().name() : null);
+      row.setHttpMethod("PUT");
+      row.setResource(truncate(resource, 64));
+      row.setOperation(truncate(operation, 64));
+      row.setPathPattern(truncate("/api/" + resource + "/" + operation, 255));
+      row.setEntityId(truncate(entityId, 64));
+      row.setStatusCode(200);
+      row.setDetail(truncate(detail, 500));
+      row.setCreatedAt(Instant.now());
+      auditLogRepository.save(row);
+    } catch (RuntimeException e) {
+      log.error("audit: could not record {}/{} ({})", resource, operation, e.toString());
+    }
+  }
+
+  /** Source of the actions a client takes by replying over WhatsApp (HU-WAP-06). */
+  public static final String SOURCE_WHATSAPP = "WHATSAPP";
+
+  /** Source of the actions a client takes from her management link (RSV-06). */
+  public static final String SOURCE_MANAGE_LINK = "MANAGE_LINK";
+
+  /**
+   * Records an action taken by someone who is not a logged-in user — the client answering a
+   * WhatsApp notice — against a salon's resource. Same guarantees as {@link #record}: never throws,
+   * own transaction.
+   */
+  @Transactional(propagation = Propagation.REQUIRES_NEW)
+  public void recordExternalAction(
+      long tenantId,
+      String actor,
+      String resource,
+      String operation,
+      String entityId,
+      String source) {
+    try {
+      AuditLog row = new AuditLog();
+      row.setTenantId(tenantId);
+      row.setUserEmail(truncate(actor, 255));
+      row.setHttpMethod("POST");
+      row.setResource(truncate(resource, 64));
+      row.setOperation(truncate(operation, 64));
+      row.setPathPattern(truncate("/api/" + resource + "/" + operation, 255));
+      row.setEntityId(truncate(entityId, 64));
+      row.setStatusCode(200);
+      row.setSource(truncate(source, 16));
+      row.setCreatedAt(Instant.now());
+      auditLogRepository.save(row);
+    } catch (RuntimeException e) {
+      log.error("audit: could not record {}/{} ({})", resource, operation, e.toString());
     }
   }
 

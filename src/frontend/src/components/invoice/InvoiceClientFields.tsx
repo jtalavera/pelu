@@ -73,7 +73,7 @@ export function InvoiceClientFields({
       onChange({
         selection,
         email: selection.client.email ?? "",
-        displayName: selection.client.fullName,
+        displayName: selection.client.businessName?.trim() || selection.client.fullName,
         identityDocumentType: resolved.type === "INNOMINADO" ? "RUC" : resolved.type,
         identityDocumentNumber: resolved.type === "INNOMINADO" ? "" : resolved.number,
         taxpayerType: selection.client.taxpayerType ?? "PERSONA_FISICA",

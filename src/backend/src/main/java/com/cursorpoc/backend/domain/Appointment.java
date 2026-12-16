@@ -1,5 +1,6 @@
 package com.cursorpoc.backend.domain;
 
+import com.cursorpoc.backend.domain.enums.AppointmentSource;
 import com.cursorpoc.backend.domain.enums.AppointmentStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -73,6 +74,13 @@ public class Appointment {
   @JdbcTypeCode(SqlTypes.TIMESTAMP)
   @Column(name = "reminder_sent_at")
   private Instant reminderSentAt;
+
+  /**
+   * HU-WAP-06: when the client tapped «Confirmo» for the current slot (cleared on a reschedule).
+   */
+  @JdbcTypeCode(SqlTypes.TIMESTAMP)
+  @Column(name = "client_confirmed_at")
+  private Instant clientConfirmedAt;
 
   public Long getId() {
     return id;
@@ -154,11 +162,142 @@ public class Appointment {
     this.cancelReason = cancelReason;
   }
 
+  public Instant getClientConfirmedAt() {
+    return clientConfirmedAt;
+  }
+
+  public void setClientConfirmedAt(Instant clientConfirmedAt) {
+    this.clientConfirmedAt = clientConfirmedAt;
+  }
+
   public Instant getReminderSentAt() {
     return reminderSentAt;
   }
 
   public void setReminderSentAt(Instant reminderSentAt) {
     this.reminderSentAt = reminderSentAt;
+  }
+
+  /** V122: where the turno was created. Existing turnos are {@code STAFF}. */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "source", nullable = false, length = 16)
+  private AppointmentSource source = AppointmentSource.STAFF;
+
+  /** V122 (online booking): the VERIFIED phone of the person who booked, E.164. */
+  @Column(name = "contact_phone", length = 32)
+  private String contactPhone;
+
+  @Column(name = "contact_email", length = 200)
+  private String contactEmail;
+
+  /** The consent box of the booking form: messages of THIS turno may go over WhatsApp. */
+  @Column(name = "contact_whatsapp_opt_in", nullable = false)
+  private boolean contactWhatsappOptIn;
+
+  /** Bumped to invalidate the management links of this turno (A5). */
+  @Column(name = "manage_token_version", nullable = false)
+  private int manageTokenVersion;
+
+  /** When the turno started waiting for the salon's approval (RSV-07). */
+  @JdbcTypeCode(SqlTypes.TIMESTAMP)
+  @Column(name = "requested_at")
+  private Instant requestedAt;
+
+  /** When the salon proposed another time; the client's pick then confirms directly (RSV-07). */
+  @JdbcTypeCode(SqlTypes.TIMESTAMP)
+  @Column(name = "proposal_sent_at")
+  private Instant proposalSentAt;
+
+  /** RSV-10: the link the booking came from (a {@code BookingOrigin} key), or null. */
+  @Column(name = "booking_origin", length = 16)
+  private String bookingOrigin;
+
+  /** RSV-10: when the online booking was made (the share screen counts the last 30 days). */
+  @JdbcTypeCode(SqlTypes.TIMESTAMP)
+  @Column(name = "booked_at")
+  private Instant bookedAt;
+
+  /** Optional note of the person who booked online (max 200). Never sent in messages. */
+  @Column(name = "booking_note", length = 200)
+  private String bookingNote;
+
+  public AppointmentSource getSource() {
+    return source;
+  }
+
+  public void setSource(AppointmentSource source) {
+    this.source = source;
+  }
+
+  public String getContactPhone() {
+    return contactPhone;
+  }
+
+  public void setContactPhone(String contactPhone) {
+    this.contactPhone = contactPhone;
+  }
+
+  public String getContactEmail() {
+    return contactEmail;
+  }
+
+  public void setContactEmail(String contactEmail) {
+    this.contactEmail = contactEmail;
+  }
+
+  public boolean isContactWhatsappOptIn() {
+    return contactWhatsappOptIn;
+  }
+
+  public void setContactWhatsappOptIn(boolean contactWhatsappOptIn) {
+    this.contactWhatsappOptIn = contactWhatsappOptIn;
+  }
+
+  public int getManageTokenVersion() {
+    return manageTokenVersion;
+  }
+
+  public void setManageTokenVersion(int manageTokenVersion) {
+    this.manageTokenVersion = manageTokenVersion;
+  }
+
+  public String getBookingOrigin() {
+    return bookingOrigin;
+  }
+
+  public void setBookingOrigin(String bookingOrigin) {
+    this.bookingOrigin = bookingOrigin;
+  }
+
+  public Instant getBookedAt() {
+    return bookedAt;
+  }
+
+  public void setBookedAt(Instant bookedAt) {
+    this.bookedAt = bookedAt;
+  }
+
+  public Instant getRequestedAt() {
+    return requestedAt;
+  }
+
+  public void setRequestedAt(Instant requestedAt) {
+    this.requestedAt = requestedAt;
+  }
+
+  public Instant getProposalSentAt() {
+    return proposalSentAt;
+  }
+
+  public void setProposalSentAt(Instant proposalSentAt) {
+    this.proposalSentAt = proposalSentAt;
+  }
+
+  public String getBookingNote() {
+    return bookingNote;
+  }
+
+  public void setBookingNote(String bookingNote) {
+    this.bookingNote = bookingNote;
   }
 }

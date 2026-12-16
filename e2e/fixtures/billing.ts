@@ -208,3 +208,10 @@ export async function pickInvoiceLineProfessional(page: Page, idx: number, fullN
     .click();
   await expect(input).toHaveValue(fullName);
 }
+
+/** The thousands-separated form of a RUC / cédula shown in the invoice form ("80000005-6" → "80.000.005-6"). */
+export function withThousands(documentNumber: string): string {
+  const [body, check] = documentNumber.split("-");
+  const grouped = body.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return check === undefined ? grouped : `${grouped}-${check}`;
+}

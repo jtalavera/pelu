@@ -55,6 +55,34 @@ public class SalonService {
   @Column(length = 64)
   private String sku;
 
+  /** RSV-02: offered on the public booking page. Off until the administrator chooses. */
+  @Column(name = "bookable_online", nullable = false)
+  private boolean bookableOnline;
+
+  /** HU-FTE-06: the service asks for a valid patch test («Requiere test de parche vigente»). */
+  @Column(name = "requires_patch_test", nullable = false)
+  private boolean requiresPatchTest;
+
+  public boolean isRequiresPatchTest() {
+    return requiresPatchTest;
+  }
+
+  public void setRequiresPatchTest(boolean requiresPatchTest) {
+    this.requiresPatchTest = requiresPatchTest;
+  }
+
+  /** HU-COM-14: grupo de comisión del servicio (null = sin grupo). */
+  @Column(name = "commission_group_id")
+  private Long commissionGroupId;
+
+  public boolean isBookableOnline() {
+    return bookableOnline;
+  }
+
+  public void setBookableOnline(boolean bookableOnline) {
+    this.bookableOnline = bookableOnline;
+  }
+
   public Long getId() {
     return id;
   }
@@ -129,6 +157,14 @@ public class SalonService {
 
   public boolean isProduct() {
     return kind == ServiceKind.PRODUCT;
+  }
+
+  public Long getCommissionGroupId() {
+    return commissionGroupId;
+  }
+
+  public void setCommissionGroupId(Long commissionGroupId) {
+    this.commissionGroupId = commissionGroupId;
   }
 
   public String getSku() {

@@ -48,6 +48,7 @@ class ServiceRecordServiceTest {
   @Mock private TenantRepository tenantRepository;
   @Mock private InvoiceRepository invoiceRepository;
   @Mock private ClientService clientService;
+  @Mock private com.cursorpoc.backend.technical.PatchTestService patchTests;
   @Spy private FemmeTimeProperties timeProperties = new FemmeTimeProperties();
 
   @InjectMocks private ServiceRecordService serviceRecordService;

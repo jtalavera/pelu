@@ -8,6 +8,8 @@ import com.cursorpoc.backend.repository.AppUserActivationTokenRepository;
 import com.cursorpoc.backend.repository.AppUserRepository;
 import com.cursorpoc.backend.repository.AppUserTourStateRepository;
 import com.cursorpoc.backend.repository.AppointmentRepository;
+import com.cursorpoc.backend.repository.BookingOtpRepository;
+import com.cursorpoc.backend.repository.BookingProfessionalServiceRepository;
 import com.cursorpoc.backend.repository.BusinessProfileRepository;
 import com.cursorpoc.backend.repository.CashMovementRepository;
 import com.cursorpoc.backend.repository.CashSessionRepository;
@@ -21,6 +23,8 @@ import com.cursorpoc.backend.repository.ProfessionalActivationTokenRepository;
 import com.cursorpoc.backend.repository.ProfessionalPinLockRepository;
 import com.cursorpoc.backend.repository.ProfessionalRepository;
 import com.cursorpoc.backend.repository.ProfessionalScheduleRepository;
+import com.cursorpoc.backend.repository.ProfessionalTimeOffRepository;
+import com.cursorpoc.backend.repository.SalonClosureRepository;
 import com.cursorpoc.backend.repository.SalonServiceRepository;
 import com.cursorpoc.backend.repository.ServiceCategoryRepository;
 import com.cursorpoc.backend.repository.ServiceRecordRepository;
@@ -69,6 +73,9 @@ public class SeedResetService {
   private final AppointmentRepository appointmentRepository;
   private final InvoiceRepository invoiceRepository;
   private final ServiceRecordRepository serviceRecordRepository;
+  private final com.cursorpoc.backend.repository.TechnicalEntryRepository technicalEntryRepository;
+  private final com.cursorpoc.backend.repository.TechnicalSettingsRepository
+      technicalSettingsRepository;
   private final CashSessionRepository cashSessionRepository;
   private final CashMovementRepository cashMovementRepository;
   private final PasswordResetTokenRepository passwordResetTokenRepository;
@@ -78,6 +85,12 @@ public class SeedResetService {
   private final InvoiceLateTipRepository invoiceLateTipRepository;
   private final SifenNumberVoidingEventRepository sifenNumberVoidingEventRepository;
   private final SifenCertificateRepository sifenCertificateRepository;
+  private final BookingProfessionalServiceRepository bookingProfessionalServiceRepository;
+  private final ProfessionalTimeOffRepository professionalTimeOffRepository;
+  private final SalonClosureRepository salonClosureRepository;
+  private final BookingOtpRepository bookingOtpRepository;
+  private final com.cursorpoc.backend.repository.WhatsAppUsageDailyRepository
+      whatsAppUsageDailyRepository;
   private final FemmeDataInitializer femmeDataInitializer;
 
   public SeedResetService(
@@ -98,6 +111,8 @@ public class SeedResetService {
       AppointmentRepository appointmentRepository,
       InvoiceRepository invoiceRepository,
       ServiceRecordRepository serviceRecordRepository,
+      com.cursorpoc.backend.repository.TechnicalEntryRepository technicalEntryRepository,
+      com.cursorpoc.backend.repository.TechnicalSettingsRepository technicalSettingsRepository,
       CashSessionRepository cashSessionRepository,
       CashMovementRepository cashMovementRepository,
       PasswordResetTokenRepository passwordResetTokenRepository,
@@ -107,7 +122,17 @@ public class SeedResetService {
       InvoiceLateTipRepository invoiceLateTipRepository,
       SifenNumberVoidingEventRepository sifenNumberVoidingEventRepository,
       SifenCertificateRepository sifenCertificateRepository,
+      BookingProfessionalServiceRepository bookingProfessionalServiceRepository,
+      ProfessionalTimeOffRepository professionalTimeOffRepository,
+      SalonClosureRepository salonClosureRepository,
+      BookingOtpRepository bookingOtpRepository,
+      com.cursorpoc.backend.repository.WhatsAppUsageDailyRepository whatsAppUsageDailyRepository,
       FemmeDataInitializer femmeDataInitializer) {
+    this.bookingProfessionalServiceRepository = bookingProfessionalServiceRepository;
+    this.professionalTimeOffRepository = professionalTimeOffRepository;
+    this.salonClosureRepository = salonClosureRepository;
+    this.bookingOtpRepository = bookingOtpRepository;
+    this.whatsAppUsageDailyRepository = whatsAppUsageDailyRepository;
     this.tenantRepository = tenantRepository;
     this.appUserRepository = appUserRepository;
     this.businessProfileRepository = businessProfileRepository;
@@ -125,6 +150,8 @@ public class SeedResetService {
     this.appointmentRepository = appointmentRepository;
     this.invoiceRepository = invoiceRepository;
     this.serviceRecordRepository = serviceRecordRepository;
+    this.technicalEntryRepository = technicalEntryRepository;
+    this.technicalSettingsRepository = technicalSettingsRepository;
     this.cashSessionRepository = cashSessionRepository;
     this.cashMovementRepository = cashMovementRepository;
     this.passwordResetTokenRepository = passwordResetTokenRepository;
@@ -172,6 +199,11 @@ public class SeedResetService {
 
     // Must run before deleting clients/services/professionals below: service_records (and its
     // lines/tips, cascaded at the DB level) reference all three and would otherwise trip their FKs.
+    // Épica B: the technical records and the salon's technical settings hang from the fichas and
+    // the tenant (FKs): they go first.
+    long deletedTechnicalEntries = technicalEntryRepository.deleteByTenantId(DEMO_TENANT_ID);
+    log.info("Deleted {} technical_entries", deletedTechnicalEntries);
+    technicalSettingsRepository.deleteById(DEMO_TENANT_ID);
     long deletedServiceRecords = serviceRecordRepository.deleteByTenant_Id(DEMO_TENANT_ID);
     log.info("Deleted {} service_records (with lines and tips)", deletedServiceRecords);
 
@@ -196,6 +228,26 @@ public class SeedResetService {
     log.info("Deleted {} professional_pin_locks", deletedPinLocks);
     long deletedDevices = sharedDeviceRepository.deleteByTenant_Id(DEMO_TENANT_ID);
     log.info("Deleted {} shared_devices", deletedDevices);
+
+    // RSV-02: which services each professional does (FKs to professionals and services).
+    long deletedBookingServices =
+        bookingProfessionalServiceRepository.deleteAllByTenantId(DEMO_TENANT_ID);
+    log.info("Deleted {} booking_professional_services", deletedBookingServices);
+
+    // RSV-01: absences reference professionals (FK), so they go first; closures belong to the
+    // tenant.
+    long deletedTimeOff = professionalTimeOffRepository.deleteByTenant_Id(DEMO_TENANT_ID);
+    log.info("Deleted {} professional_time_off", deletedTimeOff);
+    long deletedClosures = salonClosureRepository.deleteByTenant_Id(DEMO_TENANT_ID);
+    log.info("Deleted {} salon_closures", deletedClosures);
+
+    // RSV-05: verification codes belong to the tenant (FK).
+    long deletedOtps = bookingOtpRepository.deleteByTenantId(DEMO_TENANT_ID);
+    log.info("Deleted {} booking_otp", deletedOtps);
+
+    // HU-WAP-08: the salon's WhatsApp consumption counters (FK).
+    long deletedUsage = whatsAppUsageDailyRepository.deleteByTenantId(DEMO_TENANT_ID);
+    log.info("Deleted {} whatsapp_usage_daily", deletedUsage);
 
     long deletedSchedules =
         professionalScheduleRepository.deleteByProfessional_Tenant_Id(DEMO_TENANT_ID);

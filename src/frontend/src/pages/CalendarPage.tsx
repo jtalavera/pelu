@@ -1,4 +1,5 @@
 import { withDisplayNames } from "../lib/professionalDisplay";
+import { OnlineBadge } from "../components/OnlineBadge";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Spinner } from "@design-system";
@@ -10,6 +11,16 @@ import { femmeJson } from "../api/femmeClient";
 import { translateApiError } from "../api/parseApiErrorMessage";
 import { AppointmentDetailModal } from "../components/AppointmentDetailModal";
 import { AppointmentFormModal } from "../components/AppointmentFormModal";
+import { CalendarBlocksBanner } from "../components/CalendarBlocksBanner";
+import { TimeOffFormDialog } from "../components/TimeOffFormDialog";
+import {
+  createClosure,
+  createTimeOff,
+  fetchCalendarBlocks,
+  type CalendarBlock,
+  type TimeOffInput,
+} from "../api/timeOff";
+import { appliesToProfessional, blockSegmentPx, blocksInRange } from "../lib/calendarBlocks";
 import { getDateLocale } from "../i18n/dateLocale";
 import { findQueryMatch, matchesListQuery } from "../util/matchesListQuery";
 import { useFeatureFlag } from "../hooks/useFeatureFlags";
@@ -273,6 +284,10 @@ export default function CalendarPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [professionals, setProfessionals] = useState<Professional[]>([]);
+  // RSV-01: absences and closures of the loaded week (the server trims what a professional may see).
+  const [blocks, setBlocks] = useState<CalendarBlock[]>([]);
+  const [blockDialogOpen, setBlockDialogOpen] = useState(false);
+  const [blockSaved, setBlockSaved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState<string | null>(null);
 
@@ -393,6 +408,19 @@ export default function CalendarPage() {
     fetchAppointments();
   }, [fetchAppointments]);
 
+  // Absences and closures of the same week. Never blocks the agenda: without them it just shows none.
+  const fetchBlocks = useCallback(async () => {
+    try {
+      setBlocks(await fetchCalendarBlocks(weekStart.toISOString(), addDays(weekStart, 7).toISOString()));
+    } catch {
+      setBlocks([]);
+    }
+  }, [weekStart]);
+
+  useEffect(() => {
+    void fetchBlocks();
+  }, [fetchBlocks]);
+
   // Deep-link support: open a specific appointment's detail modal when navigated here
   // (e.g. from the Panel principal's today's-turnos list) once it's loaded for the week.
   useEffect(() => {
@@ -404,6 +432,28 @@ export default function CalendarPage() {
       navigate(location.pathname, { replace: true, state: {} });
     }
   }, [appointments, pendingOpenApptId, navigate, location.pathname]);
+
+  // The same route navigated to AGAIN with a new target (e.g. «Ver en la agenda» from the assistant
+  // while the agenda is already open): the state initializers above only run on mount, so follow
+  // the new state here.
+  const appliedLocationKey = useRef(location.key);
+  useEffect(() => {
+    if (appliedLocationKey.current === location.key) return;
+    appliedLocationKey.current = location.key;
+    const target = location.state as { selectedDate?: string; openAppointmentId?: number } | null;
+    if (!target) return;
+    if (target.selectedDate) {
+      const d = new Date(target.selectedDate + "T00:00:00");
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (!isNaN(d.getTime())) setCursor(d);
+    }
+    if (target.openAppointmentId != null) {
+      setPendingOpenApptId(target.openAppointmentId);
+      // The week may already be loaded without an appointment created a moment ago (the assistant
+      // just booked it): reload so the pending id can be found.
+      fetchAppointments();
+    }
+  }, [location.key, location.state, fetchAppointments]);
 
   // ── Navigation ──────────────────────────────────────────────────────────────
   const activeView: "day" | "week" = isMobile ? "day" : view;
@@ -537,6 +587,20 @@ export default function CalendarPage() {
   const selectedProfessionalName =
     professionals.find((p) => p.id === selectedProfessionalId)?.fullName ?? null;
 
+  // RSV-01: only the administrator (never on a shared device) creates blocks from the agenda.
+  const canBlockTime = me?.role === "ADMIN" && !isPinSession();
+  const dayStartMs = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate()).getTime();
+  const visibleFromMs = activeView === "week" ? weekStartMs : dayStartMs;
+  const visibleToMs =
+    activeView === "week"
+      ? addDays(weekStart, 7).getTime()
+      : new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1).getTime();
+  // With a professional chosen, her absences and the closures; otherwise everything of the period.
+  const visibleBlocks = blocksInRange(blocks, visibleFromMs, visibleToMs).filter(
+    (b) => selectedProfessionalId == null || appliesToProfessional(b, selectedProfessionalId),
+  );
+  const professionalNames = new Map(professionals.map((p) => [p.id, p.fullName]));
+
   const STATUS_TEXT: Record<string, string> = {
     PENDING: "text-warning",
     CONFIRMED: "text-success",
@@ -552,16 +616,36 @@ export default function CalendarPage() {
       {/* ── Page topbar ── */}
       <div data-tour="calendar-header" className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-heading text-2xl font-extrabold text-ink">{t("femme.calendar.title")}</h1>
-        <Button
-          data-tour="calendar-new-appointment"
-          type="button"
-          variant="primary"
-          className="min-h-11 sm:h-11 sm:min-h-11"
-          onClick={() => openNewForm()}
-        >
-          {t("femme.calendar.newAppointment")}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {canBlockTime ? (
+            <Button
+              data-tour="calendar-block-time"
+              data-testid="calendar-block-time"
+              type="button"
+              variant="outline"
+              className="min-h-11 sm:h-11 sm:min-h-11"
+              onClick={() => setBlockDialogOpen(true)}
+            >
+              {t("femme.calendar.blocks.blockTime")}
+            </Button>
+          ) : null}
+          <Button
+            data-tour="calendar-new-appointment"
+            type="button"
+            variant="primary"
+            className="min-h-11 sm:h-11 sm:min-h-11"
+            onClick={() => openNewForm()}
+          >
+            {t("femme.calendar.newAppointment")}
+          </Button>
+        </div>
       </div>
+
+      {blockSaved ? (
+        <Alert variant="success" role="status" data-testid="calendar-block-saved">
+          {t("femme.calendar.blocks.saved")}
+        </Alert>
+      ) : null}
 
       {/* Navigation + Day | Week */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -856,6 +940,8 @@ export default function CalendarPage() {
         </div>
       )}
 
+      {!loading ? <CalendarBlocksBanner blocks={visibleBlocks} professionalNames={professionalNames} /> : null}
+
       {/* ── Day list ── */}
       {!loading && activeView === "day" && (
         <section
@@ -912,6 +998,19 @@ export default function CalendarPage() {
                         {appt.status === "IN_PROGRESS" && (
                           <span className="ml-1.5 whitespace-nowrap text-[11px] font-extrabold uppercase tracking-wider text-primary">
                             · {t("femme.calendar.now")}
+                          </span>
+                        )}
+                        {appt.source === "ONLINE" && <OnlineBadge appointmentId={appt.id} />}
+                        {appt.patchAlert && (
+                          <span
+                            data-testid={`patch-alert-badge-${appt.id}`}
+                            data-patch-alert={appt.patchAlert}
+                            role="img"
+                            aria-label={t(`femme.patch.alerts.calendar.${appt.patchAlert}`)}
+                            title={t(`femme.patch.alerts.calendar.${appt.patchAlert}`)}
+                            className="ml-1.5 whitespace-nowrap text-[11px] font-extrabold text-warning"
+                          >
+                            ⚠
                           </span>
                         )}
                         {appt.clientBirthdayOnDay && (
@@ -1145,6 +1244,50 @@ export default function CalendarPage() {
                             />
                           ))}
 
+                          {/* RSV-01: shaded absences and closures (the click-to-create overlay stays on top: staff may still book here) */}
+                          {blocks
+                            .filter(
+                              (b) =>
+                                b.kind === "CLOSURE" ||
+                                (selectedProfessionalId != null && appliesToProfessional(b, selectedProfessionalId)),
+                            )
+                            .map((b) => {
+                              const seg = blockSegmentPx(b, date, gridStart, gridEnd, PX_PER_HOUR);
+                              if (!seg) return null;
+                              const who =
+                                b.kind === "CLOSURE"
+                                  ? t("femme.calendar.blocks.wholeSalon")
+                                  : (b.professionalId != null ? professionalNames.get(b.professionalId) : null) ?? "";
+                              const what = b.reason
+                                ? t(`femme.timeOff.reason.${b.reason}`)
+                                : t("femme.calendar.blocks.unavailable");
+                              return (
+                                <div
+                                  key={`${b.kind}-${b.id}`}
+                                  data-testid={`calendar-block-shade-${b.kind === "CLOSURE" ? "closure" : "absence"}-${b.id}-${key}`}
+                                  title={`${who} · ${what}`.replace(/^ · /, "")}
+                                  style={{
+                                    position: "absolute",
+                                    left: 0,
+                                    right: 0,
+                                    top: seg.top,
+                                    height: seg.height,
+                                    background:
+                                      "repeating-linear-gradient(135deg, var(--color-stone-md) 0 6px, transparent 6px 12px)",
+                                    opacity: 0.55,
+                                    zIndex: 0,
+                                    pointerEvents: "none",
+                                    overflow: "hidden",
+                                  }}
+                                  aria-hidden
+                                >
+                                  <span className="block truncate px-1 text-[10px] font-bold text-ink-2">
+                                    {`${who} · ${what}`.replace(/^ · /, "")}
+                                  </span>
+                                </div>
+                              );
+                            })}
+
                           {dayGridHover?.colKey === key ? (
                             <div
                               data-testid="calendar-hover-slot"
@@ -1261,6 +1404,19 @@ export default function CalendarPage() {
                                   </span>
                                   {!narrow && nameEl}
                                   <span style={{ display: "flex", alignItems: "center", gap: 3, flex: "none" }}>
+                                    {appt.source === "ONLINE" && <OnlineBadge appointmentId={appt.id} />}
+                                    {appt.patchAlert && (
+                                      <span
+                                        role="img"
+                                        data-testid={`patch-alert-badge-${appt.id}`}
+                                        data-patch-alert={appt.patchAlert}
+                                        aria-label={t(`femme.patch.alerts.calendar.${appt.patchAlert}`)}
+                                        title={t(`femme.patch.alerts.calendar.${appt.patchAlert}`)}
+                                        style={{ fontSize: 11, lineHeight: "12px" }}
+                                      >
+                                        ⚠
+                                      </span>
+                                    )}
                                     {appt.clientBirthdayOnDay && (
                                       <span
                                         role="img"
@@ -1581,6 +1737,26 @@ export default function CalendarPage() {
       )}
 
       <AppointmentDetailModal appointment={detailAppt} onClose={closeDetail} onChanged={onDetailChanged} />
+
+      {canBlockTime && blockDialogOpen ? (
+        <TimeOffFormDialog
+          open
+          kind="absence"
+          entry={null}
+          allowKindSwitch
+          initialDate={formatLocalYmd(cursor)}
+          initialProfessionalId={selectedProfessionalId}
+          professionals={professionals.map((p) => ({ id: p.id, name: p.fullName }))}
+          onClose={() => setBlockDialogOpen(false)}
+          onSave={async (input: TimeOffInput, kind) => {
+            await (kind === "absence" ? createTimeOff(input) : createClosure(input));
+            setBlockDialogOpen(false);
+            setBlockSaved(true);
+            window.setTimeout(() => setBlockSaved(false), 6000);
+            await fetchBlocks();
+          }}
+        />
+      ) : null}
 
       <AppointmentFormModal
         open={formOpen}

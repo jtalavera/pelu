@@ -60,9 +60,21 @@ public class Professional {
   @Column(name = "system_access_allowed", nullable = false)
   private boolean systemAccessAllowed = false;
 
+  /** RSV-02: can be chosen on the public booking page. Off until the administrator chooses. */
+  @Column(name = "bookable_online", nullable = false)
+  private boolean bookableOnline;
+
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "user_id")
   private AppUser user;
+
+  public boolean isBookableOnline() {
+    return bookableOnline;
+  }
+
+  public void setBookableOnline(boolean bookableOnline) {
+    this.bookableOnline = bookableOnline;
+  }
 
   public Long getId() {
     return id;

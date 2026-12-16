@@ -8,6 +8,7 @@ import com.cursorpoc.backend.domain.Professional;
 import com.cursorpoc.backend.domain.SalonService;
 import com.cursorpoc.backend.domain.ServiceRecord;
 import com.cursorpoc.backend.domain.Tenant;
+import com.cursorpoc.backend.domain.enums.AppointmentSource;
 import com.cursorpoc.backend.domain.enums.AppointmentStatus;
 import com.cursorpoc.backend.domain.enums.InvoiceStatus;
 import com.cursorpoc.backend.domain.enums.ServiceRecordStatus;
@@ -18,11 +19,15 @@ import com.cursorpoc.backend.repository.ProfessionalRepository;
 import com.cursorpoc.backend.repository.SalonServiceRepository;
 import com.cursorpoc.backend.repository.ServiceRecordRepository;
 import com.cursorpoc.backend.repository.TenantRepository;
+import com.cursorpoc.backend.technical.PatchTestService;
+import com.cursorpoc.backend.technical.TechnicalRecordAccess;
 import com.cursorpoc.backend.web.dto.AppointmentCreateRequest;
 import com.cursorpoc.backend.web.dto.AppointmentResponse;
 import com.cursorpoc.backend.web.dto.AppointmentStatusUpdateRequest;
 import com.cursorpoc.backend.web.dto.AppointmentUpdateRequest;
 import com.cursorpoc.backend.web.dto.PageResponse;
+import com.cursorpoc.backend.whatsapp.WhatsAppOutbox;
+import com.cursorpoc.backend.whatsapp.WhatsAppReminderNotifier;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -51,8 +56,15 @@ public class AppointmentService {
   private final BusinessMetrics businessMetrics;
   private final ServiceRecordRepository serviceRecordRepository;
   private final InvoiceRepository invoiceRepository;
+  private final WhatsAppOutbox whatsAppOutbox;
 
   private final FemmeTimeProperties timeProperties;
+
+  /** The overlap rule, shared with the availability calculation. */
+  private final AppointmentConflictChecker conflictChecker;
+
+  private final PatchTestService patchTests;
+  private final TechnicalRecordAccess technicalAccess;
 
   public AppointmentService(
       AppointmentRepository appointmentRepository,
@@ -63,11 +75,18 @@ public class AppointmentService {
       BusinessMetrics businessMetrics,
       FemmeTimeProperties timeProperties,
       ServiceRecordRepository serviceRecordRepository,
-      InvoiceRepository invoiceRepository) {
+      InvoiceRepository invoiceRepository,
+      WhatsAppOutbox whatsAppOutbox,
+      PatchTestService patchTests,
+      TechnicalRecordAccess technicalAccess) {
+    this.patchTests = patchTests;
+    this.technicalAccess = technicalAccess;
+    this.whatsAppOutbox = whatsAppOutbox;
     this.serviceRecordRepository = serviceRecordRepository;
     this.invoiceRepository = invoiceRepository;
     this.timeProperties = timeProperties;
     this.appointmentRepository = appointmentRepository;
+    this.conflictChecker = new AppointmentConflictChecker(appointmentRepository);
     this.tenantRepository = tenantRepository;
     this.professionalRepository = professionalRepository;
     this.salonServiceRepository = salonServiceRepository;
@@ -121,6 +140,15 @@ public class AppointmentService {
 
   @Transactional
   public AppointmentResponse create(long tenantId, AppointmentCreateRequest request) {
+    return create(tenantId, request, AppointmentSource.STAFF);
+  }
+
+  /**
+   * Same as {@link #create(long, AppointmentCreateRequest)}, recording where the turno came from.
+   */
+  @Transactional
+  public AppointmentResponse create(
+      long tenantId, AppointmentCreateRequest request, AppointmentSource source) {
     Tenant tenant = loadTenantOrThrow(tenantId);
     Professional professional = loadProfessionalOrThrow(tenantId, request.professionalId());
     SalonService service = loadServiceOrThrow(tenantId, request.serviceId());
@@ -145,6 +173,7 @@ public class AppointmentService {
     appointment.setStartAt(startAt);
     appointment.setEndAt(endAt);
     appointment.setStatus(AppointmentStatus.PENDING);
+    appointment.setSource(source);
 
     appointmentRepository.save(appointment);
     businessMetrics.appointmentCreated(tenantId, professional.getId(), service.getId());
@@ -165,14 +194,31 @@ public class AppointmentService {
     }
 
     appointment.setStatus(newStatus);
+    if (newStatus != previousStatus && isEndOfLife(newStatus)) {
+      // RSV-06: the management links already sent stop working once the turno is over.
+      appointment.setManageTokenVersion(appointment.getManageTokenVersion() + 1);
+    }
     appointmentRepository.save(appointment);
     if (newStatus != previousStatus) {
       recordStatusTransition(tenantId, appointment, newStatus);
       if (newStatus == AppointmentStatus.CANCELLED || newStatus == AppointmentStatus.NO_SHOW) {
+        // HU-WAP-05: a reminder still waiting in the queue no longer applies.
+        cancelQueuedReminder(tenantId, appointmentId, "APPOINTMENT_CANCELLED");
         releaseOpenServiceRecord(appointment);
       }
     }
     return toResponse(appointment);
+  }
+
+  private static boolean isEndOfLife(AppointmentStatus status) {
+    return status == AppointmentStatus.CANCELLED
+        || status == AppointmentStatus.COMPLETED
+        || status == AppointmentStatus.NO_SHOW;
+  }
+
+  private void cancelQueuedReminder(long tenantId, long appointmentId, String reason) {
+    whatsAppOutbox.cancelQueued(
+        tenantId, appointmentId, List.of(WhatsAppReminderNotifier.PURPOSE), null, reason);
   }
 
   /**
@@ -234,6 +280,11 @@ public class AppointmentService {
     // same slot.
     if (!startAt.equals(appointment.getStartAt())) {
       appointment.setReminderSentAt(null);
+      appointment.setClientConfirmedAt(null);
+      // RSV-06: a link sent for the old time is not the link of the new one.
+      appointment.setManageTokenVersion(appointment.getManageTokenVersion() + 1);
+      // HU-WAP-05: a WhatsApp reminder still queued describes the old slot.
+      cancelQueuedReminder(tenantId, appointmentId, "SUPERSEDED");
     }
 
     appointment.setProfessional(professional);
@@ -265,12 +316,7 @@ public class AppointmentService {
 
   private void validateNoOverlap(
       long tenantId, long professionalId, Instant startAt, Instant endAt, Long excludeId) {
-    long overlaps =
-        appointmentRepository.countOverlapping(
-            tenantId, professionalId, startAt, endAt, excludeId, AppointmentStatus.CANCELLED);
-    if (overlaps > 0) {
-      throw new ResponseStatusException(HttpStatus.CONFLICT, "APPOINTMENT_OVERLAP");
-    }
+    conflictChecker.requireNoOverlap(tenantId, professionalId, startAt, endAt, excludeId);
   }
 
   private Appointment loadAppointmentOrThrow(long tenantId, long id) {
@@ -330,8 +376,30 @@ public class AppointmentService {
         invoiceIds.put((Long) row[0], (Long) row[1]);
       }
     }
+    // HU-FTE-06 criterio 7: the alert type of every client of the range, in batch.
+    Map<Long, PatchTestService.AlertTypes> alerts = Map.of();
+    if (!appointments.isEmpty() && technicalAccess.isEnabled(tenantId)) {
+      alerts =
+          patchTests.alertTypes(
+              tenantId,
+              appointments.stream()
+                  .filter(a -> a.getClient() != null)
+                  .map(a -> a.getClient().getId())
+                  .collect(java.util.stream.Collectors.toSet()));
+    }
+    final Map<Long, PatchTestService.AlertTypes> byClient = alerts;
     return appointments.stream()
-        .map(a -> toResponse(a, recordIdOf(a), invoiceIds.get(a.getId())))
+        .map(
+            a -> {
+              AppointmentResponse r = toResponse(a, recordIdOf(a), invoiceIds.get(a.getId()));
+              PatchTestService.AlertTypes t =
+                  a.getClient() == null ? null : byClient.get(a.getClient().getId());
+              if (t == null) {
+                return r;
+              }
+              return r.withPatchAlert(
+                  a.getSalonService().isRequiresPatchTest() ? t.whenTestRequired() : t.otherwise());
+            })
         .toList();
   }
 
@@ -378,6 +446,7 @@ public class AppointmentService {
                 a.getClient().getBirthdayMonth(),
                 a.getStartAt().atZone(timeProperties.zoneId()).toLocalDate()),
         serviceRecordId,
-        invoiceId);
+        invoiceId,
+        a.getSource().name());
   }
 }

@@ -47,4 +47,14 @@ public interface ManualTipRepository extends JpaRepository<ManualTip, Long> {
       @Param("fromDate") Instant fromDate,
       @Param("toDate") Instant toDate,
       @Param("professionalIds") List<Long> professionalIds);
+
+  /** Per-method totals of the counting (not voided) manual tips of a cash session. */
+  @Query(
+      """
+      SELECT m.paymentMethod, COALESCE(SUM(m.amount), 0) FROM ManualTip m
+      WHERE m.cashSession.id = :cashSessionId
+      AND m.voidedAt IS NULL
+      GROUP BY m.paymentMethod
+      """)
+  List<Object[]> sumByMethodForSession(@Param("cashSessionId") Long cashSessionId);
 }

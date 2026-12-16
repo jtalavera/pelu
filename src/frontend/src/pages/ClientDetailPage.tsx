@@ -52,6 +52,7 @@ import { formatParaguayPhone, isCompleteParaguayPhone, toWhatsAppPhone } from ".
 import { buildWhatsAppUrl, isMobileDevice, WHATSAPP_WINDOW_NAME } from "../lib/whatsappShare";
 import { isValidEmail } from "../lib/validateEmail";
 import { validateRuc } from "../lib/validateRuc";
+import { WhatsAppConsentSwitch } from "../components/WhatsAppConsentSwitch";
 import { useFeatureFlag } from "../hooks/useFeatureFlags";
 import { useTour } from "../tour/useTour";
 import { clientDetailSteps } from "../tour/steps/clientDetail";
@@ -72,11 +73,14 @@ type Client = {
   identityDocumentNumber?: string | null;
   identityDocumentType?: string | null;
   taxpayerType?: string | null;
+  businessName?: string | null;
   birthdayDay?: number | null;
   birthdayMonth?: number | null;
   birthdayYear?: number | null;
   acquisitionChannel?: string | null;
   acquisitionChannelOther?: string | null;
+  whatsappOptIn?: boolean;
+  whatsappOptInAt?: string | null;
 };
 
 const IDENTITY_DOCUMENT_TYPE_OPTIONS = [
@@ -388,6 +392,7 @@ export default function ClientDetailPage() {
   const [identityDocumentType, setIdentityDocumentType] = useState("RUC");
   const [identityDocumentNumber, setIdentityDocumentNumber] = useState("");
   const [taxpayerType, setTaxpayerType] = useState("PERSONA_FISICA");
+  const [businessName, setBusinessName] = useState("");
   const [address, setAddress] = useState("");
   const [locality, setLocality] = useState<Locality | null>(null);
   const [extras, setExtras] = useState<ClientProfileExtras>(EMPTY_PROFILE_EXTRAS);
@@ -439,6 +444,7 @@ export default function ClientDetailPage() {
       setIdentityDocumentType(resolved.type);
       setIdentityDocumentNumber(resolved.number);
       setTaxpayerType(data.taxpayerType ?? "PERSONA_FISICA");
+      setBusinessName(data.businessName ?? "");
       setAddress(data.address ?? "");
       setLocality(localityFromClient(data));
       setExtras(profileExtrasFromClient(data));
@@ -613,6 +619,7 @@ export default function ClientDetailPage() {
         identityDocumentNumber: !isRucType && !isInnominado ? documentNumberTrim || null : null,
         identityDocumentType: documentNumberTrim ? identityDocumentType : null,
         taxpayerType: isRucType ? taxpayerType : null,
+        businessName: !isInnominado ? businessName.trim() || null : null,
         address: address.trim() || null,
         departmentCode: locality?.departmentCode ?? null,
         departmentName: locality?.departmentName ?? null,
@@ -1032,6 +1039,29 @@ export default function ClientDetailPage() {
                     </FieldValidationError>
                   </div>
                 </div>
+
+                {client ? (
+                  <WhatsAppConsentSwitch
+                    clientId={client.id}
+                    savedPhone={client.phone}
+                    phoneDirty={phone.trim() !== (client.phone ?? "").trim()}
+                    active={client.active}
+                    optIn={client.whatsappOptIn ?? false}
+                    optInAt={client.whatsappOptInAt}
+                    onChanged={(c) =>
+                      setClient((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              whatsappOptIn: c.whatsappOptIn,
+                              whatsappOptInAt: c.whatsappOptInAt,
+                            }
+                          : prev,
+                      )
+                    }
+                  />
+                ) : null}
+
               </div>
 
               <div>
@@ -1106,6 +1136,22 @@ export default function ClientDetailPage() {
                         {fieldError?.identityDocumentNumber}
                       </FieldValidationError>
                     </div>
+
+                    {identityDocumentType !== "INNOMINADO" && (
+                      <div className="md:col-span-2">
+                        <Label htmlFor="detail-business-name">{t("femme.clients.businessName")}</Label>
+                        <Input
+                          id="detail-business-name"
+                          value={businessName}
+                          onChange={(e) => setBusinessName(e.target.value)}
+                          placeholder={t("femme.clients.businessNamePlaceholder")}
+                          aria-describedby="detail-business-name-hint"
+                        />
+                        <Text id="detail-business-name-hint" variant="muted" className="mt-1 text-sm">
+                          {t("femme.clients.businessNameHint")}
+                        </Text>
+                      </div>
+                    )}
 
                     <div className="md:col-span-2">
                       <Label htmlFor="detail-address">{t("femme.clients.address")}</Label>

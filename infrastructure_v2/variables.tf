@@ -4,13 +4,25 @@ variable "subscription_id" {
 }
 
 variable "environment" {
-  description = "Environment name ('test' or 'prod'). Used in resource naming and tags."
+  description = "Environment name ('test', 'prod' or 'staging'). Used in resource naming and tags. 'staging' is the disposable prod-parity environment (docs/staging-env.md)."
   type        = string
 
   validation {
-    condition     = contains(["test", "prod"], var.environment)
-    error_message = "environment must be 'test' or 'prod'."
+    condition     = contains(["test", "prod", "staging"], var.environment)
+    error_message = "environment must be 'test', 'prod' or 'staging'."
   }
+}
+
+variable "manage_resource_providers" {
+  description = "Whether this state owns the subscription-wide Microsoft.App / Microsoft.Communication provider registrations. Keep true for dev and prod. Staging shares the dev subscription, so it sets false: otherwise its apply fails (registration already exists) and its destroy would unregister Microsoft.App for the whole subscription and break dev."
+  type        = bool
+  default     = true
+}
+
+variable "ci_deployer_principal_id" {
+  description = "Object ID of the CI/CD service principal (the deploy workflow's OIDC app) to grant Contributor on this environment's resource group. Empty (default) creates no role assignment. Staging sets it because its RG is recreated on every run, so a hand-made RG-scoped grant would disappear with it."
+  type        = string
+  default     = ""
 }
 
 variable "location" {
@@ -149,7 +161,7 @@ variable "tags" {
 }
 
 variable "frontend_custom_domains" {
-  description = "Custom domains served by the pelu Static Web App (e.g. [\"flowbit.tech\"]). Each one is registered on the SWA by azurerm_static_web_app_custom_domain (DNS records are created by hand at the external DNS provider) and added as an allowed CORS origin. Two-label hostnames are treated as apex domains (TXT-token validation); anything deeper uses CNAME validation."
+  description = "Custom domains served by the pelu Static Web App (e.g. [\"sistema.flowbit.tech\"]). Each one is registered on the SWA by azurerm_static_web_app_custom_domain (DNS records are created by hand at the external DNS provider) and added as an allowed CORS origin. Two-label hostnames are treated as apex domains (TXT-token validation); anything deeper uses CNAME validation."
   type        = list(string)
   default     = []
 }
@@ -172,10 +184,10 @@ variable "website_swa_resource_group" {
   default     = ""
 }
 
-variable "website_custom_domain" {
-  description = "Subdomain registered on the marketing-website Static Web App (e.g. \"www.flowbit.tech\"). Must be a subdomain: the CNAME at the DNS provider has to point to the website SWA's default hostname before apply, and the hostname must not be registered on the pelu SWA."
-  type        = string
-  default     = ""
+variable "website_custom_domains" {
+  description = "Custom domains registered on the marketing-website Static Web App (e.g. [\"www.flowbit.tech\", \"flowbit.tech\"]). A hostname can live on only one SWA, so none of these may also be in frontend_custom_domains. DNS is manual at the external provider: subdomains need a CNAME to the website SWA's default hostname before apply; two-label hostnames are treated as apex domains (TXT-token validation, then an ALIAS/A record)."
+  type        = list(string)
+  default     = []
 }
 
 variable "email_custom_domain" {
@@ -265,4 +277,71 @@ variable "stock_client_id" {
   description = "pelu's M2M client id in control-stock (APP_FEMME_STOCK_CLIENT_ID)."
   type        = string
   default     = "pelu"
+}
+
+# WhatsApp channel (HU-WAP-01..08). One shared WhatsApp Business number for every salon. The channel
+# stays off until enabled here; the three secrets (app-femme-whatsapp-access-token — a PERMANENT
+# system-user token, not a temporary test one —, app-femme-whatsapp-app-secret and
+# app-femme-whatsapp-webhook-verify-token) are created in this environment's Key Vault by an
+# operator — never in Terraform state.
+variable "whatsapp_enabled" {
+  description = "Platform switch of the WhatsApp channel (WHATSAPP_ENABLED). False = every message falls back to email."
+  type        = bool
+  default     = false
+}
+
+variable "whatsapp_phone_number_id" {
+  description = "Phone number id of the shared WhatsApp Business number (WHATSAPP_PHONE_NUMBER_ID)."
+  type        = string
+  default     = ""
+}
+
+variable "whatsapp_business_account_id" {
+  description = "WhatsApp Business Account id, used to read the template approval status (WHATSAPP_BUSINESS_ACCOUNT_ID)."
+  type        = string
+  default     = ""
+}
+
+variable "whatsapp_api_version" {
+  description = "Meta Graph API version used for WhatsApp (WHATSAPP_API_VERSION)."
+  type        = string
+  default     = "v21.0"
+}
+
+# Conversational assistant (requirements/asistente/plan_asistente.md). Sizing variables are shared
+# by prod and staging on purpose (scripts/staging/parity.py): override them in tfvars only for dev
+# and update prod/staging together.
+variable "assistant_model_deployment_name" {
+  description = "Name of the Foundry model deployment (FEMME_AI_DEPLOYMENT)."
+  type        = string
+  default     = "femme-assistant"
+}
+
+variable "assistant_model_name" {
+  description = "Foundry catalogue model for the assistant: a small, cheap model with tool calling."
+  type        = string
+  default     = "gpt-5-mini"
+}
+
+variable "assistant_model_version" {
+  description = "Version of assistant_model_name. Confirm the current version in the Foundry catalogue for the region before applying."
+  type        = string
+  default     = "2025-08-07"
+}
+
+variable "assistant_model_sku" {
+  description = "Deployment SKU. gpt-5-mini has no regional (\"Standard\") SKU in centralus (checked with `az cognitiveservices model list`). GlobalStandard (default): Azure may process prompts in any region, ~10% cheaper than DataZoneStandard and a larger quota pool; there is no data-residency requirement. DataZoneStandard keeps processing inside the US data zone."
+  type        = string
+  default     = "GlobalStandard"
+
+  validation {
+    condition     = contains(["Standard", "DataZoneStandard", "GlobalStandard"], var.assistant_model_sku)
+    error_message = "assistant_model_sku must be Standard, DataZoneStandard or GlobalStandard."
+  }
+}
+
+variable "assistant_model_capacity" {
+  description = "Tokens-per-minute quota of the deployment, in thousands (10 = 10K TPM). Kept low: it caps cost until per-tenant quotas exist."
+  type        = number
+  default     = 30
 }

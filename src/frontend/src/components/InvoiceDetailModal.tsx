@@ -17,7 +17,11 @@ import {
 } from "@design-system";
 import { femmeJson, femmePostJson } from "../api/femmeClient";
 import { isValidParaguayRuc } from "../util/paraguayRuc";
-import { downloadInvoicePdf, type ReceiptFormat } from "../api/downloadInvoicePdf";
+import {
+  downloadInvoicePdf,
+  sendInvoiceReceiptByEmail,
+  type ReceiptFormat,
+} from "../api/downloadInvoicePdf";
 import { ReceiptDownloadButton } from "./ReceiptDownloadButton";
 import {
   downloadSifenKude,
@@ -28,6 +32,7 @@ import { translateApiError } from "../api/parseApiErrorMessage";
 import { useFeatureFlag } from "../hooks/useFeatureFlags";
 import { useMe } from "../hooks/useMe";
 import { AssignInvoiceProfessionalsDialog } from "./invoice/AssignInvoiceProfessionalsDialog";
+import { getInvoiceTips, type InvoiceTips } from "../api/invoiceTips";
 import { InvoiceTipsPanel, servedProfessionals } from "./invoice/InvoiceTipsPanel";
 import { FieldValidationError } from "./FieldValidationError";
 import { MoreActionsMenu } from "./MoreActionsMenu";
@@ -39,8 +44,52 @@ import { SifenStatusBadge } from "./SifenStatusBadge";
 import { useDateLocale } from "../i18n/dateLocale";
 import { formatAmountDecimal } from "../lib/formatMoney";
 import { formatParaguayDateTime, formatParaguayTime } from "../lib/paraguayDateTime";
-import { sendKudeByWhatsapp } from "../lib/invoiceKudeShare";
+import { sendKudeByWhatsapp, sendReceiptByWhatsapp } from "../lib/invoiceKudeShare";
 import { isSifenStatusInFlight, useSifenStatusLiveRefresh } from "../hooks/useSifenStatusLiveRefresh";
+
+/**
+ * What the detail looks like before it arrives: same blocks and heights (header, items, payments,
+ * the Propinas tab and the buttons), so nothing moves when the real content replaces it.
+ */
+function InvoiceDetailSkeleton({ label }: { label: string }) {
+  const bar = "rounded-md bg-line";
+  return (
+    <div
+      data-testid="invoice-detail-skeleton"
+      role="status"
+      aria-busy="true"
+      className="flex animate-pulse flex-col gap-4"
+    >
+      <span className="sr-only">{label}</span>
+      <div className="flex justify-between gap-3">
+        <div className="flex flex-col gap-2">
+          <div className={`h-6 w-44 ${bar}`} />
+          <div className={`h-4 w-52 ${bar}`} />
+        </div>
+        <div className="flex flex-col items-end gap-2">
+          <div className={`h-7 w-24 ${bar}`} />
+          <div className="h-6 w-20 rounded-full bg-line" />
+        </div>
+      </div>
+      <div className="flex flex-col gap-2.5">
+        <div className={`h-4 w-16 ${bar}`} />
+        <div className={`h-5 ${bar}`} />
+      </div>
+      <div className="flex flex-col gap-2.5">
+        <div className={`h-4 w-16 ${bar}`} />
+        <div className={`h-5 ${bar}`} />
+      </div>
+      <div className="h-14 rounded-xl border border-line bg-bg" />
+      <div className="flex flex-col gap-2.5 border-t border-line pt-3.5">
+        <div className="h-12 rounded-full bg-line" />
+        <div className="flex gap-2.5">
+          <div className="h-11 w-24 rounded-full bg-line" />
+          <div className="h-11 w-32 rounded-full bg-line" />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export type InvoiceLine = {
   id: number;
@@ -213,6 +262,14 @@ function discountMonetaryAmount(line: {
   return String(amount);
 }
 
+/** An invoice-level discount is shown only when it has an amount (older invoices may carry 0%). */
+function hasInvoiceDiscount(type: string | null | undefined, value: string | null | undefined): boolean {
+  if (!type || type === "NONE") return false;
+  if (value == null || String(value).trim() === "") return false;
+  const n = Number(String(value).replace(",", "."));
+  return !Number.isFinite(n) || n > 0;
+}
+
 /** Used for the invoice-level discount label in the totals section. */
 function discountLabel(type: string, value: string | null): string {
   if (!type || type === "NONE") return "";
@@ -267,14 +324,26 @@ export function InvoiceDetailModal({
   onClose,
   onVoided,
   onCorrected,
+  onTipsChanged,
   allowVoid = true,
+  initialPanel,
 }: {
   invoiceId: number;
   onClose: () => void;
   onVoided?: () => void;
   /** Issue #175: called after a rejected invoice is corrected and re-queued. */
   onCorrected?: () => void;
+  /**
+   * HU-73: called after tips were registered or voided from this detail. They enter (or leave) the
+   * open cash register, so the screen showing the register must reload it.
+   */
+  onTipsChanged?: () => void;
   allowVoid?: boolean;
+  /**
+   * Opens straight into a panel — the assistant's «Compartir con el cliente» uses `"share"`. The
+   * panel only shows once the invoice loaded and can actually be shared.
+   */
+  initialPanel?: "share";
 }) {
   const { t } = useTranslation();
   const dateLocale = useDateLocale();
@@ -290,7 +359,7 @@ export function InvoiceDetailModal({
   // Redesign: one view. Share, void, cancel, revalidate, identify and the technical detail are
   // "panels" that open under the actions (the secondary ones from the "⋯" menu). One panel is open
   // at a time: picking another replaces it, picking the same one (or its ✕, or "⋯" again) closes it.
-  const [activePanel, setActivePanel] = useState<DetailPanel | null>(null);
+  const [activePanel, setActivePanel] = useState<DetailPanel | null>(initialPanel ?? null);
   const [menuOpen, setMenuOpen] = useState(false);
   const togglePanel = (panel: DetailPanel) =>
     setActivePanel((current) => (current === panel ? null : panel));
@@ -299,6 +368,9 @@ export function InvoiceDetailModal({
   const [showAssignProfessionals, setShowAssignProfessionals] = useState(false);
   const [assignProfessionalsSuccess, setAssignProfessionalsSuccess] = useState(false);
   const [invoice, setInvoice] = useState<InvoiceDetail | null>(null);
+  // The tips are read together with the invoice so both appear at once (`null`: that read failed,
+  // the tab simply does not show).
+  const [initialTips, setInitialTips] = useState<InvoiceTips | null | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [voidReason, setVoidReason] = useState("");
@@ -328,6 +400,13 @@ export function InvoiceDetailModal({
   // Issue #215: "Enviar por WhatsApp" — downloads the KuDE and opens a prefilled wa.me chat.
   const [kudeWhatsappSending, setKudeWhatsappSending] = useState(false);
   const [kudeWhatsappError, setKudeWhatsappError] = useState<string | null>(null);
+  // «Compartir» of a NON-fiscal receipt (no SIFEN): e-mail the PDF or hand it to WhatsApp.
+  const [receiptEmail, setReceiptEmail] = useState("");
+  const [receiptEmailSending, setReceiptEmailSending] = useState(false);
+  const [receiptEmailError, setReceiptEmailError] = useState<string | null>(null);
+  const [receiptEmailSuccess, setReceiptEmailSuccess] = useState(false);
+  const [receiptWhatsappSending, setReceiptWhatsappSending] = useState(false);
+  const [receiptWhatsappError, setReceiptWhatsappError] = useState<string | null>(null);
   const [showCancelForm, setShowCancelForm] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelReasonError, setCancelReasonError] = useState<string | null>(null);
@@ -363,14 +442,22 @@ export function InvoiceDetailModal({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     setLoadError(null);
-    femmeJson<InvoiceDetail>(`/api/invoices/${invoiceId}`)
-      .then((data) => {
+    setInitialTips(undefined);
+    Promise.all([
+      femmeJson<InvoiceDetail>(`/api/invoices/${invoiceId}`),
+      // Not critical for the screen: without the answer the Propinas tab does not show.
+      getInvoiceTips(invoiceId).catch(() => null),
+    ])
+      .then(([data, tips]) => {
         if (cancelled) return;
         setInvoice(data);
+        setInitialTips(tips);
         // Issue #167/#173: prefill the KuDE-by-email field with the email captured on the
         // comprobante form for this document, falling back to the client's own email on file.
         if (data.recipientEmail) setKudeEmail(data.recipientEmail);
         else if (data.clientEmail) setKudeEmail(data.clientEmail);
+        if (data.recipientEmail) setReceiptEmail(data.recipientEmail);
+        else if (data.clientEmail) setReceiptEmail(data.clientEmail);
       })
       .catch(() => {
         if (!cancelled) setLoadError(t("femme.billing.history.detail.loadError"));
@@ -530,6 +617,36 @@ export function InvoiceDetailModal({
       setKudeWhatsappError(translateApiError(err, t, "femme.apiErrors.GENERIC"));
     } finally {
       setKudeWhatsappSending(false);
+    }
+  }
+
+  /** Non-fiscal receipt: e-mails the PDF to the typed address (blank → invoice's / client's own). */
+  async function handleSendReceiptEmail(e: React.FormEvent) {
+    e.preventDefault();
+    setReceiptEmailError(null);
+    setReceiptEmailSuccess(false);
+    setReceiptEmailSending(true);
+    try {
+      await sendInvoiceReceiptByEmail(invoiceId, receiptEmail);
+      setReceiptEmailSuccess(true);
+    } catch (err) {
+      setReceiptEmailError(translateApiError(err, t, "femme.apiErrors.GENERIC"));
+    } finally {
+      setReceiptEmailSending(false);
+    }
+  }
+
+  /** Non-fiscal receipt: the PDF + a prefilled WhatsApp chat (lib/invoiceKudeShare). */
+  async function handleSendReceiptWhatsapp() {
+    if (!invoice) return;
+    setReceiptWhatsappError(null);
+    setReceiptWhatsappSending(true);
+    try {
+      await sendReceiptByWhatsapp(invoice, t);
+    } catch (err) {
+      setReceiptWhatsappError(translateApiError(err, t, "femme.apiErrors.GENERIC"));
+    } finally {
+      setReceiptWhatsappSending(false);
     }
   }
 
@@ -1592,7 +1709,100 @@ export function InvoiceDetailModal({
           invoice.status === "ISSUED" &&
           !sifenCancelEligible &&
           invoice.sifenSubmissionStatus !== "REJECTED";
-        const shareAvailable = !!sifenSections?.kudeEligible;
+        // Without SIFEN the comprobante is the non-fiscal receipt: it can be shared too (the same
+        // condition under which its PDF is offered, below).
+        const receiptShareAvailable =
+          invoice.status === "ISSUED" && !sifenEnabled && receiptEnabled && !sifenSections;
+        const shareAvailable = !!sifenSections?.kudeEligible || receiptShareAvailable;
+        const receiptSharePanel = (
+          <section
+            className="flex flex-col gap-3 rounded-lg border border-line p-4"
+            data-testid="receipt-share-section"
+          >
+            <Heading as="h3" className="text-base">
+              {t("femme.billing.history.detail.receiptShare.title")}
+            </Heading>
+            <form
+              className="flex flex-col gap-2 sm:flex-row sm:items-end"
+              onSubmit={(e) => void handleSendReceiptEmail(e)}
+              noValidate
+            >
+              <div className="min-w-0 flex-1">
+                <Label htmlFor="receipt-share-email">
+                  <span aria-hidden="true">✉ </span>
+                  {t("femme.billing.history.detail.receiptShare.emailLabel")}
+                </Label>
+                <Input
+                  id="receipt-share-email"
+                  type="email"
+                  data-testid="receipt-share-email-input"
+                  value={receiptEmail}
+                  onChange={(e) => {
+                    setReceiptEmail(e.target.value);
+                    setReceiptEmailSuccess(false);
+                  }}
+                  placeholder={t("femme.billing.history.detail.receiptShare.emailPlaceholder")}
+                  className="mt-1 w-full"
+                />
+              </div>
+              <Button
+                type="submit"
+                variant="primary"
+                className="min-h-11 w-full whitespace-nowrap sm:w-auto"
+                disabled={receiptEmailSending}
+                data-testid="receipt-share-send-email-button"
+              >
+                {receiptEmailSending
+                  ? t("femme.billing.history.detail.receiptShare.emailSending")
+                  : t("femme.billing.history.detail.receiptShare.emailButton")}
+              </Button>
+            </form>
+            <div className="flex items-center gap-3 text-sm text-ink-3" aria-hidden="true">
+              <span className="h-px flex-1 bg-line" />
+              {t("femme.billing.history.detail.receiptShare.or")}
+              <span className="h-px flex-1 bg-line" />
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              className="min-h-11 w-full sm:w-auto sm:self-start"
+              disabled={receiptWhatsappSending}
+              data-testid="receipt-share-send-whatsapp-button"
+              onClick={() => void handleSendReceiptWhatsapp()}
+            >
+              {receiptWhatsappSending
+                ? t("femme.billing.history.detail.receiptShare.whatsappSending")
+                : t("femme.billing.history.detail.receiptShare.whatsappButton")}
+            </Button>
+            {receiptEmailError && (
+              <Alert
+                variant="destructive"
+                title={t("femme.billing.errorTitle")}
+                data-testid="receipt-share-email-error"
+              >
+                {receiptEmailError}
+              </Alert>
+            )}
+            {receiptEmailSuccess && !receiptEmailError && (
+              <Alert
+                variant="success"
+                title={t("femme.billing.history.detail.receiptShare.emailSuccess")}
+                data-testid="receipt-share-email-success"
+              >
+                {t("femme.billing.history.detail.receiptShare.emailSuccess")}
+              </Alert>
+            )}
+            {receiptWhatsappError && (
+              <Alert
+                variant="destructive"
+                title={t("femme.billing.errorTitle")}
+                data-testid="receipt-share-whatsapp-error"
+              >
+                {receiptWhatsappError}
+              </Alert>
+            )}
+          </section>
+        );
         const cancelAvailable =
           !!sifenSections && (sifenSections.cancelEligible || sifenSections.cancelHistoryVisible);
         const revalidateAvailable = !!sifenSections && !!invoice.sifenVerificationUrl;
@@ -1793,7 +2003,7 @@ export function InvoiceDetailModal({
                 })}
               </ul>
               <div className="flex flex-col items-end gap-1 border-t border-line pt-2 text-sm">
-                {invoice.discountType !== "NONE" && (
+                {hasInvoiceDiscount(invoice.discountType, invoice.discountValue) && (
                   <>
                     <div className="flex gap-8">
                       <span className="text-ink-3">{t("femme.billing.history.detail.subtotal")}</span>
@@ -1838,8 +2048,10 @@ export function InvoiceDetailModal({
             {/* HU-73: tips, including the ones left after issuing; neutral while there are none. */}
             <InvoiceTipsPanel
               invoiceId={invoice.id}
+              initialTips={initialTips}
               served={servedProfessionals(invoice.lines)}
               onGoToCash={onClose}
+              onChanged={onTipsChanged}
             />
 
             {assignProfessionalsSuccess && (
@@ -1949,7 +2161,9 @@ export function InvoiceDetailModal({
             {/* Panels (the container keeps the testid the SIFEN specs already use) */}
             {wrapPanels(
               <>
-            {activePanel === "share" && shareAvailable && framed("share", sifenSections?.email)}
+            {activePanel === "share" &&
+              shareAvailable &&
+              framed("share", sifenSections?.kudeEligible ? sifenSections.email : receiptSharePanel)}
 
             {activePanel === "void" &&
               voidAvailable &&
@@ -2058,12 +2272,7 @@ export function InvoiceDetailModal({
       }
     >
       <div className="flex flex-col gap-4">
-        {loading && (
-          <div className="flex items-center gap-2">
-            <Spinner size="sm" />
-            <Text>{t("femme.billing.history.detail.loading")}</Text>
-          </div>
-        )}
+        {loading && <InvoiceDetailSkeleton label={t("femme.billing.history.detail.loading")} />}
         {loadError && (
           <Alert variant="destructive" title={t("femme.billing.errorTitle")}>
             {loadError}

@@ -12,6 +12,9 @@ import { femmeJson } from "../api/femmeClient";
 import { translateApiError } from "../api/parseApiErrorMessage";
 import { withDisplayNames } from "../lib/professionalDisplay";
 import { useMe } from "../hooks/useMe";
+import { fetchCalendarBlocks } from "../api/timeOff";
+import { findBlockConflict } from "../lib/calendarBlocks";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { FieldValidationError } from "./FieldValidationError";
 import { LocalizedDateInput } from "./LocalizedDateInput";
 import { SearchableSelect } from "./SearchableSelect";
@@ -102,6 +105,9 @@ export function AppointmentFormModal({
   const [formErrors, setFormErrors] = useState<FormErrors>({});
   const [formSaving, setFormSaving] = useState(false);
   const [formApiError, setFormApiError] = useState<string | null>(null);
+  // RSV-01 criterio 5: the professional is away (or the salon closed) at that time. Staff may book
+  // anyway, but only after confirming it: the server never refuses them.
+  const [blockWarning, setBlockWarning] = useState<string | null>(null);
 
   // Reset the fields every time the dialog opens.
   useEffect(() => {
@@ -198,7 +204,29 @@ export function AppointmentFormModal({
   };
 
   // ── Save appointment ────────────────────────────────────────────────────────
-  const saveForm = async () => {
+  /** The question to ask when the chosen time falls on an absence or a closure; null when it is free. */
+  const blockQuestion = async (startAtIso: string): Promise<string | null> => {
+    try {
+      const start = new Date(startAtIso).getTime();
+      const end = start + (formDuration as number) * 60_000;
+      const blocks = await fetchCalendarBlocks(new Date(start).toISOString(), new Date(end).toISOString());
+      const hit = findBlockConflict(blocks, formProfessionalId as number, start, end);
+      if (!hit) return null;
+      const reason = hit.reason ? t(`femme.timeOff.reason.${hit.reason}`) : null;
+      if (hit.kind === "CLOSURE") {
+        return reason
+          ? t("femme.calendar.blocks.confirm.closure", { reason })
+          : t("femme.calendar.blocks.confirm.closureNoReason");
+      }
+      return reason
+        ? t("femme.calendar.blocks.confirm.absence", { reason })
+        : t("femme.calendar.blocks.confirm.absenceNoReason");
+    } catch {
+      return null; // never stop a booking because the blocks could not be read
+    }
+  };
+
+  const saveForm = async (skipBlockCheck = false) => {
     if (!validateForm()) return;
     setFormSaving(true);
     setFormApiError(null);
@@ -206,6 +234,14 @@ export function AppointmentFormModal({
       const localDt = toLocalDatetimeString(new Date(formDate), formTime);
       const startAt = toUtcIsoString(localDt);
       const clientId = formClientId !== "" ? (formClientId as number) : null;
+
+      if (!skipBlockCheck) {
+        const question = await blockQuestion(startAt);
+        if (question) {
+          setBlockWarning(question);
+          return;
+        }
+      }
 
       let updated: Appointment;
       if (editAppointment) {
@@ -269,7 +305,7 @@ export function AppointmentFormModal({
             >
               {t("femme.calendar.form.cancel")}
             </Button>
-            <Button size="sm" onClick={saveForm} disabled={formSaving}>
+            <Button size="sm" onClick={() => void saveForm()} disabled={formSaving}>
               {formSaving ? <Spinner size="sm" /> : t("femme.calendar.form.save")}
             </Button>
           </div>
@@ -518,6 +554,20 @@ export function AppointmentFormModal({
           </div>
         </div>
       </Modal>
+
+      <ConfirmDialog
+        open={blockWarning !== null}
+        title={t("femme.calendar.blocks.confirm.title")}
+        description={`${blockWarning ?? ""} ${t("femme.calendar.blocks.confirm.question")}`.trim()}
+        cancelLabel={t("femme.calendar.blocks.confirm.cancel")}
+        confirmLabel={t("femme.calendar.blocks.confirm.confirm")}
+        confirmVariant="primary"
+        onCancel={() => setBlockWarning(null)}
+        onConfirm={() => {
+          setBlockWarning(null);
+          void saveForm(true);
+        }}
+      />
 
       <ClientTechnicalSheetModal
         clientId={technicalSheetClientId}

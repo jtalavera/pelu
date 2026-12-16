@@ -30,20 +30,18 @@ sql_backup_storage_redundancy = "Zone"
 
 log_analytics_daily_quota_gb = 0.5
 
-# Custom domains on the pelu Static Web App (registered by Terraform; DNS records are manual at
-# the external DNS provider) and allowed CORS origins on the backend. The apex was created in the
-# Portal, so import it before the first apply (see main.tf). sistema.flowbit.tech is a subdomain:
-# create the CNAME sistema -> the SWA default hostname (terraform output) before applying.
-frontend_custom_domains = ["flowbit.tech", "sistema.flowbit.tech"]
+# Custom domain on the pelu Static Web App (registered by Terraform; DNS records are manual at
+# the external DNS provider) and allowed CORS origin on the backend. sistema.flowbit.tech is a
+# subdomain: CNAME sistema -> the SWA default hostname (terraform output).
+frontend_custom_domains = ["sistema.flowbit.tech"]
 # Base URL for links in emails (activation, password reset).
 frontend_primary_domain = "sistema.flowbit.tech"
-
-# www.flowbit.tech serves the marketing website SWA (rg-flowbit-website), not pelu. Cut-over
-# order: CNAME www -> white-tree-008be3e10.2.azurestaticapps.net, remove www from the pelu SWA,
-# then apply.
+# www.flowbit.tech and the apex flowbit.tech serve the marketing website SWA (rg-flowbit-website),
+# not pelu (apex moved there in the Portal on 2026-12-11). DNS: CNAME www ->
+# white-tree-008be3e10.2.azurestaticapps.net; apex TXT token + ALIAS to the same host.
 website_swa_name           = "swa-flowbit-website"
 website_swa_resource_group = "rg-flowbit-website"
-website_custom_domain      = "www.flowbit.tech"
+website_custom_domains     = ["www.flowbit.tech", "flowbit.tech"]
 
 # RT-12 (Hardening_SIFEN.md): the vault holds fiscal signing keys — 90-day retention and
 # purge_protection_enabled=true are correct here. NOTE: purge_protection_enabled is IRREVERSIBLE
@@ -63,3 +61,12 @@ sifen_environment = "PRODUCTION"
 # VITE_STOCK_SPA_URL GitHub variable are not managed by Terraform).
 stock_enabled = true
 # stock_api_base_url = ""
+
+# WhatsApp channel (HU-WAP-01..08), production number +595 972 754419 ("Flowbit"). Both ids are public
+# identifiers, not secrets. The business account is the Meta messaging account that owns the 7
+# approved templates (es); the phone number id is the 419's, not the Meta test number's. The channel
+# stays OFF (every message goes by email) until the three Key Vault secrets exist and the revision is
+# restarted: see infrastructure_v2.md -> "WhatsApp channel" -> "Production number (+595 972 754419)".
+whatsapp_enabled             = true
+whatsapp_business_account_id = "1475598017397051"
+whatsapp_phone_number_id     = "1550088868177531"

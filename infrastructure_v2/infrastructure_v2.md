@@ -1,6 +1,7 @@
 # Infrastructure v2
 
-Cost-optimised two-environment Azure stack for Femme/Pelu.
+Cost-optimised Azure stack for Femme/Pelu: two long-lived environments (test, prod) plus a
+disposable prod-parity **staging** environment (see [Staging](#staging-disposable-prod-parity)).
 
 ## Architecture
 
@@ -20,9 +21,11 @@ Browser
 |---|---|---|---|
 | test | `develop` | `677a6eab-…` | `v2-test` |
 | prod | `main` | `9e394b80-…` | `v2-production` |
+| staging | manual dispatch only | `677a6eab-…` (same as test) | `v2-staging` |
 
-Both environments run from this single root module with per-environment
-`environments/<env>/backend.hcl` + `environments/<env>/terraform.tfvars`.
+All environments run from this single root module with per-environment
+`environments/<env>/backend.hcl` + `environments/<env>/terraform.tfvars`. Staging has no fork of
+`main.tf`: it is a third tfvars file whose sizing must equal prod's (`scripts/staging/check-parity.sh`).
 
 This is now the sole deploy pipeline — the legacy v1 pipeline and its Terraform
 code (`infrastructure/`, `ci.yml`) have been retired.
@@ -54,7 +57,17 @@ terraform apply -var-file=environments/dev/terraform.tfvars
 terraform init  -reconfigure -backend-config=environments/prod/backend.hcl
 terraform plan  -var-file=environments/prod/terraform.tfvars
 terraform apply -var-file=environments/prod/terraform.tfvars
+
+# Staging — never by hand: scripts/staging/up.sh / down.sh wrap these
+terraform init  -reconfigure -backend-config=environments/staging/backend.hcl
+terraform plan  -var-file=environments/staging/terraform.tfvars
 ```
+
+`manage_resource_providers` (default `true`) controls the subscription-wide `Microsoft.App` /
+`Microsoft.Communication` registrations. Staging sets it to `false` because it shares the test
+subscription: a staging destroy must never unregister `Microsoft.App` under dev. The
+registrations gained `count` for this; `moved {}` blocks in `main.tf` map the existing dev/prod
+state addresses to `[0]`, so their plans show no change.
 
 `-reconfigure` is needed when switching between environments on the same machine
 (Terraform resets the local backend pointer).
@@ -99,6 +112,7 @@ resource group, then add federated credentials for the workflows that deploy to 
 | `repo:OWNER/REPO:ref:refs/heads/main` | push to main → deploy-v2.yml |
 | `repo:OWNER/REPO:environment:v2-test` | job environment in deploy-v2.yml |
 | `repo:OWNER/REPO:environment:v2-production` | job environment in deploy-v2.yml |
+| `repo:OWNER/REPO:environment:v2-staging` | deploy-v2.yml (manual) and loadtest.yml → staging (test-subscription app; `scripts/staging/bootstrap.sh`) |
 
 Store `clientId`, `tenantId`, and `subscriptionId` as secrets in the
 corresponding GitHub Environment (`v2-test` / `v2-production`).
@@ -119,11 +133,12 @@ managed identity but cannot yet connect to SQL. Run this once per environment:
 CONTAINER_APP_NAME="femme-backend"   # matches name_prefix + "-backend" in main.tf
 SERVER_FQDN="<terraform output -raw sql_server_fqdn>"
 DB_NAME="<terraform output -raw sql_database_name>"
+MI_OBJECT_ID="<terraform output -raw container_app_principal_id>"
 
 sqlcmd -S "$SERVER_FQDN" -d "$DB_NAME" \
   --authentication-method=ActiveDirectoryInteractive \
   -Q "
-    CREATE USER [$CONTAINER_APP_NAME] FROM EXTERNAL PROVIDER;
+    CREATE USER [$CONTAINER_APP_NAME] FROM EXTERNAL PROVIDER WITH OBJECT_ID = '$MI_OBJECT_ID';
     ALTER ROLE db_datareader  ADD MEMBER [$CONTAINER_APP_NAME];
     ALTER ROLE db_datawriter  ADD MEMBER [$CONTAINER_APP_NAME];
     ALTER ROLE db_ddladmin    ADD MEMBER [$CONTAINER_APP_NAME];
@@ -131,6 +146,11 @@ sqlcmd -S "$SERVER_FQDN" -d "$DB_NAME" \
 ```
 
 `db_ddladmin` is required so Flyway can run migrations on startup.
+
+`WITH OBJECT_ID` is required. Dev, prod and staging all name their Container App
+`femme-backend`, so Entra has several managed identities with that display name. Without it,
+`FROM EXTERNAL PROVIDER` fails with *Msg 33131 … duplicate display name*. Existing users in
+dev/prod are unaffected; this only matters when the user is (re)created.
 
 ## Post-apply: seed the Key Vault JWT secret (RT-12/RT-18)
 
@@ -233,6 +253,84 @@ done per environment, in this order:
 5. Activate `STOCK_MODULE` for a tenant and check `stock_outbox` reaches `DONE` (operational
    notes in `docs/stock-integration.md`).
 
+## WhatsApp channel (HU-WAP-01..08)
+
+One shared WhatsApp Business number serves every salon (decision D9 of
+`requirements/user_stories/Especificacion_Reserva_Online_y_Ficha_Tecnica.md`). Terraform owns only the
+non-secret Container App env vars (`WHATSAPP_ENABLED`, `WHATSAPP_PHONE_NUMBER_ID`,
+`WHATSAPP_BUSINESS_ACCOUNT_ID`, `WHATSAPP_API_VERSION`), driven by the `whatsapp_*` variables in each
+`environments/<env>/terraform.tfvars`. The default is **off** (`whatsapp_enabled = false`): every message
+falls back to email, and `WHATSAPP_ENABLED=false` is also the emergency switch (HU-WAP-08).
+
+What Terraform does **not** manage, by design, per environment:
+
+1. **Key Vault secrets** (values never in Terraform), read at boot, so restart the revision afterwards:
+   `app-femme-whatsapp-access-token` (a **permanent** system-user token, not a temporary test one),
+   `app-femme-whatsapp-app-secret` (the Meta app secret; signs every webhook `POST`) and
+   `app-femme-whatsapp-webhook-verify-token` (any random string, also typed in Meta's webhook setup).
+2. **tfvars**: `whatsapp_phone_number_id`, `whatsapp_business_account_id`, then `whatsapp_enabled = true`.
+   If `WHATSAPP_ENABLED=true` but a value is missing the channel stays OFF and the Platform → WhatsApp
+   page lists the missing names (never their values).
+3. **Meta webhook**: callback `https://<api>/api/whatsapp/webhook`, the verify token above, and the
+   `messages` (delivery statuses, button replies and «BAJA»), `message_template_status_update`,
+   `message_template_quality_update` and `phone_number_quality_update` fields subscribed. With
+   scale-to-zero, call `/health` first so Meta's verification request does not time out on a cold start.
+4. **Flags**: `ONLINE_BOOKING` and `WHATSAPP_REMINDERS` start OFF globally; the channel only works for a
+   salon with both on. Check the template statuses in Platform → WhatsApp before enabling any salon.
+
+### Production number (+595 972 754419)
+
+Production uses the real number, not the Meta test number. Meta ids (public, not secrets): messaging account
+`1475598017397051`, phone number id `1550088868177531` (both in `environments/prod/terraform.tfvars`). The 7 templates
+are approved in that account in Spanish (`es`); the cancellation one is **`pelu_turno_cancelado_v2`** (the first version
+was created as Marketing by mistake and Meta blocks the old name for about four weeks), so the release that ships
+this tfvars must also ship the code that looks for `_v2`.
+
+First production test, in this order (each step is by hand; nothing here is applied by Terraform):
+
+1. **Key Vault secrets** (prod vault): `app-femme-whatsapp-access-token` (permanent token of a system user that has
+   the account `1475598017397051` assigned with full control), `app-femme-whatsapp-app-secret`,
+   `app-femme-whatsapp-webhook-verify-token` and **`app-femme-booking-token-secret`** (>= 32 chars). Without the last
+   one there is no management link, the template buttons cannot be built and every notice goes by email.
+2. Apply Terraform for prod and **restart the revision** (secrets are read at boot).
+3. **Meta webhook** of the app `Flowbit notifications`: callback `https://<api prod>/api/whatsapp/webhook` (see the
+   `container_app_fqdn` output), the verify token, the four fields. One app has one callback: pointing it at prod
+   stops dev from receiving delivery statuses.
+4. **Platform -> WhatsApp**: channel operational, no missing names, "Actualizar estado en Meta" shows the 7 templates
+   `APPROVED`, then a test send of each one to your own phone.
+5. **Flags**: `ONLINE_BOOKING` and `WHATSAPP_REMINDERS` globally, then on a single pilot salon, which needs a booking
+   address (slug) and its "Recordatorios de turnos" and "Respuestas por botón" switches on.
+
+Rollback without a deploy: Platform -> WhatsApp "Interruptor de plataforma" (everything goes by email).
+
+## Online booking (public page)
+
+`requirements/user_stories/Especificacion_Reserva_Online_y_Ficha_Tecnica.md`, track A (RSV). Terraform
+adds nothing: the public page is served by the same SPA and API. The links it builds use the existing
+`app.frontend.url` / `APP_FRONTEND_PRIMARY_URL` (the environment's public address).
+
+Per environment, by hand (values never in Terraform), read at boot, so restart the revision afterwards:
+
+1. **Key Vault secret** `app-femme-booking-token-secret`: a random string of **at least 32 characters**
+   (e.g. `openssl rand -base64 48`). It signs the management links sent to clients (RSV-06). Without it a
+   salon cannot turn bookings on (`BOOKING_NOT_CONFIGURED`). Use a different value per environment, and do
+   not rotate it lightly: every link already sent stops working.
+2. **Flag** `ONLINE_BOOKING`: starts OFF globally; a Platform Admin enables it per tier or salon.
+
+## Conversational assistant (Azure AI Foundry)
+
+`requirements/asistente/plan_asistente.md`, phase 0. Terraform creates, in `var.location`:
+
+- `azurerm_cognitive_account.foundry` (kind `AIServices`, `custom_subdomain_name`, `local_auth_enabled = false`): **Entra ID only, no API keys**. It also hosts Speech (phase 4).
+- `azurerm_cognitive_account_rai_policy.assistant`: content filter with Prompt Shields (jailbreak + indirect attack) on top of the default harm categories.
+- `azurerm_cognitive_deployment.assistant`: the model (`assistant_model_name`, default `gpt-5-mini`; `assistant_model_version`, `assistant_model_sku`, `assistant_model_capacity` in thousands of TPM). `gpt-5-mini` has **no regional `Standard` SKU in `centralus`** (check with `az cognitiveservices model list --location centralus` and `az cognitiveservices usage list --location centralus`), so the default is `GlobalStandard`: Azure may process prompts in any region, about 10% cheaper per token than `DataZoneStandard` and with a larger quota pool. There is no data-residency requirement; switch to `DataZoneStandard` (US data zone only) if one appears. Re-check model, version and quota before applying in another region/environment. Sizing variables must stay identical in prod and staging (`scripts/staging/parity.py`).
+- Role assignments *Cognitive Services OpenAI User* and *Cognitive Services User* for the Container App identity and for the `femme-sql-admins` group (local development against the dev Foundry).
+- Diagnostic setting to Log Analytics, and the Container App env vars `FEMME_AI_ENDPOINT`, `FEMME_AI_DEPLOYMENT`, `FEMME_SPEECH_REGION` (no secrets).
+
+`providers.tf` sets `cognitive_account.purge_soft_delete_on_destroy = true`: a soft-deleted account keeps its custom subdomain reserved, which would break the next `scripts/staging/up.sh`.
+
+Post-apply check (dev): with `az login` and membership in `femme-sql-admins`, get the endpoint with `az cognitiveservices account list -g femme-test-rg --query "[?kind=='AIServices'].properties.endpoint" -o tsv` (there is no Terraform output for it), then run the opt-in smoke test against the real deployment: `FEMME_AI_ENDPOINT=<endpoint> FEMME_AI_DEPLOYMENT=femme-assistant ./gradlew cleanTest test --tests '*FoundryLiveTest' --no-daemon -i`. For the full chat, run the backend with those two variables (see CLAUDE.md), turn `ASSISTANT_CHATBOT` on for a tenant and ask a question; token usage and latency appear in the `femme.assistant.*` custom metrics (Application Insights). The flag is born OFF in every environment.
+
 ## SQL free-limit grant (not enabled — known limitation)
 
 Azure grants one serverless General Purpose database per subscription up to
@@ -249,7 +347,10 @@ Terraform/CLI update to the existing one.
 
 ## GitHub Environments (configure in GitHub repo settings)
 
-Create two environments — **v2-test** and **v2-production** — each with:
+Create **v2-test** and **v2-production** by hand. **v2-staging** is created by
+`scripts/staging/bootstrap.sh` (owner as required reviewer), and `up.sh` / `down.sh` refresh or
+clear its resource-specific secrets on every recreate, plus `LOADTEST_BASE_URL` and
+`LOADTEST_USERS_JSON` for `loadtest.yml`. Each environment has:
 
 | Secret | Description |
 |---|---|
@@ -310,6 +411,39 @@ Rollout checklist (per env, dev first):
    read the real volume, then set explicit dev/prod values:
    `Usage | where TimeGenerated > ago(7d) | summarize GB = sum(Quantity) / 1024 by DataType, bin(TimeGenerated, 1d)`.
    When the cap is hit, ingestion stops for the rest of the day, so the workbooks go blank.
+
+## Staging (disposable prod parity)
+
+Full plan, safeguards and acceptance checks: [docs/staging-env.md](../docs/staging-env.md).
+
+- **What:** `femme-staging-rg` in the test subscription, state `staging.tfstate` in the test state
+  account. It is built from the same module with prod's sizing, and is **destroyed and recreated**
+  for every important change, never patched by hand.
+- **Parity is enforced:** `scripts/staging/check-parity.sh` (CI: `staging-parity.yml`) fails on
+  any prod/staging tfvars difference outside the allowlist: subscription, naming, `sifen_environment
+  = TEST`, Key Vault purge settings, prod domains, Stock URL, provider registrations, CI grant, and
+  operator/admin IDs. `up.sh` also compares the **live** prod SQL tier, Container App
+  size/scale and Log Analytics settings, because the SQL tier was once changed in the Portal.
+- **Lifecycle:** one-time `scripts/staging/bootstrap.sh`, then for each test:
+
+  ```bash
+  scripts/staging/up.sh --data=prod|loadtest|empty --ref=<branch or tag> [--bacpac=…] [--recreate]
+  scripts/staging/down.sh            # destroy, purge the vault, clear v2-staging secrets
+  scripts/staging/down.sh --fallback # destroy stuck: az group delete + drop staging.tfstate
+  ```
+
+- **Data modes:**
+  - `prod`: a sanitized point-in-time snapshot (`export-prod-snapshot.sh`, expires after 7 days).
+    The sanitization is mandatory and verified before deploy: undeliverable e-mails, dummy phones,
+    one shared password, no certificates/CSC/tokens, pending SIFEN/outbox work voided.
+  - `loadtest`: a golden multi-tenant DB (`seed-golden-db.sh`, `loadtest/seed`).
+  - `empty`: a fresh Flyway schema.
+- **Persistent data** lives outside the disposable RG in `femme-staging-data-rg` (private, no
+  shared-key auth, RBAC limited to `femme-sql-admins`): snapshots, golden BACPACs, k6 reports and
+  the SIFEN numbering high-water mark.
+- **CI rights:** Terraform grants the deploy app Contributor on `femme-staging-rg`
+  (`ci_deployer_principal_id`), so the grant comes back with every recreate.
+- **Cost:** about the same per day as prod while it exists (≈ $0.55/day). Tear it down when idle.
 
 ## DR runbook (RTO 1h / RPO 10 min)
 

@@ -36,4 +36,7 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
   // so the Platform Admin can see all admins assigned to it (no artificial one-admin-per-tenant
   // limit, AC-1) alongside the professionals who have login access.
   List<AppUser> findByTenant_IdOrderByRoleAscEmailAsc(Long tenantId);
+
+  /** HU-WAP-08: the platform administrators, who are told about the channel's alerts. */
+  List<AppUser> findByRole(com.cursorpoc.backend.domain.enums.UserRole role);
 }

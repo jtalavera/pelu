@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useFeatureFlag } from "../hooks/useFeatureFlags";
 import { Alert, Button, Label, Spinner, Text, Textarea } from "@design-system";
 import {
   getClientTechnicalSheet,
@@ -9,6 +10,9 @@ import {
 } from "../api/clientTechnicalSheet";
 import { translateApiError } from "../api/parseApiErrorMessage";
 import { useDateLocale } from "../i18n/dateLocale";
+import { ClientHealthSection } from "./ClientHealthSection";
+import { ClientTechnicalHistory } from "./ClientTechnicalHistory";
+import { PatchAlertBanner } from "./PatchAlertBanner";
 import { FieldValidationError } from "./FieldValidationError";
 
 function formatEdited(iso: string, locale: string): string {
@@ -36,6 +40,8 @@ type Props = {
  */
 export function ClientTechnicalSheetForm({ clientId, showClientName, onCancel, onLoaded }: Props) {
   const { t } = useTranslation();
+  // HU-FTE-02 criterio 9: with the technical record on, the client's permanent text is «Fórmula general».
+  const structuredFormula = useFeatureFlag("TECHNICAL_RECORD");
   const dateLocale = useDateLocale();
   const [sheet, setSheet] = useState<ClientTechnicalSheet | null>(null);
   const [notes, setNotes] = useState("");
@@ -44,6 +50,7 @@ export function ClientTechnicalSheetForm({ clientId, showClientName, onCancel, o
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [alertsKey, setAlertsKey] = useState(0);
 
   const reset = useCallback((s: ClientTechnicalSheet) => {
     setSheet(s);
@@ -162,8 +169,12 @@ export function ClientTechnicalSheetForm({ clientId, showClientName, onCancel, o
   );
 
   return (
+    <div className="flex flex-col gap-6">
+    {/* HU-FTE-06 criterio 5: the alert shows above everything else on the sheet. */}
+    <PatchAlertBanner clientId={clientId} requiresTest={false} positiveAlways refreshKey={alertsKey} />
     <form
       data-testid="client-technical-sheet"
+      data-tour="technical-sheet-form"
       className="flex flex-col gap-4"
       onSubmit={(e) => void onSubmit(e)}
     >
@@ -192,7 +203,7 @@ export function ClientTechnicalSheetForm({ clientId, showClientName, onCancel, o
       )}
       {field(
         "technical-sheet-color-formula",
-        t("femme.clients.technicalSheet.colorFormula"),
+        t(structuredFormula ? "femme.clients.technicalSheet.colorFormulaGeneral" : "femme.clients.technicalSheet.colorFormula"),
         colorFormula,
         setColorFormula,
         formulaTooLong,
@@ -210,5 +221,16 @@ export function ClientTechnicalSheetForm({ clientId, showClientName, onCancel, o
         </div>
       ) : null}
     </form>
+    {structuredFormula ? (
+      <div data-tour="technical-sheet-health">
+        <ClientHealthSection clientId={clientId} readOnly={readOnly} onChanged={() => setAlertsKey((k) => k + 1)} />
+      </div>
+    ) : null}
+    {structuredFormula ? (
+      <div data-tour="technical-sheet-history">
+        <ClientTechnicalHistory clientId={clientId} />
+      </div>
+    ) : null}
+    </div>
   );
 }

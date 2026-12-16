@@ -31,7 +31,49 @@ public record ClientRequest(
      */
     String acquisitionChannel,
     /** HU-69: detail when the channel is OTRO (max 100 chars). */
-    String acquisitionChannelOther) {
+    String acquisitionChannelOther,
+    /** Razón social para los comprobantes, cuando difiere del nombre; null = el nombre. */
+    String businessName) {
+
+  /** Shape before the razón social field: no business name. */
+  public ClientRequest(
+      String fullName,
+      String phone,
+      String email,
+      String ruc,
+      String identityDocumentNumber,
+      String address,
+      String departmentCode,
+      String departmentName,
+      String cityCode,
+      String cityName,
+      String identityDocumentType,
+      String taxpayerType,
+      Integer birthdayDay,
+      Integer birthdayMonth,
+      Integer birthdayYear,
+      String acquisitionChannel,
+      String acquisitionChannelOther) {
+    this(
+        fullName,
+        phone,
+        email,
+        ruc,
+        identityDocumentNumber,
+        address,
+        departmentCode,
+        departmentName,
+        cityCode,
+        cityName,
+        identityDocumentType,
+        taxpayerType,
+        birthdayDay,
+        birthdayMonth,
+        birthdayYear,
+        acquisitionChannel,
+        acquisitionChannelOther,
+        null);
+  }
 
   public ClientRequest(String fullName, String phone, String email, String ruc) {
     this(

@@ -331,6 +331,33 @@ class InvoiceServiceTest {
   }
 
   @Test
+  void issueInvoice_withDiscountTypeButNoAmount_storesNoDiscount() {
+    when(cashSessionRepository.findFirstByTenant_IdAndClosedAtIsNullOrderByOpenedAtDesc(1L))
+        .thenReturn(Optional.of(openSession));
+    when(fiscalStampRepository.findByTenant_IdAndActiveTrue(1L))
+        .thenReturn(Optional.of(activeStamp));
+    when(fiscalStampRepository.lockByIdAndTenantId(5L, 1L)).thenReturn(Optional.of(activeStamp));
+    when(tenantRepository.findById(1L)).thenReturn(Optional.of(tenant));
+    when(invoiceRepository.save(any(Invoice.class))).thenAnswer(inv -> inv.getArgument(0));
+
+    var line = new InvoiceLineRequest(null, "Mani", 1, new BigDecimal("200000.00"), null, null);
+    var payment =
+        new InvoicePaymentAllocationRequest("CASH", new BigDecimal("200000.00"), null, null);
+    // «Descuento sobre factura» chosen as percent but left without a value (or 0).
+    for (BigDecimal value : new BigDecimal[] {null, BigDecimal.ZERO}) {
+      var request =
+          new InvoiceCreateRequest(
+              null, null, null, "PERCENT", value, List.of(line), List.of(payment), null, null);
+
+      InvoiceResponse result = invoiceService.issueInvoice(1L, request);
+
+      assertThat(result.discountType()).isEqualTo(DiscountType.NONE.name());
+      assertThat(result.discountValue()).isNull();
+      assertThat(result.total()).isEqualByComparingTo(new BigDecimal("200000.00"));
+    }
+  }
+
+  @Test
   void issueInvoice_multiplePayments_success() {
     when(cashSessionRepository.findFirstByTenant_IdAndClosedAtIsNullOrderByOpenedAtDesc(1L))
         .thenReturn(Optional.of(openSession));

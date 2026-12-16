@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.5.0"
+  required_version = ">= 1.7.0" # import blocks with for_each
 
   # Backend connection values (rg, storage account, container) come from the
   # per-environment backend.hcl file:

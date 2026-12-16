@@ -41,6 +41,10 @@ public final class ProfessionalAccessPolicy
           // Calendar: see every appointment, create/edit only her own (checked in the controller).
           PATHS.matcher(HttpMethod.GET, "/api/appointments"),
           PATHS.matcher(HttpMethod.GET, "/api/appointments/{id:\\d+}"),
+          // HU-WAP-07: whether a notice went out (the controller hides the phone and the details).
+          PATHS.matcher(HttpMethod.GET, "/api/appointments/{id:\\d+}/messages"),
+          // RSV-01: what the calendar shades (own absences and closures, as «not available»).
+          PATHS.matcher(HttpMethod.GET, "/api/calendar-blocks"),
           PATHS.matcher(HttpMethod.POST, "/api/appointments"),
           PATHS.matcher(HttpMethod.PUT, "/api/appointments/{id:\\d+}"),
           PATHS.matcher(HttpMethod.PATCH, "/api/appointments/{id:\\d+}/status"),
@@ -55,13 +59,28 @@ public final class ProfessionalAccessPolicy
           // HU-68: the client's technical sheet (notes + color formula) — never the full profile.
           PATHS.matcher(HttpMethod.GET, "/api/clients/{id:\\d+}/technical-sheet"),
           PATHS.matcher(HttpMethod.PUT, "/api/clients/{id:\\d+}/technical-sheet"),
+          // Épica B: the technical record of each visit (TECHNICAL_RECORD flag, enforced by
+          // TechnicalRecordAccess; which rows she may edit is decided in the controller). The
+          // salon's templates (/api/settings/technical-templates) stay administrator-only.
+          PATHS.matcher(HttpMethod.GET, "/api/technical-record/access"),
+          PATHS.matcher("/api/service-records/{id:\\d+}/technical-entries/**"),
+          PATHS.matcher(HttpMethod.GET, "/api/clients/{id:\\d+}/technical-entries"),
+          // HU-FTE-06: allergies, patch tests and alerts (health data; the settings stay
+          // admin-only).
+          PATHS.matcher("/api/clients/{id:\\d+}/allergies"),
+          PATHS.matcher("/api/clients/{id:\\d+}/patch-tests/**"),
+          PATHS.matcher(HttpMethod.GET, "/api/clients/{id:\\d+}/alerts"),
           // Inicio: open fichas of today, no money (the controller trims what she may see/change).
           PATHS.matcher(HttpMethod.GET, "/api/service-records"),
           PATHS.matcher(HttpMethod.GET, "/api/service-records/{id:\\d+}"),
           PATHS.matcher(HttpMethod.PUT, "/api/service-records/{id:\\d+}"),
           // HU-COM-07: own commissions (CommissionAccess still enforces own-data-only).
           PATHS.matcher(HttpMethod.GET, "/api/commissions/me"),
-          PATHS.matcher(HttpMethod.GET, "/api/commissions/me/settlements/{id:\\d+}"));
+          PATHS.matcher(HttpMethod.GET, "/api/commissions/me/settlements/{id:\\d+}"),
+          // Conversational assistant: read-only questions about her own salon (ASSISTANT_CHATBOT
+          // flag, enforced by AssistantAccess). Deliberately NOT in PIN_SESSION_ALLOWED: a PIN
+          // session has no real user row to own a conversation.
+          PATHS.matcher("/api/assistant/**"));
 
   /**
    * HU-66: a PIN session on a shared device is calendar-only — no profile, password, commissions or
@@ -73,6 +92,8 @@ public final class ProfessionalAccessPolicy
           PATHS.matcher(HttpMethod.GET, "/api/feature-flags"),
           PATHS.matcher(HttpMethod.GET, "/api/appointments"),
           PATHS.matcher(HttpMethod.GET, "/api/appointments/{id:\\d+}"),
+          PATHS.matcher(HttpMethod.GET, "/api/appointments/{id:\\d+}/messages"),
+          PATHS.matcher(HttpMethod.GET, "/api/calendar-blocks"),
           PATHS.matcher(HttpMethod.POST, "/api/appointments"),
           PATHS.matcher(HttpMethod.PUT, "/api/appointments/{id:\\d+}"),
           PATHS.matcher(HttpMethod.PATCH, "/api/appointments/{id:\\d+}/status"),
@@ -89,7 +110,14 @@ public final class ProfessionalAccessPolicy
           PATHS.matcher(HttpMethod.PUT, "/api/service-records/{id:\\d+}"),
           // HU-68: the client's technical sheet (notes + color formula) — never the full profile.
           PATHS.matcher(HttpMethod.GET, "/api/clients/{id:\\d+}/technical-sheet"),
-          PATHS.matcher(HttpMethod.PUT, "/api/clients/{id:\\d+}/technical-sheet"));
+          PATHS.matcher(HttpMethod.PUT, "/api/clients/{id:\\d+}/technical-sheet"),
+          // Épica B: the technical record also works from a shared device with a PIN session.
+          PATHS.matcher(HttpMethod.GET, "/api/technical-record/access"),
+          PATHS.matcher("/api/service-records/{id:\\d+}/technical-entries/**"),
+          PATHS.matcher(HttpMethod.GET, "/api/clients/{id:\\d+}/technical-entries"),
+          PATHS.matcher("/api/clients/{id:\\d+}/allergies"),
+          PATHS.matcher("/api/clients/{id:\\d+}/patch-tests/**"),
+          PATHS.matcher(HttpMethod.GET, "/api/clients/{id:\\d+}/alerts"));
 
   @Override
   public AuthorizationResult authorize(

@@ -17,11 +17,24 @@ export default function SettingsLayout() {
   const { pathname } = useLocation();
   const isTenantAdmin = me?.role === "ADMIN";
   const sifenEnabled = useFeatureFlag("SIFEN_ELECTRONIC_INVOICING");
+  const bookingEnabled = useFeatureFlag("ONLINE_BOOKING");
   const [actionSlot, setActionSlot] = useState<HTMLElement | null>(null);
 
   const moreItems = [
     { id: "taxes", path: "/app/settings/taxes", label: t("femme.settings.tabTaxes"), visible: true },
     { id: "audit", path: "/app/settings/audit", label: t("femme.settings.tabAudit"), visible: isTenantAdmin },
+    {
+      id: "booking",
+      path: "/app/settings/booking",
+      label: t("femme.settings.tabBooking"),
+      visible: isTenantAdmin && bookingEnabled,
+    },
+    {
+      id: "time-off",
+      path: "/app/settings/time-off",
+      label: t("femme.settings.tabTimeOff"),
+      visible: isTenantAdmin,
+    },
     {
       id: "devices",
       path: "/app/settings/devices",
@@ -30,6 +43,8 @@ export default function SettingsLayout() {
     },
   ].filter((i) => i.visible);
   const activeMore = moreItems.find((i) => pathname.startsWith(i.path));
+  // «Reservas online» lays its cards out in two columns, so it gets a wider page than the single-column forms.
+  const wide = pathname.startsWith("/app/settings/booking");
 
   const tabClass = ({ isActive }: { isActive: boolean }) =>
     [
@@ -40,7 +55,7 @@ export default function SettingsLayout() {
     ].join(" ");
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-4">
+    <div className={`mx-auto flex w-full min-w-0 flex-col gap-4 ${wide ? "max-w-5xl" : "max-w-3xl"}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-heading text-2xl font-extrabold text-ink sm:text-3xl">{t("femme.settings.pageTitle")}</h1>
         <div ref={setActionSlot} className="empty:hidden" />

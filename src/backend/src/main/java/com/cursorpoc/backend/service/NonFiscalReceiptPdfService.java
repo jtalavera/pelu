@@ -10,6 +10,7 @@ import com.cursorpoc.backend.domain.enums.DiscountType;
 import com.cursorpoc.backend.domain.enums.InvoiceStatus;
 import com.cursorpoc.backend.repository.BusinessProfileRepository;
 import com.cursorpoc.backend.repository.InvoiceRepository;
+import com.cursorpoc.backend.whatsapp.SalonDisplayName;
 import com.lowagie.text.Chunk;
 import com.lowagie.text.Document;
 import com.lowagie.text.DocumentException;
@@ -212,7 +213,8 @@ public class NonFiscalReceiptPdfService {
         BusinessProfile profile,
         String tenantName,
         FemmeTimeProperties timeProperties) {
-      String name = profile != null ? clean(profile.getBusinessName()) : null;
+      // The salon's own name (fantasy name first); the receipt is not a fiscal document.
+      String name = clean(SalonDisplayName.fromProfile(profile));
       if (name == null) {
         name = tenantName != null ? tenantName : "";
       }

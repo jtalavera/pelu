@@ -13,4 +13,7 @@ public record ManualTipResponse(
     String createdByName,
     boolean voided,
     String voidReason,
-    String voidedByName) {}
+    String voidedByName,
+    String paymentMethod,
+    String cardBrand,
+    String cardBrandOtherDescription) {}

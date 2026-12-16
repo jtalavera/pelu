@@ -5,12 +5,6 @@ import { appShellSteps } from "./appShell";
 export const dashboardSteps: FemmeTourStepDef[] = [
   ...appShellSteps,
   {
-    target: "[data-tour='dashboard-greeting']",
-    titleKey: "femme.tour.dashboard.greeting.title",
-    contentKey: "femme.tour.dashboard.greeting.content",
-    placement: "bottom",
-  },
-  {
     target: "[data-tour='dashboard-new-appointment']",
     titleKey: "femme.tour.dashboard.newAppointment.title",
     contentKey: "femme.tour.dashboard.newAppointment.content",
@@ -32,6 +26,12 @@ export const dashboardSteps: FemmeTourStepDef[] = [
     target: "[data-tour='dashboard-appt-filter']",
     titleKey: "femme.tour.dashboard.apptFilter.title",
     contentKey: "femme.tour.dashboard.apptFilter.content",
+    placement: "bottom",
+  },
+  {
+    target: "[data-tour='online-requests']",
+    titleKey: "femme.tour.onlineRequests.panel.title",
+    contentKey: "femme.tour.onlineRequests.panel.content",
     placement: "bottom",
   },
   {

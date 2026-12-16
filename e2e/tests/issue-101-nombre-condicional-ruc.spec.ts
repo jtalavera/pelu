@@ -28,7 +28,7 @@ test.describe("Issue #101 · Nombre del cliente no obligatorio sin RUC", () => {
       page.getByRole("alert").filter({ hasText: /required when a RUC is provided/i }),
     ).toBeVisible();
     // The form must still show the unsent invoice (no reset/navigation on failed validation).
-    await expect(page.locator("#client-identity-document-number")).toHaveValue("80000005-6");
+    await expect(page.locator("#client-identity-document-number")).toHaveValue("80.000.005-6");
   });
 
   test("cliente ocasional con nombre y RUC en blanco no requiere nombre", async ({

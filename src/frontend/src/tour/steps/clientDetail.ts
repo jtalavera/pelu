@@ -20,6 +20,12 @@ export const clientDetailSteps: FemmeTourStepDef[] = [
     placement: "bottom",
   },
   {
+    target: "[data-tour='client-detail-whatsapp']",
+    titleKey: "femme.tour.clientDetail.whatsapp.title",
+    contentKey: "femme.tour.clientDetail.whatsapp.content",
+    placement: "top",
+  },
+  {
     target: "[data-tour='client-detail-status']",
     titleKey: "femme.tour.clientDetail.status.title",
     contentKey: "femme.tour.clientDetail.status.content",

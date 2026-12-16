@@ -12,6 +12,7 @@ export const ACQUISITION_CHANNELS = [
   "GOOGLE",
   "RECOMENDACION",
   "PASO_POR_EL_LOCAL",
+  "RESERVA_ONLINE",
   "OTRO",
 ] as const;
 

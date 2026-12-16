@@ -147,6 +147,10 @@ export type ManualTip = {
   voided: boolean;
   voidReason: string | null;
   voidedByName: string | null;
+  /** How it was paid (null on tips loaded before it was recorded: they never entered a register). */
+  paymentMethod: string | null;
+  cardBrand: string | null;
+  cardBrandOtherDescription: string | null;
 };
 
 export type ManualTipMutationResponse = {
@@ -162,10 +166,17 @@ export type ManualTipPayload = {
   note: string | null;
 };
 
+/** How a new manual tip was paid; it enters the open cash register with this method. */
+export type ManualTipPayment = {
+  paymentMethod: string;
+  cardBrand: string | null;
+  cardBrandOtherDescription: string | null;
+};
+
 /** Salon administrator only. */
 export function createManualTip(
   professionalId: number,
-  payload: ManualTipPayload,
+  payload: ManualTipPayload & ManualTipPayment,
 ): Promise<ManualTipMutationResponse> {
   return femmePostJson<ManualTipMutationResponse>("/api/propinas/manual", {
     professionalId,

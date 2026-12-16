@@ -10,7 +10,7 @@ import {
   seedCategoryServiceProfessional,
 } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
-import { ensureCashSessionOpen, fillPaymentAmount, goToBillingHome } from "../fixtures/billing";
+import { ensureCashSessionOpen, fillPaymentAmount, goToBillingHome, withThousands } from "../fixtures/billing";
 import {
   clickIssueInvoiceAndExpectSuccess,
   pdfContainsText,
@@ -77,7 +77,7 @@ test.describe("Issue #96 · 'Sin nombre' cuando no se solicita factura con RUC",
 
     // Selecting the client auto-fills both fields — clear them to test the blank scenario.
     await expect(page.locator("#client-display-name")).toHaveValue(client.fullName);
-    await expect(page.locator("#client-identity-document-number")).toHaveValue(clientRuc);
+    await expect(page.locator("#client-identity-document-number")).toHaveValue(withThousands(clientRuc));
     await page.locator("#client-display-name").fill("");
     await page.locator("#client-identity-document-number").fill("");
 
