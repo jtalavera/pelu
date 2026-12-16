@@ -92,10 +92,11 @@ public class MetaCloudWhatsAppGateway implements WhatsAppGateway {
     if (response.statusCode() / 100 != 2) {
       WhatsAppSendException ex = toException(response);
       log.error(
-          "WHATSAPP send failed template={} httpStatus={} error={}",
+          "WHATSAPP send failed template={} httpStatus={} error={} metaDetail={}",
           label,
           response.statusCode(),
-          ex.getMessage());
+          ex.getMessage(),
+          metaErrorDetail(response.body()));
       throw ex;
     }
     String wamid = readWamid(response.body());
@@ -129,7 +130,13 @@ public class MetaCloudWhatsAppGateway implements WhatsAppGateway {
               .build();
       HttpResponse<String> response = execute(request);
       if (response.statusCode() / 100 != 2) {
-        throw toException(response);
+        WhatsAppSendException ex = toException(response);
+        log.error(
+            "WHATSAPP list templates failed httpStatus={} error={} metaDetail={}",
+            response.statusCode(),
+            ex.getMessage(),
+            metaErrorDetail(response.body()));
+        throw ex;
       }
       JsonNode root;
       try {
@@ -265,6 +272,60 @@ public class MetaCloudWhatsAppGateway implements WhatsAppGateway {
       // Not JSON (a proxy page, an outage): classified by HTTP status alone.
     }
     return new WhatsAppSendException(classify(response.statusCode(), metaCode), metaCode);
+  }
+
+  private static final int META_DETAIL_MAX_LENGTH = 400;
+  private static final ObjectMapper DETAIL_MAPPER = new ObjectMapper();
+
+  /**
+   * What Meta says about a failed call, for the log only (never for the exception, which can reach
+   * the UI): {@code error.type}, {@code error_subcode}, {@code message}, {@code error_data.details}
+   * and {@code fbtrace_id}, the last one being what Meta support asks for. Runs of 4+ digits in the
+   * free text are masked (a recipient's phone or a verification code must not end up in the log),
+   * line breaks are flattened and the result is capped.
+   */
+  static String metaErrorDetail(String body) {
+    if (body == null || body.isBlank()) {
+      return "-";
+    }
+    JsonNode error;
+    try {
+      error = DETAIL_MAPPER.readTree(body).path("error");
+    } catch (RuntimeException ex) {
+      return "non-json body";
+    }
+    if (!error.isObject()) {
+      return "-";
+    }
+    StringBuilder out = new StringBuilder();
+    appendField(out, "type", error.path("type"), false);
+    appendField(out, "subcode", error.path("error_subcode"), false);
+    appendField(out, "message", error.path("message"), true);
+    appendField(out, "details", error.path("error_data").path("details"), true);
+    appendField(out, "title", error.path("error_user_title"), true);
+    appendField(out, "userMsg", error.path("error_user_msg"), true);
+    appendField(out, "fbtrace_id", error.path("fbtrace_id"), false);
+    String detail = out.length() == 0 ? "-" : out.toString();
+    return detail.length() > META_DETAIL_MAX_LENGTH
+        ? detail.substring(0, META_DETAIL_MAX_LENGTH) + "…"
+        : detail;
+  }
+
+  private static void appendField(StringBuilder out, String name, JsonNode node, boolean mask) {
+    if (node == null || node.isMissingNode() || node.isNull()) {
+      return;
+    }
+    String value = node.asString("").replaceAll("[\\r\\n\\t]+", " ").trim();
+    if (value.isEmpty()) {
+      return;
+    }
+    if (mask) {
+      value = value.replaceAll("\\d{4,}", "****");
+    }
+    if (out.length() > 0) {
+      out.append(' ');
+    }
+    out.append(name).append("=\"").append(value.replace("\"", "'")).append('"');
   }
 
   /** Maps Meta's HTTP status and numeric error code to our categories. */
