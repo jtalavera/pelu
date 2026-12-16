@@ -5,7 +5,6 @@ import {
   Badge,
   Button,
   Input,
-  InputGroup,
   Label,
   Radio,
   RadioGroup,
@@ -41,12 +40,10 @@ import { BookingShareSection } from "../../components/BookingShareSection";
 import { BookingWhatsAppSection, type WhatsAppForm } from "../../components/BookingWhatsAppSection";
 import { FieldValidationError } from "../../components/FieldValidationError";
 import { useFeatureFlag } from "../../hooks/useFeatureFlags";
-import { slugProblem } from "../../lib/bookingSlug";
 import { bookingSettingsSteps } from "../../tour/steps/bookingSettings";
 import { useTour } from "../../tour/useTour";
 
 type Form = {
-  slug: string;
   welcomeMessage: string;
   showAddress: boolean;
   showPhone: boolean;
@@ -63,13 +60,12 @@ type Form = {
   wa: WhatsAppForm;
 };
 
-type Errors = Partial<Record<"slug" | "minNotice" | "horizon" | "maxFuture" | "expiry" | "deadline" | "email", string>>;
+type Errors = Partial<Record<"minNotice" | "horizon" | "maxFuture" | "expiry" | "deadline" | "email", string>>;
 
 type TabId = "catalog" | "rules" | "presentation" | "whatsapp" | "share";
 
-/** The tab that holds each field, to open it when the field has an error (the address lives above the tabs). */
+/** The tab that holds each field, to open it when the field has an error. */
 const ERROR_TAB: Record<keyof Errors, TabId | null> = {
-  slug: null,
   minNotice: "rules",
   horizon: "rules",
   maxFuture: "rules",
@@ -88,7 +84,6 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 function toForm(s: BookingSettings): Form {
   return {
-    slug: s.slug ?? "",
     welcomeMessage: s.welcomeMessage ?? "",
     showAddress: s.showAddress,
     showPhone: s.showPhone,
@@ -196,9 +191,6 @@ export default function BookingSettingsPage() {
 
   function validate(f: Form): Errors {
     const e: Errors = {};
-    if (f.slug.trim() !== "" && slugProblem(f.slug)) {
-      e.slug = t("femme.booking.errors.slug");
-    }
     if (!isInt(f.minNoticeHours, 0, 168)) e.minNotice = t("femme.booking.errors.minNotice");
     if (!isInt(f.horizonDays, 1, 365)) e.horizon = t("femme.booking.errors.horizon");
     if (!isInt(f.maxFutureAppointments, 1, 20)) e.maxFuture = t("femme.booking.errors.maxFuture");
@@ -251,9 +243,6 @@ export default function BookingSettingsPage() {
         notifyEmail: form.notifyEmail.trim(),
       };
       if (form.requireApproval) changes.approvalExpiryHours = Number(form.approvalExpiryHours);
-      if (form.slug.trim() !== "" && form.slug.trim().toLowerCase() !== (settings.slug ?? "")) {
-        changes.slug = form.slug.trim();
-      }
       if (settings.whatsapp.available && settings.whatsapp.platformConfigured) {
         changes.waBookingConfirmations = form.wa.bookingConfirmations;
         changes.waReminders = form.wa.reminders;
@@ -265,9 +254,7 @@ export default function BookingSettingsPage() {
       setForm(toForm(next));
       setSaved(true);
     } catch (err) {
-      const msg = translateApiError(err, t, "femme.apiErrors.GENERIC");
-      if (/SLUG/.test(String((err as Error)?.message ?? ""))) setErrors({ slug: msg });
-      else setFormError(msg);
+      setFormError(translateApiError(err, t, "femme.apiErrors.GENERIC"));
     } finally {
       setBusy(false);
     }
@@ -310,8 +297,7 @@ export default function BookingSettingsPage() {
 
   const missing = settings.readiness.missing;
   const canToggle = settings.acceptingBookings || (settings.readiness.ready && settings.serverConfigured);
-  const slugChanged = settings.slug != null && form.slug.trim().toLowerCase() !== settings.slug;
-  /** «salon.example.com/r/» — what comes before the address in the link, shown next to the field. */
+  /** «salon.example.com/r/» — what comes before the address in the link, shown next to it. */
   const linkPrefix =
     settings.publicUrl && settings.slug && settings.publicUrl.endsWith(settings.slug)
       ? settings.publicUrl.slice(0, settings.publicUrl.length - settings.slug.length).replace(/^https?:\/\//, "")
@@ -373,22 +359,24 @@ export default function BookingSettingsPage() {
             <div className="hidden w-px self-stretch bg-line lg:block" aria-hidden />
 
             <div className="flex min-w-0 flex-1 flex-col gap-1" data-tour="booking-link" data-testid="booking-link-section">
-              <Label htmlFor="booking-slug">{t("femme.booking.link.slug")}</Label>
-              <div className="flex min-w-0 flex-col gap-2 sm:flex-row">
-                <InputGroup start={linkPrefix ?? undefined} invalid={Boolean(errors.slug)} className="min-w-0 sm:flex-1">
-                  <Input
-                    unstyled
-                    id="booking-slug"
-                    value={form.slug}
-                    onChange={(e) => set("slug", e.target.value)}
-                    placeholder={t("femme.booking.link.slugPlaceholder")}
-                    maxLength={40}
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    aria-invalid={Boolean(errors.slug)}
-                    aria-describedby={errors.slug ? "booking-slug-error" : "booking-slug-hint"}
-                  />
-                </InputGroup>
+              <span className="text-sm font-semibold text-ink">{t("femme.booking.link.slug")}</span>
+              <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+                {settings.slug ? (
+                  <p
+                    className="min-w-0 flex-1 break-all rounded-xl border border-line bg-surface-2 px-3 py-2.5 text-sm text-ink"
+                    data-testid="booking-slug"
+                  >
+                    <span className="text-ink-3">{linkPrefix}</span>
+                    {settings.slug}
+                  </p>
+                ) : (
+                  <p
+                    className="min-w-0 flex-1 rounded-xl border border-dashed border-line px-3 py-2.5 text-sm text-ink-3"
+                    data-testid="booking-slug-unset"
+                  >
+                    {t("femme.booking.link.unset")}
+                  </p>
+                )}
                 {settings.publicUrl ? (
                   <>
                     <Button type="button" variant="outline" className={ACTION_BUTTON} onClick={() => void copyLink()} data-testid="booking-copy">
@@ -407,14 +395,8 @@ export default function BookingSettingsPage() {
                 ) : null}
               </div>
               <p id="booking-slug-hint" className="text-sm text-ink-3">
-                {t("femme.booking.link.slugHint")}
+                {t("femme.booking.link.platformHint")}
               </p>
-              {errors.slug ? <FieldValidationError id="booking-slug-error">{errors.slug}</FieldValidationError> : null}
-              {slugChanged ? (
-                <Alert variant="warning" data-testid="booking-slug-change-warning">
-                  {t("femme.booking.link.changeWarning")}
-                </Alert>
-              ) : null}
             </div>
           </div>
 

@@ -5,6 +5,7 @@ import {
   apiPutJson,
   authHeaders,
   loginAsDemoApi,
+  loginPlatformAdminApi,
   putProfessionalSchedules,
   seedCategoryServiceProfessional,
   setTenantFeatureFlag,
@@ -14,11 +15,14 @@ import { workingWeek } from "../fixtures/assistant";
 import {
   ONLINE_BOOKING_FLAG,
   createProfessionalWithLogin,
+  getBookingAddressApi,
   getBookingCatalogApi,
   getBookingSettingsApi,
   getPublicBooking,
+  putBookingAddressApi,
   putBookingCatalogApi,
   putBookingSettingsApi,
+  putBookingSettingsRawApi,
   resetBookingSettings,
   setBookingFlagGlobally,
   uniqueSlug,
@@ -32,7 +36,8 @@ import { WHATSAPP_FLAG, createClientApi, enableWhatsAppFlags, restoreWhatsAppFla
 //
 // Cobertura por criterio:
 //  1 activación ............... «Aceptar reservas» enciende y apaga la página pública al instante
-//  2 dirección propia ......... normalizada, formato, palabras reservadas; el duplicado entre salones: mt-isolation
+//  2 dirección propia ......... la fija SOLO la plataforma (RSV-02e): normalizada, formato, palabras reservadas, cada rechazo con su
+//                               motivo; el salón no puede cambiarla (403); el duplicado entre salones: mt-isolation
 //  3 servicios reservables .... casilla por servicio; solo servicios activos (nunca productos)
 //  4 profesionales y servicios  qué servicios hace cada una; sin servicio no se puede ofrecer
 //  5 «Cualquiera» ............. interruptor global del salón
@@ -154,22 +159,85 @@ test.describe("HU-RSV-02 · Configurar la reserva online", () => {
 
   // ── Criterio 2: la dirección ────────────────────────────────────────────────────────────────
 
-  test("AC2: la dirección se normaliza, arma el enlace y rechaza formatos y palabras reservadas", async ({
-    request,
-  }) => {
+  test("AC2: la plataforma fija la dirección: se normaliza y arma el enlace", async ({ request }) => {
+    const platform = await loginPlatformAdminApi(request);
     const slug = uniqueSlug("Mi-Salon").toUpperCase();
-    const saved = await put(request, { slug });
+    const saved = await putBookingAddressApi(request, platform, TENANT_ID, slug);
     expect(saved.ok(), await saved.text()).toBeTruthy();
+    expect(((await saved.json()) as { slug: string }).slug).toBe(slug.toLowerCase());
+
+    // The salon sees it (read-only) in its own settings, and the platform can read it back.
     const s = await settings(request);
     expect(s.slug).toBe(slug.toLowerCase());
     expect(s.publicUrl).toMatch(new RegExp(`/r/${slug.toLowerCase()}$`));
+    const read = await getBookingAddressApi(request, platform, TENANT_ID);
+    expect(((await read.json()) as { publicUrl: string }).publicUrl).toMatch(new RegExp(`/r/${slug.toLowerCase()}$`));
+  });
 
-    for (const bad of ["ab", "admin", "con espacios", "tilde-ñ", "-guion", "x".repeat(41), ""]) {
-      const res = await put(request, { slug: bad });
+  test("AC2: cada dirección rechazada dice qué regla rompió (largo, formato o palabra reservada)", async ({ request }) => {
+    const platform = await loginPlatformAdminApi(request);
+    const slug = uniqueSlug("fija");
+    expect((await putBookingAddressApi(request, platform, TENANT_ID, slug)).ok()).toBeTruthy();
+
+    const cases: Array<[string, string]> = [
+      ["ab", "BOOKING_SLUG_LENGTH_INVALID"],
+      ["x".repeat(41), "BOOKING_SLUG_LENGTH_INVALID"],
+      ["", "BOOKING_SLUG_LENGTH_INVALID"],
+      // Enough letters, but not a valid shape: this is NOT a length problem.
+      ["con espacios", "BOOKING_SLUG_FORMAT_INVALID"],
+      ["tilde-ñ", "BOOKING_SLUG_FORMAT_INVALID"],
+      ["-guion", "BOOKING_SLUG_FORMAT_INVALID"],
+      ["salon_bella", "BOOKING_SLUG_FORMAT_INVALID"],
+      // A word the app uses itself.
+      ["admin", "BOOKING_SLUG_RESERVED"],
+      ["reservas", "BOOKING_SLUG_RESERVED"],
+    ];
+    for (const [bad, code] of cases) {
+      const res = await putBookingAddressApi(request, platform, TENANT_ID, bad);
       expect(res.status(), `«${bad}»`).toBe(400);
-      expect(await errorOf(res)).toContain("BOOKING_SLUG_INVALID");
+      expect(await errorOf(res), `«${bad}»`).toContain(code);
     }
-    expect((await settings(request)).slug).toBe(slug.toLowerCase()); // none of those changed it
+    expect((await settings(request)).slug).toBe(slug); // none of those changed it
+  });
+
+  test("AC2: el administrador del salón no puede cambiar la dirección (403) y el resto de sus cambios la respetan", async ({
+    request,
+  }) => {
+    const platform = await loginPlatformAdminApi(request);
+    const slug = uniqueSlug("propia");
+    expect((await putBookingAddressApi(request, platform, TENANT_ID, slug)).ok()).toBeTruthy();
+
+    for (const attempt of [uniqueSlug("intento"), ""]) {
+      const res = await putBookingSettingsRawApi(request, token, { slug: attempt });
+      expect(res.status(), `«${attempt}»`).toBe(403);
+      expect(await errorOf(res)).toContain("BOOKING_SLUG_PLATFORM_ONLY");
+    }
+    expect((await settings(request)).slug).toBe(slug);
+
+    // Saving anything else keeps the address as it was.
+    expect((await put(request, { minNoticeHours: 7 })).ok()).toBeTruthy();
+    const after = await settings(request);
+    expect(after.slug).toBe(slug);
+    expect(after.minNoticeHours).toBe(7);
+  });
+
+  test("AC2: solo la plataforma llega al endpoint de la dirección (el salón recibe 403, sin sesión no entra)", async ({
+    request,
+  }) => {
+    const asSalon = await request.put(`${API_BASE}/api/platform/tenants/${TENANT_ID}/booking-address`, {
+      headers: authHeaders(token),
+      data: { slug: uniqueSlug("colado") },
+    });
+    expect(asSalon.status()).toBe(403);
+    expect((await getBookingAddressApi(request, token, TENANT_ID)).status()).toBe(403);
+
+    const anonymous = await request.get(`${API_BASE}/api/platform/tenants/${TENANT_ID}/booking-address`);
+    expect([401, 403]).toContain(anonymous.status()); // this app answers 403 to unauthenticated calls
+
+    const platform = await loginPlatformAdminApi(request);
+    const unknown = await putBookingAddressApi(request, platform, 99999999, uniqueSlug("nadie"));
+    expect(unknown.status()).toBe(404);
+    expect(await errorOf(unknown)).toContain("TENANT_NOT_FOUND");
   });
 
   // ── Criterios 3, 4 y 5: qué se reserva ──────────────────────────────────────────────────────

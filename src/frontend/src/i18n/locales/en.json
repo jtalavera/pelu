@@ -52,7 +52,7 @@
         "off": "Your page is closed: nobody can book.",
         "missingTitle": "To accept bookings you still need:",
         "missing": {
-          "SLUG": "Choose your page address (above, in «Your page address»).",
+          "SLUG": "Ask Flowbit to set up your page address.",
           "SERVICE": "Mark at least one bookable service.",
           "PROFESSIONAL": "Mark at least one bookable professional and the services she does.",
           "SCHEDULE": "Enter that professional's working hours (Catalog → Professionals)."
@@ -82,9 +82,8 @@
         "title": "Your link",
         "lead": "This is the address you will share on Instagram, WhatsApp or in the salon.",
         "slug": "Your page address",
-        "slugPlaceholder": "salon-bella",
-        "slugHint": "3 to 40 characters: lower-case letters, numbers and hyphens. Example: salon-bella.",
-        "changeWarning": "If you change the address, the previous link stops working.",
+        "unset": "You don't have a page address yet. Ask Flowbit to set it up.",
+        "platformHint": "Flowbit sets your page address. If you need to change it, contact us.",
         "url": "Your link",
         "copy": "Copy",
         "copied": "Copied!",
@@ -177,7 +176,6 @@
         "showPhoneMissing": "Enter the phone in Settings → Business to be able to turn it on."
       },
       "errors": {
-        "slug": "The address must be 3 to 40 characters: lower-case letters, numbers and hyphens. Example: salon-bella.",
         "minNotice": "Enter a whole number of hours between 0 and 168. Example: 2.",
         "horizon": "Enter a whole number of days between 1 and 365. Example: 30.",
         "maxFuture": "Enter a whole number between 1 and 20. Example: 3.",
@@ -2503,6 +2501,18 @@
           "resendPasswordResetSuccess": "Password reset email sent to {{email}}.",
           "resendError": "Could not resend the invitation."
         },
+        "booking": {
+          "title": "Online bookings",
+          "lead": "The salon's public address (the one clients use to book) is only set from here; the salon's administrator can see it but not change it.",
+          "label": "Booking page address",
+          "placeholder": "salon-bella",
+          "hint": "3 to 40 characters: lower-case letters without accents, numbers and hyphens. Example: salon-bella.",
+          "currentLink": "Current link: {{url}}",
+          "changeWarning": "If you change the address, the previous link (and any QR codes or posters already printed) stops working.",
+          "save": "Save address",
+          "saving": "Saving…",
+          "saved": "Address saved."
+        },
         "stock": {
           "title": "Stock",
           "lastCatalogSync": "Last catalog sync: {{date}}",
@@ -4517,7 +4527,10 @@
       "REQUEST_NOT_PENDING": "That request was already answered or cancelled. The list was refreshed.",
       "REQUEST_NOT_FOUND": "The request was not found. Refresh the page.",
       "REASON_REQUIRED": "Enter the reason. Example: The salon is closed that day",
-      "BOOKING_SLUG_INVALID": "The address must be 3 to 40 characters: lower-case letters, numbers and hyphens, and cannot be a reserved word. Example: salon-bella.",
+      "BOOKING_SLUG_LENGTH_INVALID": "The address must be between 3 and 40 characters. Example: salon-bella.",
+      "BOOKING_SLUG_FORMAT_INVALID": "Use only lower-case letters without accents, numbers and hyphens, with no spaces and no hyphen at the start, at the end or doubled. Example: salon-bella.",
+      "BOOKING_SLUG_RESERVED": "That word is reserved by the application. Try another one, for example: salon-bella.",
+      "BOOKING_SLUG_PLATFORM_ONLY": "Only the platform administrator can change the booking page address.",
       "BOOKING_SLUG_TAKEN": "That address is already used by another salon. Try another one.",
       "BOOKING_NOT_READY": "Bookings cannot be accepted yet: check what is missing above.",
       "BOOKING_NOT_CONFIGURED": "Bookings cannot be turned on: a server setting is missing. Contact support.",
@@ -5648,7 +5661,7 @@
         },
         "link": {
           "title": "Your link",
-          "content": "Choose your page address and copy the link to share it."
+          "content": "Here you see your page address and can copy the link to share it. Flowbit sets the address."
         },
         "rules": {
           "title": "Rules",

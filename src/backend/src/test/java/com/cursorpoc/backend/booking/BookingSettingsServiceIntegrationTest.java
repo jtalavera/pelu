@@ -23,6 +23,7 @@ import com.cursorpoc.backend.repository.SalonServiceRepository;
 import com.cursorpoc.backend.repository.ServiceCategoryRepository;
 import com.cursorpoc.backend.repository.TenantRepository;
 import com.cursorpoc.backend.repository.TierRepository;
+import com.cursorpoc.backend.web.dto.BookingAddressResponse;
 import com.cursorpoc.backend.web.dto.BookingCatalogRequest;
 import com.cursorpoc.backend.web.dto.BookingCatalogRequest.ProfessionalEntry;
 import com.cursorpoc.backend.web.dto.BookingSettingsRequest;
@@ -202,31 +203,61 @@ class BookingSettingsServiceIntegrationTest {
 
   @Test
   void theAddressIsNormalizedAndBecomesTheLink() {
-    BookingSettingsResponse r = service.update(tenant.getId(), only("  Salon-Bella  ", null));
+    BookingAddressResponse r = service.setAddress(tenant.getId(), "  Salon-Bella  ");
     assertThat(r.slug()).isEqualTo("salon-bella");
     assertThat(r.publicUrl()).endsWith("/r/salon-bella");
+    assertThat(service.get(tenant.getId()).slug()).isEqualTo("salon-bella");
+    assertThat(service.getAddress(tenant.getId()).publicUrl()).endsWith("/r/salon-bella");
   }
 
   @Test
-  void anInvalidOrReservedAddressIsRejected() {
+  void aSalonsOwnAdministratorCanNeverChangeTheAddress() {
     long t = tenant.getId();
-    assertRejected(() -> service.update(t, only("ab", null)), 400, "BOOKING_SLUG_INVALID");
-    assertRejected(() -> service.update(t, only("admin", null)), 400, "BOOKING_SLUG_INVALID");
     assertRejected(
-        () -> service.update(t, only("con espacios", null)), 400, "BOOKING_SLUG_INVALID");
-    assertRejected(() -> service.update(t, only("", null)), 400, "BOOKING_SLUG_INVALID");
+        () -> service.update(t, only("salon-propio", null)), 403, "BOOKING_SLUG_PLATFORM_ONLY");
+    assertRejected(() -> service.update(t, only("", null)), 403, "BOOKING_SLUG_PLATFORM_ONLY");
+    assertThat(service.get(t).slug()).isNull();
+
+    // Once the platform set it, the salon's saves of other fields leave it alone.
+    service.setAddress(t, "definida");
+    service.update(t, rules(1, 30, 30, 3, 4, 12));
+    assertThat(service.get(t).slug()).isEqualTo("definida");
+  }
+
+  @Test
+  void anInvalidAddressIsRefusedSayingWhichRuleItBroke() {
+    long t = tenant.getId();
+    // Length: too short, too long, empty.
+    assertRejected(() -> service.setAddress(t, "ab"), 400, "BOOKING_SLUG_LENGTH_INVALID");
+    assertRejected(() -> service.setAddress(t, "a".repeat(41)), 400, "BOOKING_SLUG_LENGTH_INVALID");
+    assertRejected(() -> service.setAddress(t, ""), 400, "BOOKING_SLUG_LENGTH_INVALID");
+    assertRejected(() -> service.setAddress(t, null), 400, "BOOKING_SLUG_LENGTH_INVALID");
+    // Format: long enough, but spaces, accents, underscores or misplaced hyphens.
+    assertRejected(() -> service.setAddress(t, "con espacios"), 400, "BOOKING_SLUG_FORMAT_INVALID");
+    assertRejected(() -> service.setAddress(t, "salón-bella"), 400, "BOOKING_SLUG_FORMAT_INVALID");
+    assertRejected(() -> service.setAddress(t, "salon_bella"), 400, "BOOKING_SLUG_FORMAT_INVALID");
+    assertRejected(() -> service.setAddress(t, "-bella"), 400, "BOOKING_SLUG_FORMAT_INVALID");
+    assertRejected(() -> service.setAddress(t, "be--lla"), 400, "BOOKING_SLUG_FORMAT_INVALID");
+    // Reserved: valid shape and length, but a word the app uses.
+    assertRejected(() -> service.setAddress(t, "admin"), 400, "BOOKING_SLUG_RESERVED");
+    assertRejected(() -> service.setAddress(t, "Reservas"), 400, "BOOKING_SLUG_RESERVED");
+    assertThat(service.get(t).slug()).isNull();
+  }
+
+  @Test
+  void anUnknownSalonHasNoAddressToReadOrSet() {
+    assertRejected(() -> service.getAddress(-1L), 404, "TENANT_NOT_FOUND");
+    assertRejected(() -> service.setAddress(-1L, "no-existe"), 404, "TENANT_NOT_FOUND");
   }
 
   @Test
   void anAddressIsUniqueAcrossThePlatform_butYoursCanBeSavedAgain() {
     String slug = "unica-" + System.nanoTime();
-    service.update(tenant.getId(), only(slug, null));
+    service.setAddress(tenant.getId(), slug);
 
     assertRejected(
-        () -> service.update(other.getId(), only(slug.toUpperCase(), null)),
-        409,
-        "BOOKING_SLUG_TAKEN");
-    assertThat(service.update(tenant.getId(), only(slug, null)).slug()).isEqualTo(slug);
+        () -> service.setAddress(other.getId(), slug.toUpperCase()), 409, "BOOKING_SLUG_TAKEN");
+    assertThat(service.setAddress(tenant.getId(), slug).slug()).isEqualTo(slug);
   }
 
   @Test
@@ -433,7 +464,7 @@ class BookingSettingsServiceIntegrationTest {
     assertRejected(() -> service.update(t, only(null, true)), 409, "BOOKING_NOT_READY");
     assertThat(service.get(t).acceptingBookings()).isFalse();
 
-    service.update(t, only("lista-" + System.nanoTime(), null));
+    service.setAddress(t, "lista-" + System.nanoTime());
     service.updateCatalog(t, fullCatalog());
     // The address and the catalog are there, but Ana has no working hours.
     assertThat(service.get(t).readiness().missing()).containsExactly("SCHEDULE");
@@ -448,7 +479,7 @@ class BookingSettingsServiceIntegrationTest {
   void turningBookingsOffAlwaysWorks_andALiveSalonCannotBeLeftWithNothingToBook() {
     long t = tenant.getId();
     workingHours(ana);
-    service.update(t, only("viva-" + System.nanoTime(), null));
+    service.setAddress(t, "viva-" + System.nanoTime());
     service.updateCatalog(t, fullCatalog());
     service.update(t, only(null, true));
 
@@ -544,7 +575,7 @@ class BookingSettingsServiceIntegrationTest {
 
   @Test
   void aSalonNeverSeesOrChangesAnotherSalonsConfiguration() {
-    service.update(tenant.getId(), only("mia-" + System.nanoTime(), null));
+    service.setAddress(tenant.getId(), "mia-" + System.nanoTime());
     service.updateCatalog(tenant.getId(), fullCatalog());
 
     assertThat(service.get(other.getId()).slug()).isNull();

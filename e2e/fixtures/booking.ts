@@ -370,14 +370,62 @@ export async function getBookingSettingsApi(
   return request.get(`${apiBase}/api/booking/settings`, { headers: authHeaders(token) });
 }
 
-/** PUT with only the fields to change (everything else is left as it is). */
-export async function putBookingSettingsApi(
+/**
+ * PUT as the salon's own administrator, exactly as the real API answers (a `slug` is refused with
+ * 403 `BOOKING_SLUG_PLATFORM_ONLY`: the address belongs to the platform, RSV-02e).
+ */
+export async function putBookingSettingsRawApi(
   request: APIRequestContext,
   token: string,
   changes: Record<string, unknown>,
   apiBase: string = API_BASE,
 ) {
   return request.put(`${apiBase}/api/booking/settings`, { headers: authHeaders(token), data: changes });
+}
+
+/**
+ * PUT with only the fields to change (everything else is left as it is). The address is not the
+ * salon's to change any more, so when `changes.slug` is given it is seeded for the caller's salon
+ * with the e2e support endpoint first, and the rest goes through the real API. Tests that assert
+ * who may set the address use {@link putBookingSettingsRawApi} and {@link putBookingAddressApi}.
+ */
+export async function putBookingSettingsApi(
+  request: APIRequestContext,
+  token: string,
+  changes: Record<string, unknown>,
+  apiBase: string = API_BASE,
+) {
+  const { slug, ...rest } = changes;
+  if (slug !== undefined && slug !== null) {
+    await setBookingSettings(request, token, { slug: String(slug) }, apiBase);
+  }
+  return putBookingSettingsRawApi(request, token, rest, apiBase);
+}
+
+/** The Platform Admin reads a salon's public booking address (RSV-02e). */
+export async function getBookingAddressApi(
+  request: APIRequestContext,
+  platformToken: string,
+  tenantId: number,
+  apiBase: string = API_BASE,
+) {
+  return request.get(`${apiBase}/api/platform/tenants/${tenantId}/booking-address`, {
+    headers: authHeaders(platformToken),
+  });
+}
+
+/** The Platform Admin sets a salon's public booking address (RSV-02e): the only way to change it. */
+export async function putBookingAddressApi(
+  request: APIRequestContext,
+  platformToken: string,
+  tenantId: number,
+  slug: string,
+  apiBase: string = API_BASE,
+) {
+  return request.put(`${apiBase}/api/platform/tenants/${tenantId}/booking-address`, {
+    headers: authHeaders(platformToken),
+    data: { slug },
+  });
 }
 
 export async function getBookingCatalogApi(

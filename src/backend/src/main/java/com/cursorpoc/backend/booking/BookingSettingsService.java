@@ -16,6 +16,7 @@ import com.cursorpoc.backend.repository.ProfessionalScheduleRepository;
 import com.cursorpoc.backend.repository.SalonServiceRepository;
 import com.cursorpoc.backend.repository.TenantRepository;
 import com.cursorpoc.backend.service.FeatureFlagService;
+import com.cursorpoc.backend.web.dto.BookingAddressResponse;
 import com.cursorpoc.backend.web.dto.BookingCatalogRequest;
 import com.cursorpoc.backend.web.dto.BookingCatalogResponse;
 import com.cursorpoc.backend.web.dto.BookingSettingsRequest;
@@ -107,20 +108,9 @@ public class BookingSettingsService {
             .orElseGet(() -> new BookingSettings(tenants.getReferenceById(tenantId)));
 
     if (r.slug() != null) {
-      String slug =
-          BookingSlug.normalize(r.slug())
-              .orElseThrow(
-                  () ->
-                      new ResponseStatusException(HttpStatus.BAD_REQUEST, "BOOKING_SLUG_INVALID"));
-      boolean takenByAnother =
-          settingsRepository
-              .findBySlug(slug)
-              .map(o -> !o.getTenant().getId().equals(tenantId))
-              .orElse(false);
-      if (takenByAnother) {
-        throw new ResponseStatusException(HttpStatus.CONFLICT, "BOOKING_SLUG_TAKEN");
-      }
-      s.setSlug(slug);
+      // The address is the salon's public identity: only the platform administrator sets it
+      // (PUT /api/platform/tenants/{id}/booking-address), never the salon's own administrator.
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "BOOKING_SLUG_PLATFORM_ONLY");
     }
 
     if (r.welcomeMessage() != null) {
@@ -184,6 +174,74 @@ public class BookingSettingsService {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "BOOKING_SLUG_TAKEN");
     }
     return toResponse(tenantId, s);
+  }
+
+  /** The salon's public address, for the platform administrator's tenant screen. */
+  @Transactional(readOnly = true)
+  public BookingAddressResponse getAddress(long tenantId) {
+    requireTenant(tenantId);
+    return settingsRepository
+        .findByTenantId(tenantId)
+        .map(BookingSettings::getSlug)
+        .map(this::addressOf)
+        .orElseGet(() -> new BookingAddressResponse(null, null));
+  }
+
+  /**
+   * Platform administrator sets (or changes) a salon's public address. The salon's own
+   * administrator can never do it. Refusals say which rule was broken: {@code
+   * BOOKING_SLUG_LENGTH_INVALID}, {@code BOOKING_SLUG_FORMAT_INVALID}, {@code
+   * BOOKING_SLUG_RESERVED}, or {@code BOOKING_SLUG_TAKEN} when another salon already has it.
+   */
+  @Transactional
+  public BookingAddressResponse setAddress(long tenantId, String raw) {
+    requireTenant(tenantId);
+    BookingSlug.problem(raw)
+        .ifPresent(
+            problem -> {
+              throw new ResponseStatusException(HttpStatus.BAD_REQUEST, slugErrorCode(problem));
+            });
+    String slug = BookingSlug.normalize(raw).orElseThrow();
+    boolean takenByAnother =
+        settingsRepository
+            .findBySlug(slug)
+            .map(o -> !o.getTenant().getId().equals(tenantId))
+            .orElse(false);
+    if (takenByAnother) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "BOOKING_SLUG_TAKEN");
+    }
+    BookingSettings s =
+        settingsRepository
+            .findByTenantId(tenantId)
+            .orElseGet(() -> new BookingSettings(tenants.getReferenceById(tenantId)));
+    s.setSlug(slug);
+    try {
+      settingsRepository.saveAndFlush(s);
+    } catch (DataIntegrityViolationException e) {
+      // Two requests chose the same address at once: the unique index decides.
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "BOOKING_SLUG_TAKEN");
+    }
+    return addressOf(slug);
+  }
+
+  private BookingAddressResponse addressOf(String slug) {
+    return slug == null
+        ? new BookingAddressResponse(null, null)
+        : new BookingAddressResponse(slug, config.publicUrl(slug));
+  }
+
+  private void requireTenant(long tenantId) {
+    if (!tenants.existsById(tenantId)) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "TENANT_NOT_FOUND");
+    }
+  }
+
+  private static String slugErrorCode(BookingSlug.Problem problem) {
+    return switch (problem) {
+      case LENGTH -> "BOOKING_SLUG_LENGTH_INVALID";
+      case FORMAT -> "BOOKING_SLUG_FORMAT_INVALID";
+      case RESERVED -> "BOOKING_SLUG_RESERVED";
+    };
   }
 
   private void applyWhatsApp(long tenantId, BookingSettings s, BookingSettingsRequest r) {

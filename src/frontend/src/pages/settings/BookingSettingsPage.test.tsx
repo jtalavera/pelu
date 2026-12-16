@@ -132,41 +132,28 @@ describe("BookingSettingsPage", () => {
     expect((screen.getByTestId("booking-accepting") as HTMLInputElement).disabled).toBe(true);
   });
 
-  it("shows the link, copies it and warns that changing the address breaks the old one", async () => {
+  it("shows the address read-only, and copies and opens the link", async () => {
     api.getBookingSettings.mockResolvedValue(ready);
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     renderPage();
     expect(((await screen.findByTestId("booking-open")) as HTMLAnchorElement).href).toBe("https://app.test/r/salon-bella");
-    expect((screen.getByLabelText("Your page address") as HTMLInputElement).value).toBe("salon-bella");
+    // The address is plain text for the salon: there is no field to edit it.
+    expect(screen.getByTestId("booking-slug").textContent).toContain("salon-bella");
+    expect(screen.queryByLabelText("Your page address")).toBeNull();
+    expect(screen.queryByRole("textbox", { name: /address/i })).toBeNull();
+    expect(screen.getByText(/Flowbit sets your page address/)).toBeTruthy();
 
     await userEvent.click(screen.getByTestId("booking-copy"));
     expect(writeText).toHaveBeenCalledWith("https://app.test/r/salon-bella");
-
-    expect(screen.queryByTestId("booking-slug-change-warning")).toBeNull();
-    const slug = screen.getByLabelText("Your page address");
-    await userEvent.clear(slug);
-    await userEvent.type(slug, "otro-nombre");
-    expect(screen.getByTestId("booking-slug-change-warning")).toBeTruthy();
   });
 
-  it("refuses an invalid address with the rule and an example, before calling the server", async () => {
+  it("says the address has not been assigned yet, without offering to type one", async () => {
     renderPage();
-    const slug = await screen.findByLabelText("Your page address");
-    await userEvent.type(slug, "Con Espacios");
-    await userEvent.click(screen.getByTestId("booking-save"));
-
-    const error = await screen.findByText(/must be 3 to 40 characters.*Example: salon-bella/);
-    expect(error.getAttribute("role")).toBe("alert");
-    expect(api.updateBookingSettings).not.toHaveBeenCalled();
-  });
-
-  it("shows the server's message when the address is already taken", async () => {
-    api.updateBookingSettings.mockRejectedValue(new Error(JSON.stringify({ error: "BOOKING_SLUG_TAKEN" })));
-    renderPage();
-    await userEvent.type(await screen.findByLabelText("Your page address"), "ocupada");
-    await userEvent.click(screen.getByTestId("booking-save"));
-    expect(await screen.findByText(/already used by another salon/)).toBeTruthy();
+    expect((await screen.findByTestId("booking-slug-unset")).textContent).toContain("Ask Flowbit to set it up");
+    expect(screen.queryByTestId("booking-slug")).toBeNull();
+    expect(screen.queryByTestId("booking-copy")).toBeNull();
+    expect(screen.queryByTestId("booking-open")).toBeNull();
   });
 
   it("validates the numbers, each with its limit and an example", async () => {
@@ -326,7 +313,7 @@ describe("BookingSettingsPage", () => {
   it("shows one topic at a time and keeps the status and the address above the tabs", async () => {
     renderPage();
     expect(await screen.findByTestId("booking-accepting")).toBeTruthy();
-    expect(screen.getByLabelText("Your page address")).toBeTruthy();
+    expect(screen.getByTestId("booking-link-section")).toBeTruthy();
 
     const tabs = within(screen.getByRole("tablist")).getAllByRole("tab");
     // No WhatsApp (flag off) and no «Share» (no address yet).

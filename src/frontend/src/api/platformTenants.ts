@@ -88,6 +88,18 @@ export function updateTenantSkin(id: number, skin: TenantSkin): Promise<Platform
   return femmePutJson<PlatformTenant>(`/api/platform/tenants/${id}/skin`, { skin });
 }
 
+/** RSV-02e: a salon's public booking address; `slug`/`publicUrl` are null until the platform sets one. */
+export type TenantBookingAddress = { slug: string | null; publicUrl: string | null };
+
+export function getTenantBookingAddress(id: number): Promise<TenantBookingAddress> {
+  return femmeJson<TenantBookingAddress>(`/api/platform/tenants/${id}/booking-address`);
+}
+
+/** Only the Platform Admin sets it; the salon's own administrator sees it read-only. */
+export function setTenantBookingAddress(id: number, slug: string): Promise<TenantBookingAddress> {
+  return femmePutJson<TenantBookingAddress>(`/api/platform/tenants/${id}/booking-address`, { slug });
+}
+
 /** HU-40 AC-1/AC-4: suspend or reactivate a tenant. */
 export function updateTenantStatus(id: number, status: TenantStatus): Promise<PlatformTenant> {
   return femmePatchJson<PlatformTenant>(`/api/platform/tenants/${id}/status`, { status });
