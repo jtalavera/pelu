@@ -10,6 +10,7 @@ import com.cursorpoc.backend.domain.SalonService;
 import com.cursorpoc.backend.domain.ServiceCategory;
 import com.cursorpoc.backend.domain.Tenant;
 import com.cursorpoc.backend.domain.Tier;
+import com.cursorpoc.backend.domain.enums.AppointmentSource;
 import com.cursorpoc.backend.domain.enums.AppointmentStatus;
 import com.cursorpoc.backend.repository.AppointmentRepository;
 import com.cursorpoc.backend.repository.ClientRepository;
@@ -45,7 +46,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 class WhatsAppReminderNotifierIntegrationTest {
 
   private static final AtomicLong SEQ = new AtomicLong();
-  private static final AtomicLong PHONE_SEQ = new AtomicLong(500_000);
+  private static final AtomicLong PHONE_SEQ =
+      new AtomicLong(650_000); // own range: shared phones collide across classes
 
   @Autowired WhatsAppReminderNotifier notifier;
   @Autowired PropertyBookingMessagingSettings settings;
@@ -170,6 +172,18 @@ class WhatsAppReminderNotifierIntegrationTest {
     return appointmentRepository.save(a);
   }
 
+  /** An online turno: its own contact and the consent ticked in the booking form. */
+  private Appointment onlineAppointment(
+      Client c, Instant start, String contactPhone, String contactEmail, boolean optIn) {
+    Appointment a = appointment(c, start);
+    a.setSource(AppointmentSource.ONLINE);
+    a.setStatus(AppointmentStatus.CONFIRMED); // the salon already accepted it
+    a.setContactPhone(contactPhone);
+    a.setContactEmail(contactEmail);
+    a.setContactWhatsappOptIn(optIn);
+    return appointmentRepository.save(a);
+  }
+
   private WhatsAppReminderNotifier.Result run(Appointment a, Instant now) {
     return tx.execute(s -> notifier.tryWhatsApp(a.getId(), now));
   }
@@ -285,5 +299,46 @@ class WhatsAppReminderNotifierIntegrationTest {
     assertThat(queued(mail)).isEmpty();
     assertThat(reminderSentAt(wa)).isNotNull();
     assertThat(reminderSentAt(mail)).isNotNull();
+  }
+
+  @Test
+  void onlineTurnoOfAnExistingClientWithoutConsentOnFile_usesTheConsentGivenInTheBooking() {
+    // The client's file has no consent (she was created before the box was offered); the online
+    // booking linked to her without changing her record, but its own consent box was ticked.
+    Client c = client(false, "file@example.com");
+    Appointment a =
+        onlineAppointment(c, DAYTIME.plusSeconds(20 * 3600), phone, "booking@example.com", true);
+
+    var r = run(a, DAYTIME);
+
+    assertThat(r.outcome()).isEqualTo(WhatsAppReminderNotifier.Outcome.QUEUED);
+    var rows = queued(a);
+    assertThat(rows).hasSize(1);
+    assertThat(rows.get(0).getRecipient()).isEqualTo(phone);
+    assertThat(rows.get(0).getClientId()).isNull();
+    assertThat(rows.get(0).getFallbackEmail()).isEqualTo("booking@example.com");
+    assertThat(reminderSentAt(a)).isNotNull();
+  }
+
+  @Test
+  void onlineTurnoWithoutTheConsentBoxTicked_goesToTheEmailPath() {
+    Appointment a =
+        onlineAppointment(
+            client(false, "x@example.com"), DAYTIME.plusSeconds(20 * 3600), phone, null, false);
+    var r = run(a, DAYTIME);
+    assertThat(r.outcome()).isEqualTo(WhatsAppReminderNotifier.Outcome.NOT_ELIGIBLE);
+    assertThat(r.reason()).isEqualTo("NO_CONSENT");
+    assertThat(queued(a)).isEmpty();
+  }
+
+  @Test
+  void onlineTurnoWithConsent_stillRespectsAnOptOut() {
+    Appointment a =
+        onlineAppointment(
+            client(false, "x@example.com"), DAYTIME.plusSeconds(20 * 3600), phone, null, true);
+    consent.optOut(phone, "TEST");
+    var r = run(a, DAYTIME);
+    assertThat(r.reason()).isEqualTo("OPTED_OUT");
+    assertThat(queued(a)).isEmpty();
   }
 }
