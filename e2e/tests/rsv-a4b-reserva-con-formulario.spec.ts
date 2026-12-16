@@ -237,6 +237,11 @@ test.describe("HU-RSV-05 · Pantalla de reserva con código", () => {
     await expect(page.getByTestId("public-booking-done-status")).toHaveText("Confirmed");
     await expect(page.getByTestId("public-booking-done-when")).toContainText(spot.time);
     await expect(page.getByTestId("public-booking-done-address")).toContainText("Avda. Mcal. Lopez 1234");
+    // Redesigned confirmation: date block, and every step of the progress line done.
+    await expect(page.getByTestId("public-booking-done-details")).toContainText(String(Number(date.slice(8, 10))));
+    const steps = page.getByTestId("public-booking-done-steps").locator("li");
+    await expect(steps).toHaveText(["Request sent", "Pending approval", "Confirmed"]);
+    await expect(page.getByTestId("public-booking-done-steps").locator("[aria-current]")).toHaveCount(0);
     await expect(page.getByTestId("public-booking-save-notice")).toContainText("Save this link");
     await expect(page.getByTestId("public-booking-save-notice")).toContainText("lucia@example.com");
 
@@ -378,6 +383,8 @@ test.describe("HU-RSV-05 · Pantalla de reserva con código", () => {
       await expect(page.getByTestId("public-booking-done-status")).toHaveText("Pending approval");
       await expect(page.getByTestId("public-booking-done-title")).toContainText("received your request");
       await expect(page.getByTestId("public-booking-done")).toContainText("has to approve");
+      // The progress line waits on the second step: the salon has not approved yet.
+      await expect(page.getByTestId("public-booking-done-steps").locator("li").nth(1)).toHaveAttribute("aria-current", "step");
     } finally {
       expect((await put(request, { requireApproval: false })).ok()).toBeTruthy();
     }

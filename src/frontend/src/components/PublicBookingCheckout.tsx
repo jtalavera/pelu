@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Checkbox, Heading, Input, Label, Text, Textarea } from "@design-system";
+import { ACTION_BUTTON } from "./actionButtons";
 import {
   PublicBookingError,
   confirmPublicBooking,
@@ -14,10 +15,13 @@ import {
 } from "../api/publicBooking";
 import { translateApiError } from "../api/parseApiErrorMessage";
 import { buildIcs } from "../lib/publicBookingIcs";
-import { formatDayLabel } from "../lib/publicBookingDates";
+import { formatDayLabel, formatDayParts } from "../lib/publicBookingDates";
 import { FieldValidationError } from "./FieldValidationError";
 
 const NOTE_MAX = 200;
+/** Action links of the confirmation: the same 48 px pill as the buttons beside them. */
+const ACTION_LINK =
+  "inline-flex min-h-12 min-w-0 items-center justify-center gap-2.5 rounded-full px-6 text-[15px] font-bold";
 /** The path of a management link (`/r/<slug>/turno/<token>`), to open it inside the app. */
 function manageHref(url: string): string | null {
   try {
@@ -247,81 +251,148 @@ export function PublicBookingCheckout({
       : optIn && channel === "WHATSAPP" && info.whatsappNotices
         ? t("femme.publicBooking.checkout.noticeWhatsapp")
         : t("femme.publicBooking.checkout.noticeNone");
+    const dayParts = booked.date ? formatDayParts(booked.date, language) : null;
+    const manageUrl = booked.manageUrl;
+    const manageLink = manageUrl ? manageHref(manageUrl) : null;
+    const hasDetails = Boolean(booked.serviceName || (booked.date && booked.time) || booked.professionalName || booked.address);
     return (
-      <section className="flex min-w-0 flex-col gap-4" aria-labelledby="pb-done" data-testid="public-booking-done">
-        <Heading as="h2" id="pb-done" className="text-xl" data-testid="public-booking-done-title">
-          {pending ? t("femme.publicBooking.checkout.donePending") : t("femme.publicBooking.checkout.doneConfirmed")}
-        </Heading>
-        <div className="flex min-w-0 flex-col gap-1 rounded-card border border-primary bg-primary-lt p-4">
-          <Text className="font-semibold text-ink" data-testid="public-booking-done-status">
-            {pending ? t("femme.publicBooking.checkout.statusPending") : t("femme.publicBooking.checkout.statusConfirmed")}
-          </Text>
-          {booked.serviceName ? <Text className="break-words font-semibold">{booked.serviceName}</Text> : null}
-          {booked.date && booked.time ? (
-            <Text data-testid="public-booking-done-when">
-              {t("femme.publicBooking.summaryWhen", { date: dateLong(booked.date), time: booked.time })}
-            </Text>
+      <section className="flex min-w-0 flex-col gap-6" aria-labelledby="pb-done" data-testid="public-booking-done">
+        <div className="flex min-w-0 items-start gap-4">
+          <span
+            className={`flex size-12 shrink-0 items-center justify-center rounded-full ${pending ? "bg-primary-lt text-primary" : "bg-success-lt text-success"}`}
+            aria-hidden="true"
+          >
+            {pending ? <DoneIcon name="clock" className="size-6" /> : <DoneIcon name="check" className="size-6" />}
+          </span>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Heading as="h2" id="pb-done" className="text-xl sm:text-2xl" data-testid="public-booking-done-title">
+              {pending ? t("femme.publicBooking.checkout.donePending") : t("femme.publicBooking.checkout.doneConfirmed")}
+            </Heading>
+            {pending ? <Text className="text-ink-2">{t("femme.publicBooking.checkout.pendingNote")}</Text> : null}
+          </div>
+        </div>
+
+        <ol className="grid min-w-0 grid-cols-3" aria-label={t("femme.publicBooking.checkout.stepsLabel")} data-testid="public-booking-done-steps">
+          <DoneStep
+            index={0}
+            state="done"
+            label={t("femme.publicBooking.checkout.stepSent")}
+          />
+          <DoneStep
+            index={1}
+            state={pending ? "current" : "done"}
+            label={t("femme.publicBooking.checkout.statusPending")}
+            testId={pending ? "public-booking-done-status" : undefined}
+          />
+          <DoneStep
+            index={2}
+            state={pending ? "todo" : "done"}
+            label={t("femme.publicBooking.checkout.statusConfirmed")}
+            testId={pending ? undefined : "public-booking-done-status"}
+          />
+        </ol>
+
+        {hasDetails ? (
+          <div className="flex min-w-0 items-center gap-4 rounded-card border border-line p-4 sm:gap-5 sm:p-[18px]" data-testid="public-booking-done-details">
+            {dayParts ? (
+              <div
+                className="flex w-[68px] shrink-0 flex-col items-center rounded-xl bg-primary-lt py-2.5 leading-tight sm:w-[76px]"
+                aria-hidden="true"
+              >
+                <span className="text-xs font-extrabold tracking-wider text-primary-dk">{dayParts.weekday}</span>
+                <span className="py-0.5 text-3xl font-extrabold text-ink">{dayParts.day}</span>
+                <span className="text-xs font-extrabold tracking-wider text-primary-dk">{dayParts.month}</span>
+              </div>
+            ) : null}
+            <div className="flex min-w-0 flex-col gap-2">
+              {booked.serviceName ? <Text className="break-words text-xl font-extrabold leading-tight text-ink">{booked.serviceName}</Text> : null}
+              {booked.date && booked.time ? (
+                <Text className="flex items-start gap-2 text-ink-2" data-testid="public-booking-done-when">
+                  <DoneIcon name="clock" className="mt-0.5 size-[18px] text-primary" />
+                  <span className="min-w-0 break-words">
+                    {t("femme.publicBooking.summaryWhen", { date: dateLong(booked.date), time: booked.time })}
+                  </span>
+                </Text>
+              ) : null}
+              {booked.professionalName ? (
+                <Text className="flex items-start gap-2 text-ink-2">
+                  <DoneIcon name="user" className="mt-0.5 size-[18px] text-primary" />
+                  <span className="min-w-0 break-words">{t("femme.publicBooking.summaryProfessional", { name: booked.professionalName })}</span>
+                </Text>
+              ) : null}
+              {booked.address ? (
+                <Text className="flex items-start gap-2 text-ink-2" data-testid="public-booking-done-address">
+                  <DoneIcon name="pin" className="mt-0.5 size-[18px] text-primary" />
+                  <span className="min-w-0 break-words">{t("femme.publicBooking.address", { address: booked.address })}</span>
+                </Text>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
+        <div className="flex min-w-0 flex-wrap gap-3">
+          {ics ? (
+            <a
+              className={`${ACTION_LINK} flex-1 basis-56 bg-primary text-primary-fg hover:bg-primary-dk`}
+              href={`data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`}
+              download="turno.ics"
+              data-testid="public-booking-ics"
+            >
+              <DoneIcon name="calendar" className="size-5" />
+              {t("femme.publicBooking.checkout.addToCalendar")}
+            </a>
           ) : null}
-          {booked.professionalName ? (
-            <Text>{t("femme.publicBooking.summaryProfessional", { name: booked.professionalName })}</Text>
-          ) : null}
-          {booked.address ? (
-            <Text className="break-words" data-testid="public-booking-done-address">
-              {t("femme.publicBooking.address", { address: booked.address })}
-            </Text>
+          {manageLink ? (
+            <Link
+              className={`${ACTION_LINK} flex-1 basis-56 border-[1.5px] border-primary text-ink hover:bg-primary-lt`}
+              to={manageLink}
+              data-testid="public-booking-open-manage"
+            >
+              <DoneIcon name="edit" className="size-5 text-primary" />
+              {t("femme.publicBooking.checkout.openLink")}
+            </Link>
           ) : null}
         </div>
-        {pending ? <Text>{t("femme.publicBooking.checkout.pendingNote")}</Text> : null}
-        <Alert variant="info" data-testid="public-booking-save-notice">
-          <span className="block font-semibold">
-            {booked.manageUrl ? t("femme.publicBooking.checkout.saveLinkTitle") : t("femme.publicBooking.checkout.saveTitle")}
+
+        <div className="flex min-w-0 flex-col gap-2.5" data-testid="public-booking-save-notice">
+          <span className="text-sm font-extrabold text-ink">
+            {manageUrl ? t("femme.publicBooking.checkout.saveLinkTitle") : t("femme.publicBooking.checkout.saveTitle")}
           </span>
-          <span className="block">{messageNotice}</span>
-          <span className="block">
-            {booked.manageUrl
+          {manageUrl ? (
+            <div className="flex min-w-0 items-center gap-2 rounded-card border border-line bg-page py-1.5 pl-3.5 pr-1.5" data-testid="public-booking-manage">
+              <DoneIcon name="link" className="size-[18px] text-ink-3" />
+              <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-ink-2" title={manageUrl} data-testid="public-booking-manage-link">
+                {manageUrl}
+              </span>
+              <Button
+                type="button"
+                variant="secondary"
+                className={`${ACTION_BUTTON} shrink-0 gap-2`}
+                onClick={() => void copyLink(manageUrl)}
+                data-testid="public-booking-copy-link"
+              >
+                <DoneIcon name="copy" className="size-[18px]" />
+                {t("femme.publicBooking.checkout.copyLink")}
+              </Button>
+            </div>
+          ) : null}
+          <span role="status" aria-live="polite" className="text-sm text-success empty:hidden" data-testid="public-booking-copied">
+            {copied ? t("femme.publicBooking.checkout.copied") : ""}
+          </span>
+          <span className="block text-sm leading-relaxed text-ink-2">{messageNotice}</span>
+          <span className="block text-sm leading-relaxed text-ink-2">
+            {manageUrl
               ? !emailText && !(optIn && channel === "WHATSAPP" && info.whatsappNotices)
                 ? t("femme.publicBooking.checkout.saveLinkOnly")
                 : t("femme.publicBooking.checkout.saveLinkBody")
               : t("femme.publicBooking.checkout.saveBody")}
           </span>
-          {info.phone ? <span className="block">{t("femme.publicBooking.callSalon", { phone: info.phone })}</span> : null}
-        </Alert>
-        {booked.manageUrl ? (
-          <div className="flex min-w-0 flex-col gap-2 rounded-card border border-line bg-page p-3" data-testid="public-booking-manage">
-            <Text className="break-all font-mono text-sm text-ink" data-testid="public-booking-manage-link">
-              {booked.manageUrl}
-            </Text>
-            <div className="flex min-w-0 flex-wrap gap-2">
-              <Button type="button" variant="secondary" onClick={() => void copyLink(booked.manageUrl as string)} data-testid="public-booking-copy-link">
-                {t("femme.publicBooking.checkout.copyLink")}
-              </Button>
-              {manageHref(booked.manageUrl) ? (
-                <Link
-                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-primary-md px-5 text-sm font-semibold text-ink hover:bg-primary-lt"
-                  to={manageHref(booked.manageUrl) as string}
-                  data-testid="public-booking-open-manage"
-                >
-                  {t("femme.publicBooking.checkout.openLink")}
-                </Link>
-              ) : null}
-            </div>
-            <span role="status" aria-live="polite" className="text-sm text-success" data-testid="public-booking-copied">
-              {copied ? t("femme.publicBooking.checkout.copied") : ""}
-            </span>
-          </div>
-        ) : null}
-        <div className="flex min-w-0 flex-wrap gap-2">
-          {ics ? (
-            <a
-              className="inline-flex min-h-11 items-center justify-center rounded-full bg-primary-lt px-5 text-sm font-semibold text-primary-dk hover:bg-primary-md/40"
-              href={`data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`}
-              download="turno.ics"
-              data-testid="public-booking-ics"
-            >
-              {t("femme.publicBooking.checkout.addToCalendar")}
-            </a>
-          ) : null}
-          <Button type="button" variant="outline" onClick={onRestart} data-testid="public-booking-restart">
+          {info.phone ? <span className="block text-sm leading-relaxed text-ink-2">{t("femme.publicBooking.callSalon", { phone: info.phone })}</span> : null}
+        </div>
+
+        <div className="flex justify-center border-t border-line pt-4">
+          <Button type="button" variant="ghost" className={`${ACTION_BUTTON} gap-2 font-bold text-primary-dk underline underline-offset-4`} onClick={onRestart} data-testid="public-booking-restart">
+            <DoneIcon name="plus" className="size-[18px]" />
             {t("femme.publicBooking.checkout.bookAnother")}
           </Button>
         </div>
@@ -622,5 +693,106 @@ export function PublicBookingCheckout({
         </Button>
       </form>
     </section>
+  );
+}
+
+const ICON_PATHS = {
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </>
+  ),
+  calendar: (
+    <>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
+      <path d="M8 3v4M16 3v4M3.5 10h17M12 13v5M9.5 15.5h5" />
+    </>
+  ),
+  link: (
+    <>
+      <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+      <path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 10 18.7l1-1" />
+    </>
+  ),
+  copy: (
+    <>
+      <rect x="9" y="9" width="11" height="11" rx="2.5" />
+      <path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15" />
+    </>
+  ),
+  user: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
+    </>
+  ),
+  edit: <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  pin: (
+    <>
+      <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" />
+      <circle cx="12" cy="10" r="2.5" />
+    </>
+  ),
+} as const;
+
+/** Small decorative stroke icons of the confirmation screen (colour comes from `currentColor`). */
+function DoneIcon({ name, className }: { name: keyof typeof ICON_PATHS; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={`shrink-0 ${className ?? ""}`}
+    >
+      {ICON_PATHS[name]}
+    </svg>
+  );
+}
+
+/** One step of the booking progress: the connecting lines and the dot sit on top, the label below. */
+function DoneStep({
+  index,
+  state,
+  label,
+  testId,
+}: {
+  index: 0 | 1 | 2;
+  state: "done" | "current" | "todo";
+  label: string;
+  testId?: string;
+}) {
+  const left = index === 0 ? "bg-transparent" : state === "todo" ? "bg-line" : "bg-primary";
+  const right = index === 2 ? "bg-transparent" : state === "done" ? "bg-primary" : "bg-line";
+  return (
+    <li className="flex min-w-0 flex-col items-center gap-2" aria-current={state === "current" ? "step" : undefined}>
+      <div className="flex w-full items-center" aria-hidden="true">
+        <span className={`h-0.5 flex-1 ${left}`} />
+        {state === "done" ? (
+          <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-fg">
+            <DoneIcon name="check" className="size-4" />
+          </span>
+        ) : state === "current" ? (
+          <span className="flex size-7 items-center justify-center rounded-full border-[3px] border-primary bg-surface">
+            <span className="size-2 rounded-full bg-primary" />
+          </span>
+        ) : (
+          <span className="size-7 rounded-full border-2 border-line bg-surface" />
+        )}
+        <span className={`h-0.5 flex-1 ${right}`} />
+      </div>
+      <span
+        className={`px-1 text-center text-[13px] leading-tight ${state === "current" ? "font-bold text-ink" : state === "todo" ? "font-semibold text-ink-3" : "font-semibold text-ink"}`}
+        data-testid={testId}
+      >
+        {label}
+      </span>
+    </li>
   );
 }
