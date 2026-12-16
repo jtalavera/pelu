@@ -56,18 +56,36 @@ public final class BookingSlug {
 
   private BookingSlug() {}
 
+  /**
+   * Why an address was refused, so the person is told the rule they broke and not a generic one.
+   */
+  public enum Problem {
+    /** Fewer than {@link #MIN_LENGTH} or more than {@link #MAX_LENGTH} characters. */
+    LENGTH,
+    /** Right length, but not only lower-case letters, digits and single hyphens inside. */
+    FORMAT,
+    /** A word the app itself uses as a route. */
+    RESERVED
+  }
+
+  /** What is wrong with {@code raw} as an address, or empty when it is valid. */
+  public static Optional<Problem> problem(String raw) {
+    String s = canonical(raw);
+    if (s == null || s.length() < MIN_LENGTH || s.length() > MAX_LENGTH) {
+      return Optional.of(Problem.LENGTH);
+    }
+    if (!FORMAT.matcher(s).matches()) {
+      return Optional.of(Problem.FORMAT);
+    }
+    return RESERVED.contains(s) ? Optional.of(Problem.RESERVED) : Optional.empty();
+  }
+
   /** The slug in canonical form (trimmed, lower case), or empty when it is not a valid address. */
   public static Optional<String> normalize(String raw) {
-    if (raw == null) {
-      return Optional.empty();
-    }
-    String s = raw.trim().toLowerCase(Locale.ROOT);
-    if (s.length() < MIN_LENGTH || s.length() > MAX_LENGTH) {
-      return Optional.empty();
-    }
-    if (!FORMAT.matcher(s).matches() || RESERVED.contains(s)) {
-      return Optional.empty();
-    }
-    return Optional.of(s);
+    return problem(raw).isPresent() ? Optional.empty() : Optional.of(canonical(raw));
+  }
+
+  private static String canonical(String raw) {
+    return raw == null ? null : raw.trim().toLowerCase(Locale.ROOT);
   }
 }

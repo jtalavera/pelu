@@ -34,6 +34,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FieldValidationError } from "../components/FieldValidationError";
 import { StatusBadge } from "../components/StatusBadge";
 import { useDateLocale } from "../i18n/dateLocale";
+import { TenantBookingAddressSection } from "../components/TenantBookingAddressSection";
 import { TenantStockSection } from "../components/TenantStockSection";
 import { openImpersonationInNewTab } from "../auth/impersonation";
 
@@ -951,6 +952,11 @@ export default function PlatformTenantsPage() {
                 </Alert>
               ) : null}
             </div>
+          ) : null}
+
+          {/* RSV-02e: the salon's public booking address is set here, by the root user only. */}
+          {editingTenant ? (
+            <TenantBookingAddressSection key={`booking-${editingTenant.id}`} tenantId={editingTenant.id} />
           ) : null}
 
           {/* HU-62: Stock — last catalog sync + manual "Sincronizar catálogo con Stock". */}

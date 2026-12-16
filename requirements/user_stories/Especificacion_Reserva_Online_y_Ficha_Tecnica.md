@@ -137,7 +137,7 @@ Aplican a todas las historias de esta especificación (se verifican en la revisi
 
 ### Criterios de aceptación
 1. **Activación** — Configuración → «Reservas online» (solo con `ONLINE_BOOKING`). Interruptor «Aceptar reservas». Apagarlo corta la página pública al instante sin tocar los turnos ya creados.
-2. **Dirección propia (slug)** — Única en **toda la plataforma**: 3–40 caracteres, minúsculas, números y guiones; se rechazan palabras reservadas (`admin`, `api`, `app`, `login`, `r`…) y duplicados (`409 BOOKING_SLUG_TAKEN`). Al cambiarla se advierte que el enlace anterior deja de funcionar.
+2. **Dirección propia (slug)** — Única en **toda la plataforma**: 3–40 caracteres, minúsculas, números y guiones; se rechazan palabras reservadas (`admin`, `api`, `app`, `login`, `r`…) y duplicados (`409 BOOKING_SLUG_TAKEN`). **(RSV-02e) La fija solo el administrador de la plataforma** (root), desde el diálogo del tenant en Plataforma → Salones (`PUT /api/platform/tenants/{id}/booking-address`); el administrador del salón la ve en solo lectura (con «Copiar» y «Abrir») y si intenta enviarla el servidor responde `403 BOOKING_SLUG_PLATFORM_ONLY`. Cada rechazo dice la regla que se rompió: `BOOKING_SLUG_LENGTH_INVALID` (largo), `BOOKING_SLUG_FORMAT_INVALID` (espacios, tildes, `_`, guiones mal puestos) o `BOOKING_SLUG_RESERVED` (palabra reservada), cada uno con ejemplo. Al cambiarla se advierte que el enlace anterior (y los QR o carteles ya impresos) deja de funcionar.
 3. **Servicios reservables** — Casilla por servicio (apagada por defecto). Solo servicios activos de tipo `SERVICE`.
 4. **Profesionales y qué hace cada una** — Casilla «Reservable online» por profesional y, para cada una, **qué servicios reservables atiende** (selector múltiple con atajo «Todos»). *El modelo actual no relaciona profesionales con servicios; sin esto una clienta podría reservar «Coloración» con quien no la hace.*
 5. **«Cualquiera»** — Opción global para permitir que la clienta no elija profesional.
@@ -154,7 +154,7 @@ Aplican a todas las historias de esta especificación (se verifican en la revisi
 
 ### Notas
 - **Migración:** `booking_settings` (1 fila por tenant, `slug` con índice único global), `salon_services.bookable_online`, `professionals.bookable_online`, `booking_professional_services`; columnas de WhatsApp en `booking_settings` (`wa_booking_confirmations`, `wa_reminders`, `wa_reply_buttons`, `wa_show_salon_phone`).
-- **Errores nuevos:** `BOOKING_SLUG_TAKEN`, `BOOKING_SLUG_INVALID`, `BOOKING_NOT_READY`, `BOOKING_NOT_CONFIGURED`.
+- **Errores nuevos:** `BOOKING_SLUG_TAKEN`, `BOOKING_SLUG_LENGTH_INVALID`, `BOOKING_SLUG_FORMAT_INVALID`, `BOOKING_SLUG_RESERVED`, `BOOKING_SLUG_PLATFORM_ONLY`, `BOOKING_NOT_READY`, `BOOKING_NOT_CONFIGURED`.
 - **Código:** `BookingAccess` (calca `AssistantAccess`, `FLAG = "ONLINE_BOOKING"`); `WhatsAppAccess` combina ambos flags.
 - **E2E:** `hu-rsv-02-configurar-reservas.spec.ts`.
 
