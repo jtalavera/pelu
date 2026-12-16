@@ -29,6 +29,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.MessageSource;
 
 /**
@@ -40,7 +42,7 @@ import org.springframework.context.MessageSource;
  * reschedule-resets-the-flag decision is exercised in {@link AppointmentServiceTest} instead, since
  * it's {@code AppointmentService#update} that resets it.
  */
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 class AppointmentReminderServiceTest {
 
   @Mock private AppointmentRepository appointmentRepository;
@@ -120,6 +122,57 @@ class AppointmentReminderServiceTest {
 
     verify(emailService).sendPlainTextEmail(eq("cliente@example.com"), anyString(), anyString());
     verify(persistenceService).markReminded(eq(1L), any(Instant.class));
+  }
+
+  @Test
+  void sendDueReminders_logsWhyTheReminderIsNotGoingOverWhatsApp(CapturedOutput output) {
+    when(appointmentRepository.findDueForReminder(any(), any(), any()))
+        .thenReturn(List.of(appointmentStub(7L)));
+    when(whatsApp.tryWhatsApp(eq(7L), any()))
+        .thenReturn(
+            new WhatsAppReminderNotifier.Result(
+                WhatsAppReminderNotifier.Outcome.NOT_ELIGIBLE, "NO_CONSENT"));
+    when(persistenceService.resolveReminderContext(7L))
+        .thenReturn(contextFor(7L, "cliente@example.com"));
+
+    scheduler.sendDueReminders();
+
+    assertThat(output)
+        .contains(
+            "Appointment reminder not eligible for WhatsApp appointmentId=7 reason=NO_CONSENT");
+    verify(emailService).sendPlainTextEmail(eq("cliente@example.com"), anyString(), anyString());
+  }
+
+  @Test
+  void sendDueReminders_logsWhenNoReminderGoesOutThisRun(CapturedOutput output) {
+    when(appointmentRepository.findDueForReminder(any(), any(), any()))
+        .thenReturn(List.of(appointmentStub(8L)));
+    when(whatsApp.tryWhatsApp(eq(8L), any()))
+        .thenReturn(
+            new WhatsAppReminderNotifier.Result(
+                WhatsAppReminderNotifier.Outcome.SKIPPED, "AWAITING_APPROVAL"));
+
+    scheduler.sendDueReminders();
+
+    assertThat(output)
+        .contains(
+            "Appointment reminder not sent this run appointmentId=8 outcome=SKIPPED"
+                + " reason=AWAITING_APPROVAL");
+    verify(emailService, never()).sendPlainTextEmail(anyString(), anyString(), anyString());
+  }
+
+  @Test
+  void sendDueReminders_queuedOverWhatsApp_logsNothingExtra(CapturedOutput output) {
+    when(appointmentRepository.findDueForReminder(any(), any(), any()))
+        .thenReturn(List.of(appointmentStub(9L)));
+    when(whatsApp.tryWhatsApp(eq(9L), any()))
+        .thenReturn(
+            new WhatsAppReminderNotifier.Result(WhatsAppReminderNotifier.Outcome.QUEUED, null));
+
+    scheduler.sendDueReminders();
+
+    assertThat(output).doesNotContain("appointmentId=9");
+    verify(emailService, never()).sendPlainTextEmail(anyString(), anyString(), anyString());
   }
 
   /**
