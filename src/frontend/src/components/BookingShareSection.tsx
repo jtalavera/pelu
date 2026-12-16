@@ -10,8 +10,9 @@ const POSTER_ORIGIN = "local";
 /**
  * RSV-10: the administrator's «Compartir» screen inside «Reservas online» — the texts for the
  * Instagram bio and WhatsApp (WhatsApp opens with the message ready; it never uses the WhatsApp API),
- * the QR as a PNG and as a printable sign, and how many online bookings each origin brought in the
- * last 30 days. Shown once the salon has its address.
+ * one copyable link per origin (Instagram, Facebook, TikTok, Google, sign, WhatsApp — each carries its
+ * `?c=` so the bookings can be counted), the QR as a PNG and as a printable sign, and how many online
+ * bookings each origin brought in the last 30 days. Shown once the salon has its address.
  */
 export function BookingShareSection() {
   const { t } = useTranslation();
@@ -19,7 +20,7 @@ export function BookingShareSection() {
   const [qrUrl, setQrUrl] = useState<string | null>(null);
   const [qrBlob, setQrBlob] = useState<Blob | null>(null);
   const [qrError, setQrError] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [printOpen, setPrintOpen] = useState(false);
 
   useEffect(() => {
@@ -57,16 +58,16 @@ export function BookingShareSection() {
     };
   }, [share]);
 
-  const copyText = useCallback(async () => {
-    if (!share) return;
+  /** Copies `text` and flags `key` as copied for two seconds. */
+  const copy = useCallback(async (key: string, text: string) => {
     try {
-      await navigator.clipboard.writeText(share.instagramText);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey((k) => (k === key ? null : k)), 2000);
     } catch {
-      /* no clipboard permission: the text stays selectable in the box */
+      /* no clipboard permission: the text stays selectable on screen */
     }
-  }, [share]);
+  }, []);
 
   const download = () => {
     if (!qrBlob) return;
@@ -106,8 +107,38 @@ export function BookingShareSection() {
             </label>
             <Textarea id="booking-share-text" value={share.instagramText} readOnly rows={3} data-testid="booking-share-text" />
             <div className="flex flex-col gap-2 sm:flex-row">
-              <Button type="button" variant="outline" className={ACTION_BUTTON} onClick={() => void copyText()} data-testid="booking-share-copy">
-                {copied ? t("femme.booking.share.copied") : t("femme.booking.share.copyText")}
+              <Button
+                type="button"
+                variant="outline"
+                className={ACTION_BUTTON}
+                onClick={() => void copy("instagram-text", share.instagramText)}
+                data-testid="booking-share-copy"
+              >
+                {copiedKey === "instagram-text" ? t("femme.booking.share.copied") : t("femme.booking.share.copyText")}
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-2 rounded-card border border-line bg-surface p-4 sm:p-5">
+            <label htmlFor="booking-share-whatsapp-text" className="font-heading text-base font-extrabold text-ink">
+              {t("femme.booking.share.whatsappTitle")}
+            </label>
+            <Textarea
+              id="booking-share-whatsapp-text"
+              value={share.whatsappText}
+              readOnly
+              rows={3}
+              data-testid="booking-share-whatsapp-text"
+            />
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button
+                type="button"
+                variant="outline"
+                className={ACTION_BUTTON}
+                onClick={() => void copy("whatsapp-text", share.whatsappText)}
+                data-testid="booking-share-whatsapp-copy"
+              >
+                {copiedKey === "whatsapp-text" ? t("femme.booking.share.copied") : t("femme.booking.share.copyText")}
               </Button>
               <a
                 href={whatsappShareUrl(share.whatsappText)}
@@ -120,6 +151,44 @@ export function BookingShareSection() {
               </a>
             </div>
             <p className="text-sm text-ink-3">{t("femme.booking.share.whatsappHint")}</p>
+          </div>
+
+          <div
+            className="flex min-w-0 flex-col gap-2 rounded-card border border-line bg-surface p-4 sm:p-5"
+            data-testid="booking-share-links"
+          >
+            <h3 className="font-heading text-base font-extrabold text-ink">{t("femme.booking.share.linksTitle")}</h3>
+            <p className="text-sm text-ink-3">{t("femme.booking.share.linksHint")}</p>
+            <ul className="flex min-w-0 flex-col divide-y divide-line">
+              {share.links.map((l) => {
+                const origin = t(`femme.booking.share.origin.${l.origin}`);
+                const key = `link-${l.origin}`;
+                return (
+                  <li
+                    key={l.origin}
+                    className="flex min-w-0 flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
+                    data-testid={`booking-share-link-row-${l.origin}`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-ink">{origin}</div>
+                      <div className="break-all text-sm text-ink-2" data-testid={`booking-share-link-${l.origin}`}>
+                        {l.url}
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className={ACTION_BUTTON}
+                      onClick={() => void copy(key, l.url)}
+                      aria-label={t("femme.booking.share.copyLinkAria", { origin })}
+                      data-testid={`booking-share-link-copy-${l.origin}`}
+                    >
+                      {copiedKey === key ? t("femme.booking.share.copied") : t("femme.booking.share.copyLink")}
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
 
           <div className="flex min-w-0 flex-col gap-2 rounded-card border border-line bg-surface p-4 sm:p-5" data-testid="booking-share-stats">
