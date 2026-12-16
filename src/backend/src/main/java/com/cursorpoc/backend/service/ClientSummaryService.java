@@ -1,13 +1,14 @@
 package com.cursorpoc.backend.service;
 
 import com.cursorpoc.backend.config.FemmeTimeProperties;
+import com.cursorpoc.backend.domain.Invoice;
+import com.cursorpoc.backend.domain.InvoiceLine;
 import com.cursorpoc.backend.domain.Professional;
 import com.cursorpoc.backend.domain.ServiceRecord;
 import com.cursorpoc.backend.domain.ServiceRecordLine;
 import com.cursorpoc.backend.domain.enums.ServiceKind;
-import com.cursorpoc.backend.domain.enums.ServiceRecordStatus;
 import com.cursorpoc.backend.repository.ClientRepository;
-import com.cursorpoc.backend.repository.ServiceRecordRepository;
+import com.cursorpoc.backend.repository.InvoiceRepository;
 import com.cursorpoc.backend.web.dto.ClientSummaryResponse;
 import com.cursorpoc.backend.web.dto.ClientSummaryResponse.ProductItem;
 import com.cursorpoc.backend.web.dto.ClientSummaryResponse.ProfessionalRank;
@@ -24,13 +25,18 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-/** HU-67: aggregates a client's CLOSED service records into the profile summary. */
+/**
+ * HU-67: aggregates a client's ISSUED invoices into the profile summary ("Historial"). The invoice
+ * is the source of truth for what the client was charged: a sale issued without a ficha counts the
+ * same as one that closed a ficha, and a voided invoice counts for nothing.
+ */
 @Service
 public class ClientSummaryService {
 
@@ -39,25 +45,25 @@ public class ClientSummaryService {
   static final int USUAL_PROFESSIONAL_WINDOW_MONTHS = 12;
 
   private final ClientRepository clientRepository;
-  private final ServiceRecordRepository serviceRecordRepository;
+  private final InvoiceRepository invoiceRepository;
   private final FemmeTimeProperties timeProperties;
   private final Clock clock;
 
   @Autowired
   public ClientSummaryService(
       ClientRepository clientRepository,
-      ServiceRecordRepository serviceRecordRepository,
+      InvoiceRepository invoiceRepository,
       FemmeTimeProperties timeProperties) {
-    this(clientRepository, serviceRecordRepository, timeProperties, Clock.systemUTC());
+    this(clientRepository, invoiceRepository, timeProperties, Clock.systemUTC());
   }
 
   ClientSummaryService(
       ClientRepository clientRepository,
-      ServiceRecordRepository serviceRecordRepository,
+      InvoiceRepository invoiceRepository,
       FemmeTimeProperties timeProperties,
       Clock clock) {
     this.clientRepository = clientRepository;
-    this.serviceRecordRepository = serviceRecordRepository;
+    this.invoiceRepository = invoiceRepository;
     this.timeProperties = timeProperties;
     this.clock = clock;
   }
@@ -68,9 +74,7 @@ public class ClientSummaryService {
         .findByIdAndTenant_Id(clientId, tenantId)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "CLIENT_NOT_FOUND"));
 
-    List<ServiceRecord> records =
-        serviceRecordRepository.findByTenantAndClientAndStatusWithLines(
-            tenantId, clientId, ServiceRecordStatus.CLOSED);
+    List<Invoice> invoices = invoiceRepository.findIssuedByClientWithLines(tenantId, clientId);
 
     // Window: from the same day 12 months ago (start of day, server zone) up to now.
     var zone = timeProperties.zoneId();
@@ -78,44 +82,25 @@ public class ClientSummaryService {
     Instant windowStart =
         today.minusMonths(USUAL_PROFESSIONAL_WINDOW_MONTHS).atStartOfDay(zone).toInstant();
 
-    Comparator<ServiceRecordLine> newestFirst =
-        Comparator.comparing((ServiceRecordLine l) -> performedAt(l.getServiceRecord()))
-            .thenComparing(ServiceRecordLine::getId)
+    Comparator<InvoiceLine> newestFirst =
+        Comparator.comparing((InvoiceLine l) -> l.getInvoice().getIssuedAt())
+            .thenComparing(InvoiceLine::getId, Comparator.nullsFirst(Comparator.naturalOrder()))
             .reversed();
 
-    List<ServiceRecordLine> serviceLines =
-        records.stream()
-            .flatMap(r -> r.getLines().stream())
-            .filter(l -> l.getSalonService().getKind() == ServiceKind.SERVICE)
-            .sorted(newestFirst)
-            .toList();
-    List<ServiceRecordLine> productLines =
-        records.stream()
-            .flatMap(r -> r.getLines().stream())
-            .filter(l -> l.getSalonService().getKind() == ServiceKind.PRODUCT)
-            .sorted(newestFirst)
-            .toList();
+    List<InvoiceLine> serviceLines = linesOfKind(invoices, ServiceKind.SERVICE, newestFirst);
+    List<InvoiceLine> productLines = linesOfKind(invoices, ServiceKind.PRODUCT, newestFirst);
 
+    // A visit is an invoice that billed at least one service (a products-only sale is not one).
     Instant lastVisitAt =
-        serviceLines.isEmpty() ? null : performedAt(serviceLines.get(0).getServiceRecord());
-    // An invoice issued without a ficha (and with a service) is a visit too.
-    for (Object[] row :
-        serviceRecordRepository.countInvoiceOnlyVisitsByClientIds(tenantId, List.of(clientId))) {
-      Instant invoiceVisitAt = (Instant) row[2];
-      if (invoiceVisitAt != null && (lastVisitAt == null || invoiceVisitAt.isAfter(lastVisitAt))) {
-        lastVisitAt = invoiceVisitAt;
-      }
-    }
+        serviceLines.isEmpty() ? null : serviceLines.get(0).getInvoice().getIssuedAt();
 
-    List<ServiceRecord> inWindow =
-        records.stream().filter(r -> !performedAt(r).isBefore(windowStart)).toList();
+    // Spend and average ticket: everything invoiced in the window, products included.
+    List<Invoice> inWindow =
+        invoices.stream().filter(i -> !i.getIssuedAt().isBefore(windowStart)).toList();
     BigDecimal spent = null;
     BigDecimal averageTicket = null;
     if (!inWindow.isEmpty()) {
-      spent =
-          inWindow.stream()
-              .map(ServiceRecord::getTotalAmount)
-              .reduce(BigDecimal.ZERO, BigDecimal::add);
+      spent = inWindow.stream().map(Invoice::getTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
       averageTicket = spent.divide(BigDecimal.valueOf(inWindow.size()), 0, RoundingMode.HALF_UP);
     }
 
@@ -130,28 +115,45 @@ public class ClientSummaryService {
         professionalRanking(serviceLines));
   }
 
-  /** Services the client gets most often (all closed visits); ties A→Z. */
-  private static List<TopService> topServices(List<ServiceRecordLine> serviceLines) {
-    Map<String, Integer> counts = new LinkedHashMap<>();
-    for (ServiceRecordLine line : serviceLines) {
-      counts.merge(line.getSalonService().getName(), quantity(line), Integer::sum);
+  /**
+   * Lines of the given catalog kind, newest first. Free-text lines (no catalog item) cannot be
+   * classified, so they only count toward the money totals.
+   */
+  private static List<InvoiceLine> linesOfKind(
+      List<Invoice> invoices, ServiceKind kind, Comparator<InvoiceLine> order) {
+    return invoices.stream()
+        .flatMap(i -> i.getLines().stream())
+        .filter(l -> l.getSalonService() != null && l.getSalonService().getKind() == kind)
+        .sorted(order)
+        .toList();
+  }
+
+  /** Services the client gets most often (all invoices); ties A→Z. */
+  private static List<TopService> topServices(List<InvoiceLine> serviceLines) {
+    // Keyed by catalog id: two different services may share a name and must not be merged.
+    Map<Long, String> names = new HashMap<>();
+    Map<Long, Integer> counts = new LinkedHashMap<>();
+    for (InvoiceLine line : serviceLines) {
+      Long id = line.getSalonService().getId();
+      names.put(id, line.getSalonService().getName());
+      counts.merge(id, line.getQuantity(), Integer::sum);
     }
     return counts.entrySet().stream()
         .sorted(
-            Comparator.comparing((Map.Entry<String, Integer> e) -> e.getValue())
+            Comparator.comparing((Map.Entry<Long, Integer> e) -> e.getValue())
                 .reversed()
-                .thenComparing(Map.Entry::getKey, String.CASE_INSENSITIVE_ORDER))
+                .thenComparing(e -> names.get(e.getKey()), String.CASE_INSENSITIVE_ORDER))
         .limit(RANKING_LIMIT)
-        .map(e -> new TopService(e.getKey(), e.getValue()))
+        .map(e -> new TopService(names.get(e.getKey()), e.getValue()))
         .toList();
   }
 
   /** Professionals who attend the client, most services first; ties A→Z. */
-  private static List<ProfessionalRank> professionalRanking(List<ServiceRecordLine> serviceLines) {
+  private static List<ProfessionalRank> professionalRanking(List<InvoiceLine> serviceLines) {
     Map<Long, Professional> byId = new HashMap<>();
     Map<Long, Integer> counts = new HashMap<>();
-    for (ServiceRecordLine line : serviceLines) {
-      Professional p = line.getProfessional();
+    for (InvoiceLine line : serviceLines) {
+      Professional p = professionalOf(line);
       if (p == null) {
         continue;
       }
@@ -176,12 +178,12 @@ public class ClientSummaryService {
 
   /** The professional(s) with the most services in the window; ties are all returned, A→Z. */
   private static List<UsualProfessional> usualProfessionals(
-      List<ServiceRecordLine> serviceLines, Instant windowStart) {
+      List<InvoiceLine> serviceLines, Instant windowStart) {
     Map<Long, Professional> byId = new HashMap<>();
     Map<Long, Integer> counts = new HashMap<>();
-    for (ServiceRecordLine line : serviceLines) {
-      Professional p = line.getProfessional();
-      if (p == null || performedAt(line.getServiceRecord()).isBefore(windowStart)) {
+    for (InvoiceLine line : serviceLines) {
+      Professional p = professionalOf(line);
+      if (p == null || line.getInvoice().getIssuedAt().isBefore(windowStart)) {
         continue;
       }
       byId.put(p.getId(), p);
@@ -196,29 +198,45 @@ public class ClientSummaryService {
         .toList();
   }
 
-  private static Instant performedAt(ServiceRecord record) {
-    return record.getClosedAt() != null ? record.getClosedAt() : record.getCreatedAt();
+  /**
+   * The professional who did the line. Invoices issued before lines carried one fall back to the
+   * ficha they closed: the same service on the ficha names who performed it.
+   */
+  private static Professional professionalOf(InvoiceLine line) {
+    if (line.getProfessional() != null) {
+      return line.getProfessional();
+    }
+    ServiceRecord ficha = line.getInvoice().getServiceRecord();
+    if (ficha == null || line.getSalonService() == null) {
+      return null;
+    }
+    return ficha.getLines().stream()
+        .filter(
+            fl ->
+                fl.getProfessional() != null
+                    && fl.getSalonService() != null
+                    && Objects.equals(fl.getSalonService().getId(), line.getSalonService().getId()))
+        .map(ServiceRecordLine::getProfessional)
+        .findFirst()
+        .orElse(null);
   }
 
-  private static ServiceItem toService(ServiceRecordLine line) {
-    Professional p = line.getProfessional();
+  private static ServiceItem toService(InvoiceLine line) {
+    Professional p = professionalOf(line);
     return new ServiceItem(
-        performedAt(line.getServiceRecord()),
+        line.getInvoice().getIssuedAt(),
         line.getSalonService().getName(),
         p == null ? null : p.getId(),
         p == null ? null : p.getDisplayName(),
-        line.getUnitPrice().multiply(BigDecimal.valueOf(quantity(line))));
+        // What the client actually paid for the line (after its own discount).
+        line.getLineTotal());
   }
 
-  private static ProductItem toProduct(ServiceRecordLine line) {
+  private static ProductItem toProduct(InvoiceLine line) {
     return new ProductItem(
-        performedAt(line.getServiceRecord()),
+        line.getInvoice().getIssuedAt(),
         line.getSalonService().getName(),
-        quantity(line),
+        line.getQuantity(),
         line.getUnitPrice());
-  }
-
-  private static int quantity(ServiceRecordLine line) {
-    return line.getQuantity() == null ? 1 : line.getQuantity();
   }
 }

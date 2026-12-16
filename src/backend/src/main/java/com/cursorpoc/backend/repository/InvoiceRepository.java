@@ -341,6 +341,24 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
   boolean existsByClient_Id(Long clientId);
 
+  /**
+   * Client "Historial" (HU-67): every ISSUED invoice of a client with its lines, catalog item and
+   * professional fetched. Voided invoices never count. A SIFEN-rejected invoice ("requiere
+   * atención") stays: the sale happened and was charged, only its fiscal document needs fixing.
+   */
+  @Query(
+      """
+      SELECT DISTINCT i FROM Invoice i
+      LEFT JOIN FETCH i.lines l
+      LEFT JOIN FETCH l.salonService
+      LEFT JOIN FETCH l.professional
+      WHERE i.tenant.id = :tenantId
+      AND i.client.id = :clientId
+      AND i.status = com.cursorpoc.backend.domain.enums.InvoiceStatus.ISSUED
+      """)
+  List<Invoice> findIssuedByClientWithLines(
+      @Param("tenantId") Long tenantId, @Param("clientId") Long clientId);
+
   boolean existsByServiceRecord_Id(Long serviceRecordId);
 
   boolean existsByAppointment_IdAndStatus(Long appointmentId, InvoiceStatus status);
