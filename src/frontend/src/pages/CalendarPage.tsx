@@ -21,6 +21,7 @@ import {
   type TimeOffInput,
 } from "../api/timeOff";
 import { appliesToProfessional, blockSegmentPx, blocksInRange } from "../lib/calendarBlocks";
+import { breakOnDay, isoWeekday, toMinutes, type DailyBreak } from "../lib/professionalBreak";
 import { getDateLocale } from "../i18n/dateLocale";
 import { findQueryMatch, matchesListQuery } from "../util/matchesListQuery";
 import { useFeatureFlag } from "../hooks/useFeatureFlags";
@@ -241,7 +242,15 @@ function StatusIcon({
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 type ProfSchedule = { dayOfWeek: number; startTime: string; endTime: string; active: boolean };
-type Professional = { id: number; fullName: string; displayName?: string | null; active: boolean; schedules?: ProfSchedule[] };
+type Professional = {
+  id: number;
+  fullName: string;
+  displayName?: string | null;
+  active: boolean;
+  schedules?: ProfSchedule[];
+  // HU-79: her daily break (lunch…), shown as a hatched strip while she is the chosen professional
+  dailyBreak?: DailyBreak | null;
+};
 
 // ── Main component ────────────────────────────────────────────────────────────
 export default function CalendarPage() {
@@ -1287,6 +1296,38 @@ export default function CalendarPage() {
                                 </div>
                               );
                             })}
+
+                          {/* HU-79: the chosen professional's daily break (lunch…) as a hatched strip */}
+                          {(() => {
+                            const dailyBreak = breakOnDay(selectedProfessional?.dailyBreak, isoWeekday(date));
+                            if (!dailyBreak) return null;
+                            const from = Math.max(toMinutes(dailyBreak.startTime) / 60, gridStart);
+                            const to = Math.min(toMinutes(dailyBreak.endTime) / 60, gridEnd);
+                            if (to <= from) return null;
+                            const name = dailyBreak.label || t("femme.professionals.dailyBreak.defaultName");
+                            return (
+                              <div
+                                data-testid={`calendar-break-${key}`}
+                                title={name}
+                                style={{
+                                  position: "absolute",
+                                  left: 0,
+                                  right: 0,
+                                  top: (from - gridStart) * PX_PER_HOUR,
+                                  height: (to - from) * PX_PER_HOUR,
+                                  background:
+                                    "repeating-linear-gradient(135deg, var(--color-stone-md) 0 6px, transparent 6px 12px)",
+                                  opacity: 0.55,
+                                  zIndex: 0,
+                                  pointerEvents: "none",
+                                  overflow: "hidden",
+                                }}
+                                aria-hidden
+                              >
+                                <span className="block truncate px-1 text-[10px] font-bold text-ink-2">{name}</span>
+                              </div>
+                            );
+                          })()}
 
                           {dayGridHover?.colKey === key ? (
                             <div

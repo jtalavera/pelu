@@ -71,6 +71,8 @@ type Professional = {
   resendAvailableAt: string | null;
   // HU-66: shared devices where her PIN login is locked right now
   pinLocks?: Array<{ deviceId: number; deviceName: string; lockedUntil: string }>;
+  // HU-79: her daily break (lunch…), null when she has none
+  dailyBreak?: { startTime: string; endTime: string; label: string | null; days: number[] } | null;
 };
 
 type DetailErrors = {
@@ -81,6 +83,12 @@ type DetailErrors = {
   pin?: string;
 } | null;
 type ScheduleErrors = { schedules?: string } | null;
+
+/** HU-79: the daily break defaults (lunch, Monday to Friday). */
+const DEFAULT_BREAK_START = "12:00";
+const DEFAULT_BREAK_END = "13:00";
+const DEFAULT_BREAK_DAYS = [1, 2, 3, 4, 5];
+const BREAK_LABEL_MAX = 40;
 
 const DAYS: Array<{ value: number; key: string }> = [
   { value: 1, key: "mon" },
@@ -192,6 +200,13 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
   const [schedules, setSchedules] = useState<Schedule[]>(() => schedulesFromProfessional(null));
   const [scheduleErrors, setScheduleErrors] = useState<ScheduleErrors>(null);
   const [scheduleSaveError, setScheduleSaveError] = useState<string | null>(null);
+  // HU-79: daily break (switch, from/to, optional name, weekdays it repeats on)
+  const [breakEnabled, setBreakEnabled] = useState(false);
+  const [breakStart, setBreakStart] = useState(DEFAULT_BREAK_START);
+  const [breakEnd, setBreakEnd] = useState(DEFAULT_BREAK_END);
+  const [breakLabel, setBreakLabel] = useState("");
+  const [breakDays, setBreakDays] = useState<number[]>(DEFAULT_BREAK_DAYS);
+  const [breakErrors, setBreakErrors] = useState<{ time?: string; days?: string; name?: string } | null>(null);
 
   const [deactivateTarget, setDeactivateTarget] = useState<Professional | null>(null);
   const [activateTarget, setActivateTarget] = useState<Professional | null>(null);
@@ -281,6 +296,13 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
     setSchedules(schedulesFromProfessional(p));
     setScheduleErrors(null);
     setScheduleSaveError(null);
+    const b = p?.dailyBreak ?? null;
+    setBreakEnabled(b !== null);
+    setBreakStart(b ? formatTimeFromApi(b.startTime) : DEFAULT_BREAK_START);
+    setBreakEnd(b ? formatTimeFromApi(b.endTime) : DEFAULT_BREAK_END);
+    setBreakLabel(b?.label ?? "");
+    setBreakDays(b ? [...b.days] : DEFAULT_BREAK_DAYS);
+    setBreakErrors(null);
   }
 
   function dismissProfessionalsPageSuccess() {
@@ -361,6 +383,25 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
     return normalized;
   }
 
+  /** HU-79: validates the break draft; returns the payload (or null when it is switched off). */
+  function buildBreakOrError(): { enabled: boolean; startTime?: string; endTime?: string; label?: string | null; days?: number[] } | "invalid" {
+    setBreakErrors(null);
+    if (!breakEnabled) return { enabled: false };
+    const fail = (errs: { time?: string; days?: string; name?: string }) => {
+      setBreakErrors(errs);
+      setScheduleOpen(true);
+      return "invalid" as const;
+    };
+    const start = normalizeTime(breakStart);
+    const end = normalizeTime(breakEnd);
+    if (!start || !end) return fail({ time: t("femme.professionals.dailyBreak.errorTime") });
+    if (start >= end) return fail({ time: t("femme.professionals.dailyBreak.errorRange") });
+    if (breakDays.length === 0) return fail({ days: t("femme.professionals.dailyBreak.errorDays") });
+    const label = breakLabel.trim();
+    if (label.length > BREAK_LABEL_MAX) return fail({ name: t("femme.professionals.dailyBreak.errorName") });
+    return { enabled: true, startTime: start, endTime: end, label: label || null, days: [...breakDays].sort() };
+  }
+
   async function saveDetails(emailChangeConfirmed = false) {
     setDetailSaveError(null);
     setAccessGrantedMessage(null);
@@ -400,6 +441,8 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
     }
     const scheduleBody = buildScheduleOrError();
     if (scheduleBody === null) return;
+    const breakBody = buildBreakOrError();
+    if (breakBody === "invalid") return;
     if (emailChangesAccess && !emailChangeConfirmed) {
       setEmailChangeConfirmOpen(true);
       return;
@@ -430,6 +473,8 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
         `/api/professionals/${saved.id}/schedules`,
         scheduleBody,
       );
+      // HU-79: the daily break is saved right after the schedule (switch off removes it).
+      saved = await femmePutJson<Professional>(`/api/professionals/${saved.id}/break`, breakBody);
       saved = { ...accessInfo, ...saved };
 
       // Issue #38: the backend grants / revokes / re-invites atomically with the save.
@@ -619,6 +664,13 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
   /** "Lunes a sábado · de 09:00 a 18:00" — or a generic label when the days differ. */
   const activeScheduleRows = schedules.filter((r) => r.active);
   const scheduleSummary = (() => {
+    const base = scheduleSummaryBase();
+    if (!breakEnabled || activeScheduleRows.length === 0) return base;
+    // HU-79: «… · Almuerzo 12:00–13:00»
+    const name = breakLabel.trim() || t("femme.professionals.dailyBreak.defaultName");
+    return `${base} · ${t("femme.professionals.dailyBreak.summary", { name, start: breakStart, end: breakEnd })}`;
+  })();
+  function scheduleSummaryBase(): string {
     if (activeScheduleRows.length === 0) return t("femme.professionals.dayOff");
     const sameHours = activeScheduleRows.every(
       (r) => r.startTime === activeScheduleRows[0].startTime && r.endTime === activeScheduleRows[0].endTime,
@@ -631,7 +683,7 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
       start: activeScheduleRows[0].startTime,
       end: activeScheduleRows[0].endTime,
     });
-  })();
+  }
 
   return (
     <div className="flex min-w-0 flex-col">
@@ -944,6 +996,113 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
                     })}
                   </div>
 
+
+                  {/* HU-79: daily break inside the working hours (lunch…) */}
+                  <div
+                    className="flex flex-col gap-3 rounded-xl border border-line bg-page p-3"
+                    data-testid="prof-break-block"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-ink">{t("femme.professionals.dailyBreak.label")}</p>
+                        <Text variant="muted" className="text-xs">
+                          {t("femme.professionals.dailyBreak.enable")}
+                        </Text>
+                      </div>
+                      <Switch
+                        checked={breakEnabled}
+                        onChange={(e) => {
+                          setBreakEnabled(e.target.checked);
+                          setBreakErrors(null);
+                        }}
+                        aria-label={t("femme.professionals.dailyBreak.enable")}
+                        data-testid="prof-break-switch"
+                      />
+                    </div>
+                    {breakEnabled ? (
+                      <div className="flex flex-col gap-3">
+                        <div className="flex flex-wrap items-end gap-3">
+                          <div className="flex flex-col gap-1">
+                            <Label htmlFor="prof-break-start">{t("femme.professionals.dailyBreak.start")}</Label>
+                            <TimeCombobox
+                              id="prof-break-start"
+                              value={breakStart}
+                              onChange={setBreakStart}
+                              placeholder={t("femme.professionals.form.timePlaceholderStart")}
+                              invalid={!!breakErrors?.time}
+                              aria-invalid={!!breakErrors?.time}
+                              aria-describedby={breakErrors?.time ? "prof-break-time-err" : undefined}
+                              data-testid="prof-break-start"
+                              className="w-28"
+                            />
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <Label htmlFor="prof-break-end">{t("femme.professionals.dailyBreak.end")}</Label>
+                            <TimeCombobox
+                              id="prof-break-end"
+                              value={breakEnd}
+                              onChange={setBreakEnd}
+                              placeholder={t("femme.professionals.form.timePlaceholderEnd")}
+                              invalid={!!breakErrors?.time}
+                              aria-invalid={!!breakErrors?.time}
+                              aria-describedby={breakErrors?.time ? "prof-break-time-err" : undefined}
+                              data-testid="prof-break-end"
+                              className="w-28"
+                            />
+                          </div>
+                        </div>
+                        <FieldValidationError id="prof-break-time-err">{breakErrors?.time}</FieldValidationError>
+                        <div className="flex flex-col gap-1">
+                          <Label htmlFor="prof-break-name">{t("femme.professionals.dailyBreak.name")}</Label>
+                          <Input
+                            id="prof-break-name"
+                            value={breakLabel}
+                            onChange={(e) => setBreakLabel(e.target.value)}
+                            placeholder={t("femme.professionals.dailyBreak.namePlaceholder")}
+                            aria-invalid={!!breakErrors?.name}
+                            aria-describedby={breakErrors?.name ? "prof-break-name-err" : undefined}
+                            data-testid="prof-break-name"
+                          />
+                          <FieldValidationError id="prof-break-name-err">{breakErrors?.name}</FieldValidationError>
+                        </div>
+                        <div className="flex flex-col gap-1" role="group" aria-label={t("femme.professionals.dailyBreak.daysLabel")}>
+                          <Label>{t("femme.professionals.dailyBreak.daysLabel")}</Label>
+                          <div className="flex flex-wrap gap-2">
+                            {DAYS.map((d) => {
+                              const on = breakDays.includes(d.value);
+                              return (
+                                <button
+                                  key={d.value}
+                                  type="button"
+                                  aria-pressed={on}
+                                  aria-label={t(`femme.professionals.days.${d.key}`)}
+                                  data-testid={`prof-break-day-${d.key}`}
+                                  onClick={() =>
+                                    setBreakDays((prev) =>
+                                      prev.includes(d.value)
+                                        ? prev.filter((x) => x !== d.value)
+                                        : [...prev, d.value],
+                                    )
+                                  }
+                                  className={`inline-flex size-11 items-center justify-center rounded-full border text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                                    on
+                                      ? "border-primary bg-primary text-primary-fg"
+                                      : "border-line bg-surface text-ink hover:bg-primary-lt"
+                                  }`}
+                                >
+                                  {t(`femme.professionals.dailyBreak.daysShort.${d.key}`)}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <FieldValidationError id="prof-break-days-err">{breakErrors?.days}</FieldValidationError>
+                        </div>
+                        <Text variant="muted" className="text-xs">
+                          {t("femme.professionals.dailyBreak.hint")}
+                        </Text>
+                      </div>
+                    ) : null}
+                  </div>
 
                   <FieldValidationError id="prof-sched-err">
                     {scheduleErrors?.schedules}

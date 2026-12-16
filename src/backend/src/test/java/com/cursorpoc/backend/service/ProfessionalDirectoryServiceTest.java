@@ -5,13 +5,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
 
 import com.cursorpoc.backend.domain.Professional;
+import com.cursorpoc.backend.domain.ProfessionalBreak;
 import com.cursorpoc.backend.domain.ProfessionalSchedule;
 import com.cursorpoc.backend.domain.Tenant;
+import com.cursorpoc.backend.repository.ProfessionalBreakRepository;
 import com.cursorpoc.backend.repository.ProfessionalRepository;
 import com.cursorpoc.backend.repository.ProfessionalScheduleRepository;
 import com.cursorpoc.backend.repository.TenantRepository;
+import com.cursorpoc.backend.web.dto.ProfessionalBreakRequest;
 import com.cursorpoc.backend.web.dto.ProfessionalScheduleRequest;
 import com.cursorpoc.backend.web.dto.ProfessionalUpsertRequest;
 import java.time.LocalTime;
@@ -33,6 +37,7 @@ class ProfessionalDirectoryServiceTest {
   @Mock private TenantRepository tenantRepository;
   @Mock private ProfessionalRepository professionalRepository;
   @Mock private ProfessionalScheduleRepository professionalScheduleRepository;
+  @Mock private ProfessionalBreakRepository professionalBreakRepository;
   @Mock private ProfessionalAccessService professionalAccessService;
   @Mock private SharedDeviceService sharedDeviceService;
   @Mock private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
@@ -229,5 +234,81 @@ class ProfessionalDirectoryServiceTest {
 
     var res = service.activate(1L, 10L);
     assertThat(res.active()).isTrue();
+  }
+
+  // HU-79: the daily break
+
+  private Professional ana() {
+    Professional p = new Professional();
+    p.setId(10L);
+    p.setTenant(tenant);
+    p.setFullName("Ana");
+    p.setActive(true);
+    lenient().when(professionalRepository.findByIdAndTenant_Id(10L, 1L)).thenReturn(Optional.of(p));
+    return p;
+  }
+
+  private static ProfessionalBreakRequest lunch(
+      LocalTime from, LocalTime to, String label, List<Short> days) {
+    return new ProfessionalBreakRequest(true, from, to, label, days);
+  }
+
+  private String codeOf(ProfessionalBreakRequest request) {
+    return ((ResponseStatusException)
+            org.junit.jupiter.api.Assertions.assertThrows(
+                ResponseStatusException.class, () -> service.updateBreak(1L, 10L, request)))
+        .getReason();
+  }
+
+  @Test
+  void updateBreak_savesTheBreakWithItsDays() {
+    ana();
+
+    var res =
+        service.updateBreak(
+            1L,
+            10L,
+            lunch(
+                LocalTime.of(12, 0),
+                LocalTime.of(13, 0),
+                "  Almuerzo ",
+                List.of((short) 1, (short) 5)));
+
+    assertThat(res.dailyBreak()).isNotNull();
+    assertThat(res.dailyBreak().label()).isEqualTo("Almuerzo");
+    assertThat(res.dailyBreak().days()).containsExactly((short) 1, (short) 5);
+    verify(professionalBreakRepository).save(any(ProfessionalBreak.class));
+  }
+
+  @Test
+  void updateBreak_disabledRemovesIt() {
+    ana();
+
+    var res =
+        service.updateBreak(1L, 10L, new ProfessionalBreakRequest(false, null, null, null, null));
+
+    assertThat(res.dailyBreak()).isNull();
+    verify(professionalBreakRepository).deleteByProfessionalId(10L);
+  }
+
+  @Test
+  void updateBreak_rejectsInvalidBreaks() {
+    ana();
+
+    assertThat(codeOf(lunch(LocalTime.of(13, 0), LocalTime.of(12, 0), null, List.of((short) 1))))
+        .isEqualTo("INVALID_BREAK_RANGE");
+    assertThat(codeOf(lunch(LocalTime.of(12, 0), LocalTime.of(12, 0), null, List.of((short) 1))))
+        .isEqualTo("INVALID_BREAK_RANGE");
+    assertThat(codeOf(lunch(null, LocalTime.of(12, 0), null, List.of((short) 1))))
+        .isEqualTo("INVALID_BREAK_RANGE");
+    assertThat(codeOf(lunch(LocalTime.of(12, 0), LocalTime.of(13, 0), null, List.of())))
+        .isEqualTo("BREAK_DAYS_REQUIRED");
+    assertThat(codeOf(lunch(LocalTime.of(12, 0), LocalTime.of(13, 0), null, List.of((short) 8))))
+        .isEqualTo("INVALID_DAY_OF_WEEK");
+    assertThat(
+            codeOf(
+                lunch(
+                    LocalTime.of(12, 0), LocalTime.of(13, 0), "x".repeat(41), List.of((short) 1))))
+        .isEqualTo("BREAK_LABEL_TOO_LONG");
   }
 }
