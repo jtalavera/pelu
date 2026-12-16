@@ -1,6 +1,10 @@
-# syntax=docker/dockerfile:1
 # Expects a pre-built fat JAR (run ./gradlew bootJar before docker build; CI does this on the runner).
-FROM eclipse-temurin:21-jre-alpine
+# The base image is an ARG so CI can pull the same official image from a registry mirror
+# (Docker Hub answers 429 to anonymous pulls from shared runners). No `# syntax=` directive on
+# purpose: it makes BuildKit pull docker/dockerfile from Docker Hub too; the frontend built into
+# BuildKit already supports every instruction used here (ADD --checksum / --chmod).
+ARG BASE_IMAGE=eclipse-temurin:21-jre-alpine
+FROM ${BASE_IMAGE}
 WORKDIR /app
 RUN addgroup -S app && adduser -S app -G app
 # Issue #268: Application Insights Java agent (Microsoft's OpenTelemetry distro) — auto-instruments
