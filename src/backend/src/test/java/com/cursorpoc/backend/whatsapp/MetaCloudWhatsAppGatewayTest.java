@@ -333,4 +333,44 @@ class MetaCloudWhatsAppGatewayTest {
     String json = buttons.toString();
     assertThat(json).contains("button").contains("reply").contains("Sí, cancelar").contains("id=a");
   }
+
+  @Test
+  void metaErrorDetail_keepsMetaExplanationAndTraceId() {
+    String body =
+        "{\"error\":{\"message\":\"(#131032) Something about the number\",\"type\":\"OAuthException\","
+            + "\"code\":131032,\"error_subcode\":2494010,"
+            + "\"error_data\":{\"messaging_product\":\"whatsapp\",\"details\":\"Reason\\nwith break\"},"
+            + "\"fbtrace_id\":\"AbC123xYz\"}}";
+
+    String detail = MetaCloudWhatsAppGateway.metaErrorDetail(body);
+
+    assertThat(detail)
+        .contains("type=\"OAuthException\"")
+        .contains("subcode=\"2494010\"")
+        .contains("message=\"(#****) Something about the number\"")
+        .contains("details=\"Reason with break\"")
+        .contains("fbtrace_id=\"AbC123xYz\"")
+        .doesNotContain("\n");
+  }
+
+  @Test
+  void metaErrorDetail_masksPhonesAndCodesInFreeText() {
+    String body =
+        "{\"error\":{\"message\":\"Recipient +595981123579 invalid\",\"code\":131026,"
+            + "\"error_data\":{\"details\":\"Parameter 482913 rejected\"}}}";
+
+    String detail = MetaCloudWhatsAppGateway.metaErrorDetail(body);
+
+    assertThat(detail).doesNotContain("595981123579").doesNotContain("482913").contains("****");
+  }
+
+  @Test
+  void metaErrorDetail_handlesEmptyNonJsonAndOversizedBodies() {
+    assertThat(MetaCloudWhatsAppGateway.metaErrorDetail(null)).isEqualTo("-");
+    assertThat(MetaCloudWhatsAppGateway.metaErrorDetail("{}")).isEqualTo("-");
+    assertThat(MetaCloudWhatsAppGateway.metaErrorDetail("<html>Bad gateway</html>"))
+        .isEqualTo("non-json body");
+    String longBody = "{\"error\":{\"message\":\"" + "x".repeat(2000) + "\"}}";
+    assertThat(MetaCloudWhatsAppGateway.metaErrorDetail(longBody)).hasSizeLessThanOrEqualTo(401);
+  }
 }
