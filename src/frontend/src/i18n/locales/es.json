@@ -329,6 +329,8 @@
         "donePending": "Recibimos tu solicitud",
         "statusConfirmed": "Confirmado",
         "statusPending": "Pendiente de aprobación",
+        "stepSent": "Solicitud enviada",
+        "stepsLabel": "Estado de tu reserva",
         "pendingNote": "El salón tiene que aprobar tu solicitud. Hasta entonces el turno no está confirmado.",
         "saveTitle": "Guardá estos datos",
         "saveBody": "Es tu comprobante. Si necesitás cambiar el turno, comunicate con el salón.",
