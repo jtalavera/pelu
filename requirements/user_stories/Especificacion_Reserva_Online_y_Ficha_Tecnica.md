@@ -288,7 +288,7 @@ Aplican a todas las historias de esta especificación (se verifican en la revisi
 **para** ponerlo en Instagram, WhatsApp y el local.
 
 ### Criterios de aceptación
-1. **Pantalla «Compartir»** (dentro de Reservas online) — Enlace copiable, texto sugerido para la biografía de Instagram y un botón para compartir por WhatsApp (abre WhatsApp con el texto; **no usa la API de WhatsApp**).
+1. **Pantalla «Compartir»** (dentro de Reservas online) — Texto sugerido para la biografía de Instagram (copiable), mensaje de WhatsApp **visible y copiable** con un botón para compartir por WhatsApp (abre WhatsApp con el texto; **no usa la API de WhatsApp**) y **un enlace copiable por cada origen** (Instagram, Facebook, TikTok, Google, cartel o local y WhatsApp), cada uno con su `?c=` para poder medirlo.
 2. **QR** — Descarga en PNG y una vista imprimible para cartel (impresión del navegador). Reutiliza la generación de QR que ya existe para el KuDE.
 3. **Enlaces por origen** — `?c=instagram|facebook|tiktok|google|local|whatsapp`. Se guarda en el turno y, si la clienta es nueva, como su canal de adquisición. Mapeo: `local` → `PASO_POR_EL_LOCAL`; `whatsapp` → `OTRO` con detalle «WhatsApp» (el enum actual no tiene WhatsApp).
 4. **Origen desconocido** — Se ignora y no rompe la reserva.
