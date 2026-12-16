@@ -45,9 +45,9 @@ async function closeRecord(
   clientId: number,
   recordId: number,
   lines: Line[],
-): Promise<void> {
+): Promise<{ id: number }> {
   const total = lines.reduce((acc, l) => acc + l.unitPrice * l.quantity, 0);
-  await apiPostJson(request, token, "/api/invoices", {
+  return apiPostJson<{ id: number }>(request, token, "/api/invoices", {
     clientId,
     clientDisplayName: null,
     clientRucOverride: null,
@@ -55,6 +55,8 @@ async function closeRecord(
     discountValue: null,
     lines: lines.map((l) => ({
       serviceId: l.serviceId,
+      // The billing screen carries the ficha line's professional onto the invoice line.
+      professionalId: l.professionalId,
       description: "E2E67 line",
       quantity: l.quantity,
       unitPrice: l.unitPrice,
@@ -248,6 +250,90 @@ test.describe("HU-67 · Resumen e historial en la ficha de la cliente", () => {
       await expect(last.nth(i)).toContainText(charlie.fullName);
     }
     await expect(page.getByTestId("client-radiography-last")).not.toContainText(shampooName);
+  });
+
+  test("AC15 · el Historial suma todas las facturas emitidas (con o sin ficha) y no cuenta las anuladas", async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(120_000);
+    const token = await loginAsDemoApi(request);
+    await ensureActiveFiscalStampForInvoices(request, token);
+    await ensureCashSessionOpenApi(request, token);
+
+    const suffix = Date.now();
+    const client = await seedClient(request, token, `E2E67 Facturas ${suffix}`);
+    const alpha = await seedProfessional(request, token, `E2E67 Alpha ${suffix}`);
+    const cutName = `E2E67 Corte ${suffix}`;
+    const colorName = `E2E67 Color ${suffix}`;
+    const cut = await seedCatalogItem(request, token, "SERVICE", cutName, 100_000);
+    const color = await seedCatalogItem(request, token, "SERVICE", colorName, 250_000);
+
+    // Invoices issued straight from billing, without a ficha: they are visits and money spent too.
+    const directInvoice = async (serviceId: number, unitPrice: number, quantity = 1) =>
+      apiPostJson<{ id: number }>(request, token, "/api/invoices", {
+        clientId: client.id,
+        clientDisplayName: null,
+        clientRucOverride: null,
+        discountType: null,
+        discountValue: null,
+        lines: [
+          {
+            serviceId,
+            professionalId: alpha.id,
+            description: "E2E67 line",
+            quantity,
+            unitPrice,
+            discountType: null,
+            discountValue: null,
+          },
+        ],
+        payments: [{ method: "CASH", amount: unitPrice * quantity }],
+        tipsAmount: 0,
+      });
+    await directInvoice(cut.id, 100_000, 2); // 200.000
+    await directInvoice(color.id, 250_000); // 250.000
+
+    // One more through a ficha.
+    const viaFicha = await closedRecord(request, token, client.id, [
+      { serviceId: cut.id, professionalId: alpha.id, quantity: 1, unitPrice: 100_000 },
+    ]);
+
+    // A voided invoice (direct) and a ficha whose invoice was voided: neither counts.
+    const toVoid = await directInvoice(color.id, 250_000);
+    const ficha = await createRecord(request, token, client.id, [
+      { serviceId: color.id, professionalId: alpha.id, quantity: 1, unitPrice: 250_000 },
+    ]);
+    const fichaInvoice = await closeRecord(request, token, client.id, ficha.id, [
+      { serviceId: color.id, professionalId: alpha.id, quantity: 1, unitPrice: 250_000 },
+    ]);
+    for (const id of [toVoid.id, fichaInvoice.id]) {
+      const voided = await request.post(`${API_BASE}/api/invoices/${id}/void`, {
+        headers: authHeaders(token),
+        data: { voidReason: "E2E67 anulada" },
+      });
+      expect(voided.ok(), await voided.text()).toBeTruthy();
+    }
+
+    await loginAsDemo(page);
+    await page.goto(`/app/clients/${client.id}?tab=radiography`);
+
+    // 200.000 + 250.000 + viaFicha: the three live invoices; the voided ones add nothing.
+    const spent = 200_000 + 250_000 + viaFicha.totalAmount;
+    await expect(page.getByTestId("client-radiography-spent")).toContainText(moneyFmt.format(spent));
+    await expect(page.getByTestId("client-radiography-ticket")).toContainText(
+      moneyFmt.format(Math.round(spent / 3)),
+    );
+    await expect(page.getByTestId("client-radiography-visits")).toContainText("3");
+
+    // Most frequent services: Corte x3 (2 + 1), Color x1 (the voided sales do not count).
+    const top = page.getByTestId("client-radiography-services");
+    await expect(top).toContainText(cutName);
+    await expect(top).toContainText(colorName);
+    await expect(top.getByRole("listitem").nth(0)).toContainText(cutName);
+    await expect(top.getByRole("listitem").nth(0)).toContainText("3");
+    await expect(top.getByRole("listitem").nth(1)).toContainText("1");
+    await expect(page.getByTestId("client-radiography-last").getByRole("listitem")).toHaveCount(3);
   });
 
   test("AC13 · el resumen de una cliente inexistente en el tenant responde 404", async ({

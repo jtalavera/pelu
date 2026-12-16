@@ -120,8 +120,9 @@ public interface ServiceRecordRepository extends JpaRepository<ServiceRecord, Lo
       @Param("status") ServiceRecordStatus status);
 
   /**
-   * Visits per client — CLOSED service records, same rule as the profile summary (HU-67): rows of
-   * {@code [clientId, count, lastClosedAt]}.
+   * Visits per client — CLOSED service records whose invoice was not voided (a voided sale is not a
+   * visit), same rule as the profile summary (HU-67): rows of {@code [clientId, count,
+   * lastClosedAt]}.
    */
   @Query(
       """
@@ -129,6 +130,10 @@ public interface ServiceRecordRepository extends JpaRepository<ServiceRecord, Lo
       WHERE r.tenant.id = :tenantId
       AND r.status = :status
       AND r.client.id IN :clientIds
+      AND NOT EXISTS (
+        SELECT 1 FROM Invoice i
+        WHERE i.serviceRecord = r
+        AND i.status = com.cursorpoc.backend.domain.enums.InvoiceStatus.VOIDED)
       GROUP BY r.client.id
       """)
   List<Object[]> countByClientIds(
