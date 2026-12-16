@@ -332,6 +332,8 @@
         "donePending": "We received your request",
         "statusConfirmed": "Confirmed",
         "statusPending": "Pending approval",
+        "stepSent": "Request sent",
+        "stepsLabel": "Booking status",
         "pendingNote": "The salon has to approve your request. Until then the appointment is not confirmed.",
         "saveTitle": "Save these details",
         "saveBody": "This is your receipt. If you need to change the appointment, contact the salon.",
