@@ -95,10 +95,20 @@ function isoDate(d: Date): string {
 }
 
 /** RUC + active fiscal stamp + open cash session: ready to issue comprobantes. */
-export async function prepareForInvoicing(adminToken: string, businessName: string): Promise<void> {
+export async function prepareForInvoicing(
+  adminToken: string,
+  businessName: string,
+  tenantId: number,
+  platformAdminToken: string,
+): Promise<void> {
+  // The RUC is fiscal data: only the platform can save it (HU-82), through an impersonation session.
+  const { accessToken } = await peluOk<{ accessToken: string }>(
+    `/api/platform/tenants/${tenantId}/impersonation`,
+    { method: "POST", token: platformAdminToken },
+  );
   await peluOk("/api/business-profile", {
     method: "PUT",
-    token: adminToken,
+    token: accessToken,
     body: { businessName, ruc: RUC, address: null, phone: null, contactEmail: null, logoDataUrl: null },
   });
   const today = new Date();
@@ -187,9 +197,9 @@ export async function provisionStockWorld(): Promise<StockWorld> {
   const s1Token = await peluLogin(s1c.adminEmail, s1c.adminPassword);
   const s2Token = await peluLogin(s2c.adminEmail, s2c.adminPassword);
   const s3Token = await peluLogin(s3c.adminEmail, s3c.adminPassword);
-  await prepareForInvoicing(s1Token, "Stock Salón Uno");
-  await prepareForInvoicing(s2Token, "Stock Salón Dos");
-  await prepareForInvoicing(s3Token, "Salón Sin Stock");
+  await prepareForInvoicing(s1Token, "Stock Salón Uno", s1Id, token);
+  await prepareForInvoicing(s2Token, "Stock Salón Dos", s2Id, token);
+  await prepareForInvoicing(s3Token, "Salón Sin Stock", s3Id, token);
   const s1Cat = await createCategory(s1Token, "Productos");
   const s2Cat = await createCategory(s2Token, "Productos");
   const s3Cat = await createCategory(s3Token, "Productos");

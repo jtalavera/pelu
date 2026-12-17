@@ -1,15 +1,6 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
-import {
-  API_BASE,
-  apiPutJson,
-  authHeaders,
-  ensureValidSifenIssuerProfile,
-  loginAsDemoApi,
-  putProfessionalSchedules,
-  seedCategoryServiceProfessional,
-  setTenantFeatureFlag,
-} from "../fixtures/api";
+import { API_BASE, authHeaders, ensureValidSifenIssuerProfile, loginAsDemoApi, putProfessionalSchedules, seedCategoryServiceProfessional, setTenantFeatureFlag, putBusinessProfileApi } from "../fixtures/api";
 import { workingWeek } from "../fixtures/assistant";
 import { loginAsDemo } from "../fixtures/auth";
 import {
@@ -44,7 +35,7 @@ test.describe("RSV-02d · El nombre del salón es el de fantasía", () => {
   let slug: string;
 
   async function putProfile(request: APIRequestContext, fantasyName: string | null) {
-    await apiPutJson(request, token, "/api/business-profile", {
+    await putBusinessProfileApi(request, {
       businessName: LEGAL_NAME,
       ruc: null,
       address: null,

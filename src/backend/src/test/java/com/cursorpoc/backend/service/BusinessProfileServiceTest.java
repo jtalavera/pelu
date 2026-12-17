@@ -46,14 +46,15 @@ class BusinessProfileServiceTest {
   @Test
   void update_rejectsInvalidRuc() {
     var req = new BusinessProfileUpdateRequest("Salon X", "not-a-ruc", null, null, null, null);
-    assertThatThrownBy(() -> service.update(5L, req)).isInstanceOf(ResponseStatusException.class);
+    assertThatThrownBy(() -> service.update(5L, req, true))
+        .isInstanceOf(ResponseStatusException.class);
   }
 
   @Test
   void update_acceptsValidRucAndClearsLogoWhenBlank() {
     var req =
         new BusinessProfileUpdateRequest("Salon X", "80000005-6", "Addr", "021", "a@b.com", "");
-    service.update(5L, req);
+    service.update(5L, req, true);
     assertThat(profile.getRuc()).isEqualTo("80000005-6");
     assertThat(profile.getLogoDataUrl()).isNull();
   }
@@ -78,7 +79,7 @@ class BusinessProfileServiceTest {
             "Peluquería Lucía",
             null);
 
-    var response = service.update(5L, req);
+    var response = service.update(5L, req, true);
 
     assertThat(profile.getSifenFantasyName()).isEqualTo("Peluquería Lucía");
     assertThat(response.sifenFantasyName()).isEqualTo("Peluquería Lucía");
@@ -105,9 +106,116 @@ class BusinessProfileServiceTest {
             "  ",
             null);
 
-    service.update(5L, req);
+    service.update(5L, req, true);
 
     assertThat(profile.getSifenFantasyName()).isNull();
+  }
+
+  private static BusinessProfileUpdateRequest request(
+      String name, String ruc, String taxpayerType, String activityCode, String city) {
+    return new BusinessProfileUpdateRequest(
+        name,
+        ruc,
+        "Addr",
+        "021",
+        "a@b.com",
+        null,
+        taxpayerType,
+        activityCode,
+        "Peluquería",
+        "11",
+        "Central",
+        city,
+        "San Lorenzo",
+        null,
+        null);
+  }
+
+  private void withFiscalData() {
+    profile.setRuc("80000005-6");
+    profile.setTaxpayerType(com.cursorpoc.backend.domain.enums.SifenTaxpayerType.LEGAL_ENTITY);
+    profile.setEconomicActivityCode("96021");
+    profile.setEconomicActivityDescription("Peluquería");
+    profile.setSifenDepartmentCode("11");
+    profile.setSifenDepartmentName("Central");
+    profile.setSifenCityCode("101");
+    profile.setSifenCityName("San Lorenzo");
+  }
+
+  @Test
+  void update_tenantAdmin_savesNonFiscalDataWhenFiscalDataIsUnchanged() {
+    withFiscalData();
+    var req = request("Salon Nuevo", "80000005-6", "LEGAL_ENTITY", "96021", "101");
+
+    service.update(5L, req, false);
+
+    assertThat(profile.getBusinessName()).isEqualTo("Salon Nuevo");
+    assertThat(profile.getAddress()).isEqualTo("Addr");
+    assertThat(profile.getRuc()).isEqualTo("80000005-6");
+    assertThat(profile.getEconomicActivityCode()).isEqualTo("96021");
+  }
+
+  @Test
+  void update_tenantAdmin_cannotChangeAnyFiscalField_andNothingIsSaved() {
+    withFiscalData();
+    for (var changed :
+        java.util.List.of(
+            request("Otro nombre", "80000010-7", "LEGAL_ENTITY", "96021", "101"),
+            request("Otro nombre", "80000005-6", "INDIVIDUAL", "96021", "101"),
+            request("Otro nombre", "80000005-6", "LEGAL_ENTITY", "96022", "101"),
+            request("Otro nombre", "80000005-6", "LEGAL_ENTITY", "96021", "102"),
+            request("Otro nombre", null, "LEGAL_ENTITY", "96021", "101"))) {
+      assertThatThrownBy(() -> service.update(5L, changed, false))
+          .isInstanceOfSatisfying(
+              ResponseStatusException.class,
+              e -> {
+                assertThat(e.getStatusCode().value()).isEqualTo(403);
+                assertThat(e.getReason()).isEqualTo("BUSINESS_FISCAL_DATA_LOCKED");
+              });
+    }
+    assertThat(profile.getBusinessName()).isEqualTo("Salon");
+    assertThat(profile.getRuc()).isEqualTo("80000005-6");
+  }
+
+  @Test
+  void update_platformAdmin_changesFiscalData() {
+    withFiscalData();
+    var req = request("Salon Nuevo", "80000010-7", "INDIVIDUAL", "96022", "102");
+
+    service.update(5L, req, true);
+
+    assertThat(profile.getRuc()).isEqualTo("80000010-7");
+    assertThat(profile.getTaxpayerType())
+        .isEqualTo(com.cursorpoc.backend.domain.enums.SifenTaxpayerType.INDIVIDUAL);
+    assertThat(profile.getEconomicActivityCode()).isEqualTo("96022");
+    assertThat(profile.getSifenCityCode()).isEqualTo("102");
+  }
+
+  @Test
+  void update_tenantAdmin_blankFiscalFieldsCountAsUnchangedWhenTheyWereEmpty() {
+    // A salon whose fiscal data was never loaded can still save its non-fiscal data.
+    var req =
+        new BusinessProfileUpdateRequest(
+            "Salon Nuevo",
+            "  ",
+            "Addr",
+            "021",
+            "a@b.com",
+            null,
+            "",
+            " ",
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null);
+
+    service.update(5L, req, false);
+
+    assertThat(profile.getBusinessName()).isEqualTo("Salon Nuevo");
+    assertThat(profile.getRuc()).isNull();
   }
 
   @Test

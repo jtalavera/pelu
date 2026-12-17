@@ -97,9 +97,10 @@ export default function SifenCertificatesPage() {
   const sifenEnabled = flags["SIFEN_ELECTRONIC_INVOICING"] ?? false;
 
   const [openSections, setOpenSections] = useState<Record<SifenSettingsTab, boolean>>({
-    certificate: true,
+    // HU-82: «Numeración inutilizada» goes first and opens by itself: it is what needs attention.
+    numberVoiding: true,
+    certificate: false,
     csc: false,
-    numberVoiding: false,
   });
   const [manualOpen, setManualOpen] = useState(false);
 
@@ -383,7 +384,7 @@ export default function SifenCertificatesPage() {
   const toggle = (k: SifenSettingsTab) => setOpenSections((o) => ({ ...o, [k]: !o[k] }));
   const foldBtn =
     "flex min-h-12 w-full items-center justify-between gap-3 rounded-card border border-line bg-surface px-4 text-left font-heading font-extrabold text-ink";
-  const fold = (k: SifenSettingsTab, label: string) => (
+  const fold = (k: SifenSettingsTab, label: string, badge?: number) => (
     <button
       type="button"
       aria-expanded={openSections[k]}
@@ -392,7 +393,18 @@ export default function SifenCertificatesPage() {
       onClick={() => toggle(k)}
       className={foldBtn}
     >
-      {label}
+      <span className="flex min-w-0 items-center gap-2">
+        {label}
+        {badge ? (
+          <span
+            aria-hidden
+            data-testid={`sifen-fold-${k}-count`}
+            className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-warning-lt px-2 text-xs font-extrabold text-ink"
+          >
+            {badge}
+          </span>
+        ) : null}
+      </span>
       <span aria-hidden className={`text-ink-3 transition-transform ${openSections[k] ? "rotate-180" : ""}`}>
         ⌄
       </span>
@@ -403,18 +415,7 @@ export default function SifenCertificatesPage() {
     <div className="flex flex-col gap-3">
       <p className="px-0.5 text-sm text-ink-3">{t("femme.sifenSettings.intro")}</p>
 
-      {fold("certificate", t("femme.sifenSettings.tab.certificate"))}
-      <div id="sifen-section-certificate" hidden={!openSections.certificate}>
-        {/* Read-only: the certificate is loaded by the platform's root user, not by the salon. */}
-        <SifenCertificatesPanel />
-      </div>
-
-      {fold("csc", t("femme.sifenSettings.tab.csc"))}
-      <div id="sifen-section-csc" hidden={!openSections.csc}>
-        {openSections.csc ? <SifenCscSection /> : null}
-      </div>
-
-      {fold("numberVoiding", t("femme.sifenSettings.tab.numberVoiding"))}
+      {fold("numberVoiding", t("femme.sifenSettings.tab.numberVoiding"), voiding?.pendingCount)}
       <div id="sifen-section-numberVoiding" hidden={!openSections.numberVoiding}>
         <section data-testid="sifen-number-voiding-section" className="flex flex-col gap-3">
           <Text variant="small" className="text-ink-3">
@@ -662,6 +663,17 @@ export default function SifenCertificatesPage() {
             + {t("femme.sifenNumberVoiding.manualTitle")}
           </button>
         </section>
+      </div>
+
+      {fold("certificate", t("femme.sifenSettings.tab.certificate"))}
+      <div id="sifen-section-certificate" hidden={!openSections.certificate}>
+        {/* Read-only: the certificate is loaded by the platform's root user, not by the salon. */}
+        <SifenCertificatesPanel />
+      </div>
+
+      {fold("csc", t("femme.sifenSettings.tab.csc"))}
+      <div id="sifen-section-csc" hidden={!openSections.csc}>
+        {openSections.csc ? <SifenCscSection /> : null}
       </div>
 
       <Modal

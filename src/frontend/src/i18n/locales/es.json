@@ -3493,6 +3493,9 @@
       "sectionGeneral": "General",
       "sectionContact": "Contacto",
       "sectionSifen": "Datos fiscales para SIFEN",
+      "sectionFiscal": "Datos fiscales",
+      "fiscalLockedNotice": "Los datos fiscales los administra Flowbit porque se usan en tus facturas electrónicas. Para cambiarlos, escribinos a soporte.",
+      "fiscalNotSet": "Sin completar",
       "taxpayerTypeLabel": "Tipo de contribuyente",
       "taxpayerTypeIndividual": "Persona física",
       "taxpayerTypeLegalEntity": "Persona jurídica",
@@ -4593,6 +4596,7 @@
       }
     },
     "apiErrors": {
+      "BUSINESS_FISCAL_DATA_LOCKED": "Los datos fiscales los administra Flowbit. Para cambiarlos, escribinos a soporte.",
       "PATCH_TEST_POSITIVE_BLOCKED": "Este servicio requiere test de parche y el último test de la clienta es positivo: no se puede agregar a la ficha. Un test negativo posterior lo habilita.",
       "PATCH_TEST_ALREADY_VOIDED": "Ese test ya estaba marcado como cargado por error.",
       "PATCH_TEST_NOT_FOUND": "No encontramos ese test de parche.",

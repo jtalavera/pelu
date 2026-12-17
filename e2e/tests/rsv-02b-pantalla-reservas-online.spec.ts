@@ -1,16 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-import {
-  API_BASE,
-  apiPutJson,
-  authHeaders,
-  loginAsDemoApi,
-  loginPlatformAdminApi,
-  putProfessionalSchedules,
-  seedCategoryServiceProfessional,
-  setTenantFeatureFlag,
-  type SeededSalon,
-} from "../fixtures/api";
+import { API_BASE, authHeaders, loginAsDemoApi, loginPlatformAdminApi, putProfessionalSchedules, seedCategoryServiceProfessional, setTenantFeatureFlag, type SeededSalon, putBusinessProfileApi } from "../fixtures/api";
 import { workingWeek } from "../fixtures/assistant";
 import { loginAsDemo } from "../fixtures/auth";
 import {
@@ -345,18 +335,18 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     const profile = (await (await request.get(`${API_BASE}/api/business-profile`, { headers: authHeaders(token) })).json()) as Record<string, unknown>;
     const original = { ...profile };
     try {
-      await apiPutJson(request, token, "/api/business-profile", { ...profile, phone: null });
+      await putBusinessProfileApi(request, { ...profile, phone: null });
       await openScreen(page);
       await openBookingTab(page, "whatsapp");
       await expect(page.getByTestId("booking-wa-showSalonPhone")).toBeDisabled();
       await expect(page.getByText(/Enter the phone in Settings/)).toBeVisible();
 
-      await apiPutJson(request, token, "/api/business-profile", { ...profile, phone: "0981 123 456" });
+      await putBusinessProfileApi(request, { ...profile, phone: "0981 123 456" });
       await page.reload();
       await openBookingTab(page, "whatsapp");
       await expect(page.getByTestId("booking-wa-showSalonPhone")).toBeEnabled();
     } finally {
-      await apiPutJson(request, token, "/api/business-profile", original);
+      await putBusinessProfileApi(request, original);
     }
   });
 

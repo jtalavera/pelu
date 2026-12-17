@@ -1,16 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-import {
-  API_BASE,
-  apiPostJson,
-  apiPutJson,
-  ensureValidSifenIssuerProfile,
-  loginAsDemoApi,
-  putProfessionalSchedules,
-  seedCategoryServiceProfessional,
-  setTenantFeatureFlag,
-  type SeededSalon,
-} from "../fixtures/api";
+import { API_BASE, apiPostJson, ensureValidSifenIssuerProfile, loginAsDemoApi, putProfessionalSchedules, seedCategoryServiceProfessional, setTenantFeatureFlag, type SeededSalon, putBusinessProfileApi } from "../fixtures/api";
 import { workingWeek } from "../fixtures/assistant";
 import {
   ONLINE_BOOKING_FLAG,
@@ -177,7 +167,7 @@ test.describe("HU-RSV-03/04 · Pantalla pública de reservas", () => {
     const info = (await (await request.get(`${API_BASE}/api/public/booking/${slug}`)).json()) as { skin: string };
     await expect(page.locator("html")).toHaveAttribute("data-skin", info.skin);
 
-    await apiPutJson(request, token, "/api/business-profile", {
+    await putBusinessProfileApi(request, {
       businessName: "Peluqueria E2E SIFEN",
       ruc: "80000005-6",
       address: "Avda. Mcal. Lopez 1234",

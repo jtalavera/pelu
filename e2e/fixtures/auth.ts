@@ -126,3 +126,22 @@ export async function loginAsPlatformAdmin(page: Page) {
   });
 }
 
+
+/**
+ * Enters the demo tenant as its administrator the way the Platform Admin's "Open as administrator"
+ * does (issue #310), but in THIS page: mints the impersonation token through the API and opens the
+ * `/impersonate#token=…` handoff. The session is flagged as an impersonation (`/api/me`), which is
+ * what unlocks the business fiscal data (HU-82).
+ */
+export async function loginAsDemoImpersonation(
+  page: Page,
+  request: import("@playwright/test").APIRequestContext,
+  tenantId = 1,
+) {
+  const { impersonateTenantApi } = await import("./api");
+  const token = await impersonateTenantApi(request, tenantId);
+  await page.addInitScript(markToursSeenScript);
+  await page.goto(`/impersonate#token=${encodeURIComponent(token)}`);
+  await expect(page).toHaveURL(/\/app/, { timeout: 25_000 });
+  await expect(page.getByTestId("impersonation-banner")).toBeVisible({ timeout: 20_000 });
+}

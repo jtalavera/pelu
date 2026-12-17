@@ -6,16 +6,7 @@ const pdfParse = nodeRequire("pdf-parse/lib/pdf-parse.js") as (
   data: Buffer,
 ) => Promise<{ text: string }>;
 
-import {
-  apiBaseUrl,
-  apiPostJson,
-  apiPutJson,
-  ensureActiveFiscalStampForInvoices,
-  ensureCashSessionOpenApi,
-  loginAsDemoApi,
-  seedCategoryServiceProfessional,
-  setTenantFeatureFlag,
-} from "../fixtures/api";
+import { apiBaseUrl, apiPostJson, ensureActiveFiscalStampForInvoices, ensureCashSessionOpenApi, loginAsDemoApi, seedCategoryServiceProfessional, setTenantFeatureFlag, putBusinessProfileApi } from "../fixtures/api";
 
 // Issue #179 "Cambios en factura electrónica Parte 2 - CORRECCIÓN" — all three items are KuDE PDF
 // layout:
@@ -41,7 +32,7 @@ async function enableSifen(
   sifenFantasyName: string | null = null,
 ) {
   await setTenantFeatureFlag(request, DEMO_TENANT_ID, FLAG_KEY, true);
-  await apiPutJson(request, token, "/api/business-profile", {
+  await putBusinessProfileApi(request, {
     businessName: "Peluqueria E2E 179",
     ruc: FIXTURE_CERT_RUC,
     address: "Avda. Mcal. Lopez 1234",

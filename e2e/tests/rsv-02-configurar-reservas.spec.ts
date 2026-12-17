@@ -1,16 +1,6 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
-import {
-  API_BASE,
-  apiPutJson,
-  authHeaders,
-  loginAsDemoApi,
-  loginPlatformAdminApi,
-  putProfessionalSchedules,
-  seedCategoryServiceProfessional,
-  setTenantFeatureFlag,
-  type SeededSalon,
-} from "../fixtures/api";
+import { API_BASE, authHeaders, loginAsDemoApi, loginPlatformAdminApi, putProfessionalSchedules, seedCategoryServiceProfessional, setTenantFeatureFlag, type SeededSalon, putBusinessProfileApi } from "../fixtures/api";
 import { workingWeek } from "../fixtures/assistant";
 import {
   ONLINE_BOOKING_FLAG,
@@ -402,18 +392,18 @@ test.describe("HU-RSV-02 · Configurar la reserva online", () => {
     const original = { ...profile };
 
     // Without a phone: refused.
-    await apiPutJson(request, token, "/api/business-profile", { ...profile, phone: null });
+    await putBusinessProfileApi(request, { ...profile, phone: null });
     const refused = await put(request, { waShowSalonPhone: true });
     expect(refused.status()).toBe(409);
     expect(await errorOf(refused)).toContain("BOOKING_SALON_PHONE_MISSING");
     expect((await settings(request)).whatsapp.salonPhoneAvailable).toBe(false);
 
     // With one: accepted.
-    await apiPutJson(request, token, "/api/business-profile", { ...profile, phone: "0981 123 456" });
+    await putBusinessProfileApi(request, { ...profile, phone: "0981 123 456" });
     expect((await put(request, { waShowSalonPhone: true })).ok()).toBeTruthy();
     expect((await settings(request)).whatsapp.showSalonPhone).toBe(true);
 
-    await apiPutJson(request, token, "/api/business-profile", original); // leave the profile as it was
+    await putBusinessProfileApi(request, original); // leave the profile as it was
   });
 
   // ── Criterio 15 y permisos ──────────────────────────────────────────────────────────────────

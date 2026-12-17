@@ -1,11 +1,5 @@
 import { expect, test } from "@playwright/test";
-import {
-  apiPutJson,
-  ensureActiveFiscalStampForInvoices,
-  loginAsDemoApi,
-  seedCategoryServiceProfessional,
-  seedClient,
-} from "../fixtures/api";
+import { ensureActiveFiscalStampForInvoices, loginAsDemoApi, seedCategoryServiceProfessional, seedClient, putBusinessProfileApi } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
 import { clickInvoiceMenuItem, ensureCashSessionOpen, fillPaymentAmount, goToBillingHome, goToInvoiceHistory, searchInvoiceHistory, showPaymentAmounts } from "../fixtures/billing";
 import { clickIssueInvoiceAndExpectSuccess, pickServiceLine } from "../fixtures/invoice";
@@ -20,7 +14,7 @@ test.describe("HU-17 · Anular comprobante", () => {
 
   test("HU-17 · 1 y 2 anular con razón obligatoria", async ({ page, request }) => {
     const token = await loginAsDemoApi(request);
-    await apiPutJson(request, token, "/api/business-profile", {
+    await putBusinessProfileApi(request, {
       businessName: "Demo salon",
       ruc: "80000005-6",
       address: null,
@@ -67,7 +61,7 @@ test.describe("HU-17 · Anular comprobante", () => {
 
   test("HU-17 · 3 estado anulado visible en historial", async ({ page, request }) => {
     const token = await loginAsDemoApi(request);
-    await apiPutJson(request, token, "/api/business-profile", {
+    await putBusinessProfileApi(request, {
       businessName: "Demo salon",
       ruc: "80000005-6",
       address: null,

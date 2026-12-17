@@ -130,7 +130,7 @@ describe("SifenCertificatesPage", () => {
       ),
     );
     renderPage();
-    await userEvent.click(await screen.findByTestId("sifen-fold-numberVoiding"));
+    // «Numeración inutilizada» is the first fold and opens by itself (HU-82).
     await screen.findAllByTestId("sifen-number-voiding-row");
   }
 
