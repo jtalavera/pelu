@@ -2573,6 +2573,21 @@
           "saving": "Saving…",
           "saved": "Address saved."
         },
+        "fiscal": {
+          "title": "Tax data",
+          "lead": "The RUC, taxpayer type, economic activity and location that go on electronic invoices. They can only be changed from here; the salon sees them locked.",
+          "edit": "Edit tax data",
+          "notSet": "Not set",
+          "lastChange": "Last change: {{date}} by {{email}}",
+          "dialogTitle": "Tax data · {{name}}",
+          "reasonLabel": "Reason for the change",
+          "reasonHint": "Optional, up to 500 characters. It is saved in the audit trail with your name and the date.",
+          "warning": "This data goes on every new electronic invoice. Invoices already issued do not change.",
+          "cancel": "Cancel",
+          "save": "Save tax data",
+          "saving": "Saving…",
+          "saved": "Tax data saved."
+        },
         "stock": {
           "title": "Stock",
           "lastCatalogSync": "Last catalog sync: {{date}}",
@@ -4494,6 +4509,7 @@
       }
     },
     "audit": {
+      "detailPrefix": "Reason: {{reason}}",
       "filtersToggle": "Filters",
       "lead": "Who did what in your business, newest first. Only operations that change data are recorded; their content is never stored.",
       "platformTitle": "Audit",
@@ -4588,6 +4604,7 @@
         "tenants_csc": "Uploaded a business's SIFEN CSC",
         "tenants_activate": "Activated a business's SIFEN CSC",
         "tenants_catalog-sync": "Synced a business's catalog with Stock",
+        "tenants_fiscal-data": "Changed a business's tax data",
         "stock_retry": "Retried a delivery to Stock",
         "stock_discard": "Discarded a delivery to Stock",
         "sifen_number-voiding": "Recorded a voided number",
@@ -4819,6 +4836,7 @@
       "PHOTO_INVALID_FORMAT": "Photo must be JPEG, PNG, WebP, or GIF (data:image/…).",
       "INVALID_RUC_FORMAT": "Invalid RUC format. Use digits, hyphen, and digits (e.g. 80000005-6).",
       "INVALID_TAXPAYER_TYPE": "Invalid taxpayer type.",
+      "FISCAL_REASON_TOO_LONG": "The reason for the change can be up to 500 characters.",
       "LOGO_TOO_LARGE": "Logo image is too large. Maximum size is 1.5 MB.",
       "LOGO_INVALID_FORMAT": "Logo must be an image file (data:image/...).",
       "SIFEN_CERT_INVALID_PASSWORD": "Incorrect password for the certificate file.",

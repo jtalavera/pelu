@@ -8,7 +8,7 @@ import { femmeJson } from "../api/femmeClient";
  * {@link import("@design-system").LocalityCombobox}, so the debounce/loading/error handling only
  * lives in one place.
  */
-export function useLocalitySearch() {
+export function useLocalitySearch(endpoint = "/api/sifen/geographic-localities") {
   const [options, setOptions] = useState<Locality[]>([]);
   const [loading, setLoading] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -25,7 +25,7 @@ export function useLocalitySearch() {
       setLoading(true);
       try {
         const result = await femmeJson<Locality[]>(
-          `/api/sifen/geographic-localities?q=${encodeURIComponent(trimmed)}`,
+          `${endpoint}?q=${encodeURIComponent(trimmed)}`,
         );
         setOptions(result);
       } catch {
@@ -34,7 +34,7 @@ export function useLocalitySearch() {
         setLoading(false);
       }
     }, 250);
-  }, []);
+  }, [endpoint]);
 
   return { options, loading, search };
 }

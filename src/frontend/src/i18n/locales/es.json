@@ -2573,6 +2573,21 @@
           "saving": "Guardando…",
           "saved": "Dirección guardada."
         },
+        "fiscal": {
+          "title": "Datos fiscales",
+          "lead": "RUC, tipo de contribuyente, actividad económica y ubicación que van en las facturas electrónicas. Solo se cambian desde acá; el salón los ve bloqueados.",
+          "edit": "Editar datos fiscales",
+          "notSet": "Sin completar",
+          "lastChange": "Último cambio: {{date}} por {{email}}",
+          "dialogTitle": "Datos fiscales · {{name}}",
+          "reasonLabel": "Motivo del cambio",
+          "reasonHint": "Opcional, hasta 500 caracteres. Se guarda en la auditoría junto con tu nombre y la fecha.",
+          "warning": "Estos datos van en cada factura electrónica nueva. Las facturas ya emitidas no cambian.",
+          "cancel": "Cancelar",
+          "save": "Guardar datos fiscales",
+          "saving": "Guardando…",
+          "saved": "Datos fiscales guardados."
+        },
         "stock": {
           "title": "Stock",
           "lastCatalogSync": "Última sincronización del catálogo: {{date}}",
@@ -4494,6 +4509,7 @@
       }
     },
     "audit": {
+      "detailPrefix": "Motivo: {{reason}}",
       "filtersToggle": "Filtros",
       "lead": "Quién hizo qué en tu negocio, de lo más reciente a lo más antiguo. Solo se registran las operaciones que modifican datos; nunca se guarda su contenido.",
       "platformTitle": "Auditoría",
@@ -4588,6 +4604,7 @@
         "tenants_csc": "Cargó el CSC SIFEN de un negocio",
         "tenants_activate": "Activó un CSC SIFEN de un negocio",
         "tenants_catalog-sync": "Sincronizó el catálogo de un negocio con Stock",
+        "tenants_fiscal-data": "Modificó los datos fiscales de un negocio",
         "stock_retry": "Reintentó un envío a Stock",
         "stock_discard": "Descartó un envío a Stock",
         "sifen_number-voiding": "Registró una numeración inutilizada",
@@ -4821,6 +4838,7 @@
       "PHOTO_INVALID_FORMAT": "La foto debe ser JPEG, PNG, WebP o GIF (data:image/…).",
       "INVALID_RUC_FORMAT": "RUC inválido. Usá dígitos, guion y dígitos (ej.: 80000005-6).",
       "INVALID_TAXPAYER_TYPE": "Tipo de contribuyente inválido.",
+      "FISCAL_REASON_TOO_LONG": "El motivo del cambio puede tener hasta 500 caracteres.",
       "LOGO_TOO_LARGE": "La imagen del logo es demasiado grande. El tamaño máximo es 1,5 MB.",
       "LOGO_INVALID_FORMAT": "El logo debe ser una imagen (data:image/...).",
       "SIFEN_CERT_INVALID_PASSWORD": "Contraseña incorrecta para el archivo del certificado.",

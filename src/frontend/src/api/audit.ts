@@ -14,6 +14,8 @@ export type AuditLogRow = {
   entityId: string | null;
   statusCode: number;
   createdAt: string;
+  /** Free-text reason given for the action; only the platform's view carries it. */
+  detail?: string | null;
 };
 
 export type AuditLogQuery = {

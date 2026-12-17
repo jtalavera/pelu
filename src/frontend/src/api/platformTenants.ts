@@ -100,6 +100,34 @@ export function setTenantBookingAddress(id: number, slug: string): Promise<Tenan
   return femmePutJson<TenantBookingAddress>(`/api/platform/tenants/${id}/booking-address`, { slug });
 }
 
+/** HU-83: a salon's fiscal data, as the platform reads and saves it from the tenant dialog. */
+export type TenantFiscalData = {
+  ruc: string | null;
+  taxpayerType: "INDIVIDUAL" | "LEGAL_ENTITY" | null;
+  economicActivityCode: string | null;
+  economicActivityDescription: string | null;
+  sifenDepartmentCode: string | null;
+  sifenDepartmentName: string | null;
+  sifenCityCode: string | null;
+  sifenCityName: string | null;
+  /** Last change made from the platform (null when never changed from there). */
+  lastChangedAt: string | null;
+  lastChangedBy: string | null;
+};
+
+export type TenantFiscalDataInput = Omit<TenantFiscalData, "lastChangedAt" | "lastChangedBy"> & {
+  /** Optional note kept in the audit trail. */
+  reason: string | null;
+};
+
+export function getTenantFiscalData(id: number): Promise<TenantFiscalData> {
+  return femmeJson<TenantFiscalData>(`/api/platform/tenants/${id}/fiscal-data`);
+}
+
+export function saveTenantFiscalData(id: number, input: TenantFiscalDataInput): Promise<TenantFiscalData> {
+  return femmePutJson<TenantFiscalData>(`/api/platform/tenants/${id}/fiscal-data`, input);
+}
+
 /** HU-40 AC-1/AC-4: suspend or reactivate a tenant. */
 export function updateTenantStatus(id: number, status: TenantStatus): Promise<PlatformTenant> {
   return femmePatchJson<PlatformTenant>(`/api/platform/tenants/${id}/status`, { status });

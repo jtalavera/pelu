@@ -254,6 +254,11 @@ export function AuditLogPanel({ platform = false }: { platform?: boolean }) {
                     {" · "}
                     {fmtDateTime(row.createdAt)}
                   </div>
+                  {row.detail ? (
+                    <div className="text-sm text-ink-2" data-testid="audit-row-detail">
+                      {t("femme.audit.detailPrefix", { reason: row.detail })}
+                    </div>
+                  ) : null}
                 </div>
                 <span className="text-sm tabular-nums text-ink-3">{row.entityId ? `#${row.entityId}` : ""}</span>
               </li>
