@@ -184,7 +184,8 @@ test.describe("mt-whatsapp · aislamiento del canal WhatsApp", () => {
     // The same phone consented in A does not make B's client reachable.
     const idB = await queue(request, b, { clientId: clientB.id });
     const rowB = await waitForFinalStatus(request, b.token, idB);
-    expect(rowB.status).toBe("CANCELLED");
+    // Not sent over WhatsApp for lack of consent: FAILED with that reason (the email still goes).
+    expect(rowB.status).toBe("FAILED");
     expect(rowB.errorCode).toBe("NO_CONSENT");
 
     // And A's own message does go out.
@@ -206,7 +207,8 @@ test.describe("mt-whatsapp · aislamiento del canal WhatsApp", () => {
     for (const [i, s] of salons.entries()) {
       const id = await queue(request, s, { clientId: clients[i].id });
       const row = await waitForFinalStatus(request, s.token, id);
-      expect(row.status, s.t.key).toBe("CANCELLED");
+      // A BAJA stops WhatsApp only: FAILED with that reason (the email still goes).
+      expect(row.status, s.t.key).toBe("FAILED");
       expect(row.errorCode, s.t.key).toBe("OPTED_OUT");
 
       await setConsentApi(request, s.token, clients[i].id, false);
