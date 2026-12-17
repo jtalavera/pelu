@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Modal, Spinner, Text, Textarea } from "@design-system";
+import { Alert, Button, DataTable, Modal, Spinner, Text, Textarea } from "@design-system";
+import type { DataTableColumn } from "@design-system";
 import { fetchBookingQr, getBookingShare, whatsappShareUrl, type BookingShare } from "../api/bookingShare";
 import { ACTION_BUTTON } from "./actionButtons";
+
+/** A line of the bookings-by-origin table; `origin: null` is the total. */
+type StatsLine = { origin: string | null; count: number };
 
 /** The origin printed on the poster's QR: the sign at the salon. */
 const POSTER_ORIGIN = "local";
@@ -94,6 +98,24 @@ export function BookingShareSection() {
 
   const total = share.counts.reduce((sum, c) => sum + c.count, 0);
   const shown = share.counts.filter((c) => c.count > 0).sort((a, b) => b.count - a.count);
+  const statsColumns: DataTableColumn<StatsLine>[] = [
+    {
+      id: "origin",
+      header: t("femme.booking.share.statsOrigin"),
+      cell: (r) =>
+        r.origin ? (
+          t(`femme.booking.share.origin.${r.origin}`)
+        ) : (
+          <span className="font-bold">{t("femme.booking.share.statsTotal")}</span>
+        ),
+    },
+    {
+      id: "count",
+      header: t("femme.booking.share.statsCount"),
+      align: "right",
+      cell: (r) => <span className="font-bold tabular-nums">{r.count}</span>,
+    },
+  ];
 
   return (
     <section className="flex min-w-0 flex-col gap-4" data-testid="booking-share">
@@ -201,21 +223,16 @@ export function BookingShareSection() {
                 {t("femme.booking.share.statsEmpty")}
               </p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-0 text-sm">
-                  <tbody>
-                    {shown.map((c) => (
-                      <tr key={c.origin} data-testid={`booking-share-count-${c.origin}`} className="border-b border-line">
-                        <td className="py-2 pr-4 text-ink">{t(`femme.booking.share.origin.${c.origin}`)}</td>
-                        <td className="py-2 text-right font-bold tabular-nums text-ink">{c.count}</td>
-                      </tr>
-                    ))}
-                    <tr data-testid="booking-share-count-total">
-                      <td className="py-2 pr-4 font-bold text-ink">{t("femme.booking.share.statsTotal")}</td>
-                      <td className="py-2 text-right font-bold tabular-nums text-ink">{total}</td>
-                    </tr>
-                  </tbody>
-                </table>
+              <div className="overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border-default)]">
+                <DataTable<StatsLine>
+                  className="px-2"
+                  testId="booking-share-stats-table"
+                  columns={statsColumns}
+                  rows={[...shown.map((c) => ({ origin: c.origin, count: c.count })), { origin: null, count: total }]}
+                  getRowId={(r) => r.origin ?? "total"}
+                  rowTestId={(r) => (r.origin ? `booking-share-count-${r.origin}` : "booking-share-count-total")}
+                  minWidthClassName="min-w-0"
+                />
               </div>
             )}
           </div>

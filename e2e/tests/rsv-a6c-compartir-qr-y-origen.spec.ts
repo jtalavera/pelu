@@ -298,6 +298,8 @@ test.describe("HU-RSV-10 · Compartir, QR y origen", () => {
     }
     const total = s.counts.reduce((sum, c) => sum + c.count, 0);
     await expect(page.getByTestId("booking-share-count-total")).toContainText(String(total));
+    // HU-86 AC5: the counts go in the standard table (Source / Bookings) with a total row.
+    await expect(page.getByTestId("booking-share-stats-table").locator("thead th")).toHaveText(["Source", "Bookings"]);
   });
 
   test("seguridad: sin sesión o con una profesional, 403; sin dirección configurada, 409", async ({ request }) => {

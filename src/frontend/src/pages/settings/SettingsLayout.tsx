@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Navigate, Outlet, useLocation } from "react-router-dom";
 import { IconChevronRight } from "@design-system";
@@ -31,8 +31,18 @@ export default function SettingsLayout() {
 
   const atIndex = pathname.replace(/\/+$/, "") === SETTINGS_ROOT;
   const active = sections.find((s) => pathname.startsWith(s.path));
-  // «Reservas online» lays its cards out in two columns, so it gets a wider page than the single-column forms.
-  const wide = pathname.startsWith(`${SETTINGS_ROOT}/booking`);
+
+  // The list must not move when another section opens: the page always has the same width (it used to be
+  // wider only for «Reservas online») and keeps room for the scrollbar, so a long section (scrollbar) and a
+  // short one (none) are centred the same way.
+  useEffect(() => {
+    const root = document.documentElement;
+    const previous = root.style.scrollbarGutter;
+    root.style.scrollbarGutter = "stable";
+    return () => {
+      root.style.scrollbarGutter = previous;
+    };
+  }, []);
 
   const itemClass = ({ isActive }: { isActive: boolean }) =>
     [
@@ -43,7 +53,7 @@ export default function SettingsLayout() {
     ].join(" ");
 
   return (
-    <div className={`mx-auto flex w-full min-w-0 flex-col gap-4 ${wide ? "max-w-6xl" : "max-w-5xl"}`}>
+    <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-4">
       {!atIndex ? (
         <Link
           to={SETTINGS_ROOT}

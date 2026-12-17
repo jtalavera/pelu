@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Badge, Button, Input, Label } from "@design-system";
+import { Alert, Button, Input, Label } from "@design-system";
+import { StatusPill, type StatusTone } from "../StatusPill";
 import { translateApiError } from "../../api/parseApiErrorMessage";
 import type { AssistantDraftCard } from "../../assistant/AssistantContext";
 import type { AssistantDraftStatus, DraftPatch, InvoiceDraftPayload } from "../../api/assistant";
@@ -13,13 +14,13 @@ import { CloseIcon } from "./AssistantIcons";
 const PAYMENT_METHODS = ["CASH", "DEBIT_CARD", "CREDIT_CARD", "TRANSFER"] as const;
 const CARD_BRANDS = ["VISA", "MASTERCARD", "AMEX", "MAESTRO", "PANAL", "CABAL"] as const;
 
-const BADGE: Record<AssistantDraftStatus, "warning" | "info" | "success" | "secondary"> = {
+const BADGE: Record<AssistantDraftStatus, StatusTone> = {
   DRAFT: "warning",
   CONFIRMING: "info",
   CONFIRMED: "success",
-  SUPERSEDED: "secondary",
-  DISCARDED: "secondary",
-  EXPIRED: "secondary",
+  SUPERSEDED: "neutral",
+  DISCARDED: "neutral",
+  EXPIRED: "neutral",
 };
 
 function Chip({
@@ -114,9 +115,9 @@ function LinePriceField({
           onBlur={commit}
         />
         {line.priceEdited && (
-          <Badge variant="secondary" data-testid={`assistant-draft-line-edited-${index}`}>
+          <StatusPill tone="neutral" data-testid={`assistant-draft-line-edited-${index}`}>
             {t("femme.assistant.draft.priceEdited")}
-          </Badge>
+          </StatusPill>
         )}
       </div>
       {invalid && (
@@ -191,9 +192,9 @@ export function InvoiceDraftCard({
               })
             : t("femme.assistant.draft.invoiceTitle")}
         </span>
-        <Badge variant={BADGE[busy ? "CONFIRMING" : draft.status]}>
+        <StatusPill tone={BADGE[busy ? "CONFIRMING" : draft.status]}>
           {t(`femme.assistant.draft.status.${busy ? "CONFIRMING" : draft.status}`)}
-        </Badge>
+        </StatusPill>
       </header>
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">

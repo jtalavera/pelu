@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Badge, Button, Heading, Input, Spinner, Text } from "@design-system";
-import type { BadgeProps } from "@design-system";
+import { Alert, Button, DataTable, Heading, Input, Spinner, Text } from "@design-system";
+import type { DataTableColumn } from "@design-system";
 import {
   getQuotas,
   saveQuotaDefaults,
@@ -14,6 +14,7 @@ import { acknowledgeWhatsAppAlert } from "../api/platformWhatsapp";
 import { translateApiError } from "../api/parseApiErrorMessage";
 import { ACTION_BUTTON } from "../components/actionButtons";
 import { FieldValidationError } from "../components/FieldValidationError";
+import { StatusPill, type StatusTone } from "../components/StatusPill";
 import { useDateLocale } from "../i18n/dateLocale";
 
 const MAX = 1_000_000;
@@ -21,12 +22,12 @@ const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 type Status = "none" | "ok" | "warn" | "blocked" | "exceeded";
 
-const STATUS_VARIANT: Record<Status, NonNullable<BadgeProps["variant"]>> = {
-  none: "secondary",
+const STATUS_TONE: Record<Status, StatusTone> = {
+  none: "neutral",
   ok: "success",
   warn: "warning",
-  blocked: "destructive",
-  exceeded: "destructive",
+  blocked: "danger",
+  exceeded: "danger",
 };
 
 /** Where a salon stands against a quota. WhatsApp is cut at the quota; invoices only alert past it. */
@@ -195,8 +196,6 @@ export default function PlatformQuotasPage() {
 
   const card =
     "rounded-[var(--radius-xl)] border border-[var(--color-stone-md)] bg-[var(--color-white)] p-4";
-  const th = "px-3 py-2 text-left text-[11px] font-medium uppercase text-[var(--color-ink-3)]";
-  const td = "px-3 py-2 align-top text-[12px] text-[var(--color-ink)]";
 
   if (!screen || !defaultsForm) {
     return error ? (
@@ -220,21 +219,55 @@ export default function PlatformQuotasPage() {
     const own = kind === "whatsapp" ? s.whatsappOverride : s.invoicesOverride;
     const status = statusOf(kind, used, limit, warnPercent);
     return (
-      <td className={td} data-testid={`quota-${kind}-${s.tenantId}`} data-status={status}>
-        <div className="tabular-nums font-medium">
+      <div
+        className="flex flex-wrap items-center gap-x-2 gap-y-1"
+        data-testid={`quota-${kind}-${s.tenantId}`}
+        data-status={status}
+      >
+        <span className="tabular-nums font-medium">
           {limit > 0
             ? t("femme.platform.quotas.usedOf", { used, limit })
             : t("femme.platform.quotas.usedNoLimit", { used })}
-        </div>
-        <div className="mt-1 flex flex-wrap items-center gap-1">
-          <Badge variant={STATUS_VARIANT[status]}>{t(`femme.platform.quotas.status.${status}`)}</Badge>
-          <span className="text-[11px] text-[var(--color-ink-3)]">
-            {own == null ? t("femme.platform.quotas.default") : t("femme.platform.quotas.own")}
-          </span>
-        </div>
-      </td>
+        </span>
+        <StatusPill tone={STATUS_TONE[status]}>{t(`femme.platform.quotas.status.${status}`)}</StatusPill>
+        <span className="text-[11px] text-[var(--color-ink-3)]">
+          {own == null ? t("femme.platform.quotas.default") : t("femme.platform.quotas.own")}
+        </span>
+      </div>
     );
   }
+
+  const isOver = (s: SalonQuota) =>
+    statusOf("whatsapp", s.whatsappUsed, s.whatsappLimit, warnPercent) === "blocked" ||
+    statusOf("invoices", s.invoicesUsed, s.invoicesLimit, warnPercent) === "exceeded";
+
+  const editButton = (s: SalonQuota) => (
+    <Button
+      type="button"
+      variant="secondary"
+      className={ACTION_BUTTON}
+      data-testid={`quota-edit-${s.tenantId}`}
+      onClick={() => startEdit(s)}
+    >
+      {t("femme.platform.quotas.edit")}
+    </Button>
+  );
+
+  const columns: DataTableColumn<SalonQuota>[] = [
+    {
+      id: "salon",
+      header: t("femme.platform.quotas.colSalon"),
+      cell: (s) => <span className="font-medium">{s.tenantName}</span>,
+    },
+    { id: "whatsapp", header: t("femme.platform.quotas.colWhatsapp"), cell: (s) => usageCell("whatsapp", s) },
+    { id: "invoices", header: t("femme.platform.quotas.colInvoices"), cell: (s) => usageCell("invoices", s) },
+    {
+      id: "actions",
+      header: t("femme.platform.quotas.colActions"),
+      align: "right",
+      cell: (s) => editButton(s),
+    },
+  ];
 
   return (
     <div className="flex min-w-0 flex-col gap-4" data-testid="platform-quotas">
@@ -370,47 +403,33 @@ export default function PlatformQuotasPage() {
             {t("femme.platform.quotas.empty")}
           </Text>
         ) : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[560px] border-collapse" data-testid="quotas-table">
-              <thead>
-                <tr>
-                  <th className={th}>{t("femme.platform.quotas.colSalon")}</th>
-                  <th className={th}>{t("femme.platform.quotas.colWhatsapp")}</th>
-                  <th className={th}>{t("femme.platform.quotas.colInvoices")}</th>
-                  <th className={th}>{t("femme.platform.quotas.colActions")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {overview.salons.map((s) => {
-                  const over =
-                    statusOf("whatsapp", s.whatsappUsed, s.whatsappLimit, warnPercent) === "blocked" ||
-                    statusOf("invoices", s.invoicesUsed, s.invoicesLimit, warnPercent) === "exceeded";
-                  return (
-                    <tr
-                      key={s.tenantId}
-                      data-testid={`quota-row-${s.tenantId}`}
-                      data-over={over ? "true" : "false"}
-                      className={`border-t border-[var(--color-stone-md)] ${over ? "bg-[var(--color-danger-bg,transparent)]" : ""}`}
-                    >
-                      <td className={`${td} font-medium`}>{s.tenantName}</td>
-                      {usageCell("whatsapp", s)}
-                      {usageCell("invoices", s)}
-                      <td className={td}>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          className={ACTION_BUTTON}
-                          data-testid={`quota-edit-${s.tenantId}`}
-                          onClick={() => startEdit(s)}
-                        >
-                          {t("femme.platform.quotas.edit")}
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div className="mt-3 overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border-default)]">
+            <DataTable
+              className="px-2"
+              testId="quotas-table"
+              columns={columns}
+              rows={overview.salons}
+              getRowId={(s) => s.tenantId}
+              rowTestId={(s) => `quota-row-${s.tenantId}`}
+              rowAttributes={(s) => ({ "data-over": isOver(s) ? "true" : "false" })}
+              minWidthClassName="min-w-[44rem]"
+              mobileCard={(s) => (
+                <div className="flex min-w-0 flex-col gap-2 py-1">
+                  <span className="font-medium">{s.tenantName}</span>
+                  <div className="flex flex-col gap-1 text-[12px]">
+                    <span className="text-[11px] uppercase text-[var(--color-ink-3)]">
+                      {t("femme.platform.quotas.colWhatsapp")}
+                    </span>
+                    {usageCell("whatsapp", s)}
+                    <span className="text-[11px] uppercase text-[var(--color-ink-3)]">
+                      {t("femme.platform.quotas.colInvoices")}
+                    </span>
+                    {usageCell("invoices", s)}
+                  </div>
+                  <div>{editButton(s)}</div>
+                </div>
+              )}
+            />
           </div>
         )}
         {ownSaved ? (

@@ -10,6 +10,7 @@ import {
 import { translateApiError } from "../api/parseApiErrorMessage";
 import { useDateLocale } from "../i18n/dateLocale";
 import { FieldValidationError } from "./FieldValidationError";
+import { StatusPill } from "./StatusPill";
 import {
   buildInputStyle,
   createSectionCardStyle,
@@ -128,40 +129,13 @@ export function SifenCertificatesPanel({ tenantId }: { tenantId?: number }) {
   }
 
   function statusBadge(status: SifenCertificateStatus) {
-    const badgeStyle: React.CSSProperties = {
-      fontSize: 10,
-      fontWeight: 500,
-      padding: "2px 8px",
-      borderRadius: "var(--radius-pill)",
-      whiteSpace: "nowrap",
-    };
     if (status === "VALID") {
-      return (
-        <span
-          style={{
-            ...badgeStyle,
-            background: "var(--color-timbrado-valid-bg)",
-            color: "var(--color-timbrado-valid-fg)",
-          }}
-        >
-          {t("femme.sifenCertificates.statusValid")}
-        </span>
-      );
+      return <StatusPill tone="success">{t("femme.sifenCertificates.statusValid")}</StatusPill>;
     }
     if (status === "EXPIRED") {
-      return (
-        <span
-          style={{ ...badgeStyle, background: "var(--color-danger-lt)", color: "var(--color-danger)" }}
-        >
-          {t("femme.sifenCertificates.statusExpired")}
-        </span>
-      );
+      return <StatusPill tone="danger">{t("femme.sifenCertificates.statusExpired")}</StatusPill>;
     }
-    return (
-      <span style={{ ...badgeStyle, background: "var(--color-stone)", color: "var(--color-ink-2)" }}>
-        {t("femme.sifenCertificates.statusNotYetValid")}
-      </span>
-    );
+    return <StatusPill tone="warning">{t("femme.sifenCertificates.statusNotYetValid")}</StatusPill>;
   }
 
   if (loading) {
