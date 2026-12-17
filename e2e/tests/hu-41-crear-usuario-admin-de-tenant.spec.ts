@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { apiBaseUrl, authHeaders, loginPlatformAdminApi } from "../fixtures/api";
 import { loginAs, loginAsPlatformAdmin } from "../fixtures/auth";
+import { openTenantEditSection } from "../fixtures/ui";
 
 // HU-41 · Platform Admin crea un usuario y lo asigna a un tenant como Admin
 // requirements/multi-tenant/HU-41-crear-usuario-admin-de-tenant.md
@@ -73,6 +74,7 @@ test.describe("HU-41 · Platform Admin crea un usuario admin de tenant", () => {
     await page.getByTestId(`platform-tenant-row-${tenant.id}`).click();
     const dlg = page.getByRole("dialog", { name: "Edit tenant" });
     await expect(dlg).toBeVisible();
+    await openTenantEditSection(dlg, "users");
 
     await expect(dlg.getByText("Tenant administrators")).toBeVisible();
     // AC-2: no password input anywhere in the invite section — only an email field.

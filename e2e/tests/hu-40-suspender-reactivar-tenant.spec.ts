@@ -83,7 +83,9 @@ test.describe("HU-40 · Suspender / reactivar un tenant", () => {
     await row.click();
     const dlg = page.getByRole("dialog", { name: "Edit tenant" });
     await expect(dlg).toBeVisible();
-    await expect(dlg.getByText("Active", { exact: true })).toBeVisible();
+    // HU-85: the status shows in the dialog header and again next to the «Suspend tenant» action.
+    await expect(dlg.getByTestId("tenant-edit-header").getByText("Active", { exact: true })).toBeVisible();
+    await expect(dlg.getByText("Active", { exact: true })).toHaveCount(2);
     await dlg.getByRole("button", { name: "Suspend tenant" }).click();
 
     const confirmDlg = page.getByRole("dialog", { name: "Suspend tenant?" });

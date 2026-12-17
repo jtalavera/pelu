@@ -8,6 +8,7 @@ import {
   loginPlatformAdminApi,
 } from "../fixtures/api";
 import { loginAsPlatformAdmin } from "../fixtures/auth";
+import { openTenantEditSection } from "../fixtures/ui";
 
 // HU-83 · Datos fiscales del negocio editables desde el administrador de tenants.
 // Story: requirements/user_stories/HU-83-datos-fiscales-desde-el-administrador-de-tenants.md
@@ -61,6 +62,8 @@ async function openTenantDialog(page: Page, tenantId: number) {
   await row.click();
   const dlg = page.getByRole("dialog", { name: "Edit tenant" });
   await expect(dlg).toBeVisible();
+  // HU-85: the fiscal data lives in the «Billing» section of the dialog.
+  await openTenantEditSection(dlg, "billing");
   const section = dlg.getByTestId("tenant-fiscal-section");
   await expect(section.getByTestId("tenant-fiscal-ruc")).toBeVisible();
   return { dlg, section };

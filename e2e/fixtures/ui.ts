@@ -387,3 +387,12 @@ export async function openBookingTab(page: Page, tab: BookingSettingsTab): Promi
   await trigger.click();
   await expect(trigger).toHaveAttribute("aria-selected", "true");
 }
+
+/** HU-85: sections of the platform «Edit tenant» dialog (a left list; one section is showing at a time). */
+export type TenantEditSection = "general" | "users" | "billing" | "booking" | "stock";
+
+/** Opens a section of the «Edit tenant» dialog and waits until its content is showing. */
+export async function openTenantEditSection(dialog: Locator, section: TenantEditSection): Promise<void> {
+  await dialog.getByTestId(`tenant-edit-tab-${section}`).click();
+  await expect(dialog.getByTestId(`tenant-edit-panel-${section}`)).toBeVisible();
+}

@@ -2500,6 +2500,17 @@
         "colTier": "Tier",
         "colStatus": "Status",
         "editTitle": "Edit tenant",
+        "editNav": {
+          "label": "Tenant sections",
+          "general": "General",
+          "users": "Users",
+          "billing": "Billing",
+          "booking": "Online booking",
+          "stock": "Stock"
+        },
+        "editFooterNote": "“Save changes” applies to Name, Domain and Tier. The other sections save on their own.",
+        "editHeaderUsers_one": "{{count}} administrator",
+        "editHeaderUsers_other": "{{count}} administrators",
         "editSuccess": "Tenant updated successfully.",
         "editSaveError": "Could not update the tenant.",
         "saveChanges": "Save changes",
