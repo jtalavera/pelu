@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Heading, Input, Text } from "@design-system";
+import { Alert, Button, DataTable, Heading, Input, Text } from "@design-system";
+import type { DataTableColumn } from "@design-system";
 import { translateApiError } from "../api/parseApiErrorMessage";
-import { fetchUsageReportCsv, getUsageReport, type UsageReport } from "../api/platformWhatsapp";
+import {
+  fetchUsageReportCsv,
+  getUsageReport,
+  type UsageReport,
+  type UsageReportRow,
+} from "../api/platformWhatsapp";
 import { triggerBrowserDownload } from "../api/downloadSifenKude";
 import { ACTION_BUTTON } from "./actionButtons";
 import { FieldValidationError } from "./FieldValidationError";
@@ -63,10 +69,40 @@ export function PlatformWhatsAppUsage() {
     }
   }
 
-  const th = "px-3 py-2 text-left text-[11px] font-medium uppercase text-[var(--color-ink-3)]";
-  const thNum = `${th} text-right`;
-  const td = "px-3 py-2 align-top text-[12px] text-[var(--color-ink)]";
-  const tdNum = `${td} text-right tabular-nums`;
+  /** The last line of the table: the month's total. */
+  type UsageLine = UsageReportRow | { total: number; isTotal: true };
+  const isTotalLine = (r: UsageLine): r is { total: number; isTotal: true } => "isTotal" in r;
+  const num = (pick: (r: UsageReportRow) => number): DataTableColumn<UsageLine>["cell"] => (r) =>
+    isTotalLine(r) ? "" : pick(r);
+  const usageColumns: DataTableColumn<UsageLine>[] = [
+    {
+      id: "salon",
+      header: t("femme.platform.whatsapp.usage.colSalon"),
+      cell: (r) =>
+        isTotalLine(r) ? (
+          <span className="font-bold">{t("femme.platform.whatsapp.usage.total")}</span>
+        ) : (
+          r.tenantName
+        ),
+    },
+    { id: "otp", header: t("femme.platform.whatsapp.controls.purpose.OTP"), align: "right", cell: num((r) => r.otp) },
+    { id: "booking", header: t("femme.platform.whatsapp.controls.purpose.BOOKING"), align: "right", cell: num((r) => r.booking) },
+    { id: "reminder", header: t("femme.platform.whatsapp.controls.purpose.REMINDER"), align: "right", cell: num((r) => r.reminder) },
+    { id: "other", header: t("femme.platform.whatsapp.controls.purpose.OTHER"), align: "right", cell: num((r) => r.other) },
+    {
+      id: "total",
+      header: t("femme.platform.whatsapp.controls.todayTotal"),
+      align: "right",
+      cell: (r) =>
+        isTotalLine(r) ? (
+          <span className="font-bold" data-testid="whatsapp-usage-total">
+            {r.total}
+          </span>
+        ) : (
+          <span className="font-bold">{r.total}</span>
+        ),
+    },
+  ];
 
   return (
     <section
@@ -119,43 +155,16 @@ export function PlatformWhatsAppUsage() {
             {t("femme.platform.whatsapp.usage.empty")}
           </Text>
         ) : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[560px] border-collapse" data-testid="whatsapp-usage-table">
-              <thead>
-                <tr>
-                  <th className={th}>{t("femme.platform.whatsapp.usage.colSalon")}</th>
-                  <th className={thNum}>{t("femme.platform.whatsapp.controls.purpose.OTP")}</th>
-                  <th className={thNum}>{t("femme.platform.whatsapp.controls.purpose.BOOKING")}</th>
-                  <th className={thNum}>{t("femme.platform.whatsapp.controls.purpose.REMINDER")}</th>
-                  <th className={thNum}>{t("femme.platform.whatsapp.controls.purpose.OTHER")}</th>
-                  <th className={thNum}>{t("femme.platform.whatsapp.controls.todayTotal")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {report.rows.map((r) => (
-                  <tr
-                    key={r.tenantId}
-                    data-testid={`whatsapp-usage-row-${r.tenantId}`}
-                    className="border-t border-[var(--color-stone-md)]"
-                  >
-                    <td className={td}>{r.tenantName}</td>
-                    <td className={tdNum}>{r.otp}</td>
-                    <td className={tdNum}>{r.booking}</td>
-                    <td className={tdNum}>{r.reminder}</td>
-                    <td className={tdNum}>{r.other}</td>
-                    <td className={`${tdNum} font-bold`}>{r.total}</td>
-                  </tr>
-                ))}
-                <tr className="border-t border-[var(--color-stone-md)]">
-                  <td className={`${td} font-bold`} colSpan={5}>
-                    {t("femme.platform.whatsapp.usage.total")}
-                  </td>
-                  <td className={`${tdNum} font-bold`} data-testid="whatsapp-usage-total">
-                    {report.total}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+          <div className="mt-3 overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border-default)]">
+            <DataTable<UsageLine>
+              className="px-2"
+              testId="whatsapp-usage-table"
+              columns={usageColumns}
+              rows={[...report.rows, { total: report.total, isTotal: true }]}
+              getRowId={(r) => (isTotalLine(r) ? "total" : r.tenantId)}
+              rowTestId={(r) => (isTotalLine(r) ? "whatsapp-usage-total-row" : `whatsapp-usage-row-${r.tenantId}`)}
+              minWidthClassName="min-w-[36rem]"
+            />
           </div>
         )
       ) : null}

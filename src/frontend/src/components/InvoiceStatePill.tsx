@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Badge } from "@design-system";
+import { StatusPill, type StatusTone } from "./StatusPill";
 
 export type InvoiceState = "issued" | "processing" | "attention" | "voided";
 
@@ -18,12 +18,12 @@ export function deriveInvoiceState(inv: {
   return "processing";
 }
 
-const VARIANT = {
+const TONE: Record<InvoiceState, StatusTone> = {
   issued: "success",
   processing: "warning",
-  attention: "destructive",
-  voided: "secondary",
-} as const;
+  attention: "danger",
+  voided: "neutral",
+};
 
 export function InvoiceStatePill({
   invoice,
@@ -35,12 +35,8 @@ export function InvoiceStatePill({
   const { t } = useTranslation();
   const state = deriveInvoiceState(invoice);
   return (
-    <Badge
-      variant={VARIANT[state]}
-      className={`whitespace-nowrap ${className ?? ""}`}
-      data-invoice-state={state}
-    >
+    <StatusPill tone={TONE[state]} className={className} data-invoice-state={state}>
       {t(`femme.billing.state.${state}`)}
-    </Badge>
+    </StatusPill>
   );
 }

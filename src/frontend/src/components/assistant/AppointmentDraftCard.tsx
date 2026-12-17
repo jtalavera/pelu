@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { Alert, Badge, Button } from "@design-system";
+import { Alert, Button } from "@design-system";
+import { StatusPill, type StatusTone } from "../StatusPill";
 import { translateApiError } from "../../api/parseApiErrorMessage";
 import type {
   AppointmentDraftPayload,
@@ -9,13 +10,13 @@ import type {
 import type { AssistantDraftCard } from "../../assistant/AssistantContext";
 import { ACTION_BUTTON } from "../actionButtons";
 
-const BADGE: Record<AssistantDraftStatus, "warning" | "info" | "success" | "secondary"> = {
+const BADGE: Record<AssistantDraftStatus, StatusTone> = {
   DRAFT: "warning",
   CONFIRMING: "info",
   CONFIRMED: "success",
-  SUPERSEDED: "secondary",
-  DISCARDED: "secondary",
-  EXPIRED: "secondary",
+  SUPERSEDED: "neutral",
+  DISCARDED: "neutral",
+  EXPIRED: "neutral",
 };
 
 /** «viernes, 21 de noviembre»: the salon's date (already a plain yyyy-MM-dd), no time-zone games. */
@@ -75,11 +76,11 @@ export function AppointmentDraftCard({
             ? t("femme.assistant.appointmentDraft.bookedTitle")
             : t("femme.assistant.appointmentDraft.title")}
         </span>
-        <Badge variant={BADGE[status]}>
+        <StatusPill tone={BADGE[status]}>
           {booked
             ? t("femme.assistant.appointmentDraft.bookedBadge")
             : t(`femme.assistant.draft.status.${status}`)}
-        </Badge>
+        </StatusPill>
       </header>
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1" data-testid="assistant-draft-details">

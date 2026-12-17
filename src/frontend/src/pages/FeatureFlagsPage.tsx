@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Alert, Badge, Button, Heading, Spinner, Switch, Text } from "@design-system";
+import { Alert, Button, Heading, Spinner, Switch, Text } from "@design-system";
+import { StatusPill } from "../components/StatusPill";
 import { femmeDeleteJson, femmeJson, femmePutJson } from "../api/femmeClient";
 import { translateApiError } from "../api/parseApiErrorMessage";
 import { getDateLocale } from "../i18n/dateLocale";
@@ -357,9 +358,9 @@ export default function FeatureFlagsPage() {
                 <span className="text-[10px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">
                   {t("femme.featureFlags.effectiveValue")}
                 </span>
-                <Badge variant={effective ? "success" : "secondary"}>
+                <StatusPill tone={effective ? "success" : "neutral"}>
                   {effective ? t("femme.featureFlags.stateOn") : t("femme.featureFlags.stateOff")}
-                </Badge>
+                </StatusPill>
                 {!effective && disabledBy.length > 0 ? (
                   <span
                     className="text-xs text-[var(--color-ink-3)]"
@@ -397,13 +398,13 @@ export default function FeatureFlagsPage() {
                     <span className="text-[10px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">
                       {t("femme.featureFlags.sifenHomologation.title")}
                     </span>
-                    <Badge variant={homologation.status === "APPROVED" ? "success" : "warning"}>
+                    <StatusPill tone={homologation.status === "APPROVED" ? "success" : "warning"}>
                       {t(
                         homologation.status === "APPROVED"
                           ? "femme.featureFlags.sifenHomologation.statusApproved"
                           : "femme.featureFlags.sifenHomologation.statusPending",
                       )}
-                    </Badge>
+                    </StatusPill>
                   </div>
                   <p className="mb-2 text-xs text-[var(--color-ink-3)]">
                     {homologation.markedByEmail && homologation.markedAt

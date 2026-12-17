@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import {
   Alert,
   Button,
+  DataTable,
+  type DataTableColumn,
   Input,
   PageSizeSelect,
   Pagination,
@@ -48,6 +50,8 @@ export type SifenNumberVoidingRow = {
   resolutionDetail: string | null;
   resolvedAt: string | null;
   resolvedBy: string | null;
+  createdAt: string;
+  submittedAt: string | null;
 };
 
 /** HU-84: the list's tabs. Same words as the backend's `filter` parameter. */
@@ -137,12 +141,195 @@ export function SifenNumberVoidingList(p: Props) {
   const total = p.data?.totalElements ?? 0;
   const showingFrom = total === 0 ? 0 : p.pageNum * p.pageSize + 1;
   const showingTo = Math.min((p.pageNum + 1) * p.pageSize, total);
-  const gridCols = "md:grid-cols-[minmax(0,2.2fr)_minmax(0,1.5fr)_minmax(0,1.2fr)_auto]";
 
   const emptyText =
     p.search !== ""
       ? t("femme.sifenNumberVoiding.emptySearch")
       : t(`femme.sifenNumberVoiding.emptyTab.${p.tab}`);
+
+  const rowLabel = (row: SifenNumberVoidingRow) =>
+    `${row.documentType} ${row.rangeFrom}${row.rangeTo !== row.rangeFrom ? `–${row.rangeTo}` : ""}`;
+  const rowOrigin = (row: SifenNumberVoidingRow) =>
+    [
+      row.invoiceId != null ? t("femme.sifenNumberVoiding.automaticBadge") : null,
+      row.supersededByApproved ? t("femme.sifenNumberVoiding.supersededBadge") : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  const submittable = isVoidingSubmittable;
+  // HU-80: only a rejected one can be declared resolved outside the app.
+  const canResolve = (row: SifenNumberVoidingRow) => row.status === "REJECTED" && !row.supersededByApproved;
+  const menuItems = (row: SifenNumberVoidingRow) => [
+    ...(canResolve(row)
+      ? [
+          {
+            id: "resolve",
+            label: t("femme.sifenNumberVoiding.resolve"),
+            testId: "sifen-number-voiding-resolve",
+            onSelect: () => {
+              setMenuFor(null);
+              p.onResolve(row);
+            },
+          },
+        ]
+      : []),
+    ...(row.status === "RESOLVED_MANUALLY"
+      ? [
+          {
+            id: "reopen",
+            label:
+              p.reopening === row.id
+                ? t("femme.sifenNumberVoiding.reopening")
+                : t("femme.sifenNumberVoiding.reopen"),
+            testId: "sifen-number-voiding-reopen",
+            disabled: p.reopening === row.id,
+            onSelect: () => {
+              setMenuFor(null);
+              p.onReopen(row);
+            },
+          },
+        ]
+      : []),
+  ];
+  const renderMenu = (row: SifenNumberVoidingRow) => {
+    const items = menuItems(row);
+    return items.length > 0 ? (
+      <MoreActionsMenu
+        compact
+        label={t("femme.sifenNumberVoiding.moreAria", { label: rowLabel(row) })}
+        open={menuFor === row.id}
+        onOpenChange={(o) => setMenuFor(o ? row.id : null)}
+        triggerTestId="sifen-number-voiding-more"
+        items={items}
+      />
+    ) : null;
+  };
+  const hasMenu = (rows ?? []).some((row) => menuItems(row).length > 0);
+  const hasSend = (rows ?? []).some(submittable);
+
+  // What the row says besides its status: SIFEN's answer, who resolved it, or what to fix. One line when it
+  // is just the answer (the long ones are cut and the whole text is in the tooltip).
+  const detailCell = (row: SifenNumberVoidingRow) => {
+    const resolvedManually = row.status === "RESOLVED_MANUALLY";
+    const message = row.message ? t("femme.sifenNumberVoiding.resultMessage", { message: row.message }) : null;
+    return (
+      <div className="flex min-w-0 flex-col gap-0.5">
+        {message ? (
+          <span className="block max-w-full truncate text-sm text-ink-3" title={message}>
+            {message}
+          </span>
+        ) : null}
+        {resolvedManually ? (
+          <Text variant="small" className="text-ink-3" data-testid="sifen-number-voiding-resolved-info">
+            {t("femme.sifenNumberVoiding.resolvedMeta", {
+              name: row.resolvedBy ?? "",
+              date: row.resolvedAt ? p.fmtDate(row.resolvedAt) : "",
+              detail: row.resolutionDetail ?? "",
+            })}
+          </Text>
+        ) : null}
+        {submittable(row) && row.rejectionKind === "STAMP_NOT_OWNED" ? (
+          <Text variant="small" className="text-ink-2" data-testid="sifen-number-voiding-stamp-hint">
+            {t("femme.sifenNumberVoiding.stampNotOwnedHint")}{" "}
+            <Link to="/app/settings/fiscal-stamp" className="font-bold text-primary underline underline-offset-4">
+              {t("femme.sifenNumberVoiding.stampNotOwnedLink")}
+            </Link>
+          </Text>
+        ) : null}
+        <FieldValidationError id={`voiding-row-${row.id}-err`}>
+          {resolvedManually ? p.errors[row.id] || null : null}
+        </FieldValidationError>
+      </div>
+    );
+  };
+  // Deadline while there is something to do; the date it was sent (or resolved) once there is not.
+  const whenCell = (row: SifenNumberVoidingRow) => {
+    if (!isVoidingResolved(row)) {
+      const deadline = p.deadlineLabel(row.deadlineDate);
+      return (
+        <span
+          className={deadline.overdue ? "font-semibold text-danger" : "text-ink-3"}
+          data-testid="sifen-number-voiding-deadline"
+        >
+          {deadline.text}
+        </span>
+      );
+    }
+    const iso = row.resolvedAt ?? row.submittedAt ?? row.createdAt;
+    return (
+      <span className="text-ink-3" data-testid="sifen-number-voiding-date">
+        {iso ? p.fmtDate(iso) : "—"}
+      </span>
+    );
+  };
+  // With actions (send / «⋯») the table has little room: the deadline or date goes under the status
+  // instead of a column of its own. A tab without actions (Aprobadas) keeps its «Fecha» column.
+  const whenInStatus = hasMenu || hasSend;
+  const columns: DataTableColumn<SifenNumberVoidingRow>[] = [
+    {
+      id: "document",
+      header: t("femme.sifenNumberVoiding.colDocument"),
+      cell: (row) => (
+        <span className="flex flex-col leading-tight">
+          <span className="font-semibold text-ink">{rowLabel(row)}</span>
+          {rowOrigin(row) ? <span className="text-[11px] font-semibold text-ink-3">{rowOrigin(row)}</span> : null}
+        </span>
+      ),
+    },
+    {
+      id: "status",
+      header: whenInStatus ? t("femme.sifenNumberVoiding.colStatusDeadline") : t("femme.sifenNumberVoiding.colStatus"),
+      cell: (row) =>
+        whenInStatus ? (
+          <span className="flex flex-col items-start gap-0.5">
+            {p.statusBadge(row.status)}
+            <span className="text-[11px] text-ink-3">{whenCell(row)}</span>
+          </span>
+        ) : (
+          p.statusBadge(row.status)
+        ),
+    },
+    {
+      id: "detail",
+      header: p.tab === "APPROVED" ? t("femme.sifenNumberVoiding.colResponse") : t("femme.sifenNumberVoiding.colDetail"),
+      wrap: true,
+      cellClassName: "max-w-[12rem] 2xl:max-w-[24rem]",
+      cell: detailCell,
+    },
+    ...(whenInStatus
+      ? []
+      : [
+          {
+            id: "when",
+            header: t("femme.sifenNumberVoiding.colDate"),
+            align: "right" as const,
+            cell: whenCell,
+          },
+        ]),
+    ...(hasSend
+      ? [
+          {
+            id: "send",
+            header: t("femme.sifenNumberVoiding.colActions"),
+            align: "right" as const,
+            cell: (row: SifenNumberVoidingRow) =>
+              submittable(row) ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className={`${ACTION_BUTTON} px-3`}
+                  data-testid="sifen-number-voiding-submit"
+                  onClick={() => p.onSend(row)}
+                >
+                  {p.noResponse[row.id] === true
+                    ? t("femme.sifenNumberVoiding.retry")
+                    : t("femme.sifenNumberVoiding.submit")}
+                </Button>
+              ) : null,
+          },
+        ]
+      : []),
+  ];
 
   return (
     <Tabs
@@ -227,146 +414,42 @@ export function SifenNumberVoidingList(p: Props) {
           </div>
         ) : (
           <div className="rounded-card border border-line bg-surface shadow-sm">
-            <div
-              aria-hidden
-              className={`hidden gap-3 border-b border-line bg-page px-4 py-2 text-xs font-bold uppercase tracking-wide text-ink-3 md:grid ${gridCols}`}
-            >
-              <span>{t("femme.sifenNumberVoiding.colDocument")}</span>
-              <span>{t("femme.sifenNumberVoiding.colStatus")}</span>
-              <span>{t("femme.sifenNumberVoiding.colDeadline")}</span>
-              <span className="text-right">{t("femme.sifenNumberVoiding.colActions")}</span>
-            </div>
-            <ul>
-              {rows.map((row) => {
-                const resolvedManually = row.status === "RESOLVED_MANUALLY";
-                const resolved = isVoidingResolved(row);
-                const deadline = p.deadlineLabel(row.deadlineDate);
-                const submittable = isVoidingSubmittable(row);
-                // HU-80: only a rejected one can be declared resolved outside the app.
-                const canResolve = row.status === "REJECTED" && !row.supersededByApproved;
-                const noResponse = p.noResponse[row.id] === true;
-                const items = [
-                  ...(canResolve
-                    ? [
-                        {
-                          id: "resolve",
-                          label: t("femme.sifenNumberVoiding.resolve"),
-                          testId: "sifen-number-voiding-resolve",
-                          onSelect: () => {
-                            setMenuFor(null);
-                            p.onResolve(row);
-                          },
-                        },
-                      ]
-                    : []),
-                  ...(resolvedManually
-                    ? [
-                        {
-                          id: "reopen",
-                          label: p.reopening === row.id
-                            ? t("femme.sifenNumberVoiding.reopening")
-                            : t("femme.sifenNumberVoiding.reopen"),
-                          testId: "sifen-number-voiding-reopen",
-                          disabled: p.reopening === row.id,
-                          onSelect: () => {
-                            setMenuFor(null);
-                            p.onReopen(row);
-                          },
-                        },
-                      ]
-                    : []),
-                ];
-                const label = `${row.documentType} ${row.rangeFrom}${
-                  row.rangeTo !== row.rangeFrom ? `–${row.rangeTo}` : ""
-                }`;
-                return (
-                  <li
-                    key={row.id}
-                    data-testid="sifen-number-voiding-row"
-                    className={`grid gap-2 border-t border-line px-4 py-3 first:border-t-0 md:items-center md:gap-3 ${gridCols}`}
-                  >
-                    <div className="min-w-0">
-                      <div className="font-semibold text-ink">{label}</div>
-                      {row.invoiceId != null || row.supersededByApproved ? (
-                        <div className="text-sm text-ink-3">
-                          {[
-                            row.invoiceId != null ? t("femme.sifenNumberVoiding.automaticBadge") : null,
-                            row.supersededByApproved ? t("femme.sifenNumberVoiding.supersededBadge") : null,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </div>
-                      ) : null}
-                      {row.message ? (
-                        <Text variant="small" className="text-ink-3">
-                          {t("femme.sifenNumberVoiding.resultMessage", { message: row.message })}
-                        </Text>
-                      ) : null}
-                      {resolvedManually ? (
-                        <Text variant="small" className="text-ink-3" data-testid="sifen-number-voiding-resolved-info">
-                          {t("femme.sifenNumberVoiding.resolvedMeta", {
-                            name: row.resolvedBy ?? "",
-                            date: row.resolvedAt ? p.fmtDate(row.resolvedAt) : "",
-                            detail: row.resolutionDetail ?? "",
-                          })}
-                        </Text>
-                      ) : null}
-                      {submittable && row.rejectionKind === "STAMP_NOT_OWNED" ? (
-                        <Text variant="small" className="text-ink-2" data-testid="sifen-number-voiding-stamp-hint">
-                          {t("femme.sifenNumberVoiding.stampNotOwnedHint")}{" "}
-                          <Link
-                            to="/app/settings/fiscal-stamp"
-                            className="font-bold text-primary underline underline-offset-4"
-                          >
-                            {t("femme.sifenNumberVoiding.stampNotOwnedLink")}
-                          </Link>
-                        </Text>
-                      ) : null}
-                      <FieldValidationError id={`voiding-row-${row.id}-err`}>
-                        {resolvedManually ? p.errors[row.id] || null : null}
-                      </FieldValidationError>
-                    </div>
-                    <div>{p.statusBadge(row.status)}</div>
-                    <div
-                      className={`text-sm ${!resolved && deadline.overdue ? "font-semibold text-danger" : "text-ink-3"}`}
-                      data-testid="sifen-number-voiding-deadline"
+            <DataTable<SifenNumberVoidingRow>
+              className="px-2 pt-2"
+              minWidthClassName="min-w-[40rem]"
+              testId="sifen-number-voiding-table"
+              mobileTestId="sifen-number-voiding-cards"
+              rows={rows}
+              getRowId={(row) => row.id}
+              rowTestId={() => "sifen-number-voiding-row"}
+              columns={columns}
+              rowActions={hasMenu ? (row) => renderMenu(row) : undefined}
+              actionsHeader={t("femme.sifenNumberVoiding.colMore")}
+              mobileCard={(row) => (
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="font-semibold text-ink">{rowLabel(row)}</span>
+                    {p.statusBadge(row.status)}
+                  </div>
+                  {rowOrigin(row) ? <span className="text-xs text-ink-3">{rowOrigin(row)}</span> : null}
+                  {detailCell(row)}
+                  <span className="text-xs text-ink-3">{whenCell(row)}</span>
+                  {submittable(row) ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className={`${ACTION_BUTTON} w-full`}
+                      data-testid="sifen-number-voiding-submit"
+                      onClick={() => p.onSend(row)}
                     >
-                      {resolved ? "—" : deadline.text}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 md:justify-end">
-                      {submittable ? (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          className={`${ACTION_BUTTON} flex-1 md:flex-none`}
-                          data-testid="sifen-number-voiding-submit"
-                          onClick={() => p.onSend(row)}
-                        >
-                          {noResponse
-                            ? t("femme.sifenNumberVoiding.retry")
-                            : t("femme.sifenNumberVoiding.submit")}
-                        </Button>
-                      ) : null}
-                      {items.length > 0 ? (
-                        <MoreActionsMenu
-                          compact
-                          label={t("femme.sifenNumberVoiding.moreAria", { label })}
-                          open={menuFor === row.id}
-                          onOpenChange={(o) => setMenuFor(o ? row.id : null)}
-                          triggerTestId="sifen-number-voiding-more"
-                          items={items}
-                        />
-                      ) : (
-                        // Keeps «Submit to SIFEN» on the same column in rows without the «⋯» menu.
-                        submittable && (
-                          <span aria-hidden className="hidden h-11 w-11 shrink-0 md:block" />
-                        )
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+                      {p.noResponse[row.id] === true
+                        ? t("femme.sifenNumberVoiding.retry")
+                        : t("femme.sifenNumberVoiding.submit")}
+                    </Button>
+                  ) : null}
+                </div>
+              )}
+            />
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3">
               <PageSizeSelect
                 value={p.pageSize}

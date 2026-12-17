@@ -17,6 +17,7 @@ import { ACTION_BUTTON } from "../components/actionButtons";
 import { FieldValidationError } from "../components/FieldValidationError";
 import { SifenCertificatesPanel } from "../components/SifenCertificatesPanel";
 import { SifenCscSection } from "../components/SifenCscSection";
+import { StatusPill } from "../components/StatusPill";
 import {
   SifenNumberVoidingList,
   type PagedNumberVoiding,
@@ -282,32 +283,27 @@ export default function SifenCertificatesPage() {
   }
 
   function voidingStatusBadge(status: SifenNumberVoidingStatus) {
-    const base = "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-extrabold whitespace-nowrap";
     if (status === "APPROVED" || status === "APPROVED_WITH_OBSERVATION") {
       return (
-        <span className={`${base} bg-success-lt text-success`}>
+        <StatusPill tone="success">
           {t(
             status === "APPROVED"
               ? "femme.sifenNumberVoiding.statusApproved"
               : "femme.sifenNumberVoiding.statusApprovedWithObservation",
           )}
-        </span>
+        </StatusPill>
       );
     }
     if (status === "REJECTED") {
-      return <span className={`${base} bg-danger-lt text-danger`}>{t("femme.sifenNumberVoiding.statusRejected")}</span>;
+      return <StatusPill tone="danger">{t("femme.sifenNumberVoiding.statusRejected")}</StatusPill>;
     }
     if (status === "RESOLVED_MANUALLY") {
-      return (
-        <span className={`${base} bg-success-lt text-success`}>
-          {t("femme.sifenNumberVoiding.statusResolvedManually")}
-        </span>
-      );
+      return <StatusPill tone="neutral">{t("femme.sifenNumberVoiding.statusResolvedManually")}</StatusPill>;
     }
     if (status === "CANCELLED") {
-      return <span className={`${base} border border-line text-ink-3`}>{t("femme.sifenNumberVoiding.statusCancelled")}</span>;
+      return <StatusPill tone="neutral">{t("femme.sifenNumberVoiding.statusCancelled")}</StatusPill>;
     }
-    return <span className={`${base} bg-warning-lt text-warning`}>{t("femme.sifenNumberVoiding.statusPending")}</span>;
+    return <StatusPill tone="warning">{t("femme.sifenNumberVoiding.statusPending")}</StatusPill>;
   }
 
   function fmtDate(iso: string): string {

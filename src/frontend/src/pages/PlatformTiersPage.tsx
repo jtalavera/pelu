@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Alert, Badge, Button, DataTable, Input, Label, Modal, Spinner, Switch, Text } from "@design-system";
+import { Alert, Button, DataTable, Input, Label, Modal, Spinner, Switch, Text } from "@design-system";
+import { StatusPill } from "../components/StatusPill";
 import {
   createPlatformTier,
   deletePlatformTier,
@@ -566,11 +567,11 @@ export default function PlatformTiersPage() {
                           </span>
                           <span className="flex items-center gap-1 text-[var(--color-ink-3)]">
                             {t("femme.platform.tiers.flags.effective")}:{" "}
-                            <Badge variant={row.effectiveEnabled ? "success" : "secondary"}>
+                            <StatusPill tone={row.effectiveEnabled ? "success" : "neutral"}>
                               {row.effectiveEnabled
                                 ? t("femme.platform.tiers.flags.stateOn")
                                 : t("femme.platform.tiers.flags.stateOff")}
-                            </Badge>
+                            </StatusPill>
                           </span>
                           {!row.effectiveEnabled && !row.globalEnabled ? (
                             <span

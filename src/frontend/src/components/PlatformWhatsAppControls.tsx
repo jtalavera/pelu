@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Badge, Button, Heading, Input, Spinner, Text } from "@design-system";
-import type { BadgeProps } from "@design-system";
+import { Alert, Button, Heading, Input, Spinner, Text } from "@design-system";
 import { translateApiError } from "../api/parseApiErrorMessage";
 import {
   getPlatformControls,
@@ -14,6 +13,7 @@ import { useDateLocale } from "../i18n/dateLocale";
 import { ACTION_BUTTON } from "./actionButtons";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FieldValidationError } from "./FieldValidationError";
+import { StatusPill, type StatusTone } from "./StatusPill";
 
 const MAX = 1_000_000;
 
@@ -31,11 +31,11 @@ const FIELDS: Array<{ key: LimitKey; max: number; example: string }> = [
   { key: "failureRatePercent", max: 100, example: "30" },
 ];
 
-const QUALITY_VARIANT: Record<string, NonNullable<BadgeProps["variant"]>> = {
+const QUALITY_TONE: Record<string, StatusTone> = {
   GREEN: "success",
   YELLOW: "warning",
-  RED: "destructive",
-  UNKNOWN: "secondary",
+  RED: "danger",
+  UNKNOWN: "neutral",
 };
 
 /**
@@ -157,11 +157,11 @@ export function PlatformWhatsAppControls() {
         <Text variant="muted">{t("femme.platform.whatsapp.controls.emergencyLead")}</Text>
         <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
           <div data-testid="whatsapp-emergency-state">
-            <Badge variant={controls.emergencyOff ? "destructive" : "success"}>
+            <StatusPill tone={controls.emergencyOff ? "danger" : "success"}>
               {controls.emergencyOff
                 ? t("femme.platform.whatsapp.controls.emergencyOff", { when: fmt(controls.emergencyOffAt) })
                 : t("femme.platform.whatsapp.controls.emergencyOn")}
-            </Badge>
+            </StatusPill>
           </div>
           {controls.emergencyOff ? (
             <Button
@@ -207,9 +207,9 @@ export function PlatformWhatsAppControls() {
           <div>
             <dt className="text-sm text-[var(--color-ink-2)]">{t("femme.platform.whatsapp.controls.quality")}</dt>
             <dd data-testid="whatsapp-health-quality" data-quality={quality}>
-              <Badge variant={QUALITY_VARIANT[quality] ?? "outline"}>
+              <StatusPill tone={QUALITY_TONE[quality] ?? "neutral"}>
                 {t(`femme.platform.whatsapp.controls.qualityValue.${quality}`, quality)}
-              </Badge>
+              </StatusPill>
             </dd>
           </div>
           <div>

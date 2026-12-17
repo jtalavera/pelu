@@ -1,7 +1,6 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Badge, Button, Heading, Pagination, Select, Spinner, Text } from "@design-system";
-import type { BadgeProps } from "@design-system";
+import { Alert, Button, Heading, Pagination, Select, Spinner, Text } from "@design-system";
 import { translateApiError } from "../api/parseApiErrorMessage";
 import {
   discardStockOutboxEvent,
@@ -10,6 +9,7 @@ import {
   type StockOutboxPage,
   type StockOutboxRow,
 } from "../api/stock";
+import { StatusPill, type StatusTone } from "../components/StatusPill";
 import { TenantSearchField, type TenantSelection } from "../components/TenantSearchField";
 import { useDateLocale } from "../i18n/dateLocale";
 import { formatStockOutboxMessage, isStockOutboxActionable } from "../util/stockOutboxMessage";
@@ -19,13 +19,13 @@ const PAGE_SIZE = 20;
 /** "" = pending or failed (default), "ALL" = every status. */
 type StatusFilter = "" | "ALL" | "PENDING" | "PROCESSING" | "FAILED" | "DONE" | "DISCARDED";
 
-/** One distinct colour per delivery status (green delivered, red failed, amber pending…). */
-const STATUS_BADGE_VARIANT: Record<string, NonNullable<BadgeProps["variant"]>> = {
+/** Delivery status → the product-wide tone (green delivered, red failed, amber pending…). */
+const STATUS_TONE: Record<string, StatusTone> = {
   PENDING: "warning",
   PROCESSING: "info",
-  FAILED: "destructive",
+  FAILED: "danger",
   DONE: "success",
-  DISCARDED: "secondary",
+  DISCARDED: "neutral",
 };
 
 /**
@@ -186,12 +186,9 @@ export default function PlatformStockIntegrationPage() {
                       </td>
                       <td className={td}>
                         <div data-testid={`stock-outbox-status-${row.id}`}>
-                          <Badge
-                            variant={STATUS_BADGE_VARIANT[row.status] ?? "outline"}
-                            data-status={row.status}
-                          >
+                          <StatusPill tone={STATUS_TONE[row.status] ?? "neutral"} data-status={row.status}>
                             {t(`femme.platform.stock.status.${row.status}`, row.status)}
-                          </Badge>
+                          </StatusPill>
                         </div>
                         {row.blockedByEventId != null && row.attemptCount === 0 ? (
                           <Text

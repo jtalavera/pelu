@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Badge, Button, Heading, Input, Select, Spinner, Text } from "@design-system";
-import type { BadgeProps } from "@design-system";
+import { Alert, Button, DataTable, Heading, Input, Select, Spinner, Text } from "@design-system";
+import type { DataTableColumn } from "@design-system";
 import { translateApiError } from "../api/parseApiErrorMessage";
 import {
   acknowledgeWhatsAppAlert,
@@ -9,21 +9,23 @@ import {
   refreshWhatsAppTemplates,
   sendWhatsAppTest,
   type WhatsAppStatus,
+  type WhatsAppTemplateRow,
 } from "../api/platformWhatsapp";
 import { ACTION_BUTTON } from "../components/actionButtons";
 import { FieldValidationError } from "../components/FieldValidationError";
 import { PlatformWhatsAppControls } from "../components/PlatformWhatsAppControls";
+import { StatusPill, type StatusTone } from "../components/StatusPill";
 import { PlatformWhatsAppUsage } from "../components/PlatformWhatsAppUsage";
 import { useDateLocale } from "../i18n/dateLocale";
 
-const STATUS_BADGE_VARIANT: Record<string, NonNullable<BadgeProps["variant"]>> = {
+const STATUS_TONE: Record<string, StatusTone> = {
   APPROVED: "success",
   PENDING: "warning",
-  REJECTED: "destructive",
-  PAUSED: "destructive",
-  DISABLED: "destructive",
+  REJECTED: "danger",
+  PAUSED: "warning",
+  DISABLED: "danger",
   MISSING: "warning",
-  UNKNOWN: "secondary",
+  UNKNOWN: "neutral",
 };
 
 /**
@@ -111,8 +113,35 @@ export default function PlatformWhatsAppPage() {
         )
       : "—";
 
-  const th = "px-3 py-2 text-left text-[11px] font-medium uppercase text-[var(--color-ink-3)]";
-  const td = "px-3 py-2 align-top text-[12px] text-[var(--color-ink)]";
+  const templateColumns: DataTableColumn<WhatsAppTemplateRow>[] = [
+    { id: "name", header: t("femme.platform.whatsapp.colName"), cell: (tpl) => <span className="font-mono">{tpl.name}</span> },
+    {
+      id: "category",
+      header: t("femme.platform.whatsapp.colCategory"),
+      cell: (tpl) => t(`femme.platform.whatsapp.category.${tpl.category}`, tpl.category),
+    },
+    { id: "variables", header: t("femme.platform.whatsapp.colVariables"), cell: (tpl) => tpl.bodyVariables },
+    { id: "buttons", header: t("femme.platform.whatsapp.colButtons"), cell: (tpl) => tpl.buttons },
+    {
+      id: "status",
+      header: t("femme.platform.whatsapp.colStatus"),
+      cell: (tpl) => (
+        <div data-testid={`whatsapp-template-status-${tpl.name}`}>
+          <StatusPill tone={STATUS_TONE[tpl.status] ?? "neutral"} data-status={tpl.status}>
+            {t(`femme.platform.whatsapp.status.${tpl.status}`, tpl.status)}
+          </StatusPill>
+        </div>
+      ),
+    },
+    {
+      id: "reason",
+      header: t("femme.platform.whatsapp.colReason"),
+      wrap: true,
+      cellClassName: "max-w-[14rem] break-words",
+      cell: (tpl) => tpl.reason ?? "—",
+    },
+    { id: "checked", header: t("femme.platform.whatsapp.colChecked"), cell: (tpl) => fmt(tpl.checkedAt) },
+  ];
   const card =
     "rounded-[var(--radius-xl)] border border-[var(--color-stone-md)] bg-[var(--color-white)] p-4";
 
@@ -148,11 +177,11 @@ export default function PlatformWhatsAppPage() {
                   {t("femme.platform.whatsapp.switch")}
                 </dt>
                 <dd data-testid="whatsapp-switch">
-                  <Badge variant={status.enabled ? "success" : "secondary"}>
+                  <StatusPill tone={status.enabled ? "success" : "neutral"}>
                     {status.enabled
                       ? t("femme.platform.whatsapp.switchOn")
                       : t("femme.platform.whatsapp.switchOff")}
-                  </Badge>
+                  </StatusPill>
                 </dd>
               </div>
               <div>
@@ -170,11 +199,11 @@ export default function PlatformWhatsAppPage() {
                   {t("femme.platform.whatsapp.operational")}
                 </dt>
                 <dd data-testid="whatsapp-operational">
-                  <Badge variant={status.operational ? "success" : "destructive"}>
+                  <StatusPill tone={status.operational ? "success" : "danger"}>
                     {status.operational
                       ? t("femme.platform.whatsapp.yes")
                       : t("femme.platform.whatsapp.no")}
-                  </Badge>
+                  </StatusPill>
                 </dd>
               </div>
               <div>
@@ -266,48 +295,28 @@ export default function PlatformWhatsAppPage() {
                   : t("femme.platform.whatsapp.refresh")}
               </Button>
             </div>
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full min-w-[760px] border-collapse" data-testid="whatsapp-templates">
-                <thead>
-                  <tr>
-                    <th className={th}>{t("femme.platform.whatsapp.colName")}</th>
-                    <th className={th}>{t("femme.platform.whatsapp.colCategory")}</th>
-                    <th className={th}>{t("femme.platform.whatsapp.colVariables")}</th>
-                    <th className={th}>{t("femme.platform.whatsapp.colButtons")}</th>
-                    <th className={th}>{t("femme.platform.whatsapp.colStatus")}</th>
-                    <th className={th}>{t("femme.platform.whatsapp.colReason")}</th>
-                    <th className={th}>{t("femme.platform.whatsapp.colChecked")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {status.templates.map((tpl) => (
-                    <tr
-                      key={tpl.name}
-                      data-testid={`whatsapp-template-${tpl.name}`}
-                      className="border-t border-[var(--color-stone-md)]"
-                    >
-                      <td className={`${td} font-mono`}>{tpl.name}</td>
-                      <td className={td}>
-                        {t(`femme.platform.whatsapp.category.${tpl.category}`, tpl.category)}
-                      </td>
-                      <td className={td}>{tpl.bodyVariables}</td>
-                      <td className={td}>{tpl.buttons}</td>
-                      <td className={td}>
-                        <div data-testid={`whatsapp-template-status-${tpl.name}`}>
-                          <Badge
-                            variant={STATUS_BADGE_VARIANT[tpl.status] ?? "outline"}
-                            data-status={tpl.status}
-                          >
-                            {t(`femme.platform.whatsapp.status.${tpl.status}`, tpl.status)}
-                          </Badge>
-                        </div>
-                      </td>
-                      <td className={`${td} max-w-[220px] break-words`}>{tpl.reason ?? "—"}</td>
-                      <td className={`${td} whitespace-nowrap`}>{fmt(tpl.checkedAt)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="mt-3 overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border-default)]">
+              <DataTable
+                className="px-2"
+                testId="whatsapp-templates"
+                columns={templateColumns}
+                rows={status.templates}
+                getRowId={(tpl) => tpl.name}
+                rowTestId={(tpl) => `whatsapp-template-${tpl.name}`}
+                minWidthClassName="min-w-[48rem]"
+                mobileCard={(tpl) => (
+                  <div className="flex min-w-0 flex-col gap-1 py-1">
+                    <span className="font-mono text-[12px] font-medium">{tpl.name}</span>
+                    <div data-testid={`whatsapp-template-status-${tpl.name}`}>
+                      <StatusPill tone={STATUS_TONE[tpl.status] ?? "neutral"} data-status={tpl.status}>
+                        {t(`femme.platform.whatsapp.status.${tpl.status}`, tpl.status)}
+                      </StatusPill>
+                    </div>
+                    {tpl.reason ? <span className="text-[12px] break-words">{tpl.reason}</span> : null}
+                    <span className="text-[11px] text-[var(--color-ink-3)]">{fmt(tpl.checkedAt)}</span>
+                  </div>
+                )}
+              />
             </div>
           </section>
 

@@ -1,18 +1,19 @@
 import { useTranslation } from "react-i18next";
-import { Alert, Badge, Button } from "@design-system";
+import { Alert, Button } from "@design-system";
+import { StatusPill, type StatusTone } from "../StatusPill";
 import { translateApiError } from "../../api/parseApiErrorMessage";
 import type { AssistantDraftStatus, ServiceRecordDraftPayload } from "../../api/assistant";
 import type { AssistantDraftCard } from "../../assistant/AssistantContext";
 import { formatGuaraniesGs } from "../../lib/formatMoney";
 import { ACTION_BUTTON } from "../actionButtons";
 
-const BADGE: Record<AssistantDraftStatus, "warning" | "info" | "success" | "secondary"> = {
+const BADGE: Record<AssistantDraftStatus, StatusTone> = {
   DRAFT: "warning",
   CONFIRMING: "info",
   CONFIRMED: "success",
-  SUPERSEDED: "secondary",
-  DISCARDED: "secondary",
-  EXPIRED: "secondary",
+  SUPERSEDED: "neutral",
+  DISCARDED: "neutral",
+  EXPIRED: "neutral",
 };
 
 type Line = ServiceRecordDraftPayload["lines"][number];
@@ -34,9 +35,9 @@ function LineRow({ line, testId }: { line: Line; testId: string }) {
         {line.professionalName ? <span className="text-ink-2"> · {line.professionalName}</span> : null}
         {line.mark === "NEW" || line.mark === "CHANGED" || removed ? (
           <span className="ml-2 no-underline">
-            <Badge variant={line.mark === "NEW" ? "success" : removed ? "secondary" : "info"}>
+            <StatusPill tone={line.mark === "NEW" ? "success" : removed ? "neutral" : "info"}>
               {t(`femme.assistant.recordDraft.mark.${line.mark}`)}
-            </Badge>
+            </StatusPill>
           </span>
         ) : null}
       </span>
@@ -94,9 +95,9 @@ export function ServiceRecordDraftCard({
         <span className="font-heading font-bold">
           {saved ? t("femme.assistant.recordDraft.savedTitle") : t("femme.assistant.recordDraft.title")}
         </span>
-        <Badge variant={BADGE[status]}>
+        <StatusPill tone={BADGE[status]}>
           {saved ? t("femme.assistant.recordDraft.savedBadge") : t(`femme.assistant.draft.status.${status}`)}
-        </Badge>
+        </StatusPill>
       </header>
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">

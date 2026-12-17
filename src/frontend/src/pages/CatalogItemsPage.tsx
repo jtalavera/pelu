@@ -43,6 +43,7 @@ import { maskMoneyInput, moneyDigitsOnly, parseMaskedMoney } from "../lib/moneyI
 import { MoreActionsMenu } from "../components/MoreActionsMenu";
 import { ACTION_BUTTON } from "../components/actionButtons";
 import { ActionIcon } from "../components/actionIcons";
+import { StatusPill } from "../components/StatusPill";
 
 // ── Types ────────────────────────────────────────────────────────────────
 
@@ -1044,11 +1045,11 @@ export default function CatalogItemsPage({
                               whiteSpace: "nowrap",
                             }}
                           >
-                            <span className={c.active ? "badge b-ok" : "badge b-neu"}>
+                            <StatusPill tone={c.active ? "success" : "neutral"}>
                               {c.active
                                 ? t("femme.services.categories.statusBadgeActive")
                                 : t("femme.services.categories.statusBadgeInactive")}
-                            </span>
+                            </StatusPill>
                           </td>
                           <td
                             style={{
