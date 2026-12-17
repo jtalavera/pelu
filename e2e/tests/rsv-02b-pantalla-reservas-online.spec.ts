@@ -24,7 +24,7 @@ import {
   uniqueSlug,
 } from "../fixtures/booking";
 import { WHATSAPP_FLAG, createClientApi, enableWhatsAppFlags, restoreWhatsAppFlags, setConsentApi } from "../fixtures/whatsapp";
-import { openBookingTab, openSettingsMoreItem } from "../fixtures/ui";
+import { openBookingTab, openSettingsSection } from "../fixtures/ui";
 
 // HU-RSV-02 · A2b: la pantalla Configuración → «Reservas online»
 // requirements/user_stories/Especificacion_Reserva_Online_y_Ficha_Tecnica.md
@@ -99,7 +99,7 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
   async function openScreen(page: Page) {
     await loginAsDemo(page);
     await page.goto("/app/settings/business");
-    await openSettingsMoreItem(page, "Online booking");
+    await openSettingsSection(page, "Online booking");
     await expect(page.getByTestId("booking-settings-page")).toBeVisible();
   }
 
@@ -538,9 +538,9 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     try {
       await loginAsDemo(page);
       await page.goto("/app/settings/business");
-      await page.getByRole("button", { name: "More", exact: true }).click();
-      await expect(page.getByRole("menuitem", { name: "Time off & closures" })).toBeVisible(); // the menu is open
-      await expect(page.getByRole("menuitem", { name: "Online booking" })).toHaveCount(0);
+      const settingsNav = page.getByRole("navigation", { name: "Settings" });
+      await expect(settingsNav.getByRole("link", { name: "Time off & closures" })).toBeVisible(); // the list is loaded
+      await expect(settingsNav.getByRole("link", { name: "Online booking" })).toHaveCount(0);
     } finally {
       await setTenantFeatureFlag(request, TENANT_ID, ONLINE_BOOKING_FLAG, true);
     }

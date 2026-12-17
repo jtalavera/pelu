@@ -18,7 +18,7 @@ import {
 import { DEMO_EMAIL, loginAs, loginAsDemo, loginAsPlatformAdmin } from "../fixtures/auth";
 import { addPaymentMethodRow, ensureCashSessionOpen, fillPaymentAmount, goToBillingHome, goToInvoiceHistory } from "../fixtures/billing";
 import { pdfContainsText, pickServiceLine } from "../fixtures/invoice";
-import { openSettingsMoreItem, openSummaryMore } from "../fixtures/ui";
+import { openSettingsSection, openSummaryMore } from "../fixtures/ui";
 
 // Issue #284 "Ajustes 8-10-26". Ajuste 1 (la categoría del producto viaja a Stock) necesita un
 // control-stock real: vive en tests/stock/issue-284-categoria-del-producto-en-stock.spec.ts y en
@@ -342,7 +342,7 @@ test.describe("Issue #284 · ajuste 7 · auditoría", () => {
     // UI: Configuración → Auditoría shows it as a sentence, filterable by user and "what".
     await loginAsDemo(page);
     await page.goto("/app/settings/business");
-    await openSettingsMoreItem(page, "Audit");
+    await openSettingsSection(page, "Audit");
     await expect(page).toHaveURL(/\/app\/settings\/audit$/);
     await expect(page.getByTestId("audit-table")).toBeVisible({ timeout: 20_000 });
 
@@ -482,12 +482,10 @@ test.describe("Issue #284 · ajuste 7 · auditoría", () => {
     });
     await loginAs(page, email, "ValidPass1!");
     await page.goto("/app/settings/taxes");
-    // Other roles never get the Audit entry: no ⋯ menu item and the direct URL bounces away.
-    const more = page.getByRole("button", { name: "More", exact: true });
-    if (await more.isVisible().catch(() => false)) {
-      await more.click();
-      await expect(page.getByRole("menuitem", { name: "Audit" })).toHaveCount(0);
-    }
+    // Other roles never get the Audit entry in the settings list, and the direct URL bounces away.
+    const settingsNav = page.getByRole("navigation", { name: "Settings" });
+    await expect(settingsNav.getByRole("link", { name: "Taxes" })).toBeVisible();
+    await expect(settingsNav.getByRole("link", { name: "Audit" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Audit" })).toHaveCount(0);
   });
 });
