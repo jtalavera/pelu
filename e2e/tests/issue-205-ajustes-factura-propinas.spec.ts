@@ -12,7 +12,7 @@ import {
 } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
 import { filterPropinasByProfessional, propinasMovements } from "../fixtures/propinas";
-import { openSifenSection } from "../fixtures/ui";
+import { openSifenSection, selectVoidingTab } from "../fixtures/ui";
 
 // DEMO_TENANT_ID=1 has SIFEN_ELECTRONIC_INVOICING OFF by default in the e2e profile (see
 // hu-33-ajustes-facturacion-electronica.spec.ts's own note) — the "Numeración inutilizada" tab
@@ -183,6 +183,8 @@ test.describe("Issue #205 · Ajustes en factura electrónica y propinas", () => 
     await setTenantFeatureFlag(request, DEMO_TENANT_ID, SIFEN_FLAG_KEY, true);
     await loginAsDemo(page);
     await openVoidingTab(page);
+    // HU-84: an approved voiding lives in the «Approved» tab.
+    await selectVoidingTab(page, "APPROVED");
     const row = page
       .getByTestId("sifen-number-voiding-row")
       .filter({ hasText: invoiceNumberRegex(invoiceNumberFormatted) });
@@ -216,6 +218,8 @@ test.describe("Issue #205 · Ajustes en factura electrónica y propinas", () => 
     await setTenantFeatureFlag(request, DEMO_TENANT_ID, SIFEN_FLAG_KEY, true);
     await loginAsDemo(page);
     await openVoidingTab(page);
+    // HU-84: covered by another approved voiding counts as resolved → «Resolved» tab.
+    await selectVoidingTab(page, "RESOLVED");
     const row = page
       .getByTestId("sifen-number-voiding-row")
       .filter({ hasText: invoiceNumberRegex(invoiceNumberFormatted) })

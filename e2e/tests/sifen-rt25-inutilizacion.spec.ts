@@ -12,7 +12,7 @@ import {
   setTenantFeatureFlag,
 } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
-import { openManualVoidingForm, unfoldSifen } from "../fixtures/ui";
+import { openManualVoidingForm, openVoidingSendDialog, unfoldSifen } from "../fixtures/ui";
 
 const DEMO_TENANT_ID = 1;
 const SIFEN_FLAG_KEY = "SIFEN_ELECTRONIC_INVOICING";
@@ -114,10 +114,12 @@ test.describe("RT-25 · Inutilización de numeración", () => {
   }) => {
     const token = await loginAsDemoApi(request);
     const row = await rejectAndGetVoidingRow(page, request, token);
-    await row.getByLabel("Reason").fill("ab");
-    await row.getByRole("button", { name: "Submit to SIFEN" }).click();
+    // HU-84: the reason is asked in a dialog opened from the row's «Submit to SIFEN».
+    const dialog = await openVoidingSendDialog(page, row);
+    await dialog.getByLabel("Reason").fill("ab");
+    await dialog.getByTestId("sifen-number-voiding-send-confirm").click();
 
-    await expect(row.getByText("Enter a reason of at least 5 characters.")).toBeVisible();
+    await expect(dialog.getByText("Enter a reason of at least 5 characters.")).toBeVisible();
   });
 
   test("RT-25 · enviar a SIFEN con un motivo válido intenta la transmisión real y muestra el resultado", async ({
@@ -126,16 +128,19 @@ test.describe("RT-25 · Inutilización de numeración", () => {
   }) => {
     const token = await loginAsDemoApi(request);
     const row = await rejectAndGetVoidingRow(page, request, token);
-    await row.getByLabel("Reason").fill("Factura rechazada, numeración inutilizada por prueba e2e");
-    await row.getByRole("button", { name: "Submit to SIFEN" }).click();
+    const dialog = await openVoidingSendDialog(page, row);
+    await dialog.getByLabel("Reason").fill("Factura rechazada, numeración inutilizada por prueba e2e");
+    await dialog.getByTestId("sifen-number-voiding-send-confirm").click();
 
     // application-e2e.properties points SIFEN at an unreachable endpoint — a real synchronous
     // attempt (SifenNumberVoidingService.submit, unlike RT-20's async invoice path) always gets no
     // response. HU-80: the real 502 shows as a calm «temporary» notice (not a red error) and the
     // button becomes «Retry sending».
-    await expect(row.getByTestId("sifen-number-voiding-no-response")).toContainText(
+    await expect(dialog.getByTestId("sifen-number-voiding-no-response")).toContainText(
       "SIFEN did not respond to the request.",
     );
+    await expect(dialog.getByRole("button", { name: "Retry sending" })).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(row.getByRole("button", { name: "Retry sending" })).toBeVisible();
   });
 
@@ -156,7 +161,7 @@ test.describe("RT-25 · Inutilización de numeración", () => {
     await form.locator("#manual-range-from").fill(String(from));
     await form.locator("#manual-range-to").fill(String(to));
     await form.getByLabel("Reason").fill("Numeración saltada por un error del sistema");
-    await page.getByRole("dialog").getByRole("button", { name: "Register", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Register voiding", exact: true }).click();
 
     await expect(page.getByTestId("sifen-number-voiding-manual-success")).toBeVisible();
     const row = page
@@ -187,23 +192,24 @@ test.describe("RT-25 · Inutilización de numeración", () => {
     await form.locator("#manual-range-from").fill(String(from));
     await form.locator("#manual-range-to").fill(String(to));
     await form.getByLabel("Reason").fill("Numeración saltada por un error del sistema");
-    await page.getByRole("dialog").getByRole("button", { name: "Register", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Register voiding", exact: true }).click();
     await expect(page.getByTestId("sifen-number-voiding-manual-success")).toBeVisible();
 
     const row = page
       .getByTestId("sifen-number-voiding-row")
       .filter({ hasText: `FACTURA ${from}` });
     await expect(row).toBeVisible();
-    // The textarea already shows the creation reason — submit without editing it at all.
-    await expect(row.getByLabel("Reason")).toHaveValue(
+    // The dialog's textarea already shows the creation reason — confirm without editing it.
+    const dialog = await openVoidingSendDialog(page, row);
+    await expect(dialog.getByLabel("Reason")).toHaveValue(
       "Numeración saltada por un error del sistema",
     );
-    await row.getByRole("button", { name: "Submit to SIFEN" }).click();
+    await dialog.getByTestId("sifen-number-voiding-send-confirm").click();
 
-    await expect(row.getByText("Enter a reason of at least 5 characters.")).toHaveCount(0);
+    await expect(dialog.getByText("Enter a reason of at least 5 characters.")).toHaveCount(0);
     // Reaches the real (unreachable-in-e2e) submission attempt instead — same outcome the
     // existing "motivo válido" test above expects once past validation.
-    await expect(row.getByTestId("sifen-number-voiding-no-response")).toBeVisible();
+    await expect(dialog.getByTestId("sifen-number-voiding-no-response")).toBeVisible();
   });
 
   test("RT-25 · rechaza inutilizar manualmente un rango que incluye un número ya emitido", async ({
@@ -224,7 +230,7 @@ test.describe("RT-25 · Inutilización de numeración", () => {
     await form.locator("#manual-range-from").fill(String(detail.invoiceNumber));
     await form.locator("#manual-range-to").fill(String(detail.invoiceNumber));
     await form.getByLabel("Reason").fill("Intento inválido de inutilización");
-    await page.getByRole("dialog").getByRole("button", { name: "Register", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Register voiding", exact: true }).click();
 
     await expect(
       form.getByText("That range includes already-issued invoice numbers; it can't be voided."),
@@ -254,9 +260,7 @@ test.describe("RT-25 · Inutilización de numeración", () => {
     await loginAsDemo(page);
     await openVoidingTab(page);
     await expect(page.getByTestId("sifen-number-voiding-summary")).toBeVisible();
-    await expect(page.getByTestId("sifen-number-voiding-summary")).toContainText(
-      "pending submission",
-    );
+    await expect(page.getByTestId("sifen-number-voiding-summary")).toContainText("to resolve");
   });
 
   test("Follow-up: una factura rechazada por SIFEN sale del total facturado", async ({

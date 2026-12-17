@@ -44,15 +44,21 @@ public class SifenNumberVoidingController {
   public PagedSifenNumberVoidingResponse list(
       @AuthenticationPrincipal FemmeUserPrincipal principal,
       @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "10") int size) {
+      @RequestParam(defaultValue = "10") int size,
+      @RequestParam(required = false) String filter,
+      @RequestParam(required = false) String q) {
     requirePrincipal(principal);
     long tenantId = principal.getTenantId();
+    SifenNumberVoidingService.ListFilter listFilter =
+        SifenNumberVoidingService.ListFilter.parse(filter);
     log.info(
-        "GET /api/sifen/number-voiding method=GET tenantId={} page={} size={}",
+        "GET /api/sifen/number-voiding method=GET tenantId={} page={} size={} filter={}",
         tenantId,
         page,
-        size);
-    PagedSifenNumberVoidingResponse out = service.listForTenant(tenantId, page, size);
+        size,
+        listFilter);
+    PagedSifenNumberVoidingResponse out =
+        service.listForTenant(tenantId, page, size, listFilter, q);
     log.info(
         "GET /api/sifen/number-voiding tenantId={} status=200 total={}",
         tenantId,

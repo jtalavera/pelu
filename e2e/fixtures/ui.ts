@@ -298,6 +298,34 @@ export async function openManualVoidingForm(page: import("@playwright/test").Pag
   return form;
 }
 
+/**
+ * HU-84 · Voided numbering: «Submit to SIFEN» on a row opens a dialog that asks for the reason.
+ * Opens it from `row` and returns the dialog (reason textarea + `sifen-number-voiding-send-confirm`).
+ */
+export async function openVoidingSendDialog(
+  page: import("@playwright/test").Page,
+  row: import("@playwright/test").Locator,
+) {
+  await row.getByTestId("sifen-number-voiding-submit").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.waitFor({ state: "visible" });
+  return dialog;
+}
+
+/** HU-84 · Opens the row's «⋯» menu (Mark as resolved / Reopen live there). */
+export async function openVoidingRowMenu(row: import("@playwright/test").Locator) {
+  await row.getByTestId("sifen-number-voiding-more").click();
+}
+
+/** HU-84 · Switches the voided-numbers list to a tab (`ACTION` | `APPROVED` | `RESOLVED` | `ALL`). */
+export async function selectVoidingTab(
+  page: import("@playwright/test").Page,
+  tab: "ACTION" | "APPROVED" | "RESOLVED" | "ALL",
+) {
+  await page.getByTestId(`sifen-number-voiding-tab-${tab}`).click();
+  await page.getByTestId(`sifen-number-voiding-tab-${tab}`).and(page.locator('[aria-selected="true"]')).waitFor();
+}
+
 /** Configuración → Negocio: opens a fold (`general` | `contact` | `sifen` | `logo`) if closed. */
 export async function openBusinessSection(
   page: import("@playwright/test").Page,
