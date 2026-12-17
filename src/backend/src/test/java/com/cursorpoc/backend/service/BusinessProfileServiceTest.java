@@ -12,6 +12,7 @@ import com.cursorpoc.backend.domain.Tenant;
 import com.cursorpoc.backend.repository.BusinessProfileRepository;
 import com.cursorpoc.backend.repository.TenantRepository;
 import com.cursorpoc.backend.web.dto.BusinessProfileUpdateRequest;
+import com.cursorpoc.backend.web.dto.TenantFiscalDataRequest;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -243,5 +244,63 @@ class BusinessProfileServiceTest {
   void isRucReadyForInvoicing_falseAndNoSideEffectWhenProfileDoesNotExist() {
     assertThat(service.isRucReadyForInvoicing(99L)).isFalse();
     verify(businessProfileRepository, never()).save(any());
+  }
+
+  @Test
+  void updateFiscalData_replacesOnlyTheFiscalFieldsAndValidatesThem() {
+    profile.setBusinessName("Salon");
+    profile.setAddress("Mi direccion");
+
+    var saved =
+        service.updateFiscalData(
+            5L,
+            new TenantFiscalDataRequest(
+                " 80000005-6 ",
+                "LEGAL_ENTITY",
+                "96020",
+                "Peluqueria",
+                "12",
+                "CENTRAL",
+                "5044",
+                "FERNANDO DE LA MORA",
+                "motivo"));
+
+    assertThat(saved.ruc()).isEqualTo("80000005-6");
+    assertThat(saved.taxpayerType()).isEqualTo("LEGAL_ENTITY");
+    assertThat(saved.sifenCityName()).isEqualTo("FERNANDO DE LA MORA");
+    assertThat(profile.getAddress()).isEqualTo("Mi direccion");
+    assertThat(profile.getBusinessName()).isEqualTo("Salon");
+  }
+
+  @Test
+  void updateFiscalData_rejectsInvalidRucAndTaxpayerType() {
+    assertThatThrownBy(
+            () ->
+                service.updateFiscalData(
+                    5L,
+                    new TenantFiscalDataRequest(
+                        "bad", null, null, null, null, null, null, null, null)))
+        .isInstanceOfSatisfying(
+            ResponseStatusException.class,
+            e -> assertThat(e.getReason()).isEqualTo("INVALID_RUC_FORMAT"));
+    assertThatThrownBy(
+            () ->
+                service.updateFiscalData(
+                    5L,
+                    new TenantFiscalDataRequest(
+                        "80000005-6", "NOPE", null, null, null, null, null, null, null)))
+        .isInstanceOfSatisfying(
+            ResponseStatusException.class,
+            e -> assertThat(e.getReason()).isEqualTo("INVALID_TAXPAYER_TYPE"));
+  }
+
+  @Test
+  void updateFiscalData_blankValuesClearTheField() {
+    profile.setRuc("80000005-6");
+    var saved =
+        service.updateFiscalData(
+            5L, new TenantFiscalDataRequest("  ", null, "", "", "", "", "", "", null));
+    assertThat(saved.ruc()).isNull();
+    assertThat(profile.getRuc()).isNull();
   }
 }

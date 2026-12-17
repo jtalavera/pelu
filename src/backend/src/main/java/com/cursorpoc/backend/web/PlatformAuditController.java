@@ -49,7 +49,7 @@ public class PlatformAuditController {
     }
     log.info("GET /api/platform/audit method=GET tenantId={}", tenantId == null ? "-" : tenantId);
     PageResponse<AuditLogResponse> out =
-        auditLogService.search(tenantId, from, to, resource, q, page, size);
+        auditLogService.searchForPlatform(tenantId, from, to, resource, q, page, size);
     log.info(
         "GET /api/platform/audit method=GET tenantId={} status=200",
         tenantId == null ? "-" : tenantId);

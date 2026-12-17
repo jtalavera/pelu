@@ -68,15 +68,15 @@ class AuditLogControllersTest {
 
   @Test
   void platformAudit_rootSeesAnyTenantOrAll() {
-    when(service.search(null, null, null, null, null, 0, 20)).thenReturn(EMPTY);
-    when(service.search(7L, null, null, null, null, 0, 20)).thenReturn(EMPTY);
+    when(service.searchForPlatform(null, null, null, null, null, 0, 20)).thenReturn(EMPTY);
+    when(service.searchForPlatform(7L, null, null, null, null, 0, 20)).thenReturn(EMPTY);
     PlatformAuditController controller = new PlatformAuditController(service);
 
     controller.list(ROOT, null, null, null, null, null, 0, 20);
     controller.list(ROOT, 7L, null, null, null, null, 0, 20);
 
-    verify(service).search(null, null, null, null, null, 0, 20);
-    verify(service).search(7L, null, null, null, null, 0, 20);
+    verify(service).searchForPlatform(null, null, null, null, null, 0, 20);
+    verify(service).searchForPlatform(7L, null, null, null, null, 0, 20);
   }
 
   @Test

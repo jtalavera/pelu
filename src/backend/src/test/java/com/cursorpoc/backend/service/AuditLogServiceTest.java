@@ -59,6 +59,10 @@ class AuditLogServiceTest {
             AuditLogService.isAuditable(
                 "POST", "/api/platform/import-templates/{entity}/validate-headers"))
         .isFalse();
+    // HU-83: the platform's fiscal-data change is recorded by its own controller (tenant + reason).
+    assertThat(AuditLogService.isAuditable("PUT", "/api/platform/tenants/{id}/fiscal-data"))
+        .isFalse();
+    assertThat(AuditLogService.isAuditable("PUT", "/api/platform/tenants/{id}/skin")).isTrue();
     assertThat(AuditLogService.isAuditable("POST", "/health")).isFalse();
     assertThat(AuditLogService.isAuditable(null, "/api/invoices")).isFalse();
   }
@@ -182,6 +186,35 @@ class AuditLogServiceTest {
               assertThat(r.userEmail()).isEqualTo("admin@salon.test");
               assertThat(r.resource()).isEqualTo("invoices");
             });
+  }
+
+  @Test
+  void theReasonIsOnlyInThePlatformsView() {
+    AuditLog row = new AuditLog();
+    row.setId(2L);
+    row.setTenantId(7L);
+    row.setUserEmail("root@pelu");
+    row.setUserRole("PLATFORM_ADMIN");
+    row.setHttpMethod("PUT");
+    row.setResource("tenants");
+    row.setOperation("fiscal-data");
+    row.setPathPattern("/api/platform/tenants/{id}/fiscal-data");
+    row.setStatusCode(200);
+    row.setDetail("Cambio de actividad");
+    row.setCreatedAt(Instant.parse("2026-10-08T12:00:00Z"));
+    when(repository.search(any(), any(), any(), any(), any(), any()))
+        .thenReturn(new PageImpl<>(List.of(row), PageRequest.of(0, 20), 1));
+    Tenant tenant = new Tenant();
+    tenant.setId(7L);
+    tenant.setName("Salón Aurora");
+    when(tenantRepository.findById(7L)).thenReturn(Optional.of(tenant));
+
+    assertThat(service().searchForPlatform(7L, null, null, null, null, 0, 20).content())
+        .singleElement()
+        .satisfies(r -> assertThat(r.detail()).isEqualTo("Cambio de actividad"));
+    assertThat(service().search(7L, null, null, null, null, 0, 20).content())
+        .singleElement()
+        .satisfies(r -> assertThat(r.detail()).isNull());
   }
 
   @Test

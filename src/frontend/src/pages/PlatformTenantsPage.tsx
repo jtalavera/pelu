@@ -35,6 +35,7 @@ import { FieldValidationError } from "../components/FieldValidationError";
 import { StatusBadge } from "../components/StatusBadge";
 import { useDateLocale } from "../i18n/dateLocale";
 import { TenantBookingAddressSection } from "../components/TenantBookingAddressSection";
+import { TenantFiscalDataSection } from "../components/TenantFiscalDataSection";
 import { TenantStockSection } from "../components/TenantStockSection";
 import { openImpersonationInNewTab } from "../auth/impersonation";
 
@@ -957,6 +958,16 @@ export default function PlatformTenantsPage() {
           {/* RSV-02e: the salon's public booking address is set here, by the root user only. */}
           {editingTenant ? (
             <TenantBookingAddressSection key={`booking-${editingTenant.id}`} tenantId={editingTenant.id} />
+          ) : null}
+
+          {/* HU-83: the salon's fiscal data (RUC, activity, location) is changed here, by the root user only. */}
+          {editingTenant ? (
+            <TenantFiscalDataSection
+              key={`fiscal-${editingTenant.id}`}
+              tenantId={editingTenant.id}
+              tenantName={editingTenant.name}
+              dateLocale={dateLocale}
+            />
           ) : null}
 
           {/* HU-62: Stock — last catalog sync + manual "Sincronizar catálogo con Stock". */}
