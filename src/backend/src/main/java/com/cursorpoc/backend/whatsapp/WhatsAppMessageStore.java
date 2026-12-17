@@ -49,15 +49,6 @@ public class WhatsAppMessageStore {
     m.setNextAttemptAt(nextAttemptAt);
   }
 
-  /** Not sent on purpose (consent withdrawn, phone opted out): no failure, no email. */
-  @Transactional
-  public void markCancelled(long id, String reason) {
-    WhatsAppMessage m = repository.findById(id).orElseThrow();
-    m.setStatus(WhatsAppMessage.CANCELLED);
-    m.setErrorCode(reason);
-    m.setNextAttemptAt(null);
-  }
-
   @Transactional
   public boolean claimFallback(long id) {
     return repository.claimFallback(id, Instant.now()) == 1;

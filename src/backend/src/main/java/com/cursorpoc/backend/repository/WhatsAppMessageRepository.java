@@ -79,18 +79,21 @@ public interface WhatsAppMessageRepository extends JpaRepository<WhatsAppMessage
 
   /**
    * HU-WAP-08 criterio 6: messages that really went to Meta since {@code since} ({@code attempts}
-   * &gt; 0, so notices WhatsApp could never carry do not count) and how many of them failed.
+   * &gt; 0, so notices WhatsApp could never carry do not count) and how many of them failed. A
+   * message stopped at send time for consent (a BAJA, a withdrawn consent) is not a Meta failure.
    */
   @Query(
       "SELECT COUNT(m) FROM WhatsAppMessage m WHERE m.queuedAt >= :since AND m.attempts > 0"
           + " AND m.status IN ('SENT', 'DELIVERED', 'READ', 'FAILED')"
           + " AND (m.errorCode IS NULL OR m.errorCode NOT IN ('DAILY_CAP_REACHED',"
-          + " 'MONTHLY_CAP_REACHED', 'CHANNEL_UNAVAILABLE'))")
+          + " 'MONTHLY_CAP_REACHED', 'CHANNEL_UNAVAILABLE', 'OPTED_OUT', 'NO_CONSENT',"
+          + " 'GENERIC_CLIENT'))")
   long countAttemptedSince(@Param("since") Instant since);
 
   @Query(
       "SELECT COUNT(m) FROM WhatsAppMessage m WHERE m.queuedAt >= :since AND m.attempts > 0"
           + " AND m.status = 'FAILED' AND m.errorCode NOT IN ('DAILY_CAP_REACHED',"
-          + " 'MONTHLY_CAP_REACHED', 'CHANNEL_UNAVAILABLE')")
+          + " 'MONTHLY_CAP_REACHED', 'CHANNEL_UNAVAILABLE', 'OPTED_OUT', 'NO_CONSENT',"
+          + " 'GENERIC_CLIENT')")
   long countFailedSince(@Param("since") Instant since);
 }
