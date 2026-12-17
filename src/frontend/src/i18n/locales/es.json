@@ -4776,6 +4776,9 @@
       "INVALID_DAY_OF_WEEK": "Día inválido.",
       "INVALID_SCHEDULE_RANGE": "Rango horario inválido.",
       "SCHEDULE_OVERLAP": "Los horarios se superponen.",
+      "INVALID_BREAK_RANGE": "El descanso es inválido. La hora hasta debe ser posterior a la hora desde (ej.: 12:00 a 13:00).",
+      "BREAK_DAYS_REQUIRED": "Elegí al menos un día para el descanso (ej.: lunes a viernes).",
+      "BREAK_LABEL_TOO_LONG": "El nombre del descanso admite hasta 40 caracteres.",
       "PHOTO_TOO_LARGE": "La foto es demasiado grande. El tamaño máximo es 5 MB codificado.",
       "PHOTO_INVALID_FORMAT": "La foto debe ser JPEG, PNG, WebP o GIF (data:image/…).",
       "INVALID_RUC_FORMAT": "RUC inválido. Usá dígitos, guion y dígitos (ej.: 80000005-6).",
@@ -5192,6 +5195,31 @@
         "schedule": "Horario",
         "detailsHint": "Guardá los datos de la profesional primero, luego configurá su horario."
       },
+      "dailyBreak": {
+        "label": "Descanso diario",
+        "enable": "Esta profesional tiene un descanso diario",
+        "hint": "En el descanso no se ofrecen turnos online ni por el asistente. Desde el calendario se puede agendar igual.",
+        "start": "Descanso desde",
+        "end": "Descanso hasta",
+        "name": "Nombre (opcional)",
+        "namePlaceholder": "Almuerzo",
+        "defaultName": "Descanso",
+        "daysLabel": "Se repite los días",
+        "summary": "{{name}} {{start}}–{{end}}",
+        "daysShort": {
+          "mon": "L",
+          "tue": "M",
+          "wed": "X",
+          "thu": "J",
+          "fri": "V",
+          "sat": "S",
+          "sun": "D"
+        },
+        "errorRange": "La hora hasta debe ser posterior a la hora desde (ej.: 12:00 a 13:00).",
+        "errorTime": "Completá la hora desde y hasta del descanso con el formato HH:MM (ej.: 12:00 a 13:00).",
+        "errorDays": "Elegí al menos un día en que se repite el descanso (ej.: lunes a viernes).",
+        "errorName": "El nombre admite hasta 40 caracteres (ej.: Almuerzo)."
+      },
       "days": {
         "mon": "Lunes",
         "tue": "Martes",
@@ -5427,7 +5455,8 @@
           "startInPast": "La fecha y hora del turno deben ser futuras. Elegí una fecha u hora posterior (ej.: mañana 09:00)."
         },
         "availabilityWarningDayOff": "La profesional no atiende ese día. Podés agendar igual, pero revisá el horario.",
-        "availabilityWarningOutsideHours": "El horario seleccionado está fuera del horario disponible de la profesional ({{start}}–{{end}}). Podés agendar igual."
+        "availabilityWarningOutsideHours": "El horario seleccionado está fuera del horario disponible de la profesional ({{start}}–{{end}}). Podés agendar igual.",
+        "availabilityWarningBreak": "Ese horario cae dentro del descanso de la profesional ({{name}} {{start}}–{{end}}). Podés agendar igual."
       },
       "cancelDialog": {
         "title": "Cancelar turno",

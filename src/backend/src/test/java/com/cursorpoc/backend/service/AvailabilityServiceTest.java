@@ -10,11 +10,13 @@ import static org.mockito.Mockito.when;
 import com.cursorpoc.backend.config.FemmeTimeProperties;
 import com.cursorpoc.backend.domain.Appointment;
 import com.cursorpoc.backend.domain.Professional;
+import com.cursorpoc.backend.domain.ProfessionalBreak;
 import com.cursorpoc.backend.domain.ProfessionalSchedule;
 import com.cursorpoc.backend.domain.ProfessionalTimeOff;
 import com.cursorpoc.backend.domain.SalonClosure;
 import com.cursorpoc.backend.domain.enums.AppointmentStatus;
 import com.cursorpoc.backend.repository.AppointmentRepository;
+import com.cursorpoc.backend.repository.ProfessionalBreakRepository;
 import com.cursorpoc.backend.repository.ProfessionalRepository;
 import com.cursorpoc.backend.repository.ProfessionalScheduleRepository;
 import com.cursorpoc.backend.repository.ProfessionalTimeOffRepository;
@@ -41,13 +43,15 @@ class AvailabilityServiceTest {
   private final ProfessionalRepository professionals = mock(ProfessionalRepository.class);
   private final ProfessionalScheduleRepository schedules =
       mock(ProfessionalScheduleRepository.class);
+  private final ProfessionalBreakRepository breaks = mock(ProfessionalBreakRepository.class);
   private final AppointmentRepository appointments = mock(AppointmentRepository.class);
   private final FemmeTimeProperties time = new FemmeTimeProperties();
   private final ZoneId zone = time.zoneId();
   private final ProfessionalTimeOffRepository timeOff = mock(ProfessionalTimeOffRepository.class);
   private final SalonClosureRepository closures = mock(SalonClosureRepository.class);
   private final AvailabilityService service =
-      new AvailabilityService(professionals, schedules, appointments, time, timeOff, closures);
+      new AvailabilityService(
+          professionals, schedules, breaks, appointments, time, timeOff, closures);
 
   private Professional ana;
   private Professional beto;
@@ -124,7 +128,49 @@ class AvailabilityServiceTest {
     return c;
   }
 
+  private ProfessionalBreak dailyBreak(Professional p, String from, String to, Short... days) {
+    ProfessionalBreak b = new ProfessionalBreak();
+    b.setProfessional(p);
+    b.setStartTime(LocalTime.parse(from));
+    b.setEndTime(LocalTime.parse(to));
+    b.setLabel("Almuerzo");
+    b.setDaysMask(ProfessionalBreak.maskOf(List.of(days)));
+    return b;
+  }
+
   // ---------------------------------------------------------------------------------------------
+
+  @Test
+  void aDailyBreakRemovesTheSlotsThatOverlapItButNotTheOnesEndingWhenItStarts() {
+    when(breaks.findByProfessionalIdIn(any()))
+        .thenReturn(List.of(dailyBreak(ana, "10:30", "11:00", (short) 1)));
+
+    List<ProfessionalSlots> all = day(30, null, DayPart.ANY, 50);
+
+    // 10:00 ends exactly when the break starts, 11:00 starts exactly when it ends: both are fine.
+    assertThat(times(all, 1)).doesNotContain("10:30").contains("10:00", "11:00");
+    assertThat(times(all, 2)).containsExactly("09:00", "09:30"); // Beto has no break
+  }
+
+  @Test
+  void aLongerServiceCannotRunIntoTheBreak() {
+    when(breaks.findByProfessionalIdIn(any()))
+        .thenReturn(List.of(dailyBreak(ana, "10:30", "11:00", (short) 1)));
+
+    // A 60-minute service from 10:00 would cross the break; 09:30 ends exactly when it starts.
+    assertThat(times(day(60, 1L, DayPart.ANY, 50), 1))
+        .doesNotContain("10:00", "10:30")
+        .contains("09:00", "09:30", "11:00");
+  }
+
+  @Test
+  void aDailyBreakOnlyAppliesOnItsWeekdays() {
+    when(breaks.findByProfessionalIdIn(any()))
+        .thenReturn(List.of(dailyBreak(ana, "10:30", "11:00", (short) 2, (short) 3)));
+
+    // The break is for Tuesday and Wednesday: Monday keeps every slot.
+    assertThat(times(day(30, 1L, DayPart.ANY, 50), 1)).contains("10:30");
+  }
 
   @Test
   void anAbsenceRemovesOnlyThatProfessionalsSlotsInsideIt() {

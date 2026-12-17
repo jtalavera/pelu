@@ -90,6 +90,8 @@ class SeedResetServiceTest {
             salonServiceRepository,
             professionalRepository,
             professionalScheduleRepository,
+            org.mockito.Mockito.mock(
+                com.cursorpoc.backend.repository.ProfessionalBreakRepository.class),
             professionalActivationTokenRepository,
             org.mockito.Mockito.mock(
                 com.cursorpoc.backend.repository.ProfessionalPinLockRepository.class),

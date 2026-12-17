@@ -5,6 +5,7 @@ import com.cursorpoc.backend.security.FemmeUserPrincipal;
 import com.cursorpoc.backend.service.ProfessionalDirectoryService;
 import com.cursorpoc.backend.web.dto.GrantAccessResponse;
 import com.cursorpoc.backend.web.dto.PageResponse;
+import com.cursorpoc.backend.web.dto.ProfessionalBreakRequest;
 import com.cursorpoc.backend.web.dto.ProfessionalOptionResponse;
 import com.cursorpoc.backend.web.dto.ProfessionalResponse;
 import com.cursorpoc.backend.web.dto.ProfessionalScheduleRequest;
@@ -137,6 +138,31 @@ public class ProfessionalController {
       @Valid @RequestBody @NotNull List<ProfessionalScheduleRequest> schedules) {
     requireAdmin(principal);
     return professionalDirectoryService.updateSchedules(principal.getTenantId(), id, schedules);
+  }
+
+  /** HU-79: the daily break (lunch…) of a professional; {@code enabled=false} removes it. */
+  @PutMapping("/{id}/break")
+  public ProfessionalResponse updateBreak(
+      @AuthenticationPrincipal FemmeUserPrincipal principal,
+      @PathVariable("id") long id,
+      @RequestBody @NotNull ProfessionalBreakRequest request) {
+    requireAdmin(principal);
+    log.info("PUT /api/professionals/{}/break tenantId={}", id, principal.getTenantId());
+    try {
+      ProfessionalResponse response =
+          professionalDirectoryService.updateBreak(principal.getTenantId(), id, request);
+      log.info(
+          "PUT /api/professionals/{}/break tenantId={} status=200", id, principal.getTenantId());
+      return response;
+    } catch (ResponseStatusException e) {
+      log.error(
+          "PUT /api/professionals/{}/break tenantId={} status={} reason={}",
+          id,
+          principal.getTenantId(),
+          e.getStatusCode().value(),
+          e.getReason());
+      throw e;
+    }
   }
 
   @PostMapping("/{id}/grant-access")

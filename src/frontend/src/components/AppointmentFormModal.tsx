@@ -19,6 +19,7 @@ import { FieldValidationError } from "./FieldValidationError";
 import { LocalizedDateInput } from "./LocalizedDateInput";
 import { SearchableSelect } from "./SearchableSelect";
 import { ClientTechnicalSheetModal } from "./ClientTechnicalSheetModal";
+import { breakOnDay, overlapsBreak, type DailyBreak } from "../lib/professionalBreak";
 
 const MIN_DURATION = 5;
 const MAX_DURATION = 480;
@@ -49,7 +50,15 @@ function toUtcIsoString(localDatetime: string): string {
 }
 
 type ProfSchedule = { dayOfWeek: number; startTime: string; endTime: string; active: boolean };
-type Professional = { id: number; fullName: string; displayName?: string | null; active: boolean; schedules?: ProfSchedule[] };
+type Professional = {
+  id: number;
+  fullName: string;
+  displayName?: string | null;
+  active: boolean;
+  schedules?: ProfSchedule[];
+  // HU-79: her daily break (lunch…)
+  dailyBreak?: DailyBreak | null;
+};
 type SalonService = { id: number; name: string; durationMinutes: number; active: boolean };
 type Client = { id: number; fullName: string };
 
@@ -173,8 +182,20 @@ export function AppointmentFormModal({
         end: normalize(sched.endTime),
       });
     }
+    // HU-79: inside her daily break — still bookable, just a heads-up.
+    const dailyBreak = breakOnDay(prof.dailyBreak, scheduleDay);
+    if (
+      dailyBreak &&
+      overlapsBreak(dailyBreak, scheduleDay, formTime, formDuration === "" ? 1 : Math.max(1, formDuration))
+    ) {
+      return t("femme.calendar.form.availabilityWarningBreak", {
+        name: dailyBreak.label || t("femme.professionals.dailyBreak.defaultName"),
+        start: normalize(dailyBreak.startTime),
+        end: normalize(dailyBreak.endTime),
+      });
+    }
     return null;
-  }, [formDate, formTime, formProfessionalId, professionals, t]);
+  }, [formDate, formTime, formDuration, formProfessionalId, professionals, t]);
 
   // ── Form validation ─────────────────────────────────────────────────────────
   const validateForm = (): boolean => {
