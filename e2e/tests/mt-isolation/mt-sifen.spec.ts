@@ -483,6 +483,34 @@ test.describe("mt-isolation · SIFEN / electronic invoicing", () => {
         `POST ${path} with B's token returned ${res.status}: ${res.text.slice(0, 400)}`,
       ).toContain(res.status);
     }
+
+    // HU-80: resolving or reopening a voiding is tenant-scoped too. Positive control first: for the
+    // OWNER the route is live (a fresh voiding exists but is not resolved → 409, not 404).
+    const aVoiding = await registerNumberVoiding(request, tokenA, "HU-80 cross-tenant probe");
+    const ownReopen = await raw(
+      request,
+      "post",
+      tokenA,
+      `/api/sifen/number-voiding/${aVoiding.id}/reopen`,
+      {},
+    );
+    expect(
+      ownReopen.status,
+      `A's own reopen expected 409, got ${ownReopen.status}: ${ownReopen.text.slice(0, 200)}`,
+    ).toBe(409);
+    for (const [path, body] of [
+      [
+        `/api/sifen/number-voiding/${aVoiding.id}/resolve`,
+        { reasonCode: "OTHER", detail: "Cross-tenant probe detail" },
+      ],
+      [`/api/sifen/number-voiding/${aVoiding.id}/reopen`, {}],
+    ] as const) {
+      const res = await raw(request, "post", tokenB, path, body);
+      expect(
+        [403, 404],
+        `POST ${path} with B's token returned ${res.status}: ${res.text.slice(0, 400)}`,
+      ).toContain(res.status);
+    }
   });
 
   test("5 · A's stamp consumption is driven only by A's own emissions", async ({ request }) => {

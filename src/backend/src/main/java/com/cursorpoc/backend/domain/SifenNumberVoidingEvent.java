@@ -76,6 +76,19 @@ public class SifenNumberVoidingEvent {
   @Column(name = "protocol_number", length = 50)
   private String protocolNumber;
 
+  /** HU-80: when/who/why an administrator declared this voiding resolved outside the app. */
+  @Column(name = "resolved_at")
+  private LocalDateTime resolvedAt;
+
+  @Column(name = "resolved_by", length = 200)
+  private String resolvedBy;
+
+  @Column(name = "resolution_reason_code", length = 30)
+  private String resolutionReasonCode;
+
+  @Column(name = "resolution_detail", length = 500)
+  private String resolutionDetail;
+
   public Long getId() {
     return id;
   }
@@ -194,5 +207,37 @@ public class SifenNumberVoidingEvent {
 
   public void setProtocolNumber(String protocolNumber) {
     this.protocolNumber = protocolNumber;
+  }
+
+  public LocalDateTime getResolvedAt() {
+    return resolvedAt;
+  }
+
+  public void setResolvedAt(LocalDateTime resolvedAt) {
+    this.resolvedAt = resolvedAt;
+  }
+
+  public String getResolvedBy() {
+    return resolvedBy;
+  }
+
+  public void setResolvedBy(String resolvedBy) {
+    this.resolvedBy = resolvedBy;
+  }
+
+  public String getResolutionReasonCode() {
+    return resolutionReasonCode;
+  }
+
+  public void setResolutionReasonCode(String resolutionReasonCode) {
+    this.resolutionReasonCode = resolutionReasonCode;
+  }
+
+  public String getResolutionDetail() {
+    return resolutionDetail;
+  }
+
+  public void setResolutionDetail(String resolutionDetail) {
+    this.resolutionDetail = resolutionDetail;
   }
 }

@@ -131,10 +131,12 @@ test.describe("RT-25 · Inutilización de numeración", () => {
 
     // application-e2e.properties points SIFEN at an unreachable endpoint — a real synchronous
     // attempt (SifenNumberVoidingService.submit, unlike RT-20's async invoice path) always gets no
-    // response, surfacing the real 502 error through the UI rather than a fabricated result.
-    await expect(
-      row.getByText("SIFEN did not respond to the voiding request. Try again shortly."),
-    ).toBeVisible();
+    // response. HU-80: the real 502 shows as a calm «temporary» notice (not a red error) and the
+    // button becomes «Retry sending».
+    await expect(row.getByTestId("sifen-number-voiding-no-response")).toContainText(
+      "SIFEN did not respond to the request.",
+    );
+    await expect(row.getByRole("button", { name: "Retry sending" })).toBeVisible();
   });
 
   // ── Follow-up: manual voiding, deadline summary + dashboard alert, revenue exclusion ──────
@@ -201,9 +203,7 @@ test.describe("RT-25 · Inutilización de numeración", () => {
     await expect(row.getByText("Enter a reason of at least 5 characters.")).toHaveCount(0);
     // Reaches the real (unreachable-in-e2e) submission attempt instead — same outcome the
     // existing "motivo válido" test above expects once past validation.
-    await expect(
-      row.getByText("SIFEN did not respond to the voiding request. Try again shortly."),
-    ).toBeVisible();
+    await expect(row.getByTestId("sifen-number-voiding-no-response")).toBeVisible();
   });
 
   test("RT-25 · rechaza inutilizar manualmente un rango que incluye un número ya emitido", async ({
