@@ -1,14 +1,5 @@
 import { expect, test } from "@playwright/test";
-import {
-  apiBaseUrl,
-  apiPostJson,
-  apiPutJson,
-  authHeaders,
-  ensureActiveFiscalStampForInvoices,
-  ensureCashSessionOpenApi,
-  loginAsDemoApi,
-  seedCategoryServiceProfessional,
-} from "../fixtures/api";
+import { apiBaseUrl, apiPostJson, authHeaders, ensureActiveFiscalStampForInvoices, ensureCashSessionOpenApi, loginAsDemoApi, seedCategoryServiceProfessional, putBusinessProfileApi } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
 import { ensureCashSessionOpen, fillPaymentAmount, goToBillingHome, withThousands } from "../fixtures/billing";
 import {
@@ -19,7 +10,7 @@ import {
 } from "../fixtures/invoice";
 
 async function setBusinessRuc(request: import("@playwright/test").APIRequestContext, token: string) {
-  await apiPutJson(request, token, "/api/business-profile", {
+  await putBusinessProfileApi(request, {
     businessName: "Demo salon",
     ruc: "80000005-6",
     address: null,

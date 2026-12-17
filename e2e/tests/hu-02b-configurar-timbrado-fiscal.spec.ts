@@ -1,16 +1,5 @@
 import { expect, test } from "@playwright/test";
-import {
-  API_BASE,
-  apiPostJson,
-  apiPutJson,
-  ensureActiveFiscalStampForInvoices,
-  ensureCashSessionOpenApi,
-  isoDateLocal,
-  listFiscalStamps,
-  loginAsDemoApi,
-  seedClient,
-  seedCategoryServiceProfessional,
-} from "../fixtures/api";
+import { API_BASE, apiPostJson, ensureActiveFiscalStampForInvoices, ensureCashSessionOpenApi, isoDateLocal, listFiscalStamps, loginAsDemoApi, seedClient, seedCategoryServiceProfessional, putBusinessProfileApi } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
 import { openAddStampDialog, stampRowAction } from "../fixtures/ui";
 
@@ -121,7 +110,7 @@ test.describe("HU-02b · Configurar timbrado fiscal", () => {
     request,
   }) => {
     const token = await loginAsDemoApi(request);
-    await apiPutJson(request, token, "/api/business-profile", {
+    await putBusinessProfileApi(request, {
       businessName: "Demo salon",
       ruc: "80000005-6",
       address: null,
@@ -306,7 +295,7 @@ test.describe("HU-02b · Configurar timbrado fiscal", () => {
 
   test("HU-02b · 7 alerta de rango de numeración bajo 10%", async ({ page, request }) => {
     const token = await loginAsDemoApi(request);
-    await apiPutJson(request, token, "/api/business-profile", {
+    await putBusinessProfileApi(request, {
       businessName: "Demo salon",
       ruc: "80000005-6",
       address: null,

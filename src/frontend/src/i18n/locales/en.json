@@ -3493,6 +3493,9 @@
       "sectionGeneral": "General",
       "sectionContact": "Contact",
       "sectionSifen": "SIFEN tax data",
+      "sectionFiscal": "Tax data",
+      "fiscalLockedNotice": "Flowbit manages your tax data because it goes on your electronic invoices. To change it, contact support.",
+      "fiscalNotSet": "Not set",
       "taxpayerTypeLabel": "Taxpayer type",
       "taxpayerTypeIndividual": "Individual",
       "taxpayerTypeLegalEntity": "Legal entity",
@@ -4593,6 +4596,7 @@
       }
     },
     "apiErrors": {
+      "BUSINESS_FISCAL_DATA_LOCKED": "Flowbit manages the tax data. To change it, contact support.",
       "PATCH_TEST_POSITIVE_BLOCKED": "This service requires a patch test and the client's latest test is positive: it cannot be added to the ficha. A later negative test enables it.",
       "PATCH_TEST_ALREADY_VOIDED": "That test was already marked as added by mistake.",
       "PATCH_TEST_NOT_FOUND": "We couldn't find that patch test.",

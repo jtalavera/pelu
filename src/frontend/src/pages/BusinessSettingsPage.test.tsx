@@ -15,6 +15,7 @@ vi.mock("../api/femmeClient", () => ({
 }));
 
 let meRole: "ADMIN" | "PROFESSIONAL" = "ADMIN";
+let meImpersonation = false;
 vi.mock("../hooks/useMe", () => ({
   useMe: () => ({
     me: {
@@ -23,6 +24,7 @@ vi.mock("../hooks/useMe", () => ({
       email: "isabelzymanscki@gmail.com",
       role: meRole,
       professionalId: null,
+      impersonation: meImpersonation,
     },
     loading: false,
   }),
@@ -48,6 +50,7 @@ describe("BusinessSettingsPage", () => {
   beforeEach(() => {
     void i18n.changeLanguage("en");
     meRole = "ADMIN";
+    meImpersonation = false;
     sifenInvoicingFlagEnabled = false;
     femmeJsonMock.mockReset();
     femmePutJsonMock.mockReset();
@@ -143,10 +146,99 @@ describe("BusinessSettingsPage", () => {
     expect(femmeJsonMock).not.toHaveBeenCalledWith("/api/business-profile");
   });
 
-  it("hides the SIFEN tax data section when the feature flag is off", async () => {
+  it("shows the tax data read-only for the salon's own admin, below the salon data", async () => {
+    sifenInvoicingFlagEnabled = true;
+    femmeJsonMock.mockResolvedValue({
+      businessName: "Demo",
+      ruc: "80000005-6",
+      address: "Av. España 1234",
+      phone: null,
+      contactEmail: null,
+      logoDataUrl: null,
+      rucValidForInvoicing: true,
+      taxpayerType: "LEGAL_ENTITY",
+      economicActivityCode: "96021",
+      economicActivityDescription: "Peluquería",
+      sifenFantasyName: null,
+      kudeFooterMessage: null,
+      sifenDepartmentCode: "11",
+      sifenDepartmentName: "Central",
+      sifenCityCode: "101",
+      sifenCityName: "San Lorenzo",
+    });
+    const user = userEvent.setup();
     renderPage();
     await screen.findByLabelText(/business or legal name/i);
-    expect(screen.queryByText(/SIFEN tax data/i)).toBeNull();
+
+    // Order of the folds: salon data, contact, logo, then tax data.
+    const toggles = screen
+      .getAllByTestId(/^business-section-.*-toggle$/)
+      .map((el) => el.getAttribute("data-testid"));
+    expect(toggles).toEqual([
+      "business-section-general-toggle",
+      "business-section-contact-toggle",
+      "business-section-logo-toggle",
+      "business-section-fiscal-toggle",
+    ]);
+
+    await user.click(screen.getByTestId("business-section-fiscal-toggle"));
+    expect(screen.getByTestId("business-fiscal-locked")).toBeTruthy();
+    expect(screen.getByTestId("business-fiscal-ruc").textContent).toContain("80000005-6");
+    expect(screen.getByTestId("business-fiscal-taxpayer-type").textContent).toMatch(/legal entity/i);
+    expect(screen.getByTestId("business-fiscal-economic-activity-code").textContent).toContain("96021");
+    expect(screen.getByTestId("business-fiscal-locality").textContent).toContain("Central · San Lorenzo");
+    // No inputs for the tax data: it can't be edited from here.
+    expect(screen.queryByLabelText(/^RUC/)).toBeNull();
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.queryByLabelText(/economic activity code/i)).toBeNull();
+  });
+
+  it("saves the salon data and sends the tax data back exactly as it was", async () => {
+    femmeJsonMock.mockResolvedValue({
+      businessName: "Demo",
+      ruc: "80000005-6",
+      address: null,
+      phone: null,
+      contactEmail: null,
+      logoDataUrl: null,
+      rucValidForInvoicing: true,
+      taxpayerType: "INDIVIDUAL",
+      economicActivityCode: "96021",
+      economicActivityDescription: "Peluquería",
+      sifenFantasyName: null,
+      kudeFooterMessage: null,
+      sifenDepartmentCode: "11",
+      sifenDepartmentName: "Central",
+      sifenCityCode: "101",
+      sifenCityName: "San Lorenzo",
+    });
+    const user = userEvent.setup();
+    renderPage();
+    const name = await screen.findByLabelText(/business or legal name/i);
+    await user.type(name, " 2");
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+    expect(await screen.findByText("Saved")).toBeTruthy();
+    expect(femmePutJsonMock).toHaveBeenCalledWith(
+      "/api/business-profile",
+      expect.objectContaining({
+        businessName: "Demo 2",
+        ruc: "80000005-6",
+        taxpayerType: "INDIVIDUAL",
+        economicActivityCode: "96021",
+        sifenDepartmentCode: "11",
+        sifenCityCode: "101",
+      }),
+    );
+  });
+
+  it("without the SIFEN flag the read-only tax data is just the RUC", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByLabelText(/business or legal name/i);
+    await user.click(screen.getByTestId("business-section-fiscal-toggle"));
+    expect(screen.getByTestId("business-fiscal-ruc").textContent).toMatch(/not set/i);
+    expect(screen.queryByTestId("business-fiscal-taxpayer-type")).toBeNull();
+    expect(screen.queryByTestId("business-fiscal-locality")).toBeNull();
   });
 
   it("shows the trade name field right below the business name, even with the SIFEN flag off", async () => {
@@ -171,21 +263,22 @@ describe("BusinessSettingsPage", () => {
     );
   });
 
-  it("shows the SIFEN tax data section and saves it when the feature flag is on", async () => {
+  it("lets a Platform Admin working inside the salon (impersonation) edit and save the tax data", async () => {
+    meImpersonation = true;
     sifenInvoicingFlagEnabled = true;
     const user = userEvent.setup();
     renderPage();
     await screen.findByLabelText(/business or legal name/i);
-    expect(screen.getByText(/SIFEN tax data/i)).toBeTruthy();
 
-    await user.click(screen.getByTestId("business-section-sifen-toggle"));
+    await user.click(screen.getByTestId("business-section-fiscal-toggle"));
+    expect(screen.queryByTestId("business-fiscal-locked")).toBeNull();
+    await user.type(screen.getByLabelText(/^RUC/), "80000005-6");
     await user.click(screen.getByRole("radio", { name: /legal entity/i }));
     await user.type(screen.getByLabelText(/economic activity code/i), "96020");
     await user.type(
       screen.getByLabelText(/economic activity description/i),
       "Peluquería y otros tratamientos de belleza",
     );
-    await user.type(screen.getByLabelText(/trade name/i), "Peluquería Lucía");
 
     const saveBtns = screen.getAllByRole("button", { name: /save changes/i });
     await user.click(saveBtns[0]);
@@ -194,15 +287,25 @@ describe("BusinessSettingsPage", () => {
     expect(femmePutJsonMock).toHaveBeenCalledWith(
       "/api/business-profile",
       expect.objectContaining({
+        ruc: "80000005-6",
         taxpayerType: "LEGAL_ENTITY",
         economicActivityCode: "96020",
         economicActivityDescription: "Peluquería y otros tratamientos de belleza",
-        sifenFantasyName: "Peluquería Lucía",
         sifenDepartmentCode: null,
-        sifenDepartmentName: null,
         sifenCityCode: null,
-        sifenCityName: null,
       }),
     );
+  });
+
+  it("an impersonating admin gets the RUC format error inline", async () => {
+    meImpersonation = true;
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByLabelText(/business or legal name/i);
+    await user.click(screen.getByTestId("business-section-fiscal-toggle"));
+    await user.type(screen.getByLabelText(/^RUC/), "123");
+    await user.click(screen.getAllByRole("button", { name: /save changes/i })[0]);
+    expect(femmePutJsonMock).not.toHaveBeenCalled();
+    expect(document.getElementById("ruc-error")).toBeTruthy();
   });
 });

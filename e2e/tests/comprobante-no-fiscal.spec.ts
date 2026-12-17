@@ -1,17 +1,5 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import {
-  API_BASE,
-  apiGetJson,
-  apiPostJson,
-  apiPutJson,
-  authHeaders,
-  ensureActiveFiscalStampForInvoices,
-  ensureCashSessionOpenApi,
-  listFiscalStamps,
-  loginAsDemoApi,
-  seedCategoryServiceProfessional,
-  setTenantFeatureFlag,
-} from "../fixtures/api";
+import { API_BASE, apiGetJson, apiPostJson, authHeaders, ensureActiveFiscalStampForInvoices, ensureCashSessionOpenApi, listFiscalStamps, loginAsDemoApi, seedCategoryServiceProfessional, setTenantFeatureFlag, putBusinessProfileApi } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
 import { ensureCashSessionOpen, fillPaymentAmount, goToBillingHome, goToInvoiceHistory } from "../fixtures/billing";
 import {
@@ -36,7 +24,7 @@ const LOGO_DATA_URL =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
 async function setProfile(request: APIRequestContext, token: string, logoDataUrl: string | null, ruc: string | null) {
-  await apiPutJson(request, token, "/api/business-profile", {
+  await putBusinessProfileApi(request, {
     businessName: "Salón E2E Demo",
     ruc,
     address: "Av. Mariscal López 1234, Asunción",

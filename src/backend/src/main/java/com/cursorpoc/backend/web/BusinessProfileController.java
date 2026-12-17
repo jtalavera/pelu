@@ -49,7 +49,11 @@ public class BusinessProfileController {
     long tenantId = principal.getTenantId();
     log.info("PUT /api/business-profile method=PUT tenantId={}", tenantId);
     try {
-      BusinessProfileResponse out = businessProfileService.update(tenantId, request);
+      // Fiscal data is the platform's: only a Platform Admin working inside the tenant
+      // (impersonation)
+      // may change it; the tenant's own administrator keeps everything else.
+      BusinessProfileResponse out =
+          businessProfileService.update(tenantId, request, principal.isImpersonation());
       log.info("PUT /api/business-profile tenantId={} status=200", tenantId);
       return out;
     } catch (ResponseStatusException e) {

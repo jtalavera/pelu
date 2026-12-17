@@ -1,14 +1,5 @@
 import { expect, test } from "@playwright/test";
-import {
-  API_BASE,
-  apiPostJson,
-  apiPutJson,
-  ensureActiveFiscalStampForInvoices,
-  ensureCashSessionOpenApi,
-  loginAsDemoApi,
-  seedCategoryServiceProfessional,
-  seedClient,
-} from "../fixtures/api";
+import { API_BASE, apiPostJson, ensureActiveFiscalStampForInvoices, ensureCashSessionOpenApi, loginAsDemoApi, seedCategoryServiceProfessional, seedClient, putBusinessProfileApi } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
 import { ensureCashSessionOpen, fillPaymentAmount, goToBillingHome, goToInvoiceHistory, showPaymentAmounts } from "../fixtures/billing";
 import { clickIssueInvoiceAndExpectSuccess, pickServiceLine } from "../fixtures/invoice";
@@ -101,7 +92,7 @@ test.describe("HU-26 · Fixes varios UX general", () => {
   }) => {
     test.setTimeout(90_000);
     const token = await loginAsDemoApi(request);
-    await apiPutJson(request, token, "/api/business-profile", {
+    await putBusinessProfileApi(request, {
       businessName: "Demo salon",
       ruc: "80000005-6",
       address: null,
@@ -138,7 +129,7 @@ test.describe("HU-26 · Fixes varios UX general", () => {
   // Req 11: PDF does not contain invoice number ("Nº ")
   test("HU-26 · 11 el PDF generado no contiene el número de comprobante", async ({ request }) => {
     const token = await loginAsDemoApi(request);
-    await apiPutJson(request, token, "/api/business-profile", {
+    await putBusinessProfileApi(request, {
       businessName: "Demo salon",
       ruc: "80000005-6",
       address: null,

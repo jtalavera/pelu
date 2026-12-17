@@ -1,15 +1,5 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import {
-  apiBaseUrl,
-  apiPostJson,
-  apiPutJson,
-  ensureActiveFiscalStampForInvoices,
-  ensureCashSessionOpenApi,
-  loginAsDemoApi,
-  seedCategoryServiceProfessional,
-  seedClient,
-  setTenantFeatureFlag,
-} from "../fixtures/api";
+import { apiBaseUrl, apiPostJson, ensureActiveFiscalStampForInvoices, ensureCashSessionOpenApi, loginAsDemoApi, seedCategoryServiceProfessional, seedClient, setTenantFeatureFlag, putBusinessProfileApi } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
 import { ensureCashSessionOpen, fillPaymentAmount, goToBillingHome, goToInvoiceHistory, searchInvoiceHistory } from "../fixtures/billing";
 import { clickIssueInvoiceAndExpectSuccess, pickServiceLine } from "../fixtures/invoice";
@@ -44,7 +34,7 @@ test.describe("HU-33 · Ajustes varios a facturación electrónica", () => {
   /** Same shape as sifen-hu-22-activacion-por-tenant.spec.ts's own fixture — needed for a real
    * invoice to actually reach SIFEN submission (SifenInvoiceHeaderService.requireIssuerDataComplete). */
   async function ensureSifenIssuerBusinessProfile(request: APIRequestContext, token: string) {
-    await apiPutJson(request, token, "/api/business-profile", {
+    await putBusinessProfileApi(request, {
       businessName: "Peluqueria E2E HU33",
       ruc: FIXTURE_CERT_RUC,
       address: "Avda. Mcal. Lopez 1234",

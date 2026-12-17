@@ -56,18 +56,19 @@ test.describe("Issue #194 · Configuración → SIFEN por solapas", () => {
     await expect(cscFold).toBeVisible();
     await expect(voidingFold).toBeVisible();
 
-    // "Certificate" is open by default: the (read-only) list is visible — the upload belongs to
-    // the platform's root user — and the voiding section is closed.
+    // HU-82: "Voided numbering" comes first and is the one open by default; "Certificate" and
+    // "Security code (CSC)" follow, closed.
+    await expect(voidingFold).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByTestId("sifen-number-voiding-section")).toBeVisible();
+    await expect(certFold).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByTestId("sifen-certificate-list-section")).toBeHidden();
+    await expect(cscFold).toHaveAttribute("aria-expanded", "false");
+
+    // Opening "Certificate" shows the (read-only) list — the upload belongs to the platform's root user.
+    await certFold.click();
     await expect(certFold).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByTestId("sifen-certificate-list-section")).toBeVisible();
     await expect(page.getByTestId("sifen-certificate-upload-section")).toHaveCount(0);
-    await expect(voidingFold).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByTestId("sifen-number-voiding-section")).toBeHidden();
-
-    // Opening "Voided numbering" shows the voiding content.
-    await voidingFold.click();
-    await expect(voidingFold).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByTestId("sifen-number-voiding-section")).toBeVisible();
   });
 
   test("AC1 · en 'Numeración inutilizada' el alta manual se abre desde un enlace bajo la lista y muestra su formulario", async ({
