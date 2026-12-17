@@ -71,7 +71,7 @@ test.describe("Issue #194 · Configuración → SIFEN por solapas", () => {
     await expect(page.getByTestId("sifen-certificate-upload-section")).toHaveCount(0);
   });
 
-  test("AC1 · en 'Numeración inutilizada' el alta manual se abre desde un enlace bajo la lista y muestra su formulario", async ({
+  test("AC1 · en 'Numeración inutilizada' el alta manual se abre desde el botón principal sobre la lista y muestra su formulario", async ({
     page,
     request,
   }) => {
@@ -82,14 +82,15 @@ test.describe("Issue #194 · Configuración → SIFEN por solapas", () => {
     await page.goto("/app/settings/sifen");
     await unfoldSifen(page, "numberVoiding");
 
-    // Redesign: the manual-registration option is a link under the list that opens a dialog.
+    // HU-84: the manual-registration option is the primary button «Void numbers» ABOVE the list
+    // (it used to be a link under it) and opens a dialog.
     const open = page.getByTestId("sifen-number-voiding-manual-open");
     const firstRow = page.getByTestId("sifen-number-voiding-row").first();
     await expect(open).toBeVisible();
     await expect(firstRow).toBeVisible();
     const openBox = await open.boundingBox();
     const rowBox = await firstRow.boundingBox();
-    expect(openBox!.y).toBeGreaterThan(rowBox!.y);
+    expect(openBox!.y).toBeLessThan(rowBox!.y);
     const form = await openManualVoidingForm(page);
     await expect(form.locator("#manual-range-from")).toBeVisible();
     await expect(form.locator("#manual-range-to")).toBeVisible();

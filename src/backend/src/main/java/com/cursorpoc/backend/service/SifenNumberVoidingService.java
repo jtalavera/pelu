@@ -20,17 +20,16 @@ import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.ApplicationEventPublisherAware;
 import org.springframework.context.annotation.Lazy;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -282,32 +281,137 @@ public class SifenNumberVoidingService implements ApplicationEventPublisherAware
     return eventDate.plusMonths(1).withDayOfMonth(1).plusDays(14);
   }
 
+  /** HU-84: what the "Numeración inutilizada" tabs show. */
+  public enum ListFilter {
+    /** PENDING / REJECTED that no approved range already covers: what the salon still has to do. */
+    ACTION,
+    /** APPROVED / APPROVED_WITH_OBSERVATION. */
+    APPROVED,
+    /** RESOLVED_MANUALLY, CANCELLED, and the ones superseded by an approved range. */
+    RESOLVED,
+    ALL;
+
+    /** Unknown or missing values mean {@link #ALL}, like the endpoint did before the tabs. */
+    public static ListFilter parse(String raw) {
+      if (raw == null || raw.isBlank()) {
+        return ALL;
+      }
+      try {
+        return valueOf(raw.trim().toUpperCase(Locale.ROOT));
+      } catch (IllegalArgumentException ex) {
+        return ALL;
+      }
+    }
+  }
+
+  private static ListFilter categoryOf(SifenNumberVoidingEventResponse row) {
+    SifenNumberVoidingStatus status = SifenNumberVoidingStatus.valueOf(row.status());
+    if (APPROVED_STATUSES.contains(status)) {
+      return ListFilter.APPROVED;
+    }
+    if (ACTIONABLE_STATUSES.contains(status) && !row.supersededByApproved()) {
+      return ListFilter.ACTION;
+    }
+    return ListFilter.RESOLVED;
+  }
+
   /**
-   * Issue #194: the "Numeración inutilizada" tab paginates this list server-side, like the invoice
-   * history table. The response also carries the tenant-wide pending summary so the "X pendientes"
-   * line stays correct on any page.
+   * Free text over the number (inside the range too), the reason, SIFEN's message and who resolved
+   * it.
+   */
+  private static boolean matchesText(SifenNumberVoidingEventResponse row, String q) {
+    String needle = q.trim().toLowerCase(Locale.ROOT);
+    if (needle.isEmpty()) {
+      return true;
+    }
+    if (needle.chars().allMatch(Character::isDigit) && needle.length() <= 9) {
+      long n = Long.parseLong(needle);
+      if (n >= row.rangeFrom() && n <= row.rangeTo()) {
+        return true;
+      }
+    }
+    return Stream.of(
+            String.valueOf(row.rangeFrom()),
+            String.valueOf(row.rangeTo()),
+            row.documentType(),
+            row.reason(),
+            row.message(),
+            row.resolutionDetail(),
+            row.resolvedBy())
+        .filter(Objects::nonNull)
+        .anyMatch(v -> v.toLowerCase(Locale.ROOT).contains(needle));
+  }
+
+  /**
+   * Issue #194 + HU-84: the "Numeración inutilizada" tab pages this list server-side. {@code
+   * filter} picks the tab and {@code q} narrows it by text; the response always carries the
+   * tenant-wide counts, so the tabs and the "X para resolver" line stay right on any page and
+   * search.
    */
   @Transactional(readOnly = true)
-  public PagedSifenNumberVoidingResponse listForTenant(long tenantId, int page, int size) {
+  public PagedSifenNumberVoidingResponse listForTenant(
+      long tenantId, int page, int size, ListFilter filter, String q) {
     // Deadline first (soonest on top), then newest first within the same deadline so a just-created
     // row lands on page 1.
-    Pageable pageable =
-        PageRequest.of(
-            Math.max(0, page),
-            Math.max(1, Math.min(size, 200)),
-            Sort.by(Sort.Order.asc("deadlineDate"), Sort.Order.desc("id")));
-    Page<SifenNumberVoidingEvent> result = repository.findByTenantId(tenantId, pageable);
-    List<SifenNumberVoidingEventResponse> content =
-        result.getContent().stream().map(this::toResponse).toList();
+    List<SifenNumberVoidingEventResponse> all =
+        repository
+            .findByTenantId(
+                tenantId, Sort.by(Sort.Order.asc("deadlineDate"), Sort.Order.desc("id")))
+            .stream()
+            .map(this::toResponse)
+            .toList();
+
+    int action = 0;
+    int approved = 0;
+    int resolved = 0;
+    int overdue = 0;
+    LocalDate today = LocalDate.now(timeProperties.zoneId());
+    LocalDate soonestAhead = null;
+    for (SifenNumberVoidingEventResponse row : all) {
+      switch (categoryOf(row)) {
+        case ACTION -> {
+          action++;
+          if (row.deadlineDate().isBefore(today)) {
+            overdue++;
+          } else if (soonestAhead == null || row.deadlineDate().isBefore(soonestAhead)) {
+            soonestAhead = row.deadlineDate();
+          }
+        }
+        case APPROVED -> approved++;
+        default -> resolved++;
+      }
+    }
+
+    String text = q == null ? "" : q;
+    List<SifenNumberVoidingEventResponse> matching =
+        all.stream()
+            .filter(r -> filter == ListFilter.ALL || categoryOf(r) == filter)
+            .filter(r -> matchesText(r, text))
+            .toList();
+
+    int pageSize = Math.max(1, Math.min(size, 200));
+    int totalPages = (int) Math.ceil(matching.size() / (double) pageSize);
+    int pageIndex = Math.max(0, page);
+    int from = Math.min(pageIndex * pageSize, matching.size());
+    int to = Math.min(from + pageSize, matching.size());
     Optional<PendingVoidingSummary> summary = pendingSummary(tenantId);
     return new PagedSifenNumberVoidingResponse(
-        content,
-        result.getNumber(),
-        result.getSize(),
-        result.getTotalElements(),
-        result.getTotalPages(),
+        matching.subList(from, to),
+        pageIndex,
+        pageSize,
+        matching.size(),
+        totalPages,
         summary.map(PendingVoidingSummary::count).orElse(0),
-        summary.map(PendingVoidingSummary::soonestDeadline).orElse(null));
+        summary.map(PendingVoidingSummary::soonestDeadline).orElse(null),
+        new PagedSifenNumberVoidingResponse.Counts(action, approved, resolved, all.size()),
+        overdue,
+        soonestAhead);
+  }
+
+  /** Without tabs or search: every row, like before HU-84. */
+  @Transactional(readOnly = true)
+  public PagedSifenNumberVoidingResponse listForTenant(long tenantId, int page, int size) {
+    return listForTenant(tenantId, page, size, ListFilter.ALL, null);
   }
 
   /**

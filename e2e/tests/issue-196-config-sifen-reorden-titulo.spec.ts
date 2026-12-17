@@ -36,7 +36,7 @@ test.describe("Issue #196 · Configuración → SIFEN, reorden del título", () 
     await setTenantFeatureFlag(request, DEMO_TENANT_ID, SIFEN_FLAG_KEY, false);
   });
 
-  test("la acción de alta manual va debajo de la lista de numeración inutilizada", async ({
+  test("la acción de alta manual (botón «Inutilizar números») va arriba de la lista de numeración inutilizada", async ({
     page,
     request,
   }) => {
@@ -48,7 +48,7 @@ test.describe("Issue #196 · Configuración → SIFEN, reorden del título", () 
     await unfoldSifen(page, "numberVoiding");
 
     // Redesign: the fold label is the section title; the lead paragraph sits above the list and
-    // "+ Register a manual voiding" is the last element of the section.
+    // HU-84: «Void numbers» is a primary button at the top of the section (no longer a link at its end).
     const section = page.getByTestId("sifen-number-voiding-section");
     const lead = section.locator("p, span").first();
     const firstRow = page.getByTestId("sifen-number-voiding-row").first();
@@ -61,6 +61,7 @@ test.describe("Issue #196 · Configuración → SIFEN, reorden del título", () 
     const rowBox = (await firstRow.boundingBox())!;
     const openBox = (await open.boundingBox())!;
     expect(leadBox.y).toBeLessThan(rowBox.y);
-    expect(openBox.y).toBeGreaterThan(rowBox.y);
+    expect(openBox.y).toBeLessThan(rowBox.y);
+    await expect(open).toHaveText(/Void numbers/);
   });
 });

@@ -13,7 +13,7 @@ import {
   setTenantFeatureFlag,
 } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
-import { unfoldSifen } from "../fixtures/ui";
+import { openVoidingRowMenu, openVoidingSendDialog, selectVoidingTab, unfoldSifen } from "../fixtures/ui";
 
 const DEMO_TENANT_ID = 1;
 const SIFEN_FLAG_KEY = "SIFEN_ELECTRONIC_INVOICING";
@@ -87,8 +87,14 @@ async function openRow(page: Page, invoiceNumber: number): Promise<Locator> {
   return row;
 }
 
+/** HU-84: a row lives in the tab of its state, so look it up again after a state change. */
+function rowOf(page: Page, invoiceNumber: number): Locator {
+  return page.getByTestId("sifen-number-voiding-row").filter({ hasText: `FACTURA ${invoiceNumber}` });
+}
+
 async function resolveViaUi(page: Page, row: Locator, detail: string) {
-  await row.getByTestId("sifen-number-voiding-resolve").click();
+  await openVoidingRowMenu(row);
+  await page.getByTestId("sifen-number-voiding-resolve").click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Details").fill(detail);
   await dialog.getByTestId("sifen-number-voiding-resolve-confirm").click();
@@ -119,13 +125,17 @@ test.describe("HU-80 · Resolver a mano una inutilización rechazada", () => {
     const rejectedRow = await openRow(page, rejected.invoiceNumber);
     await expect(rejectedRow.getByText("Rejected", { exact: true })).toBeVisible();
     await expect(rejectedRow.getByRole("button", { name: "Submit to SIFEN" })).toBeVisible();
-    await expect(rejectedRow.getByTestId("sifen-number-voiding-resolve")).toBeVisible();
+    // HU-84: «Mark as resolved» is in the row's «⋯» menu.
+    await openVoidingRowMenu(rejectedRow);
+    await expect(page.getByTestId("sifen-number-voiding-resolve")).toBeVisible();
+    await page.keyboard.press("Escape");
 
     const pendingRow = page
       .getByTestId("sifen-number-voiding-row")
       .filter({ hasText: `FACTURA ${pending.invoiceNumber}` });
     await expect(pendingRow.getByRole("button", { name: "Submit to SIFEN" })).toBeVisible();
-    await expect(pendingRow.getByTestId("sifen-number-voiding-resolve")).toHaveCount(0);
+    // A pending one cannot be declared resolved: its row has no «⋯» menu at all.
+    await expect(pendingRow.getByTestId("sifen-number-voiding-more")).toHaveCount(0);
   });
 
   test("HU-80 · AC-2 el diálogo avisa que no envía nada a SIFEN y exige un detalle de 10 caracteres", async ({
@@ -136,7 +146,8 @@ test.describe("HU-80 · Resolver a mano una inutilización rechazada", () => {
     const { invoiceNumber, eventId } = await seedVoiding(request, token, "rejected");
     const row = await openRow(page, invoiceNumber);
 
-    await row.getByTestId("sifen-number-voiding-resolve").click();
+    await openVoidingRowMenu(row);
+    await page.getByTestId("sifen-number-voiding-resolve").click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText(/does not send anything to SIFEN/)).toBeVisible();
     await expect(dialog.getByRole("radio")).toHaveCount(3);
@@ -169,24 +180,31 @@ test.describe("HU-80 · Resolver a mano una inutilización rechazada", () => {
   }) => {
     const token = await loginAsDemoApi(request);
     const { invoiceId, invoiceNumber, eventId } = await seedVoiding(request, token, "rejected");
+    const row = await openRow(page, invoiceNumber);
+    // Snapshot AFTER the page is up, right before resolving: the invoice's own queued submission
+    // attempt (unreachable SIFEN in e2e) can still land a moment after it was created, and under a
+    // busier suite that would move its status before we look — unrelated to resolving the voiding.
     const invoiceBefore = await apiGetJson<{ status: string; sifenSubmissionStatus: string }>(
       request,
       token,
       `/api/invoices/${invoiceId}`,
     );
-    const row = await openRow(page, invoiceNumber);
 
     await resolveViaUi(page, row, "Ya la reporté desde el portal e-Kuatia");
 
-    await expect(row.getByText("Manually resolved", { exact: true })).toBeVisible();
-    const info = row.getByTestId("sifen-number-voiding-resolved-info");
+    // HU-84: it leaves «To resolve» and shows up in «Resolved».
+    await expect(rowOf(page, invoiceNumber)).toHaveCount(0);
+    await selectVoidingTab(page, "RESOLVED");
+    const resolvedRow = rowOf(page, invoiceNumber);
+    await expect(resolvedRow.getByText("Manually resolved", { exact: true })).toBeVisible();
+    const info = resolvedRow.getByTestId("sifen-number-voiding-resolved-info");
     await expect(info).toContainText("Ya la reporté desde el portal e-Kuatia");
     // Who: the demo administrator's name (or e-mail); when: today's date.
     await expect(info).toContainText(String(new Date().getFullYear()));
     await expect(info).toContainText(/^By \S+/);
     // It can no longer be sent, and the deadline line no longer counts down.
-    await expect(row.getByRole("button", { name: "Submit to SIFEN" })).toHaveCount(0);
-    await expect(row.getByTestId("sifen-number-voiding-resolve")).toHaveCount(0);
+    await expect(resolvedRow.getByRole("button", { name: "Submit to SIFEN" })).toHaveCount(0);
+    await expect(resolvedRow.getByTestId("sifen-number-voiding-resolve")).toHaveCount(0);
 
     // Only the voiding record changed: the invoice keeps its SIFEN status and its state.
     const events = await apiGetJson<{
@@ -214,14 +232,22 @@ test.describe("HU-80 · Resolver a mano una inutilización rechazada", () => {
     const { invoiceNumber } = await seedVoiding(request, token, "rejected");
     const row = await openRow(page, invoiceNumber);
     await resolveViaUi(page, row, "Datos de demostración del salón");
-    await expect(row.getByText("Manually resolved", { exact: true })).toBeVisible();
+    await selectVoidingTab(page, "RESOLVED");
+    const resolvedRow = rowOf(page, invoiceNumber);
+    await expect(resolvedRow.getByText("Manually resolved", { exact: true })).toBeVisible();
 
-    await row.getByTestId("sifen-number-voiding-reopen").click();
+    await openVoidingRowMenu(resolvedRow);
+    await page.getByTestId("sifen-number-voiding-reopen").click();
 
-    await expect(row.getByText("Rejected", { exact: true })).toBeVisible();
-    await expect(row.getByTestId("sifen-number-voiding-resolved-info")).toHaveCount(0);
-    await expect(row.getByRole("button", { name: "Submit to SIFEN" })).toBeVisible();
-    await expect(row.getByTestId("sifen-number-voiding-resolve")).toBeVisible();
+    // Back in «To resolve»: rejected again, actionable again.
+    await expect(rowOf(page, invoiceNumber)).toHaveCount(0);
+    await selectVoidingTab(page, "ACTION");
+    const reopened = rowOf(page, invoiceNumber);
+    await expect(reopened.getByText("Rejected", { exact: true })).toBeVisible();
+    await expect(reopened.getByTestId("sifen-number-voiding-resolved-info")).toHaveCount(0);
+    await expect(reopened.getByRole("button", { name: "Submit to SIFEN" })).toBeVisible();
+    await openVoidingRowMenu(reopened);
+    await expect(page.getByTestId("sifen-number-voiding-resolve")).toBeVisible();
   });
 
   test("HU-80 · AC-5 un rechazo por timbrado explica la causa y enlaza a Timbrado; otras causas no", async ({
@@ -232,19 +258,30 @@ test.describe("HU-80 · Resolver a mano una inutilización rechazada", () => {
     const stamp = await seedVoiding(request, token, "stamp");
     const other = await seedVoiding(request, token, "rejected");
 
+    // HU-84: the row carries a one-line hint with the link; the full explanation opens with the
+    // row's «Submit to SIFEN» (the dialog where the person decides what to do).
     const stampRow = await openRow(page, stamp.invoiceNumber);
-    const help = stampRow.getByTestId("sifen-number-voiding-stamp-help");
+    await expect(stampRow.getByTestId("sifen-number-voiding-stamp-hint")).toContainText(
+      "does not belong to the salon's RUC",
+    );
+    const otherRow = rowOf(page, other.invoiceNumber);
+    await expect(otherRow.getByTestId("sifen-number-voiding-stamp-hint")).toHaveCount(0);
+
+    const dialog = await openVoidingSendDialog(page, stampRow);
+    const help = dialog.getByTestId("sifen-number-voiding-stamp-help");
     await expect(help).toContainText("does not belong to your salon's RUC");
     await expect(help).toContainText("returns the same rejection");
     await expect(help.getByRole("listitem")).toHaveCount(2);
-    await expect(
-      page
-        .getByTestId("sifen-number-voiding-row")
-        .filter({ hasText: `FACTURA ${other.invoiceNumber}` })
-        .getByTestId("sifen-number-voiding-stamp-help"),
-    ).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    const otherDialog = await openVoidingSendDialog(page, otherRow);
+    await expect(otherDialog.getByTestId("sifen-number-voiding-stamp-help")).toHaveCount(0);
+    await otherDialog.getByRole("button", { name: "Cancel" }).click();
 
-    await help.getByRole("link", { name: "Check timbrado" }).click();
+    await stampRow
+      .getByTestId("sifen-number-voiding-stamp-hint")
+      .getByRole("link", { name: "Check timbrado" })
+      .click();
     await expect(page).toHaveURL(/\/app\/settings\/fiscal-stamp$/);
   });
 
@@ -256,16 +293,19 @@ test.describe("HU-80 · Resolver a mano una inutilización rechazada", () => {
     const { invoiceNumber } = await seedVoiding(request, token, "pending");
     const row = await openRow(page, invoiceNumber);
 
-    await row.getByLabel("Reason").fill("Factura rechazada, numeración inutilizada por prueba e2e");
-    await row.getByRole("button", { name: "Submit to SIFEN" }).click();
+    const dialog = await openVoidingSendDialog(page, row);
+    await dialog.getByLabel("Reason").fill("Factura rechazada, numeración inutilizada por prueba e2e");
+    await dialog.getByTestId("sifen-number-voiding-send-confirm").click();
 
     // application-e2e.properties points SIFEN at an unreachable endpoint: the real 502 is surfaced
     // as a calm «temporary» notice, not a red error.
-    const notice = row.getByTestId("sifen-number-voiding-no-response");
+    const notice = dialog.getByTestId("sifen-number-voiding-no-response");
     await expect(notice).toContainText("This is temporary");
     await expect(notice).toContainText("Nothing needs to change");
+    await expect(dialog.getByRole("button", { name: "Retry sending" })).toBeVisible();
+    await expect(dialog.getByText("SIFEN did not respond to the voiding request")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(row.getByRole("button", { name: "Retry sending" })).toBeVisible();
-    await expect(row.getByText("SIFEN did not respond to the voiding request")).toHaveCount(0);
   });
 
   test("HU-80 · AC-7 el servidor valida el motivo, el detalle y el estado, y bloquea el envío mientras está resuelta", async ({
@@ -325,9 +365,15 @@ test.describe("HU-80 · Resolver a mano una inutilización rechazada", () => {
     const row = await openRow(page, invoiceNumber);
     await page.getByRole("group", { name: "Language" }).first().getByRole("button", { name: /^es$/i }).click();
 
-    await expect(row.getByTestId("sifen-number-voiding-resolve")).toHaveText("Marcar como resuelta");
-    await expect(row.getByTestId("sifen-number-voiding-stamp-help")).toContainText("no pertenece al RUC de tu salón");
-    await row.getByTestId("sifen-number-voiding-resolve").click();
+    await expect(row.getByTestId("sifen-number-voiding-stamp-hint")).toContainText("no pertenece al RUC del salón");
+    const sendDialog = await openVoidingSendDialog(page, row);
+    await expect(sendDialog.getByTestId("sifen-number-voiding-stamp-help")).toContainText(
+      "no pertenece al RUC de tu salón",
+    );
+    await sendDialog.getByRole("button", { name: "Cancelar" }).click();
+    await openVoidingRowMenu(row);
+    await expect(page.getByTestId("sifen-number-voiding-resolve")).toHaveText("Marcar como resuelta");
+    await page.getByTestId("sifen-number-voiding-resolve").click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText(/No envía nada a SIFEN/)).toBeVisible();
     await dialog.getByLabel("Detalle").fill("corto");
@@ -336,7 +382,10 @@ test.describe("HU-80 · Resolver a mano una inutilización rechazada", () => {
     await dialog.getByLabel("Detalle").fill("Ya la reporté desde el portal e-Kuatia");
     await dialog.getByTestId("sifen-number-voiding-resolve-confirm").click();
     await expect(dialog).toBeHidden();
-    await expect(row.getByText("Resuelta manualmente", { exact: true })).toBeVisible();
-    await expect(row.getByTestId("sifen-number-voiding-reopen")).toHaveText("Reabrir");
+    await selectVoidingTab(page, "RESOLVED");
+    const resolvedRow = rowOf(page, invoiceNumber);
+    await expect(resolvedRow.getByText("Resuelta manualmente", { exact: true })).toBeVisible();
+    await openVoidingRowMenu(resolvedRow);
+    await expect(page.getByTestId("sifen-number-voiding-reopen")).toHaveText("Reabrir");
   });
 });

@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface SifenNumberVoidingEventRepository
@@ -17,6 +18,13 @@ public interface SifenNumberVoidingEventRepository
    * caller supplies the sort (deadline asc, then newest first) via the {@link Pageable}.
    */
   Page<SifenNumberVoidingEvent> findByTenantId(long tenantId, Pageable pageable);
+
+  /**
+   * HU-84: the tenant's whole list, in the caller's order. The "Numeración inutilizada" tab filters
+   * by what still needs doing (superseded rows depend on OTHER rows, so it can't be a query) and
+   * then pages in memory; one salon holds tens or a few hundred of these.
+   */
+  List<SifenNumberVoidingEvent> findByTenantId(long tenantId, Sort sort);
 
   Optional<SifenNumberVoidingEvent> findByInvoiceId(long invoiceId);
 

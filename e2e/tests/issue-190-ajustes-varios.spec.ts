@@ -240,7 +240,9 @@ test.describe("Issue #190 · Ajustes varios", () => {
       await loginAsDemo(page);
       await page.goto("/app/settings/sifen");
 
-      // Certificates table (issue #194: now under the "Certificate" tab, the default one).
+      // Certificates list. HU-82 made «Voided numbering» the open fold by default, so open
+      // «Certificate» first.
+      await unfoldSifen(page, "certificate");
       const certSection = page.getByTestId("sifen-certificate-list-section");
       // Redesign: the certificates are rows (name, upload date, status), not a table.
       await expect(certSection).toBeVisible();
@@ -252,7 +254,8 @@ test.describe("Issue #190 · Ajustes varios", () => {
       await expect(voidingSection).toBeVisible();
       const row = page.getByTestId("sifen-number-voiding-row").first();
       await expect(row).toBeVisible();
-      await expect(row.getByLabel("Reason")).toBeVisible();
+      // HU-84: one compact line per number; the reason is asked in the dialog «Submit to SIFEN» opens.
+      await expect(row.getByLabel("Reason")).toHaveCount(0);
       await expect(row.getByRole("button", { name: "Submit to SIFEN" })).toBeVisible();
     } finally {
       await setTenantFeatureFlag(request, DEMO_TENANT_ID, SIFEN_FLAG_KEY, false);
