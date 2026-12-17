@@ -2500,6 +2500,17 @@
         "colTier": "Tier",
         "colStatus": "Estado",
         "editTitle": "Editar tenant",
+        "editNav": {
+          "label": "Secciones del tenant",
+          "general": "General",
+          "users": "Usuarios",
+          "billing": "Facturación",
+          "booking": "Reservas online",
+          "stock": "Stock"
+        },
+        "editFooterNote": "«Guardar cambios» aplica a Nombre, Dominio y Tier. Las demás secciones se guardan por separado.",
+        "editHeaderUsers_one": "{{count}} administrador",
+        "editHeaderUsers_other": "{{count}} administradores",
         "editSuccess": "Tenant actualizado con éxito.",
         "editSaveError": "No se pudo actualizar el tenant.",
         "saveChanges": "Guardar cambios",

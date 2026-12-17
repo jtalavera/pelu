@@ -71,6 +71,7 @@ test.describe("SIFEN · CSC por salón (cargado solo por el usuario root)", () =
     await search.fill("Demo salon");
     await search.press("Enter");
     await page.getByTestId(`platform-tenant-row-${DEMO_TENANT_ID}`).click();
+    await page.getByTestId("tenant-edit-tab-billing").click();
     await page.getByTestId("platform-tenant-sifen-link").click();
     await expect(page).toHaveURL(new RegExp(`/platform/tenants/${DEMO_TENANT_ID}/sifen$`));
 

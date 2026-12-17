@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { apiBaseUrl, authHeaders, loginPlatformAdminApi } from "../fixtures/api";
 import { loginAsPlatformAdmin } from "../fixtures/auth";
+import { openTenantEditSection } from "../fixtures/ui";
 
 // HU-42 · Asignar más de un Admin al mismo tenant
 // requirements/multi-tenant/HU-42-asignar-multiples-admins-a-un-tenant.md
@@ -101,6 +102,7 @@ test.describe("HU-42 · Asignar más de un Admin al mismo tenant", () => {
     await page.getByTestId(`platform-tenant-row-${tenant.id}`).click();
     const dlg = page.getByRole("dialog", { name: "Edit tenant" });
     await expect(dlg).toBeVisible();
+    await openTenantEditSection(dlg, "users");
 
     // Before inviting anyone, the list is empty.
     await expect(dlg.getByText("No users assigned to this tenant yet.")).toBeVisible();

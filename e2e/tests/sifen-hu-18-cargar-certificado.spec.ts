@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import { apiPostJsonStatus, loginAsDemoApi, setTenantFeatureFlag } from "../fixtures/api";
 import { loginAsDemo, loginAsPlatformAdmin } from "../fixtures/auth";
 import { openTenantSifenAsRoot } from "../fixtures/sifenRoot";
+import { unfoldSifen } from "../fixtures/ui";
 
 const DEMO_TENANT_ID = 1;
 const SIFEN_FLAG_KEY = "SIFEN_ELECTRONIC_INVOICING";
@@ -42,6 +43,7 @@ test.describe("SIFEN HU-18 · Cargar un nuevo certificado y clave para un tenant
     await search.fill("Demo salon");
     await search.press("Enter");
     await page.getByTestId(`platform-tenant-row-${DEMO_TENANT_ID}`).click();
+    await page.getByTestId("tenant-edit-tab-billing").click();
     await page.getByTestId("platform-tenant-sifen-link").click();
     await expect(page).toHaveURL(new RegExp(`/platform/tenants/${DEMO_TENANT_ID}/sifen$`));
     await expect(page.locator("#sifen-cert-file")).toBeVisible();
@@ -70,6 +72,8 @@ test.describe("SIFEN HU-18 · Cargar un nuevo certificado y clave para un tenant
   }) => {
     await loginAsDemo(page);
     await page.goto("/app/settings/sifen");
+    // «Certificate» is folded by default since HU-82 («Voided numbering» comes first).
+    await unfoldSifen(page, "certificate");
 
     await expect(page.getByTestId("sifen-certificate-list-section")).toBeVisible();
     await expect(page.getByTestId("sifen-certificate-readonly-note")).toBeVisible();

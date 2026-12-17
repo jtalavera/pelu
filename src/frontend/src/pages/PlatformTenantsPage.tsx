@@ -37,6 +37,7 @@ import { useDateLocale } from "../i18n/dateLocale";
 import { TenantBookingAddressSection } from "../components/TenantBookingAddressSection";
 import { TenantFiscalDataSection } from "../components/TenantFiscalDataSection";
 import { TenantStockSection } from "../components/TenantStockSection";
+import { TenantEditNav, TenantEditPanel, type TenantEditSectionId } from "../components/TenantEditNav";
 import { openImpersonationInNewTab } from "../auth/impersonation";
 
 type FormErrors = {
@@ -96,6 +97,9 @@ export default function PlatformTenantsPage() {
   const [editDomain, setEditDomain] = useState("");
   const [editTierId, setEditTierId] = useState<string>("");
   const [editFormErrors, setEditFormErrors] = useState<FormErrors>(null);
+  // HU-85: the section of «Editar tenant» that is showing.
+  const [editSection, setEditSection] = useState<TenantEditSectionId>("general");
+  const [editStockEnabled, setEditStockEnabled] = useState(false);
   const [editSaveError, setEditSaveError] = useState<string | null>(null);
   const [editSaving, setEditSaving] = useState(false);
   const [editSuccess, setEditSuccess] = useState(false);
@@ -268,6 +272,8 @@ export default function PlatformTenantsPage() {
   // HU-38 AC-1: opens the edit form prefilled with this tenant's current name/domain/tier.
   function openEdit(tenant: PlatformTenant) {
     setEditingTenant(tenant);
+    setEditSection("general");
+    setEditStockEnabled(false);
     setEditName(tenant.name);
     setEditDomain(tenant.domain ?? "");
     setEditTierId(tenant.tierId != null ? String(tenant.tierId) : "");
@@ -319,6 +325,8 @@ export default function PlatformTenantsPage() {
     }
     if (errs.name || errs.tier) {
       setEditFormErrors(errs);
+      // The fields live in «General»: bring the person back to the error.
+      setEditSection("general");
       return;
     }
     setEditFormErrors(null);
@@ -755,456 +763,528 @@ export default function PlatformTenantsPage() {
         open={editModalOpen}
         onClose={closeEditModal}
         title={t("femme.platform.tenants.editTitle")}
-      >
-        <div className="flex flex-col gap-4">
-          {editSaveError ? (
-            <Alert variant="destructive" title={t("femme.platform.tenants.errorTitle")}>
-              {editSaveError}
-            </Alert>
-          ) : null}
-          {tiersLoadError ? <Alert variant="destructive">{tiersLoadError}</Alert> : null}
-
-          <div>
-            <Label htmlFor="tenant-edit-name">{t("femme.platform.tenants.form.name")}</Label>
-            <Input
-              id="tenant-edit-name"
-              value={editName}
-              onChange={(e) => {
-                setEditName(e.target.value);
-                setEditFormErrors((prev) => (prev ? { ...prev, name: undefined } : prev));
-              }}
-              placeholder={t("femme.platform.tenants.form.namePlaceholder")}
-              aria-invalid={editFormErrors?.name ? "true" : "false"}
-              aria-describedby={editFormErrors?.name ? "tenant-edit-name-err" : undefined}
-            />
-            <FieldValidationError id="tenant-edit-name-err">
-              {editFormErrors?.name}
-            </FieldValidationError>
-          </div>
-
-          <div>
-            <Label htmlFor="tenant-edit-domain">{t("femme.platform.tenants.form.domain")}</Label>
-            <Input
-              id="tenant-edit-domain"
-              value={editDomain}
-              onChange={(e) => {
-                setEditDomain(e.target.value);
-                setEditFormErrors((prev) => (prev ? { ...prev, domain: undefined } : prev));
-              }}
-              placeholder={t("femme.platform.tenants.form.domainPlaceholder")}
-              aria-invalid={editFormErrors?.domain ? "true" : "false"}
-              aria-describedby={editFormErrors?.domain ? "tenant-edit-domain-err" : undefined}
-            />
-            <FieldValidationError id="tenant-edit-domain-err">
-              {editFormErrors?.domain}
-            </FieldValidationError>
-          </div>
-
-          <div>
-            <Label htmlFor="tenant-edit-tier">{t("femme.platform.tenants.form.tierEdit")}</Label>
-            <Select
-              id="tenant-edit-tier"
-              value={editTierId}
-              onChange={(e) => {
-                setEditTierId(e.target.value);
-                setEditFormErrors((prev) => (prev ? { ...prev, tier: undefined } : prev));
-              }}
-              aria-required="true"
-              invalid={!!editFormErrors?.tier}
-              aria-invalid={editFormErrors?.tier ? "true" : "false"}
-              aria-describedby={editFormErrors?.tier ? "tenant-edit-tier-err" : undefined}
-            >
-              <option value="">{t("femme.platform.tenants.form.tierPlaceholder")}</option>
-              {tiers.map((tier) => (
-                <option key={tier.id} value={tier.id}>
-                  {tier.name}
-                </option>
-              ))}
-            </Select>
-            <FieldValidationError id="tenant-edit-tier-err">
-              {editFormErrors?.tier}
-            </FieldValidationError>
-          </div>
-
-          {editingTenant?.lastTierChange ? (
+        className="md:max-w-4xl"
+        footer={
+          <>
             <p
-              data-testid="tenant-edit-last-tier-change"
-              className="text-xs text-[var(--color-ink-3)]"
+              className="text-xs text-[var(--color-ink-3)] sm:mr-auto sm:self-center"
+              data-testid="tenant-edit-footer-note"
             >
-              {t("femme.platform.tenants.lastTierChange", {
-                date: new Intl.DateTimeFormat(dateLocale, {
-                  dateStyle: "short",
-                  timeStyle: "short",
-                }).format(new Date(editingTenant.lastTierChange.changedAt)),
-                email: editingTenant.lastTierChange.changedByEmail,
-                previous: editingTenant.lastTierChange.previousTierName ?? "—",
-                next: editingTenant.lastTierChange.newTierName ?? "—",
-              })}
+              {t("femme.platform.tenants.editFooterNote")}
             </p>
-          ) : null}
-
-          {/* HU-40 AC-1/AC-4/AC-6: current status + suspend/reactivate action, visible from the
-              tenant's "detail" (this edit dialog — there's no separate detail page yet). */}
-          {editingTenant ? (
-            <div
-              className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-lg)]"
-              style={{ background: "var(--color-stone)", padding: "10px 12px" }}
-            >
-              <div className="flex items-center gap-2">
-                <Text variant="small" className="text-[var(--color-ink-3)]">
-                  {t("femme.platform.tenants.detailStatusLabel")}
-                </Text>
-                <StatusBadge status={editingTenant.status} />
-              </div>
+            <div className="flex gap-2">
               <Button
                 type="button"
-                variant={editingTenant.status === "ACTIVE" ? "danger" : "primary"}
-                className="min-h-11"
-                onClick={openStatusConfirm}
+                variant="secondary"
+                onClick={closeEditModal}
+                className="min-h-11 flex-1 sm:flex-none"
               >
-                {editingTenant.status === "ACTIVE"
-                  ? t("femme.platform.tenants.suspendAction")
-                  : t("femme.platform.tenants.reactivateAction")}
+                {t("femme.platform.tenants.cancel")}
+              </Button>
+              <Button
+                type="button"
+                onClick={submitEdit}
+                disabled={editSaving}
+                className="min-h-11 flex-1 sm:flex-none"
+              >
+                {editSaving
+                  ? t("femme.platform.tenants.saving")
+                  : t("femme.platform.tenants.saveChanges")}
               </Button>
             </div>
-          ) : null}
-          {statusActionError ? (
-            <Alert variant="destructive" title={t("femme.platform.tenants.errorTitle")}>
-              {statusActionError}
-            </Alert>
-          ) : null}
-          {editingTenant?.lastStatusChange ? (
-            <p
-              data-testid="tenant-edit-last-status-change"
-              className="text-xs text-[var(--color-ink-3)]"
-            >
-              {t("femme.platform.tenants.lastStatusChange", {
-                date: new Intl.DateTimeFormat(dateLocale, {
-                  dateStyle: "short",
-                  timeStyle: "short",
-                }).format(new Date(editingTenant.lastStatusChange.changedAt)),
-                email: editingTenant.lastStatusChange.changedByEmail,
-                previous: t(`femme.status.${editingTenant.lastStatusChange.previousStatus}`),
-                next: t(`femme.status.${editingTenant.lastStatusChange.newStatus}`),
-              })}
-            </p>
-          ) : null}
-
-          {/* SIFEN credentials (certificate + CSC) are loaded here, by the root user only — never by
-              the salon's own administrator. */}
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3 md:h-[34rem]" data-testid="tenant-edit-dialog-body">
           {editingTenant ? (
-            <div className="rounded-md border border-[var(--color-stone-md)] p-3">
-              <Text variant="small" className="mb-2 text-[var(--color-ink-2)]">
-                {t("femme.platform.sifen.dialogLead")}
-              </Text>
-              <Link
-                to={`/platform/tenants/${editingTenant.id}/sifen`}
-                data-testid="platform-tenant-sifen-link"
-                className="text-sm font-medium text-[var(--color-rose-dk)] underline"
-              >
-                {t("femme.platform.sifen.dialogLink")}
-              </Link>
+            <div
+              className="flex flex-wrap items-center gap-x-3 gap-y-2"
+              data-testid="tenant-edit-header"
+            >
+              <span className="min-w-0 truncate font-heading text-base font-bold text-[var(--color-ink)]">
+                {editingTenant.name}
+              </span>
+              <StatusBadge status={editingTenant.status} />
+              {editingTenant.tierName ? (
+                <span
+                  className="rounded-full bg-[var(--color-primary-lt)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-primary-dk)]"
+                  data-testid="tenant-edit-header-tier"
+                >
+                  {editingTenant.tierName}
+                </span>
+              ) : null}
+              {tenantUsers ? (
+                <span
+                  className="text-xs text-[var(--color-ink-3)]"
+                  data-testid="tenant-edit-header-users"
+                >
+                  {t("femme.platform.tenants.editHeaderUsers", { count: tenantUsers.length })}
+                </span>
+              ) : null}
             </div>
           ) : null}
-
           {/* Issue #310: the Platform Admin works inside the tenant with every tenant-admin feature,
               in a new tab, without picking one of its admins. */}
           {editingTenant ? (
             <div
-              className="rounded-md border border-[var(--color-stone-md)] p-3"
+              className="flex flex-col gap-2 rounded-md border border-[var(--color-stone-md)] p-3"
               data-testid="platform-tenant-impersonation"
             >
-              <Text variant="small" className="font-medium text-[var(--color-ink)]">
-                {t("femme.platform.tenants.impersonation.title")}
-              </Text>
-              <Text variant="small" className="mb-2 text-[var(--color-ink-2)]">
-                {t("femme.platform.tenants.impersonation.lead")}
-              </Text>
-              <Button
-                type="button"
-                variant="secondary"
-                className="min-h-11"
-                onClick={() => void handleImpersonate()}
-                disabled={impersonating || editingTenant.status === "SUSPENDED"}
-                aria-describedby={
-                  editingTenant.status === "SUSPENDED" ? "tenant-impersonation-suspended-hint" : undefined
-                }
-              >
-                {impersonating
-                  ? t("femme.platform.tenants.impersonation.opening")
-                  : t("femme.platform.tenants.impersonation.action")}
-              </Button>
-              {editingTenant.status === "SUSPENDED" ? (
-                <Text
-                  id="tenant-impersonation-suspended-hint"
-                  variant="small"
-                  className="mt-2 text-[var(--color-ink-3)]"
-                >
-                  {t("femme.platform.tenants.impersonation.suspendedHint")}
-                </Text>
-              ) : null}
+              <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-4">
+                <div className="min-w-0">
+                  <Text variant="small" className="font-medium text-[var(--color-ink)]">
+                    {t("femme.platform.tenants.impersonation.title")}
+                  </Text>
+                  <Text variant="small" className="text-[var(--color-ink-2)]">
+                    {t("femme.platform.tenants.impersonation.lead")}
+                  </Text>
+                </div>
+                <div className="flex shrink-0 flex-col gap-2 md:items-end">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="min-h-11"
+                    onClick={() => void handleImpersonate()}
+                    disabled={impersonating || editingTenant.status === "SUSPENDED"}
+                    aria-describedby={
+                      editingTenant.status === "SUSPENDED" ? "tenant-impersonation-suspended-hint" : undefined
+                    }
+                  >
+                    {impersonating
+                      ? t("femme.platform.tenants.impersonation.opening")
+                      : t("femme.platform.tenants.impersonation.action")}
+                  </Button>
+                  {editingTenant.status === "SUSPENDED" ? (
+                    <Text
+                      id="tenant-impersonation-suspended-hint"
+                      variant="small"
+                      className="text-[var(--color-ink-3)] md:text-right"
+                    >
+                      {t("femme.platform.tenants.impersonation.suspendedHint")}
+                    </Text>
+                  ) : null}
+                </div>
+              </div>
               {impersonationError ? (
-                <Alert
-                  variant="destructive"
-                  title={t("femme.platform.tenants.errorTitle")}
-                  className="mt-2"
-                >
+                <Alert variant="destructive" title={t("femme.platform.tenants.errorTitle")}>
                   {impersonationError}
                 </Alert>
               ) : null}
             </div>
           ) : null}
 
-          {/* RSV-02e: the salon's public booking address is set here, by the root user only. */}
-          {editingTenant ? (
-            <TenantBookingAddressSection key={`booking-${editingTenant.id}`} tenantId={editingTenant.id} />
+          {editSaveError ? (
+            <Alert variant="destructive" title={t("femme.platform.tenants.errorTitle")}>
+              {editSaveError}
+            </Alert>
           ) : null}
-
-          {/* HU-83: the salon's fiscal data (RUC, activity, location) is changed here, by the root user only. */}
-          {editingTenant ? (
-            <TenantFiscalDataSection
-              key={`fiscal-${editingTenant.id}`}
-              tenantId={editingTenant.id}
-              tenantName={editingTenant.name}
-              dateLocale={dateLocale}
+          {tiersLoadError ? <Alert variant="destructive">{tiersLoadError}</Alert> : null}
+          <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row md:gap-0">
+            <TenantEditNav
+              active={editSection}
+              onChange={setEditSection}
+              counts={{ users: tenantUsers?.length }}
+              hidden={editStockEnabled ? [] : ["stock"]}
             />
-          ) : null}
+            <div className="min-h-0 min-w-0 flex-1 md:overflow-y-auto md:border-l md:border-line md:pl-5 md:pr-1">
+              <TenantEditPanel id="general" active={editSection}>
 
-          {/* HU-62: Stock — last catalog sync + manual "Sincronizar catálogo con Stock". */}
-          {editingTenant ? (
-            <TenantStockSection
-              key={editingTenant.id}
-              tenantId={editingTenant.id}
-              dateLocale={dateLocale}
-            />
-          ) : null}
-
-          {/* HU-41 AC-1/AC-2/AC-3/AC-4/AC-6: invite a tenant ADMIN user for this tenant, from its
-              detail (this edit dialog). No password is ever requested or shown here (AC-2) — the
-              invited user sets one at activation. */}
-          {editingTenant ? (
-            <div
-              className="flex flex-col gap-3 rounded-[var(--radius-lg)]"
-              style={{ background: "var(--color-stone)", padding: "10px 12px" }}
-            >
               <div>
-                <Text variant="small" className="font-medium text-[var(--color-ink)]">
-                  {t("femme.platform.tenants.admins.sectionTitle")}
-                </Text>
-                <Text variant="small" className="text-[var(--color-ink-3)]">
-                  {t("femme.platform.tenants.admins.sectionLead")}
-                </Text>
+                <Label htmlFor="tenant-edit-name">{t("femme.platform.tenants.form.name")}</Label>
+                <Input
+                  id="tenant-edit-name"
+                  value={editName}
+                  onChange={(e) => {
+                    setEditName(e.target.value);
+                    setEditFormErrors((prev) => (prev ? { ...prev, name: undefined } : prev));
+                  }}
+                  placeholder={t("femme.platform.tenants.form.namePlaceholder")}
+                  aria-invalid={editFormErrors?.name ? "true" : "false"}
+                  aria-describedby={editFormErrors?.name ? "tenant-edit-name-err" : undefined}
+                />
+                <FieldValidationError id="tenant-edit-name-err">
+                  {editFormErrors?.name}
+                </FieldValidationError>
               </div>
 
-              {/* HU-42 AC-3: every user (admins and professionals with access) currently assigned
-                  to this tenant — proves AC-1 (no cap on admins) with a visible, growing list. */}
-              <div data-testid="tenant-users-list" className="flex flex-col gap-1.5">
-                {tenantUsersLoading ? (
-                  <Text variant="small" className="text-[var(--color-ink-3)]">
-                    {t("femme.platform.tenants.admins.listLoading")}
-                  </Text>
-                ) : tenantUsersError ? (
-                  <Alert
-                    variant="destructive"
-                    style={{ fontSize: 12, padding: "8px 12px" }}
-                  >
-                    {tenantUsersError}
-                  </Alert>
-                ) : tenantUsers && tenantUsers.length > 0 ? (
-                  tenantUsers.map((u) => (
-                    <div
-                      key={u.userId}
-                      data-testid={`tenant-user-row-${u.userId}`}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)]"
-                      style={{ background: "var(--color-white)", padding: "6px 10px" }}
-                    >
-                      <Text variant="small" className="min-w-0 truncate text-[var(--color-ink)]">
-                        {u.email}
-                      </Text>
-                      <div className="flex items-center gap-2">
-                        <span
-                          style={{
-                            fontSize: 10,
-                            fontWeight: 500,
-                            padding: "2px 8px",
-                            borderRadius: "var(--radius-pill)",
-                            background:
-                              u.role === "ADMIN" ? "var(--color-mauve-lt)" : "var(--color-stone)",
-                            color:
-                              u.role === "ADMIN"
-                                ? "var(--color-mauve-dk)"
-                                : "var(--color-ink-2)",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {u.role === "ADMIN"
-                            ? t("femme.platform.tenants.admins.roleAdmin")
-                            : t("femme.platform.tenants.admins.roleProfessional")}
-                        </span>
-                        <span
-                          data-testid={`tenant-user-status-${u.userId}`}
-                          style={{
-                            fontSize: 10,
-                            fontWeight: 500,
-                            padding: "2px 8px",
-                            borderRadius: "var(--radius-pill)",
-                            background: u.enabled
-                              ? "var(--color-success-lt)"
-                              : u.activated
-                                ? "var(--color-danger-lt)"
-                                : "var(--color-warning-lt)",
-                            color: u.enabled
-                              ? "var(--color-success)"
-                              : u.activated
-                                ? "var(--color-danger)"
-                                : "var(--color-warning)",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {u.enabled
-                            ? t("femme.platform.tenants.admins.statusActive")
-                            : u.activated
-                              ? t("femme.platform.tenants.admins.statusDisabled")
-                              : t("femme.platform.tenants.admins.statusPendingActivation")}
-                        </span>
-                        {/* HU-44 AC-1/AC-2: resend the activation invite (pending users) or
-                            trigger a password reset (already-activated, still-enabled users).
-                            Hidden for users the Platform Admin deliberately disabled (HU-43) —
-                            reactivate them first. */}
-                        {!u.activated || u.enabled ? (
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            className="min-h-11"
-                            style={{ padding: "4px 12px", fontSize: 12 }}
-                            onClick={() => void handleResendInvitation(u)}
-                            disabled={resendTargetUserId === u.userId}
-                          >
-                            {resendTargetUserId === u.userId
-                              ? t("femme.platform.tenants.admins.resending")
-                              : t("femme.platform.tenants.admins.resendAction")}
-                          </Button>
-                        ) : null}
-                        {/* HU-43 AC-1/AC-3: deactivate or reactivate this one user, without
-                            affecting the rest of the tenant's users. */}
-                        <Button
-                          type="button"
-                          variant={u.enabled ? "danger" : "secondary"}
-                          className="min-h-11"
-                          style={{ padding: "4px 12px", fontSize: 12 }}
-                          onClick={() => openUserStatusConfirm(u)}
-                        >
-                          {u.enabled
-                            ? t("femme.platform.tenants.admins.deactivateAction")
-                            : t("femme.platform.tenants.admins.reactivateAction")}
-                        </Button>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <Text variant="small" className="text-[var(--color-ink-3)]">
-                    {t("femme.platform.tenants.admins.listEmpty")}
-                  </Text>
-                )}
+              <div>
+                <Label htmlFor="tenant-edit-domain">{t("femme.platform.tenants.form.domain")}</Label>
+                <Input
+                  id="tenant-edit-domain"
+                  value={editDomain}
+                  onChange={(e) => {
+                    setEditDomain(e.target.value);
+                    setEditFormErrors((prev) => (prev ? { ...prev, domain: undefined } : prev));
+                  }}
+                  placeholder={t("femme.platform.tenants.form.domainPlaceholder")}
+                  aria-invalid={editFormErrors?.domain ? "true" : "false"}
+                  aria-describedby={editFormErrors?.domain ? "tenant-edit-domain-err" : undefined}
+                />
+                <FieldValidationError id="tenant-edit-domain-err">
+                  {editFormErrors?.domain}
+                </FieldValidationError>
               </div>
 
-              {userStatusSuccessMessage ? (
-                <Alert
-                  data-testid="tenant-user-status-success"
-                  variant="success"
-                  style={{ fontSize: 12, padding: "8px 12px" }}
+              <div>
+                <Label htmlFor="tenant-edit-tier">{t("femme.platform.tenants.form.tierEdit")}</Label>
+                <Select
+                  id="tenant-edit-tier"
+                  value={editTierId}
+                  onChange={(e) => {
+                    setEditTierId(e.target.value);
+                    setEditFormErrors((prev) => (prev ? { ...prev, tier: undefined } : prev));
+                  }}
+                  aria-required="true"
+                  invalid={!!editFormErrors?.tier}
+                  aria-invalid={editFormErrors?.tier ? "true" : "false"}
+                  aria-describedby={editFormErrors?.tier ? "tenant-edit-tier-err" : undefined}
                 >
-                  {userStatusSuccessMessage}
-                </Alert>
-              ) : null}
-              {userStatusError ? (
-                <Alert
-                  variant="destructive"
-                  title={t("femme.platform.tenants.errorTitle")}
-                  style={{ fontSize: 12, padding: "8px 12px" }}
+                  <option value="">{t("femme.platform.tenants.form.tierPlaceholder")}</option>
+                  {tiers.map((tier) => (
+                    <option key={tier.id} value={tier.id}>
+                      {tier.name}
+                    </option>
+                  ))}
+                </Select>
+                <FieldValidationError id="tenant-edit-tier-err">
+                  {editFormErrors?.tier}
+                </FieldValidationError>
+              </div>
+
+              {editingTenant?.lastTierChange ? (
+                <p
+                  data-testid="tenant-edit-last-tier-change"
+                  className="text-xs text-[var(--color-ink-3)]"
                 >
-                  {userStatusError}
-                </Alert>
-              ) : null}
-              {resendSuccessMessage ? (
-                <Alert
-                  data-testid="tenant-user-resend-success"
-                  variant="success"
-                  style={{ fontSize: 12, padding: "8px 12px" }}
-                >
-                  {resendSuccessMessage}
-                </Alert>
-              ) : null}
-              {resendError ? (
-                <Alert
-                  variant="destructive"
-                  title={t("femme.platform.tenants.errorTitle")}
-                  style={{ fontSize: 12, padding: "8px 12px" }}
-                >
-                  {resendError}
-                </Alert>
-              ) : null}
-              {adminInviteSuccessEmail ? (
-                <Alert variant="success" style={{ fontSize: 12, padding: "8px 12px" }}>
-                  {t("femme.platform.tenants.admins.inviteSuccess", {
-                    email: adminInviteSuccessEmail,
+                  {t("femme.platform.tenants.lastTierChange", {
+                    date: new Intl.DateTimeFormat(dateLocale, {
+                      dateStyle: "short",
+                      timeStyle: "short",
+                    }).format(new Date(editingTenant.lastTierChange.changedAt)),
+                    email: editingTenant.lastTierChange.changedByEmail,
+                    previous: editingTenant.lastTierChange.previousTierName ?? "—",
+                    next: editingTenant.lastTierChange.newTierName ?? "—",
                   })}
-                </Alert>
+                </p>
               ) : null}
-              {adminSaveError ? (
-                <Alert
-                  variant="destructive"
-                  title={t("femme.platform.tenants.errorTitle")}
-                  style={{ fontSize: 12, padding: "8px 12px" }}
-                >
-                  {adminSaveError}
-                </Alert>
-              ) : null}
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                <div className="min-w-0 flex-1">
-                  <Label htmlFor="tenant-admin-email">
-                    {t("femme.platform.tenants.admins.emailLabel")}
-                  </Label>
-                  <Input
-                    id="tenant-admin-email"
-                    type="email"
-                    value={adminEmail}
-                    onChange={(e) => {
-                      setAdminEmail(e.target.value);
-                      setAdminFormError(null);
-                    }}
-                    placeholder={t("femme.platform.tenants.admins.emailPlaceholder")}
-                    aria-invalid={adminFormError ? "true" : "false"}
-                    aria-describedby={adminFormError ? "tenant-admin-email-err" : undefined}
-                  />
-                  <FieldValidationError id="tenant-admin-email-err">
-                    {adminFormError}
-                  </FieldValidationError>
-                </div>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="min-h-11"
-                  onClick={() => void submitCreateAdmin()}
-                  disabled={adminSaving}
-                >
-                  {adminSaving
-                    ? t("femme.platform.tenants.admins.inviting")
-                    : t("femme.platform.tenants.admins.inviteButton")}
-                </Button>
-              </div>
-            </div>
-          ) : null}
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-            <Button type="button" variant="secondary" onClick={closeEditModal} className="min-h-11">
-              {t("femme.platform.tenants.cancel")}
-            </Button>
-            <Button type="button" onClick={submitEdit} disabled={editSaving} className="min-h-11">
-              {editSaving
-                ? t("femme.platform.tenants.saving")
-                : t("femme.platform.tenants.saveChanges")}
-            </Button>
+              {/* HU-40 AC-1/AC-4/AC-6: current status + suspend/reactivate action, visible from the
+                  tenant's "detail" (this edit dialog — there's no separate detail page yet). */}
+              {editingTenant ? (
+                <div
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-lg)]"
+                  style={{ background: "var(--color-stone)", padding: "10px 12px" }}
+                >
+                  <div className="flex items-center gap-2">
+                    <Text variant="small" className="text-[var(--color-ink-3)]">
+                      {t("femme.platform.tenants.detailStatusLabel")}
+                    </Text>
+                    <StatusBadge status={editingTenant.status} />
+                  </div>
+                  <Button
+                    type="button"
+                    variant={editingTenant.status === "ACTIVE" ? "danger" : "primary"}
+                    className="min-h-11"
+                    onClick={openStatusConfirm}
+                  >
+                    {editingTenant.status === "ACTIVE"
+                      ? t("femme.platform.tenants.suspendAction")
+                      : t("femme.platform.tenants.reactivateAction")}
+                  </Button>
+                </div>
+              ) : null}
+              {statusActionError ? (
+                <Alert variant="destructive" title={t("femme.platform.tenants.errorTitle")}>
+                  {statusActionError}
+                </Alert>
+              ) : null}
+              {editingTenant?.lastStatusChange ? (
+                <p
+                  data-testid="tenant-edit-last-status-change"
+                  className="text-xs text-[var(--color-ink-3)]"
+                >
+                  {t("femme.platform.tenants.lastStatusChange", {
+                    date: new Intl.DateTimeFormat(dateLocale, {
+                      dateStyle: "short",
+                      timeStyle: "short",
+                    }).format(new Date(editingTenant.lastStatusChange.changedAt)),
+                    email: editingTenant.lastStatusChange.changedByEmail,
+                    previous: t(`femme.status.${editingTenant.lastStatusChange.previousStatus}`),
+                    next: t(`femme.status.${editingTenant.lastStatusChange.newStatus}`),
+                  })}
+                </p>
+              ) : null}
+
+              </TenantEditPanel>
+              <TenantEditPanel id="users" active={editSection}>
+              {/* HU-41 AC-1/AC-2/AC-3/AC-4/AC-6: invite a tenant ADMIN user for this tenant, from its
+                  detail (this edit dialog). No password is ever requested or shown here (AC-2) — the
+                  invited user sets one at activation. */}
+              {editingTenant ? (
+                <div
+                  className="flex flex-col gap-3 rounded-[var(--radius-lg)]"
+                  style={{ background: "var(--color-stone)", padding: "10px 12px" }}
+                >
+                  <div>
+                    <Text variant="small" className="font-medium text-[var(--color-ink)]">
+                      {t("femme.platform.tenants.admins.sectionTitle")}
+                    </Text>
+                    <Text variant="small" className="text-[var(--color-ink-3)]">
+                      {t("femme.platform.tenants.admins.sectionLead")}
+                    </Text>
+                  </div>
+
+                  {/* HU-42 AC-3: every user (admins and professionals with access) currently assigned
+                      to this tenant — proves AC-1 (no cap on admins) with a visible, growing list. */}
+                  <div data-testid="tenant-users-list" className="flex flex-col gap-1.5">
+                    {tenantUsersLoading ? (
+                      <Text variant="small" className="text-[var(--color-ink-3)]">
+                        {t("femme.platform.tenants.admins.listLoading")}
+                      </Text>
+                    ) : tenantUsersError ? (
+                      <Alert
+                        variant="destructive"
+                        style={{ fontSize: 12, padding: "8px 12px" }}
+                      >
+                        {tenantUsersError}
+                      </Alert>
+                    ) : tenantUsers && tenantUsers.length > 0 ? (
+                      tenantUsers.map((u) => (
+                        <div
+                          key={u.userId}
+                          data-testid={`tenant-user-row-${u.userId}`}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)]"
+                          style={{ background: "var(--color-white)", padding: "6px 10px" }}
+                        >
+                          <Text variant="small" className="min-w-0 truncate text-[var(--color-ink)]">
+                            {u.email}
+                          </Text>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              style={{
+                                fontSize: 10,
+                                fontWeight: 500,
+                                padding: "2px 8px",
+                                borderRadius: "var(--radius-pill)",
+                                background:
+                                  u.role === "ADMIN" ? "var(--color-mauve-lt)" : "var(--color-stone)",
+                                color:
+                                  u.role === "ADMIN"
+                                    ? "var(--color-mauve-dk)"
+                                    : "var(--color-ink-2)",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              {u.role === "ADMIN"
+                                ? t("femme.platform.tenants.admins.roleAdmin")
+                                : t("femme.platform.tenants.admins.roleProfessional")}
+                            </span>
+                            <span
+                              data-testid={`tenant-user-status-${u.userId}`}
+                              style={{
+                                fontSize: 10,
+                                fontWeight: 500,
+                                padding: "2px 8px",
+                                borderRadius: "var(--radius-pill)",
+                                background: u.enabled
+                                  ? "var(--color-success-lt)"
+                                  : u.activated
+                                    ? "var(--color-danger-lt)"
+                                    : "var(--color-warning-lt)",
+                                color: u.enabled
+                                  ? "var(--color-success)"
+                                  : u.activated
+                                    ? "var(--color-danger)"
+                                    : "var(--color-warning)",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              {u.enabled
+                                ? t("femme.platform.tenants.admins.statusActive")
+                                : u.activated
+                                  ? t("femme.platform.tenants.admins.statusDisabled")
+                                  : t("femme.platform.tenants.admins.statusPendingActivation")}
+                            </span>
+                            {/* HU-44 AC-1/AC-2: resend the activation invite (pending users) or
+                                trigger a password reset (already-activated, still-enabled users).
+                                Hidden for users the Platform Admin deliberately disabled (HU-43) —
+                                reactivate them first. */}
+                            {!u.activated || u.enabled ? (
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                className="min-h-11"
+                                style={{ padding: "4px 12px", fontSize: 12 }}
+                                onClick={() => void handleResendInvitation(u)}
+                                disabled={resendTargetUserId === u.userId}
+                              >
+                                {resendTargetUserId === u.userId
+                                  ? t("femme.platform.tenants.admins.resending")
+                                  : t("femme.platform.tenants.admins.resendAction")}
+                              </Button>
+                            ) : null}
+                            {/* HU-43 AC-1/AC-3: deactivate or reactivate this one user, without
+                                affecting the rest of the tenant's users. */}
+                            <Button
+                              type="button"
+                              variant={u.enabled ? "danger" : "secondary"}
+                              className="min-h-11"
+                              style={{ padding: "4px 12px", fontSize: 12 }}
+                              onClick={() => openUserStatusConfirm(u)}
+                            >
+                              {u.enabled
+                                ? t("femme.platform.tenants.admins.deactivateAction")
+                                : t("femme.platform.tenants.admins.reactivateAction")}
+                            </Button>
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <Text variant="small" className="text-[var(--color-ink-3)]">
+                        {t("femme.platform.tenants.admins.listEmpty")}
+                      </Text>
+                    )}
+                  </div>
+
+                  {userStatusSuccessMessage ? (
+                    <Alert
+                      data-testid="tenant-user-status-success"
+                      variant="success"
+                      style={{ fontSize: 12, padding: "8px 12px" }}
+                    >
+                      {userStatusSuccessMessage}
+                    </Alert>
+                  ) : null}
+                  {userStatusError ? (
+                    <Alert
+                      variant="destructive"
+                      title={t("femme.platform.tenants.errorTitle")}
+                      style={{ fontSize: 12, padding: "8px 12px" }}
+                    >
+                      {userStatusError}
+                    </Alert>
+                  ) : null}
+                  {resendSuccessMessage ? (
+                    <Alert
+                      data-testid="tenant-user-resend-success"
+                      variant="success"
+                      style={{ fontSize: 12, padding: "8px 12px" }}
+                    >
+                      {resendSuccessMessage}
+                    </Alert>
+                  ) : null}
+                  {resendError ? (
+                    <Alert
+                      variant="destructive"
+                      title={t("femme.platform.tenants.errorTitle")}
+                      style={{ fontSize: 12, padding: "8px 12px" }}
+                    >
+                      {resendError}
+                    </Alert>
+                  ) : null}
+                  {adminInviteSuccessEmail ? (
+                    <Alert variant="success" style={{ fontSize: 12, padding: "8px 12px" }}>
+                      {t("femme.platform.tenants.admins.inviteSuccess", {
+                        email: adminInviteSuccessEmail,
+                      })}
+                    </Alert>
+                  ) : null}
+                  {adminSaveError ? (
+                    <Alert
+                      variant="destructive"
+                      title={t("femme.platform.tenants.errorTitle")}
+                      style={{ fontSize: 12, padding: "8px 12px" }}
+                    >
+                      {adminSaveError}
+                    </Alert>
+                  ) : null}
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                    <div className="min-w-0 flex-1">
+                      <Label htmlFor="tenant-admin-email">
+                        {t("femme.platform.tenants.admins.emailLabel")}
+                      </Label>
+                      <Input
+                        id="tenant-admin-email"
+                        type="email"
+                        value={adminEmail}
+                        onChange={(e) => {
+                          setAdminEmail(e.target.value);
+                          setAdminFormError(null);
+                        }}
+                        placeholder={t("femme.platform.tenants.admins.emailPlaceholder")}
+                        aria-invalid={adminFormError ? "true" : "false"}
+                        aria-describedby={adminFormError ? "tenant-admin-email-err" : undefined}
+                      />
+                      <FieldValidationError id="tenant-admin-email-err">
+                        {adminFormError}
+                      </FieldValidationError>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="min-h-11"
+                      onClick={() => void submitCreateAdmin()}
+                      disabled={adminSaving}
+                    >
+                      {adminSaving
+                        ? t("femme.platform.tenants.admins.inviting")
+                        : t("femme.platform.tenants.admins.inviteButton")}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+
+              </TenantEditPanel>
+              <TenantEditPanel id="billing" active={editSection}>
+              {/* SIFEN credentials (certificate + CSC) are loaded here, by the root user only — never by
+                  the salon's own administrator. */}
+              {editingTenant ? (
+                <div className="rounded-md border border-[var(--color-stone-md)] p-3">
+                  <Text variant="small" className="mb-2 text-[var(--color-ink-2)]">
+                    {t("femme.platform.sifen.dialogLead")}
+                  </Text>
+                  <Link
+                    to={`/platform/tenants/${editingTenant.id}/sifen`}
+                    data-testid="platform-tenant-sifen-link"
+                    className="text-sm font-medium text-[var(--color-rose-dk)] underline"
+                  >
+                    {t("femme.platform.sifen.dialogLink")}
+                  </Link>
+                </div>
+              ) : null}
+
+
+              {/* HU-83: the salon's fiscal data (RUC, activity, location) is changed here, by the root user only. */}
+              {editingTenant ? (
+                <TenantFiscalDataSection
+                  key={`fiscal-${editingTenant.id}`}
+                  tenantId={editingTenant.id}
+                  tenantName={editingTenant.name}
+                  dateLocale={dateLocale}
+                />
+              ) : null}
+
+              </TenantEditPanel>
+              <TenantEditPanel id="booking" active={editSection}>
+              {/* RSV-02e: the salon's public booking address is set here, by the root user only. */}
+              {editingTenant ? (
+                <TenantBookingAddressSection key={`booking-${editingTenant.id}`} tenantId={editingTenant.id} />
+              ) : null}
+
+              </TenantEditPanel>
+              <TenantEditPanel id="stock" active={editSection}>
+              {/* HU-62: Stock — last catalog sync + manual "Sincronizar catálogo con Stock". */}
+              {editingTenant ? (
+                <TenantStockSection
+                  key={editingTenant.id}
+                  tenantId={editingTenant.id}
+                  dateLocale={dateLocale}
+                  onStockEnabled={setEditStockEnabled}
+                />
+              ) : null}
+
+              </TenantEditPanel>
+            </div>
           </div>
         </div>
       </Modal>

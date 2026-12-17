@@ -3,6 +3,7 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import { apiBaseUrl, authHeaders, loginPlatformAdminApi } from "../fixtures/api";
 import { loginAsPlatformAdmin } from "../fixtures/auth";
 import { getBookingAddressApi, uniqueSlug } from "../fixtures/booking";
+import { openTenantEditSection } from "../fixtures/ui";
 
 // RSV-02e · La dirección de «Reservas online» la fija solo la plataforma
 //
@@ -35,6 +36,8 @@ async function openTenantDialog(page: Page, tenantId: number) {
   await row.click();
   const dlg = page.getByRole("dialog", { name: "Edit tenant" });
   await expect(dlg).toBeVisible();
+  // HU-85: the booking address lives in the «Online booking» section of the dialog.
+  await openTenantEditSection(dlg, "booking");
   await expect(dlg.getByTestId("tenant-booking-address-section")).toBeVisible();
   return dlg;
 }
