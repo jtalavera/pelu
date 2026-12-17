@@ -1,11 +1,14 @@
 package com.cursorpoc.backend.web;
 
+import com.cursorpoc.backend.domain.AppUser;
 import com.cursorpoc.backend.domain.enums.UserRole;
+import com.cursorpoc.backend.repository.AppUserRepository;
 import com.cursorpoc.backend.security.FemmeUserPrincipal;
 import com.cursorpoc.backend.service.SifenNumberVoidingService;
 import com.cursorpoc.backend.web.dto.PagedSifenNumberVoidingResponse;
 import com.cursorpoc.backend.web.dto.SifenNumberVoidingCreateRequest;
 import com.cursorpoc.backend.web.dto.SifenNumberVoidingEventResponse;
+import com.cursorpoc.backend.web.dto.SifenNumberVoidingResolveRequest;
 import com.cursorpoc.backend.web.dto.SifenNumberVoidingSubmitRequest;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
@@ -29,9 +32,12 @@ public class SifenNumberVoidingController {
   private static final Logger log = LoggerFactory.getLogger(SifenNumberVoidingController.class);
 
   private final SifenNumberVoidingService service;
+  private final AppUserRepository appUserRepository;
 
-  public SifenNumberVoidingController(SifenNumberVoidingService service) {
+  public SifenNumberVoidingController(
+      SifenNumberVoidingService service, AppUserRepository appUserRepository) {
     this.service = service;
+    this.appUserRepository = appUserRepository;
   }
 
   @GetMapping
@@ -93,6 +99,61 @@ public class SifenNumberVoidingController {
           ex.getStatusCode());
       throw ex;
     }
+  }
+
+  /** HU-80: declares a rejected voiding resolved outside the app. Nothing goes to SIFEN. */
+  @PostMapping("/{id}/resolve")
+  public SifenNumberVoidingEventResponse resolve(
+      @AuthenticationPrincipal FemmeUserPrincipal principal,
+      @PathVariable long id,
+      @Valid @RequestBody SifenNumberVoidingResolveRequest request) {
+    requireTenantAdmin(principal);
+    long tenantId = principal.getTenantId();
+    log.info("POST /api/sifen/number-voiding/{}/resolve method=POST tenantId={}", id, tenantId);
+    try {
+      SifenNumberVoidingEventResponse out =
+          service.resolveManually(
+              tenantId, id, request.reasonCode(), request.detail(), displayName(principal));
+      log.info("POST /api/sifen/number-voiding/{}/resolve tenantId={} status=200", id, tenantId);
+      return out;
+    } catch (ResponseStatusException ex) {
+      log.error(
+          "POST /api/sifen/number-voiding/{}/resolve tenantId={} status={}",
+          id,
+          tenantId,
+          ex.getStatusCode());
+      throw ex;
+    }
+  }
+
+  /** HU-80: undoes a manual resolution — the voiding is rejected and actionable again. */
+  @PostMapping("/{id}/reopen")
+  public SifenNumberVoidingEventResponse reopen(
+      @AuthenticationPrincipal FemmeUserPrincipal principal, @PathVariable long id) {
+    requireTenantAdmin(principal);
+    long tenantId = principal.getTenantId();
+    log.info("POST /api/sifen/number-voiding/{}/reopen method=POST tenantId={}", id, tenantId);
+    try {
+      SifenNumberVoidingEventResponse out = service.reopen(tenantId, id);
+      log.info("POST /api/sifen/number-voiding/{}/reopen tenantId={} status=200", id, tenantId);
+      return out;
+    } catch (ResponseStatusException ex) {
+      log.error(
+          "POST /api/sifen/number-voiding/{}/reopen tenantId={} status={}",
+          id,
+          tenantId,
+          ex.getStatusCode());
+      throw ex;
+    }
+  }
+
+  /** The administrator's full name (falls back to the login e-mail). */
+  private String displayName(FemmeUserPrincipal principal) {
+    return appUserRepository
+        .findById(principal.getUserId())
+        .map(AppUser::getFullName)
+        .filter(name -> name != null && !name.isBlank())
+        .orElse(principal.getUsername());
   }
 
   private static void requirePrincipal(FemmeUserPrincipal principal) {

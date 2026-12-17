@@ -17,5 +17,10 @@ public enum SifenNumberVoidingStatus {
   APPROVED,
   APPROVED_WITH_OBSERVATION,
   REJECTED,
-  CANCELLED
+  CANCELLED,
+  /**
+   * HU-80: a {@code REJECTED} voiding an administrator declared resolved outside the app (reported
+   * through SIFEN's own portal, or not applicable). Never sent to SIFEN; can be reopened.
+   */
+  RESOLVED_MANUALLY
 }

@@ -8,6 +8,10 @@ import java.time.LocalDate;
  * still-{@code PENDING}/{@code REJECTED} event's range is already fully covered by a separate,
  * approved voiding event — it has nothing left to resolve even though its own status looks
  * actionable.
+ *
+ * <p>HU-80: {@code rejectionKind} names a recognised SIFEN rejection cause ({@code
+ * STAMP_NOT_OWNED}: the timbrado does not belong to the contribuyente) so the UI can explain it;
+ * {@code resolved*} / {@code resolutionReasonCode} describe a manual resolution.
  */
 public record SifenNumberVoidingEventResponse(
     Long id,
@@ -23,4 +27,9 @@ public record SifenNumberVoidingEventResponse(
     String message,
     String protocolNumber,
     Long invoiceId,
-    boolean supersededByApproved) {}
+    boolean supersededByApproved,
+    String rejectionKind,
+    String resolutionReasonCode,
+    String resolutionDetail,
+    Instant resolvedAt,
+    String resolvedBy) {}

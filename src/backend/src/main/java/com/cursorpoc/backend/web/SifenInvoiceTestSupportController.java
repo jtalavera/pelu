@@ -606,6 +606,30 @@ public class SifenInvoiceTestSupportController {
   }
 
   /**
+   * HU-80: the real-world rejection that started the story — SIFEN answers the inutilización with
+   * "Número de timbrado no corresponde al contribuyente". Same shape as {@link
+   * #fabricateNumberVoidingResult(long, boolean)} with {@code approved=false}, but with that
+   * message, so the UI shows its explanation of a stamp that does not belong to the taxpayer.
+   */
+  @PostMapping("/invoices/{id}/fabricate-number-voiding-stamp-rejection")
+  @Transactional
+  public void fabricateNumberVoidingStampRejection(@PathVariable long id) {
+    log.info(
+        "POST /api/admin/sifen-test-support/invoices/{}/fabricate-number-voiding-stamp-rejection",
+        id);
+    fabricateNumberVoidingResult(id, false);
+    SifenNumberVoidingEvent event =
+        numberVoidingEventRepository
+            .findByInvoiceId(id)
+            .orElseThrow(
+                () ->
+                    new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "SIFEN_NUMBER_VOIDING_NOT_FOUND"));
+    event.setResultCode("E2E_STAMP");
+    event.setMessage("Número de timbrado no corresponde al contribuyente");
+  }
+
+  /**
    * Issue #205 AC-4: reproduces the "comprobante 1060" bug report directly — a rejected invoice's
    * auto-recorded {@code PENDING} voiding whose number range a <b>separate</b>, already-{@code
    * APPROVED} manual voiding also covers. The real overlap guard on {@link

@@ -601,6 +601,156 @@ class SifenNumberVoidingServiceTest {
     assertThat(out.soonestPendingDeadline()).isNull();
   }
 
+  // ── HU-80: resolve a rejected voiding manually ───────────────────────────────────────────
+
+  private SifenNumberVoidingEvent eventWithStatus(SifenNumberVoidingStatus status) {
+    SifenNumberVoidingEvent event = new SifenNumberVoidingEvent();
+    event.setId(7L);
+    event.setTenantId(TENANT_ID);
+    event.setFiscalStamp(stamp());
+    event.setInvoiceId(INVOICE_ID);
+    event.setDocumentType(SifenDocumentType.FACTURA);
+    event.setRangeFrom(42);
+    event.setRangeTo(42);
+    event.setStatus(status);
+    event.setDeadlineDate(LocalDate.of(2026, 10, 15));
+    event.setCreatedAt(LocalDateTime.of(2026, 9, 1, 10, 0));
+    event.setMessage("Número de timbrado no corresponde al contribuyente");
+    return event;
+  }
+
+  @Test
+  void resolveManually_marksARejectedEventAndKeepsWhoWhenAndWhy() {
+    SifenNumberVoidingEvent event = eventWithStatus(SifenNumberVoidingStatus.REJECTED);
+    when(repository.findByIdAndTenantId(7L, TENANT_ID)).thenReturn(Optional.of(event));
+
+    var out =
+        service.resolveManually(
+            TENANT_ID, 7L, "ALREADY_REPORTED", "  Ya la reporté desde el portal  ", "Tania Nuñez");
+
+    assertThat(event.getStatus()).isEqualTo(SifenNumberVoidingStatus.RESOLVED_MANUALLY);
+    assertThat(event.getResolvedBy()).isEqualTo("Tania Nuñez");
+    assertThat(event.getResolvedAt()).isNotNull();
+    assertThat(event.getResolutionReasonCode()).isEqualTo("ALREADY_REPORTED");
+    assertThat(event.getResolutionDetail()).isEqualTo("Ya la reporté desde el portal");
+    assertThat(out.status()).isEqualTo("RESOLVED_MANUALLY");
+    assertThat(out.resolvedBy()).isEqualTo("Tania Nuñez");
+    assertThat(out.resolutionDetail()).isEqualTo("Ya la reporté desde el portal");
+    assertThat(out.resolvedAt()).isNotNull();
+    assertThat(out.rejectionKind()).isNull();
+    // Nothing is ever sent to SIFEN by resolving.
+    verify(eventClient, never()).send(anyLong(), anyString(), anyString());
+  }
+
+  @Test
+  void resolveManually_rejectsAnUnknownReasonAndAShortDetail() {
+    SifenNumberVoidingEvent event = eventWithStatus(SifenNumberVoidingStatus.REJECTED);
+    when(repository.findByIdAndTenantId(7L, TENANT_ID)).thenReturn(Optional.of(event));
+
+    assertThatThrownBy(
+            () -> service.resolveManually(TENANT_ID, 7L, "WHATEVER", "Detalle suficiente", "x"))
+        .isInstanceOfSatisfying(
+            ResponseStatusException.class,
+            ex -> {
+              assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+              assertThat(ex.getReason()).isEqualTo("INVALID_RESOLUTION_REASON");
+            });
+    assertThatThrownBy(() -> service.resolveManually(TENANT_ID, 7L, "OTHER", "corto", "x"))
+        .isInstanceOfSatisfying(
+            ResponseStatusException.class,
+            ex -> {
+              assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+              assertThat(ex.getReason()).isEqualTo("RESOLUTION_DETAIL_INVALID");
+            });
+    assertThat(event.getStatus()).isEqualTo(SifenNumberVoidingStatus.REJECTED);
+  }
+
+  @Test
+  void resolveManually_onlyAppliesToRejectedEvents() {
+    for (SifenNumberVoidingStatus status :
+        List.of(
+            SifenNumberVoidingStatus.PENDING,
+            SifenNumberVoidingStatus.APPROVED,
+            SifenNumberVoidingStatus.CANCELLED,
+            SifenNumberVoidingStatus.RESOLVED_MANUALLY)) {
+      SifenNumberVoidingEvent event = eventWithStatus(status);
+      when(repository.findByIdAndTenantId(7L, TENANT_ID)).thenReturn(Optional.of(event));
+      assertThatThrownBy(
+              () -> service.resolveManually(TENANT_ID, 7L, "OTHER", "Detalle suficiente", "Tania"))
+          .isInstanceOfSatisfying(
+              ResponseStatusException.class,
+              ex -> {
+                assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(ex.getReason()).isEqualTo("SIFEN_NUMBER_VOIDING_NOT_RESOLVABLE");
+              });
+      assertThat(event.getStatus()).isEqualTo(status);
+    }
+  }
+
+  @Test
+  void reopen_goesBackToRejectedAndClearsTheResolution() {
+    SifenNumberVoidingEvent event = eventWithStatus(SifenNumberVoidingStatus.RESOLVED_MANUALLY);
+    event.setResolvedAt(LocalDateTime.of(2026, 12, 17, 10, 0));
+    event.setResolvedBy("Tania Nuñez");
+    event.setResolutionReasonCode("OTHER");
+    event.setResolutionDetail("Detalle suficiente");
+    when(repository.findByIdAndTenantId(7L, TENANT_ID)).thenReturn(Optional.of(event));
+
+    var out = service.reopen(TENANT_ID, 7L);
+
+    assertThat(event.getStatus()).isEqualTo(SifenNumberVoidingStatus.REJECTED);
+    assertThat(event.getResolvedAt()).isNull();
+    assertThat(event.getResolvedBy()).isNull();
+    assertThat(event.getResolutionReasonCode()).isNull();
+    assertThat(event.getResolutionDetail()).isNull();
+    assertThat(out.status()).isEqualTo("REJECTED");
+    assertThat(out.rejectionKind()).isEqualTo("STAMP_NOT_OWNED");
+  }
+
+  @Test
+  void reopen_failsWhenTheEventWasNotResolvedManually() {
+    SifenNumberVoidingEvent event = eventWithStatus(SifenNumberVoidingStatus.REJECTED);
+    when(repository.findByIdAndTenantId(7L, TENANT_ID)).thenReturn(Optional.of(event));
+
+    assertThatThrownBy(() -> service.reopen(TENANT_ID, 7L))
+        .isInstanceOfSatisfying(
+            ResponseStatusException.class,
+            ex -> {
+              assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+              assertThat(ex.getReason()).isEqualTo("SIFEN_NUMBER_VOIDING_NOT_RESOLVED");
+            });
+  }
+
+  @Test
+  void submit_isRefusedForAnEventResolvedManually_untilItIsReopened() {
+    SifenNumberVoidingEvent event = eventWithStatus(SifenNumberVoidingStatus.RESOLVED_MANUALLY);
+    when(repository.findByIdAndTenantId(7L, TENANT_ID)).thenReturn(Optional.of(event));
+
+    assertThatThrownBy(() -> service.submit(TENANT_ID, 7L, "Motivo válido"))
+        .isInstanceOfSatisfying(
+            ResponseStatusException.class,
+            ex -> {
+              assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+              assertThat(ex.getReason()).isEqualTo("SIFEN_NUMBER_VOIDING_ALREADY_RESOLVED");
+            });
+    verify(eventClient, never()).send(anyLong(), anyString(), anyString());
+  }
+
+  @Test
+  void classifyRejection_recognisesAStampThatDoesNotBelongToTheTaxpayer() {
+    assertThat(
+            SifenNumberVoidingService.classifyRejection(
+                "Número de timbrado no corresponde al contribuyente"))
+        .isEqualTo("STAMP_NOT_OWNED");
+    assertThat(
+            SifenNumberVoidingService.classifyRejection(
+                "NUMERO DE TIMBRADO NO CORRESPONDE AL CONTRIBUYENTE"))
+        .isEqualTo("STAMP_NOT_OWNED");
+    assertThat(SifenNumberVoidingService.classifyRejection("Rango de numeración inconsistente"))
+        .isNull();
+    assertThat(SifenNumberVoidingService.classifyRejection(null)).isNull();
+  }
+
   private static Document newDocument() {
     try {
       DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();

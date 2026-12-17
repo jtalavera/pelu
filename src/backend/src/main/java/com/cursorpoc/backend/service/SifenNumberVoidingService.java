@@ -13,12 +13,15 @@ import com.cursorpoc.backend.repository.SifenNumberVoidingEventRepository;
 import com.cursorpoc.backend.stock.InvoiceStockEvent;
 import com.cursorpoc.backend.web.dto.PagedSifenNumberVoidingResponse;
 import com.cursorpoc.backend.web.dto.SifenNumberVoidingEventResponse;
+import java.text.Normalizer;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -79,6 +82,13 @@ public class SifenNumberVoidingService implements ApplicationEventPublisherAware
 
   static final String AUTO_TRIGGER_REASON_PLACEHOLDER =
       "Factura rechazada por SIFEN; la numeración no será reutilizada.";
+
+  /** HU-80: why an administrator may declare a rejected voiding resolved outside the app. */
+  static final Set<String> RESOLUTION_REASON_CODES =
+      Set.of("ALREADY_REPORTED", "NOT_APPLICABLE", "OTHER");
+
+  static final int RESOLUTION_DETAIL_MIN_LENGTH = 10;
+  static final int RESOLUTION_DETAIL_MAX_LENGTH = 500;
 
   /** "Genuinely dead" per Manual Técnico V150 — SIFEN accepted the inutilización. */
   private static final List<SifenNumberVoidingStatus> APPROVED_STATUSES =
@@ -525,11 +535,88 @@ public class SifenNumberVoidingService implements ApplicationEventPublisherAware
   }
 
   private static void requireSubmittable(SifenNumberVoidingEvent event) {
+    if (event.getStatus() == SifenNumberVoidingStatus.RESOLVED_MANUALLY) {
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "SIFEN_NUMBER_VOIDING_ALREADY_RESOLVED");
+    }
     if (event.getStatus() == SifenNumberVoidingStatus.APPROVED
         || event.getStatus() == SifenNumberVoidingStatus.APPROVED_WITH_OBSERVATION) {
       throw new ResponseStatusException(
           HttpStatus.CONFLICT, "SIFEN_NUMBER_VOIDING_ALREADY_APPROVED");
     }
+  }
+
+  /**
+   * HU-80: an administrator declares a {@code REJECTED} voiding resolved outside the app — reported
+   * through SIFEN's own portal, or not applicable (test data). Only the record changes: nothing is
+   * sent to SIFEN and the invoice is untouched. Keeps who/when/why; {@link #reopen} undoes it.
+   *
+   * <p>Guards ({@link ResponseStatusException}): {@code INVALID_RESOLUTION_REASON} and {@code
+   * RESOLUTION_DETAIL_INVALID} (400); {@code SIFEN_NUMBER_VOIDING_NOT_RESOLVABLE} (409) unless the
+   * event is {@code REJECTED} and not superseded by an approved one.
+   */
+  @Transactional
+  public SifenNumberVoidingEventResponse resolveManually(
+      long tenantId, long id, String reasonCode, String detail, String resolvedBy) {
+    SifenNumberVoidingEvent event = requireEvent(tenantId, id);
+    if (reasonCode == null || !RESOLUTION_REASON_CODES.contains(reasonCode)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RESOLUTION_REASON");
+    }
+    String trimmed = detail == null ? "" : detail.trim();
+    if (trimmed.length() < RESOLUTION_DETAIL_MIN_LENGTH
+        || trimmed.length() > RESOLUTION_DETAIL_MAX_LENGTH) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "RESOLUTION_DETAIL_INVALID");
+    }
+    if (event.getStatus() != SifenNumberVoidingStatus.REJECTED || isSuperseded(event)) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "SIFEN_NUMBER_VOIDING_NOT_RESOLVABLE");
+    }
+    event.setStatus(SifenNumberVoidingStatus.RESOLVED_MANUALLY);
+    event.setResolvedAt(LocalDateTime.now(timeProperties.zoneId()));
+    event.setResolvedBy(resolvedBy);
+    event.setResolutionReasonCode(reasonCode);
+    event.setResolutionDetail(trimmed);
+    log.info(
+        "SIFEN number voiding resolved manually tenantId={} id={} reasonCode={}",
+        tenantId,
+        id,
+        reasonCode);
+    return toResponse(event);
+  }
+
+  /** HU-80: undoes {@link #resolveManually} — the event goes back to {@code REJECTED}. */
+  @Transactional
+  public SifenNumberVoidingEventResponse reopen(long tenantId, long id) {
+    SifenNumberVoidingEvent event = requireEvent(tenantId, id);
+    if (event.getStatus() != SifenNumberVoidingStatus.RESOLVED_MANUALLY) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "SIFEN_NUMBER_VOIDING_NOT_RESOLVED");
+    }
+    event.setStatus(SifenNumberVoidingStatus.REJECTED);
+    event.setResolvedAt(null);
+    event.setResolvedBy(null);
+    event.setResolutionReasonCode(null);
+    event.setResolutionDetail(null);
+    log.info("SIFEN number voiding reopened tenantId={} id={}", tenantId, id);
+    return toResponse(event);
+  }
+
+  /**
+   * HU-80: names a SIFEN rejection the UI knows how to explain. {@code STAMP_NOT_OWNED}: SIFEN says
+   * the timbrado does not belong to the contribuyente (message mentions "timbrado" and
+   * "contribuyente"), which resending cannot fix. Matching is on the message text, accent- and
+   * case-insensitive; null when the cause is not recognised.
+   */
+  static String classifyRejection(String message) {
+    if (message == null) {
+      return null;
+    }
+    String normalized =
+        Normalizer.normalize(message, Normalizer.Form.NFD)
+            .replaceAll("\\p{M}", "")
+            .toLowerCase(Locale.ROOT);
+    if (normalized.contains("timbrado") && normalized.contains("contribuyente")) {
+      return "STAMP_NOT_OWNED";
+    }
+    return null;
   }
 
   private SifenNumberVoidingEvent requireEvent(long tenantId, long id) {
@@ -558,7 +645,16 @@ public class SifenNumberVoidingService implements ApplicationEventPublisherAware
         event.getMessage(),
         event.getProtocolNumber(),
         event.getInvoiceId(),
-        isSuperseded(event));
+        isSuperseded(event),
+        event.getStatus() == SifenNumberVoidingStatus.REJECTED
+            ? classifyRejection(event.getMessage())
+            : null,
+        event.getResolutionReasonCode(),
+        event.getResolutionDetail(),
+        event.getResolvedAt() == null
+            ? null
+            : event.getResolvedAt().atZone(timeProperties.zoneId()).toInstant(),
+        event.getResolvedBy());
   }
 
   private record SubmitPreparation(
