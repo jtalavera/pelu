@@ -3215,7 +3215,15 @@
       "SUSPENDED": "Suspended"
     },
     "settings": {
-      "moreMenu": "More",
+      "group": { "salon": "My salon", "billing": "Billing", "security": "Security" },
+      "descBusiness": "Details, contact and logo",
+      "descBooking": "Rules, approval and link",
+      "descTimeOff": "Vacations, leave and closures",
+      "descDevices": "PIN sign-in for professionals",
+      "descFiscalStamp": "Number and validity",
+      "descTaxes": "VAT rates",
+      "descSifen": "Certificate, CSC and number voiding",
+      "descAudit": "Who changed what",
       "sectionTitle": "Settings",
       "pageTitle": "Settings",
       "pageSubtitle": "Business data, fiscal stamp (timbrado), and preferences",

@@ -335,13 +335,16 @@ export async function openSummaryMore(page: import("@playwright/test").Page) {
   await page.getByTestId("summary-more").waitFor({ state: "visible" });
 }
 
-/** Configuración: opens the "More" (⋯) menu and picks one of its items (Taxes | Audit | Shared devices). */
-export async function openSettingsMoreItem(
+/**
+ * Configuración (HU-81): opens one section from the grouped settings list. Every section (Business, Online
+ * booking, Time off & closures, Shared devices, Timbrado, Taxes, SIFEN, Audit) is a link in that list, so this is
+ * a single click on it (no «More» menu any more).
+ */
+export async function openSettingsSection(
   page: import("@playwright/test").Page,
   name: RegExp | string,
 ) {
-  await page.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("menuitem", { name }).click();
+  await page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name }).click();
 }
 
 export type BookingSettingsTab = "catalog" | "rules" | "presentation" | "whatsapp" | "share";

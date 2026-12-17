@@ -36,7 +36,7 @@ import { RatesPage } from "./pages/commissions/RatesPage";
 import { AguinaldoTab } from "./pages/commissions/AguinaldoTab";
 import CommissionSettlementPage from "./pages/commissions/CommissionSettlementPage";
 import MyCommissionsPage from "./pages/commissions/MyCommissionsPage";
-import SettingsLayout from "./pages/settings/SettingsLayout";
+import SettingsLayout, { SettingsIndex } from "./pages/settings/SettingsLayout";
 import AuditSettingsPage from "./pages/settings/AuditSettingsPage";
 import PlatformAuditPage from "./pages/PlatformAuditPage";
 import ActivatePage from "./pages/ActivatePage";
@@ -157,7 +157,7 @@ export function AppRoutes() {
           <Route path="/app/inactive-clients" element={<InactiveClientsPage />} />
           <Route path="/app/professionals" element={<Navigate to="/app/catalog?view=professionals" replace />} />
           <Route path="/app/settings" element={<SettingsLayout />}>
-            <Route index element={<Navigate to="business" replace />} />
+            <Route index element={<SettingsIndex />} />
             <Route path="business" element={<BusinessSettingsPage />} />
             <Route path="fiscal-stamp" element={<FiscalStampSettingsPage />} />
             <Route path="taxes" element={<TaxSettingsPage />} />
