@@ -141,6 +141,15 @@ class WhatsAppDeliveryIntegrationTest {
     return row(id);
   }
 
+  /** Waits until the one-time email fallback of the message went out, and checks its address. */
+  private WhatsAppMessage awaitFallbackSent(long id) {
+    await()
+        .atMost(Duration.ofSeconds(10))
+        .untilAsserted(() -> assertThat(row(id).getFallbackEmailSentAt()).isNotNull());
+    assertThat(emails.sentEmails()).anyMatch(e -> EMAIL.equals(e.to()));
+    return row(id);
+  }
+
   /** Makes the waiting retry due now and runs the sweep. */
   private void expedite(long id) {
     tx.executeWithoutResult(
@@ -335,15 +344,15 @@ class WhatsAppDeliveryIntegrationTest {
   // ── Consent and opt-outs at send time (HU-WAP-03, RT-11) ───────────────────────────────────
 
   @Test
-  void aClientWithoutConsent_isNotSent_andGetsNoEmailEither() {
+  void aClientWithoutConsent_isNotSentOverWhatsApp_butGetsTheEmail() {
     Client c = client(false, PHONE, false);
     long id = enqueue(key("noconsent"), PHONE, c.getId(), EMAIL);
 
-    WhatsAppMessage m = awaitStatus(id, WhatsAppMessage.CANCELLED);
+    WhatsAppMessage m = awaitStatus(id, WhatsAppMessage.FAILED);
 
     assertThat(m.getErrorCode()).isEqualTo("NO_CONSENT");
     assertThat(gateway.sentMessages()).isEmpty();
-    assertThat(emails.sentEmails()).isEmpty();
+    assertThat(awaitFallbackSent(id).getFallbackEmailSentAt()).isNotNull();
   }
 
   @Test
@@ -355,7 +364,7 @@ class WhatsAppDeliveryIntegrationTest {
   }
 
   @Test
-  void consentWithdrawnBeforeTheSend_cancelsTheQueuedMessage() {
+  void consentWithdrawnBeforeTheSend_stopsTheWhatsApp_butTheEmailStillGoesOut() {
     Client c = client(true, PHONE, false);
     long id =
         tx.execute(
@@ -379,11 +388,11 @@ class WhatsAppDeliveryIntegrationTest {
               return mid;
             });
 
-    WhatsAppMessage m = awaitStatus(id, WhatsAppMessage.CANCELLED);
+    WhatsAppMessage m = awaitStatus(id, WhatsAppMessage.FAILED);
 
     assertThat(m.getErrorCode()).isEqualTo("NO_CONSENT");
     assertThat(gateway.sentMessages()).isEmpty();
-    assertThat(emails.sentEmails()).isEmpty();
+    assertThat(awaitFallbackSent(id).getFallbackEmailSentAt()).isNotNull();
   }
 
   @Test
@@ -391,7 +400,7 @@ class WhatsAppDeliveryIntegrationTest {
     Client c = client(true, "+595982000111", false);
     long id = enqueue(key("othernum"), PHONE, c.getId(), EMAIL);
 
-    assertThat(awaitStatus(id, WhatsAppMessage.CANCELLED).getErrorCode()).isEqualTo("NO_CONSENT");
+    assertThat(awaitStatus(id, WhatsAppMessage.FAILED).getErrorCode()).isEqualTo("NO_CONSENT");
   }
 
   @Test
@@ -400,14 +409,16 @@ class WhatsAppDeliveryIntegrationTest {
     consent.optOut(PHONE, "REPLY");
     long id = enqueue(key("optout"), PHONE, c.getId(), EMAIL);
 
-    WhatsAppMessage m = awaitStatus(id, WhatsAppMessage.CANCELLED);
+    WhatsAppMessage m = awaitStatus(id, WhatsAppMessage.FAILED);
 
     assertThat(m.getErrorCode()).isEqualTo("OPTED_OUT");
     assertThat(gateway.sentMessages()).isEmpty();
+    // A BAJA only stops WhatsApp: the notice still goes by email.
+    assertThat(awaitFallbackSent(id).getFallbackEmailSentAt()).isNotNull();
 
     // Even a message without a registered client (an online booking) respects the opt-out.
     long anonymous = enqueue(key("optout2"), PHONE, null, EMAIL);
-    assertThat(awaitStatus(anonymous, WhatsAppMessage.CANCELLED).getErrorCode())
+    assertThat(awaitStatus(anonymous, WhatsAppMessage.FAILED).getErrorCode())
         .isEqualTo("OPTED_OUT");
 
     consent.optIn(PHONE);
@@ -420,8 +431,7 @@ class WhatsAppDeliveryIntegrationTest {
     Client generic = client(true, PHONE, true);
     long id = enqueue(key("generic"), PHONE, generic.getId(), EMAIL);
 
-    assertThat(awaitStatus(id, WhatsAppMessage.CANCELLED).getErrorCode())
-        .isEqualTo("GENERIC_CLIENT");
+    assertThat(awaitStatus(id, WhatsAppMessage.FAILED).getErrorCode()).isEqualTo("GENERIC_CLIENT");
   }
 
   // ── Delivery statuses (criterio 2) ─────────────────────────────────────────────────────────
