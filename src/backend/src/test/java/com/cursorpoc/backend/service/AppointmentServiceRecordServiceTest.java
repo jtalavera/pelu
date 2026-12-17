@@ -59,6 +59,7 @@ class AppointmentServiceRecordServiceTest {
     professional.setId(3L);
     SalonService salonService = new SalonService();
     salonService.setId(11L);
+    salonService.setPriceMinor(new java.math.BigDecimal("80000.00"));
     appointment = new Appointment();
     appointment.setId(100L);
     appointment.setClient(client);
@@ -96,6 +97,9 @@ class AppointmentServiceRecordServiceTest {
     assertThat(req.getValue().lines()).hasSize(1);
     assertThat(req.getValue().lines().get(0).serviceId()).isEqualTo(11L);
     assertThat(req.getValue().lines().get(0).professionalId()).isEqualTo(3L);
+    // The line takes the service's catalog price, not 0.
+    assertThat(req.getValue().lines().get(0).unitPrice())
+        .isEqualByComparingTo(new java.math.BigDecimal("80000"));
     assertThat(appointment.getServiceRecord()).isSameAs(record);
     assertThat(record.getAppointments()).containsExactly(appointment);
     assertThat(appointment.getStatus()).isEqualTo(AppointmentStatus.IN_PROGRESS);
@@ -281,5 +285,23 @@ class AppointmentServiceRecordServiceTest {
     assertThat(record.getLines()).hasSize(1);
     assertThat(record.getLines().get(0).getSalonService().getId()).isEqualTo(11L);
     assertThat(record.getLines().get(0).getProfessional().getId()).isEqualTo(3L);
+  }
+
+  @Test
+  void createFromAppointment_aFreeServiceIsSentWithoutPrice() {
+    appointment.getSalonService().setPriceMinor(java.math.BigDecimal.ZERO);
+    ServiceRecord record = openRecord(9L, 5L);
+    ServiceRecordResponse created = mock(ServiceRecordResponse.class);
+    when(created.id()).thenReturn(9L);
+    when(serviceRecordService.createServiceRecord(any(Long.class), any())).thenReturn(created);
+    when(serviceRecordRepository.findByIdAndTenant_Id(9L, TENANT)).thenReturn(Optional.of(record));
+
+    service.createFromAppointment(TENANT, 100L);
+
+    ArgumentCaptor<ServiceRecordRequest> req = ArgumentCaptor.forClass(ServiceRecordRequest.class);
+    org.mockito.Mockito.verify(serviceRecordService)
+        .createServiceRecord(any(Long.class), req.capture());
+    // A price of 0 would be rejected by the line validation: no price, the ficha prices it 0.
+    assertThat(req.getValue().lines().get(0).unitPrice()).isNull();
   }
 }
