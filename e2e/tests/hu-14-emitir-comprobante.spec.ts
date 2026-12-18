@@ -1,16 +1,5 @@
 import { expect, test } from "@playwright/test";
-import {
-  API_BASE,
-  apiPostJson,
-  apiPutJson,
-  ensureActiveFiscalStampForInvoices,
-  ensureCashSessionOpenApi,
-  isoDateLocal,
-  listFiscalStamps,
-  loginAsDemoApi,
-  seedCategoryServiceProfessional,
-  seedClient,
-} from "../fixtures/api";
+import { API_BASE, apiPostJson, ensureActiveFiscalStampForInvoices, ensureCashSessionOpenApi, isoDateLocal, listFiscalStamps, loginAsDemoApi, seedCategoryServiceProfessional, seedClient, putBusinessProfileApi } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
 import { choosePaymentMethod, ensureCashSessionOpen, fillPaymentAmount, goToBillingHome, goToInvoiceHistory, openMoreOptions, showPaymentAmounts } from "../fixtures/billing";
 import { clickIssueInvoiceAndExpectSuccess, pickServiceLine, ensurePaymentMethodChosen } from "../fixtures/invoice";
@@ -37,7 +26,7 @@ test.describe("HU-14 · Emitir comprobante", () => {
     request,
   }) => {
     const token = await loginAsDemoApi(request);
-    await apiPutJson(request, token, "/api/business-profile", {
+    await putBusinessProfileApi(request, {
       businessName: "Demo salon",
       ruc: "80000005-6",
       address: null,
@@ -69,7 +58,7 @@ test.describe("HU-14 · Emitir comprobante", () => {
 
   test("HU-14 · 3 cliente ocasional", async ({ page, request }) => {
     const token = await loginAsDemoApi(request);
-    await apiPutJson(request, token, "/api/business-profile", {
+    await putBusinessProfileApi(request, {
       businessName: "Demo salon",
       ruc: "80000005-6",
       address: null,
@@ -96,7 +85,7 @@ test.describe("HU-14 · Emitir comprobante", () => {
 
   test("HU-14 · 5 descuento porcentaje", async ({ page, request }) => {
     const token = await loginAsDemoApi(request);
-    await apiPutJson(request, token, "/api/business-profile", {
+    await putBusinessProfileApi(request, {
       businessName: "Demo salon",
       ruc: "80000005-6",
       address: null,
@@ -259,24 +248,21 @@ test.describe("HU-14 · Emitir comprobante", () => {
     page,
     request,
   }) => {
-    const token = await loginAsDemoApi(request);
-    await request.put(`${API_BASE}/api/business-profile`, {
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      data: {
-        businessName: "Demo salon",
-        ruc: null,
-        address: null,
-        phone: null,
-        contactEmail: null,
-        logoDataUrl: null,
-      },
+    // Clearing the RUC is fiscal data: only the platform (impersonation) can save it.
+    await putBusinessProfileApi(request, {
+      businessName: "Demo salon",
+      ruc: null,
+      address: null,
+      phone: null,
+      contactEmail: null,
+      logoDataUrl: null,
     });
     await loginAsDemo(page);
     await page.goto("/app");
     await expect(
       page.getByText("Add a valid business RUC to issue invoices.", { exact: true }),
     ).toBeVisible();
-    await apiPutJson(request, token, "/api/business-profile", {
+    await putBusinessProfileApi(request, {
       businessName: "Demo salon",
       ruc: "80000005-6",
       address: null,
@@ -288,7 +274,7 @@ test.describe("HU-14 · Emitir comprobante", () => {
 
   test("HU-14 · 10 PDF devuelve application/pdf después de emitir", async ({ request }) => {
     const token = await loginAsDemoApi(request);
-    await apiPutJson(request, token, "/api/business-profile", {
+    await putBusinessProfileApi(request, {
       businessName: "Demo salon",
       ruc: "80000005-6",
       address: null,
@@ -356,7 +342,7 @@ test.describe("HU-14 · Emitir comprobante", () => {
 
   test("HU-14 · 11+12 máscara de miles en Precio Unitario y Monto", async ({ page, request }) => {
     const token = await loginAsDemoApi(request);
-    await apiPutJson(request, token, "/api/business-profile", {
+    await putBusinessProfileApi(request, {
       businessName: "Demo salon",
       ruc: "80000005-6",
       address: null,
@@ -385,7 +371,7 @@ test.describe("HU-14 · Emitir comprobante", () => {
     request,
   }) => {
     const token = await loginAsDemoApi(request);
-    await apiPutJson(request, token, "/api/business-profile", {
+    await putBusinessProfileApi(request, {
       businessName: "Demo salon",
       ruc: "80000005-6",
       address: null,
@@ -426,7 +412,7 @@ test.describe("HU-14 · Emitir comprobante", () => {
     request,
   }) => {
     const token = await loginAsDemoApi(request);
-    await apiPutJson(request, token, "/api/business-profile", {
+    await putBusinessProfileApi(request, {
       businessName: "Demo salon",
       ruc: "80000005-6",
       address: null,
@@ -465,7 +451,7 @@ test.describe("HU-14 · Emitir comprobante", () => {
     request,
   }) => {
     const token = await loginAsDemoApi(request);
-    await apiPutJson(request, token, "/api/business-profile", {
+    await putBusinessProfileApi(request, {
       businessName: "Demo salon",
       ruc: "80000005-6",
       address: null,

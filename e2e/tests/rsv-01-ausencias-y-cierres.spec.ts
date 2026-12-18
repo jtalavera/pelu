@@ -435,7 +435,8 @@ test.describe("HU-RSV-01 · Ausencias y cierres", () => {
   test("AC7: el menú «Ausencias y cierres» es solo de la administradora", async ({ page }) => {
     await loginAsDemo(page);
     await page.goto("/app/settings/business");
-    await page.getByRole("button", { name: /More|Más/ }).first().click();
-    await expect(page.getByRole("menuitem", { name: "Time off & closures" })).toBeVisible();
+    await expect(
+      page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "Time off & closures" }),
+    ).toBeVisible();
   });
 });

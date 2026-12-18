@@ -7,6 +7,7 @@ import {
   createAppointmentApi,
   ensureValidSifenIssuerProfile,
   loginAsDemoApi,
+  putBusinessProfileApi,
   putProfessionalSchedules,
   seedCategoryServiceProfessional,
   setTenantFeatureFlag,
@@ -264,8 +265,7 @@ test.describe("HU-RSV-03/04 · Catálogo y horarios públicos", () => {
       sifenFantasyName: null,
       kudeFooterMessage: null,
     };
-    const saved = await request.put(`${API_BASE}/api/business-profile`, { headers: authHeaders(token), data: profile });
-    expect(saved.status(), await saved.text()).toBe(200);
+    await putBusinessProfileApi(request, profile);
     try {
       expect(((await (await getPublicBooking(request, slug)).json()) as { hasLogo: boolean }).hasLogo).toBe(true);
       const logo = await request.get(imageUrl("logo"));

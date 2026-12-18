@@ -9,10 +9,16 @@ import {
   ensureCashSessionOpenApi,
   loginAsDemoApi,
   loginPlatformAdminApi,
+  putBusinessProfileApi,
   seedCategoryServiceProfessional,
   seedClient,
 } from "../fixtures/api";
-import { PLATFORM_ADMIN_EMAIL, loginAsDemo, loginAsPlatformAdmin } from "../fixtures/auth";
+import {
+  PLATFORM_ADMIN_EMAIL,
+  loginAsDemo,
+  loginAsDemoImpersonation,
+  loginAsPlatformAdmin,
+} from "../fixtures/auth";
 import { openBusinessSection, setControlledInputValue } from "../fixtures/ui";
 
 // See sifen-hu-18-cargar-certificado.spec.ts for the "sifen-hu-<n>-<slug>" naming rationale.
@@ -76,10 +82,9 @@ test.describe("SIFEN HU-22 · Activar o desactivar la facturación electrónica 
     expect(res.ok(), await res.text()).toBeTruthy();
   }
 
-  async function ensureSifenIssuerBusinessProfile(request: APIRequestContext, token: string) {
-    const res = await request.put(`${apiBaseUrl()}/api/business-profile`, {
-      headers: authHeaders(token),
-      data: {
+  async function ensureSifenIssuerBusinessProfile(request: APIRequestContext, _token: string) {
+    // Fiscal data can only be saved by the platform (HU-82): through an impersonation session.
+    await putBusinessProfileApi(request, {
         businessName: "Peluqueria E2E SIFEN",
         ruc: FIXTURE_CERT_RUC,
         address: "Avda. Mcal. Lopez 1234",
@@ -95,9 +100,7 @@ test.describe("SIFEN HU-22 · Activar o desactivar la facturación electrónica 
         sifenCityName: "FERNANDO DE LA MORA",
         sifenFantasyName: null,
         kudeFooterMessage: null,
-      },
     });
-    expect(res.ok(), await res.text()).toBeTruthy();
   }
 
   type IssuedInvoice = {
@@ -278,22 +281,24 @@ test.describe("SIFEN HU-22 · Activar o desactivar la facturación electrónica 
 
   // Adenda (2026-08-02): the UAT walkthrough found taxpayerType/economicActivity/department-city
   // (required by SifenInvoiceHeaderService.requireIssuerDataComplete before HU-01..HU-06 can build
-  // a header at all) had no UI — the only way to set them was a raw curl PUT. This closes that gap:
-  // a real "Datos fiscales para SIFEN" section on Settings → Business, shown only once the flag is
-  // on, plus gating the whole page (and PUT /api/business-profile) to tenant ADMIN. See PROGRESS.md.
-  test("HU-22 · Adenda con el flag activo, un ADMIN completa los datos fiscales SIFEN desde la UI", async ({
+  // a header at all) had no UI — the only way to set them was a raw curl PUT. That closed the gap
+  // with a "Datos fiscales para SIFEN" section on Settings → Business, shown once the flag is on,
+  // plus gating the whole page (and PUT /api/business-profile) to tenant ADMIN. See PROGRESS.md.
+  // HU-82: those values are now the platform's to change — the tenant ADMIN sees them read-only and
+  // the Platform Admin completes them from inside the tenant (impersonation).
+  test("HU-22 · Adenda con el flag activo, la plataforma completa los datos fiscales SIFEN desde la UI", async ({
     page,
     request,
   }) => {
     await setTenantFlag(request, true);
-    await loginAsDemo(page);
+    await loginAsDemoImpersonation(page, request);
     await page.goto("/app/settings/business");
 
     // The shared demo profile may carry an invalid phone left by other specs: fix it first.
     await openBusinessSection(page, "contact");
     await setControlledInputValue(page.getByLabel("Phone"), "0981123456");
-    await openBusinessSection(page, "sifen");
-    await expect(page.getByTestId("business-section-sifen-toggle")).toBeVisible();
+    await openBusinessSection(page, "fiscal");
+    await expect(page.getByTestId("business-section-fiscal-toggle")).toBeVisible();
     await page.getByRole("radio", { name: "Legal entity" }).click();
     await page.getByLabel("Economic activity code").fill("96020");
     await page
@@ -308,7 +313,7 @@ test.describe("SIFEN HU-22 · Activar o desactivar la facturación electrónica 
     await expect(page.getByText("Your business details were saved.")).toBeVisible();
 
     await page.reload();
-    await openBusinessSection(page, "sifen");
+    await openBusinessSection(page, "fiscal");
     await expect(page.getByRole("radio", { name: "Legal entity" })).toBeChecked();
     await expect(page.getByLabel("Economic activity code")).toHaveValue("96020");
     await expect(page.getByLabel("Department and city")).toHaveValue(
@@ -318,7 +323,23 @@ test.describe("SIFEN HU-22 · Activar o desactivar la facturación electrónica 
     await expect(page.getByLabel("Trade name")).toHaveValue("Peluquería Lucía");
   });
 
-  test("HU-22 · Adenda con el flag desactivado, la sección de datos fiscales SIFEN no aparece", async ({
+  test("HU-22 · Adenda con el flag activo, un ADMIN del tenant ve los datos fiscales SIFEN en solo lectura", async ({
+    page,
+    request,
+  }) => {
+    await setTenantFlag(request, true);
+    await ensureSifenIssuerBusinessProfile(request, "");
+    await loginAsDemo(page);
+    await page.goto("/app/settings/business");
+    await openBusinessSection(page, "fiscal");
+    await expect(page.getByTestId("business-fiscal-readonly")).toBeVisible();
+    await expect(page.getByTestId("business-fiscal-economic-activity-code")).toHaveText(/96020/);
+    await expect(page.getByTestId("business-fiscal-locality")).toContainText("FERNANDO DE LA MORA");
+    await expect(page.getByLabel("Economic activity code")).toHaveCount(0);
+    await expect(page.getByRole("radio", { name: "Legal entity" })).toHaveCount(0);
+  });
+
+  test("HU-22 · Adenda con el flag desactivado, los datos fiscales SIFEN no aparecen (solo el RUC)", async ({
     page,
   }) => {
     await loginAsDemo(page);
@@ -326,7 +347,9 @@ test.describe("SIFEN HU-22 · Activar o desactivar la facturación electrónica 
     await expect(page.getByLabel("Business or legal name")).toBeVisible();
     // The trade name (nombre de fantasía) is now in the General section, shown even with the flag off.
     await expect(page.getByLabel("Trade name")).toBeVisible();
-    await expect(page.getByText("SIFEN tax data")).toHaveCount(0);
+    await openBusinessSection(page, "fiscal");
+    await expect(page.getByTestId("business-fiscal-ruc")).toBeVisible();
+    await expect(page.getByTestId("business-fiscal-economic-activity-code")).toHaveCount(0);
   });
 
   test("HU-22/HU-36 · un Platform Admin (no ADMIN del tenant) no puede gestionar Datos del negocio", async ({

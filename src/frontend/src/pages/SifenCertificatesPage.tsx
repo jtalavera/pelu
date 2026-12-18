@@ -1,22 +1,35 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Heading, Modal, PageSizeSelect, Pagination, Spinner, Text } from "@design-system";
+import { Link } from "react-router-dom";
+import {
+  Alert,
+  Button,
+  Heading,
+  Modal,
+  Radio,
+  RadioGroup,
+  Spinner,
+  Text,
+} from "@design-system";
 import { femmeJson, femmePostJson } from "../api/femmeClient";
-import { translateApiError } from "../api/parseApiErrorMessage";
+import { parseApiErrorMessage, translateApiError } from "../api/parseApiErrorMessage";
+import { ACTION_BUTTON } from "../components/actionButtons";
 import { FieldValidationError } from "../components/FieldValidationError";
 import { SifenCertificatesPanel } from "../components/SifenCertificatesPanel";
 import { SifenCscSection } from "../components/SifenCscSection";
+import { StatusPill } from "../components/StatusPill";
+import {
+  SifenNumberVoidingList,
+  type PagedNumberVoiding,
+  type ResolutionReasonCode,
+  type SifenNumberVoidingRow,
+  type SifenNumberVoidingStatus,
+  type VoidingTab,
+} from "../components/SifenNumberVoidingList";
 import { useDateLocale } from "../i18n/dateLocale";
 import { useMe } from "../hooks/useMe";
 import { useFeatureFlagsState } from "../hooks/useFeatureFlags";
 import { buildInputStyle, labelStyle } from "../components/sifenFormStyles";
-
-type SifenNumberVoidingStatus =
-  | "PENDING"
-  | "APPROVED"
-  | "APPROVED_WITH_OBSERVATION"
-  | "REJECTED"
-  | "CANCELLED";
 
 function parsePositiveInt(raw: string): number | null {
   const trimmed = raw.trim();
@@ -26,34 +39,13 @@ function parsePositiveInt(raw: string): number | null {
   return n;
 }
 
-type SifenNumberVoidingRow = {
-  id: number;
-  documentType: string;
-  rangeFrom: number;
-  rangeTo: number;
-  reason: string | null;
-  status: SifenNumberVoidingStatus;
-  deadlineDate: string;
-  message: string | null;
-  invoiceId: number | null;
-  // Issue #205 AC-4: true when a PENDING/REJECTED event's range is already fully covered by a
-  // separate, approved voiding — nothing left to resolve even though its own status looks
-  // actionable.
-  supersededByApproved: boolean;
-};
+const RESOLUTION_REASONS: { code: ResolutionReasonCode; labelKey: string }[] = [
+  { code: "ALREADY_REPORTED", labelKey: "femme.sifenNumberVoiding.reasonAlreadyReported" },
+  { code: "NOT_APPLICABLE", labelKey: "femme.sifenNumberVoiding.reasonNotApplicable" },
+  { code: "OTHER", labelKey: "femme.sifenNumberVoiding.reasonOther" },
+];
 
-// Issue #194: the "Numeración inutilizada" tab paginates this list server-side, like the invoice
-// history table. `pendingCount` / `soonestPendingDeadline` are tenant-wide (across every page) so
-// the summary line stays correct while paging.
-type PagedNumberVoiding = {
-  content: SifenNumberVoidingRow[];
-  page: number;
-  size: number;
-  totalElements: number;
-  totalPages: number;
-  pendingCount: number;
-  soonestPendingDeadline: string | null;
-};
+const RESOLUTION_DETAIL_MIN_LENGTH = 10;
 
 type SifenSettingsTab = "certificate" | "csc" | "numberVoiding";
 
@@ -66,9 +58,10 @@ export default function SifenCertificatesPage() {
   const sifenEnabled = flags["SIFEN_ELECTRONIC_INVOICING"] ?? false;
 
   const [openSections, setOpenSections] = useState<Record<SifenSettingsTab, boolean>>({
-    certificate: true,
+    // HU-82: «Numeración inutilizada» goes first and opens by itself: it is what needs attention.
+    numberVoiding: true,
+    certificate: false,
     csc: false,
-    numberVoiding: false,
   });
   const [manualOpen, setManualOpen] = useState(false);
 
@@ -76,11 +69,24 @@ export default function SifenCertificatesPage() {
 
   const [voiding, setVoiding] = useState<PagedNumberVoiding | null>(null);
   const [voidingLoadError, setVoidingLoadError] = useState<string | null>(null);
+  // HU-84: tab (what is left to do) and the applied search text; both reset the page.
+  const [voidingTab, setVoidingTab] = useState<VoidingTab>("ACTION");
+  const [voidingSearch, setVoidingSearch] = useState("");
+  const [sendTarget, setSendTarget] = useState<SifenNumberVoidingRow | null>(null);
   const [voidingPageNum, setVoidingPageNum] = useState(0);
   const [voidingPageSize, setVoidingPageSize] = useState(10);
   const [voidingReasons, setVoidingReasons] = useState<Record<number, string>>({});
   const [voidingSubmitting, setVoidingSubmitting] = useState<number | null>(null);
   const [voidingSubmitErrors, setVoidingSubmitErrors] = useState<Record<number, string>>({});
+  // HU-80: rows whose last send got no answer from SIFEN (temporary; shown as a calm notice, not an error).
+  const [voidingNoResponse, setVoidingNoResponse] = useState<Record<number, boolean>>({});
+  const [resolveTarget, setResolveTarget] = useState<SifenNumberVoidingRow | null>(null);
+  const [resolveReason, setResolveReason] = useState<ResolutionReasonCode>("ALREADY_REPORTED");
+  const [resolveDetail, setResolveDetail] = useState("");
+  const [resolveDetailError, setResolveDetailError] = useState<string | null>(null);
+  const [resolveError, setResolveError] = useState<string | null>(null);
+  const [resolveSubmitting, setResolveSubmitting] = useState(false);
+  const [reopening, setReopening] = useState<number | null>(null);
 
   const [manualFrom, setManualFrom] = useState("");
   const [manualTo, setManualTo] = useState("");
@@ -96,7 +102,12 @@ export default function SifenCertificatesPage() {
       if (!isTenantAdmin) return;
       setVoidingLoadError(null);
       try {
-        const qs = new URLSearchParams({ page: String(page), size: String(size) });
+        const qs = new URLSearchParams({
+          page: String(page),
+          size: String(size),
+          filter: voidingTab,
+        });
+        if (voidingSearch !== "") qs.set("q", voidingSearch);
         const data = await femmeJson<PagedNumberVoiding>(
           `/api/sifen/number-voiding?${qs.toString()}`,
         );
@@ -109,7 +120,7 @@ export default function SifenCertificatesPage() {
         setVoidingLoadError(t("femme.sifenNumberVoiding.loadError"));
       }
     },
-    [t, isTenantAdmin],
+    [t, isTenantAdmin, voidingTab, voidingSearch],
   );
 
   useEffect(() => {
@@ -122,6 +133,7 @@ export default function SifenCertificatesPage() {
     // must fall back the same way, or a pre-filled reason wrongly triggers "too short".
     const reason = (voidingReasons[id] ?? fallbackReason ?? "").trim();
     setVoidingSubmitErrors((prev) => ({ ...prev, [id]: "" }));
+    setVoidingNoResponse((prev) => ({ ...prev, [id]: false }));
     if (reason.length < 5) {
       setVoidingSubmitErrors((prev) => ({
         ...prev,
@@ -134,6 +146,77 @@ export default function SifenCertificatesPage() {
       await femmePostJson<SifenNumberVoidingRow>(`/api/sifen/number-voiding/${id}/submit`, {
         reason,
       });
+      setSendTarget(null);
+      await loadVoiding(voidingPageNum, voidingPageSize);
+    } catch (err) {
+      if (parseApiErrorMessage(err) === "SIFEN_NUMBER_VOIDING_NO_RESPONSE") {
+        // Temporary: SIFEN did not answer. A calm "try again" notice instead of a red error.
+        setVoidingNoResponse((prev) => ({ ...prev, [id]: true }));
+      } else {
+        setVoidingSubmitErrors((prev) => ({
+          ...prev,
+          [id]: translateApiError(err, t, "femme.apiErrors.GENERIC"),
+        }));
+      }
+    } finally {
+      setVoidingSubmitting(null);
+    }
+  }
+
+  function changeVoidingTab(tab: VoidingTab) {
+    setVoidingTab(tab);
+    setVoidingPageNum(0);
+  }
+
+  function applyVoidingSearch(text: string) {
+    setVoidingSearch(text);
+    setVoidingPageNum(0);
+  }
+
+  // HU-84: the reason is asked in a dialog (one per row), not inline in the list.
+  function openSend(row: SifenNumberVoidingRow) {
+    setSendTarget(row);
+    setVoidingSubmitErrors((prev) => ({ ...prev, [row.id]: "" }));
+    setVoidingNoResponse((prev) => ({ ...prev, [row.id]: false }));
+  }
+
+  // HU-80: declare a rejected voiding resolved outside the app (nothing goes to SIFEN).
+  function openResolve(row: SifenNumberVoidingRow) {
+    setResolveTarget(row);
+    setResolveReason("ALREADY_REPORTED");
+    setResolveDetail("");
+    setResolveDetailError(null);
+    setResolveError(null);
+  }
+
+  async function submitResolve() {
+    if (!resolveTarget) return;
+    const detail = resolveDetail.trim();
+    if (detail.length < RESOLUTION_DETAIL_MIN_LENGTH) {
+      setResolveDetailError(t("femme.sifenNumberVoiding.resolveDetailTooShort"));
+      return;
+    }
+    setResolveSubmitting(true);
+    setResolveError(null);
+    try {
+      await femmePostJson<SifenNumberVoidingRow>(
+        `/api/sifen/number-voiding/${resolveTarget.id}/resolve`,
+        { reasonCode: resolveReason, detail },
+      );
+      setResolveTarget(null);
+      await loadVoiding(voidingPageNum, voidingPageSize);
+    } catch (err) {
+      setResolveError(translateApiError(err, t, "femme.apiErrors.GENERIC"));
+    } finally {
+      setResolveSubmitting(false);
+    }
+  }
+
+  async function reopenVoiding(id: number) {
+    setReopening(id);
+    setVoidingSubmitErrors((prev) => ({ ...prev, [id]: "" }));
+    try {
+      await femmePostJson<SifenNumberVoidingRow>(`/api/sifen/number-voiding/${id}/reopen`, {});
       await loadVoiding(voidingPageNum, voidingPageSize);
     } catch (err) {
       setVoidingSubmitErrors((prev) => ({
@@ -141,7 +224,7 @@ export default function SifenCertificatesPage() {
         [id]: translateApiError(err, t, "femme.apiErrors.GENERIC"),
       }));
     } finally {
-      setVoidingSubmitting(null);
+      setReopening(null);
     }
   }
 
@@ -200,25 +283,27 @@ export default function SifenCertificatesPage() {
   }
 
   function voidingStatusBadge(status: SifenNumberVoidingStatus) {
-    const base = "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-extrabold whitespace-nowrap";
     if (status === "APPROVED" || status === "APPROVED_WITH_OBSERVATION") {
       return (
-        <span className={`${base} bg-success-lt text-success`}>
+        <StatusPill tone="success">
           {t(
             status === "APPROVED"
               ? "femme.sifenNumberVoiding.statusApproved"
               : "femme.sifenNumberVoiding.statusApprovedWithObservation",
           )}
-        </span>
+        </StatusPill>
       );
     }
     if (status === "REJECTED") {
-      return <span className={`${base} bg-danger-lt text-danger`}>{t("femme.sifenNumberVoiding.statusRejected")}</span>;
+      return <StatusPill tone="danger">{t("femme.sifenNumberVoiding.statusRejected")}</StatusPill>;
+    }
+    if (status === "RESOLVED_MANUALLY") {
+      return <StatusPill tone="neutral">{t("femme.sifenNumberVoiding.statusResolvedManually")}</StatusPill>;
     }
     if (status === "CANCELLED") {
-      return <span className={`${base} border border-line text-ink-3`}>{t("femme.sifenNumberVoiding.statusCancelled")}</span>;
+      return <StatusPill tone="neutral">{t("femme.sifenNumberVoiding.statusCancelled")}</StatusPill>;
     }
-    return <span className={`${base} bg-warning-lt text-warning`}>{t("femme.sifenNumberVoiding.statusPending")}</span>;
+    return <StatusPill tone="warning">{t("femme.sifenNumberVoiding.statusPending")}</StatusPill>;
   }
 
   function fmtDate(iso: string): string {
@@ -272,17 +357,10 @@ export default function SifenCertificatesPage() {
     );
   }
 
-  const voidingRows = voiding?.content ?? null;
-  const voidingTotalPages = voiding?.totalPages ?? 0;
-  const voidingTotalElements = voiding?.totalElements ?? 0;
-  const voidingShowingFrom =
-    voidingTotalElements === 0 ? 0 : voidingPageNum * voidingPageSize + 1;
-  const voidingShowingTo = Math.min((voidingPageNum + 1) * voidingPageSize, voidingTotalElements);
-
   const toggle = (k: SifenSettingsTab) => setOpenSections((o) => ({ ...o, [k]: !o[k] }));
   const foldBtn =
     "flex min-h-12 w-full items-center justify-between gap-3 rounded-card border border-line bg-surface px-4 text-left font-heading font-extrabold text-ink";
-  const fold = (k: SifenSettingsTab, label: string) => (
+  const fold = (k: SifenSettingsTab, label: string, badge?: number) => (
     <button
       type="button"
       aria-expanded={openSections[k]}
@@ -291,7 +369,18 @@ export default function SifenCertificatesPage() {
       onClick={() => toggle(k)}
       className={foldBtn}
     >
-      {label}
+      <span className="flex min-w-0 items-center gap-2">
+        {label}
+        {badge ? (
+          <span
+            aria-hidden
+            data-testid={`sifen-fold-${k}-count`}
+            className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-warning-lt px-2 text-xs font-extrabold text-ink"
+          >
+            {badge}
+          </span>
+        ) : null}
+      </span>
       <span aria-hidden className={`text-ink-3 transition-transform ${openSections[k] ? "rotate-180" : ""}`}>
         ⌄
       </span>
@@ -301,6 +390,77 @@ export default function SifenCertificatesPage() {
   return (
     <div className="flex flex-col gap-3">
       <p className="px-0.5 text-sm text-ink-3">{t("femme.sifenSettings.intro")}</p>
+
+      {fold("numberVoiding", t("femme.sifenSettings.tab.numberVoiding"), voiding?.counts.action)}
+      <div id="sifen-section-numberVoiding" hidden={!openSections.numberVoiding}>
+        <section data-testid="sifen-number-voiding-section" className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <Text variant="small" className="min-w-0 flex-1 basis-80 text-ink-3">
+              {t("femme.sifenNumberVoiding.lead")}
+            </Text>
+            <Button
+              type="button"
+              className={`${ACTION_BUTTON} w-full sm:w-auto`}
+              data-testid="sifen-number-voiding-manual-open"
+              onClick={() => {
+                setManualSuccess(false);
+                setManualError(null);
+                setManualOpen(true);
+              }}
+            >
+              + {t("femme.sifenNumberVoiding.manualOpen")}
+            </Button>
+          </div>
+
+          {voiding && voiding.counts.action > 0 ? (
+            <p
+              data-testid="sifen-number-voiding-summary"
+              className={`text-sm font-semibold ${voiding.overdueActionCount > 0 ? "text-danger" : "text-ink-2"}`}
+            >
+              {t("femme.sifenNumberVoiding.actionSummary", { count: voiding.counts.action })}
+              {voiding.overdueActionCount > 0
+                ? ` · ${t("femme.sifenNumberVoiding.overdueSummary", { count: voiding.overdueActionCount })}`
+                : ""}
+              {voiding.soonestActionDeadline
+                ? ` · ${t("femme.sifenNumberVoiding.nextDeadline", {
+                    date: fmtDate(`${voiding.soonestActionDeadline}T00:00:00`),
+                  })}`
+                : ""}
+            </p>
+          ) : null}
+
+          {manualSuccess ? (
+            <Alert variant="success" data-testid="sifen-number-voiding-manual-success">
+              {t("femme.sifenNumberVoiding.manualCreated")}
+            </Alert>
+          ) : null}
+
+          <SifenNumberVoidingList
+            data={voiding}
+            loadError={voidingLoadError}
+            tab={voidingTab}
+            onTabChange={changeVoidingTab}
+            search={voidingSearch}
+            onSearch={applyVoidingSearch}
+            pageNum={voidingPageNum}
+            pageSize={voidingPageSize}
+            onPageChange={setVoidingPageNum}
+            onPageSizeChange={(size) => {
+              setVoidingPageSize(size);
+              setVoidingPageNum(0);
+            }}
+            noResponse={voidingNoResponse}
+            errors={voidingSubmitErrors}
+            reopening={reopening}
+            onSend={openSend}
+            onResolve={openResolve}
+            onReopen={(row) => void reopenVoiding(row.id)}
+            fmtDate={fmtDate}
+            deadlineLabel={deadlineLabel}
+            statusBadge={voidingStatusBadge}
+          />
+        </section>
+      </div>
 
       {fold("certificate", t("femme.sifenSettings.tab.certificate"))}
       <div id="sifen-section-certificate" hidden={!openSections.certificate}>
@@ -313,182 +473,117 @@ export default function SifenCertificatesPage() {
         {openSections.csc ? <SifenCscSection /> : null}
       </div>
 
-      {fold("numberVoiding", t("femme.sifenSettings.tab.numberVoiding"))}
-      <div id="sifen-section-numberVoiding" hidden={!openSections.numberVoiding}>
-        <section data-testid="sifen-number-voiding-section" className="flex flex-col gap-3">
-          <Text variant="small" className="text-ink-3">
-            {t("femme.sifenNumberVoiding.lead")}
-          </Text>
-
-          {voiding && voiding.pendingCount > 0 && voiding.soonestPendingDeadline
-            ? (() => {
-                const dl = deadlineLabel(voiding.soonestPendingDeadline);
-                return (
-                  <p
-                    data-testid="sifen-number-voiding-summary"
-                    className={`text-sm font-semibold ${dl.overdue ? "text-danger" : "text-ink-2"}`}
-                  >
-                    {t("femme.sifenNumberVoiding.pendingSummary", {
-                      count: voiding.pendingCount,
-                      deadline: fmtDate(`${voiding.soonestPendingDeadline}T00:00:00`),
-                    })}
-                  </p>
-                );
-              })()
-            : null}
-
-          {manualSuccess ? (
-            <Alert variant="success" data-testid="sifen-number-voiding-manual-success">
-              {t("femme.sifenNumberVoiding.manualCreated")}
-            </Alert>
-          ) : null}
-
-          {voidingLoadError ? (
-            <Alert variant="destructive" title={t("femme.sifenCertificates.errorTitle")}>
-              {voidingLoadError}
-            </Alert>
-          ) : voidingRows == null ? (
-            <Text variant="small" className="text-ink-3">
-              {t("femme.sifenNumberVoiding.loading")}
-            </Text>
-          ) : voidingRows.length === 0 ? (
-            <div className="flex flex-col gap-3">
-              <Text variant="muted">{t("femme.sifenNumberVoiding.empty")}</Text>
-              {voidingPageNum > 0 ? (
-                <Pagination
-                  page={voidingPageNum + 1}
-                  pageCount={Math.max(voidingTotalPages, voidingPageNum + 1)}
-                  onPageChange={(p) => setVoidingPageNum(p - 1)}
-                  previousLabel={t("femme.pagination.previous")}
-                  nextLabel={t("femme.pagination.next")}
-                />
-              ) : null}
-            </div>
-          ) : (
-            <div className="rounded-card border border-line bg-surface shadow-sm">
-              <ul>
-                {voidingRows.map((row) => {
-                  // Issue #205 AC-3: once SIFEN has resolved this event (approved, or superseded by a
-                  // separately-approved covering range) there's no deadline left to track — same
-                  // treatment as CANCELLED.
-                  const resolved =
-                    row.status === "CANCELLED" ||
-                    row.status === "APPROVED" ||
-                    row.status === "APPROVED_WITH_OBSERVATION" ||
-                    row.supersededByApproved;
-                  const deadline = deadlineLabel(row.deadlineDate);
-                  const submittable =
-                    (row.status === "PENDING" || row.status === "REJECTED") && !row.supersededByApproved;
-                  return (
-                    <li
-                      key={row.id}
-                      data-testid="sifen-number-voiding-row"
-                      className="flex flex-col gap-2 border-t border-line px-4 py-3 first:border-t-0"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="font-semibold text-ink">
-                            {row.documentType} {row.rangeFrom}
-                            {row.rangeTo !== row.rangeFrom ? `–${row.rangeTo}` : ""}
-                          </div>
-                          <div className={`text-sm ${!resolved && deadline.overdue ? "text-danger" : "text-ink-3"}`}>
-                            {row.invoiceId != null ? `${t("femme.sifenNumberVoiding.automaticBadge")} · ` : ""}
-                            {row.supersededByApproved ? `${t("femme.sifenNumberVoiding.supersededBadge")} · ` : ""}
-                            {resolved ? "—" : deadline.text}
-                          </div>
-                        </div>
-                        {voidingStatusBadge(row.status)}
-                      </div>
-                      {row.message ? (
-                        <Text variant="small" className="text-ink-3">
-                          {t("femme.sifenNumberVoiding.resultMessage", { message: row.message })}
-                        </Text>
-                      ) : null}
-                      {submittable ? (
-                        <div className="flex flex-col gap-2">
-                          <label htmlFor={`voiding-reason-${row.id}`} style={labelStyle}>
-                            {t("femme.sifenNumberVoiding.reasonLabel")}
-                          </label>
-                          <textarea
-                            id={`voiding-reason-${row.id}`}
-                            value={voidingReasons[row.id] ?? row.reason ?? ""}
-                            placeholder={t("femme.sifenNumberVoiding.reasonPlaceholder")}
-                            onChange={(e) =>
-                              setVoidingReasons((prev) => ({ ...prev, [row.id]: e.target.value }))
-                            }
-                            aria-invalid={!!voidingSubmitErrors[row.id]}
-                            aria-describedby={
-                              voidingSubmitErrors[row.id] ? `voiding-reason-${row.id}-err` : undefined
-                            }
-                            style={{
-                              ...buildInputStyle(!!voidingSubmitErrors[row.id], false),
-                              minHeight: 60,
-                            }}
-                          />
-                          <FieldValidationError id={`voiding-reason-${row.id}-err`}>
-                            {voidingSubmitErrors[row.id] || null}
-                          </FieldValidationError>
-                          <div>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="secondary"
-                              className="min-h-11"
-                              disabled={voidingSubmitting === row.id}
-                              onClick={() => void submitVoiding(row.id, row.reason ?? "")}
-                            >
-                              {voidingSubmitting === row.id
-                                ? t("femme.sifenNumberVoiding.submitting")
-                                : t("femme.sifenNumberVoiding.submit")}
-                            </Button>
-                          </div>
-                        </div>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3">
-                <PageSizeSelect
-                  value={voidingPageSize}
-                  onChange={(s) => {
-                    setVoidingPageSize(s);
-                    setVoidingPageNum(0);
-                  }}
-                  label={t("femme.pagination.rowsPerPage")}
-                />
-                <Text variant="small" className="text-ink-3">
-                  {t("femme.pagination.showingRange", {
-                    from: voidingShowingFrom,
-                    to: voidingShowingTo,
-                    total: voidingTotalElements,
-                  })}
-                </Text>
-                <Pagination
-                  page={voidingPageNum + 1}
-                  pageCount={voidingTotalPages}
-                  onPageChange={(p) => setVoidingPageNum(p - 1)}
-                  previousLabel={t("femme.pagination.previous")}
-                  nextLabel={t("femme.pagination.next")}
-                />
-              </div>
-            </div>
-          )}
-
-          <button
-            type="button"
-            data-testid="sifen-number-voiding-manual-open"
-            onClick={() => {
-              setManualSuccess(false);
-              setManualError(null);
-              setManualOpen(true);
+      {/* HU-84: «Enviar a SIFEN» asks for the reason here, one dialog for the row it was opened from. */}
+      <Modal
+        open={sendTarget !== null}
+        onClose={() => (voidingSubmitting === null ? setSendTarget(null) : undefined)}
+        title={
+          sendTarget
+            ? t("femme.sifenNumberVoiding.sendTitle", {
+                label: `${sendTarget.documentType} ${sendTarget.rangeFrom}${
+                  sendTarget.rangeTo !== sendTarget.rangeFrom ? `–${sendTarget.rangeTo}` : ""
+                }`,
+              })
+            : ""
+        }
+        description={t("femme.sifenNumberVoiding.sendLead")}
+        className="max-w-lg"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              className="min-h-11 w-full sm:w-auto"
+              disabled={voidingSubmitting !== null}
+              onClick={() => setSendTarget(null)}
+            >
+              {t("femme.fiscalStamp.cancel")}
+            </Button>
+            <Button
+              type="submit"
+              form="sifen-number-voiding-send-form"
+              className="min-h-11 w-full sm:w-auto"
+              disabled={voidingSubmitting !== null}
+              data-testid="sifen-number-voiding-send-confirm"
+            >
+              {voidingSubmitting !== null
+                ? t("femme.sifenNumberVoiding.submitting")
+                : sendTarget && voidingNoResponse[sendTarget.id]
+                  ? t("femme.sifenNumberVoiding.retry")
+                  : t("femme.sifenNumberVoiding.submit")}
+            </Button>
+          </>
+        }
+      >
+        {sendTarget ? (
+          <form
+            id="sifen-number-voiding-send-form"
+            data-testid="sifen-number-voiding-send-form"
+            noValidate
+            className="flex flex-col gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submitVoiding(sendTarget.id, sendTarget.reason ?? "");
             }}
-            className="min-h-11 self-start px-1 text-sm font-bold text-primary underline underline-offset-4"
           >
-            + {t("femme.sifenNumberVoiding.manualTitle")}
-          </button>
-        </section>
-      </div>
+            {sendTarget.message ? (
+              <Text variant="small" className="text-ink-3">
+                {t("femme.sifenNumberVoiding.resultMessage", { message: sendTarget.message })}
+              </Text>
+            ) : null}
+            {sendTarget.rejectionKind === "STAMP_NOT_OWNED" ? (
+              <Alert
+                variant="warning"
+                title={t("femme.sifenNumberVoiding.stampNotOwnedTitle")}
+                data-testid="sifen-number-voiding-stamp-help"
+              >
+                <p>{t("femme.sifenNumberVoiding.stampNotOwnedBody")}</p>
+                <ol className="mt-1 list-decimal pl-5">
+                  <li>{t("femme.sifenNumberVoiding.stampNotOwnedStep1")}</li>
+                  <li>{t("femme.sifenNumberVoiding.stampNotOwnedStep2")}</li>
+                </ol>
+                <Link
+                  to="/app/settings/fiscal-stamp"
+                  className="mt-2 inline-flex min-h-11 items-center font-bold text-primary underline underline-offset-4"
+                >
+                  {t("femme.sifenNumberVoiding.stampNotOwnedLink")}
+                </Link>
+              </Alert>
+            ) : null}
+            {voidingNoResponse[sendTarget.id] ? (
+              <Alert
+                variant="info"
+                title={t("femme.sifenNumberVoiding.noResponseTitle")}
+                data-testid="sifen-number-voiding-no-response"
+              >
+                {t("femme.sifenNumberVoiding.noResponseBody")}
+              </Alert>
+            ) : null}
+            <label htmlFor={`voiding-reason-${sendTarget.id}`} style={labelStyle}>
+              {t("femme.sifenNumberVoiding.reasonLabel")}
+            </label>
+            <textarea
+              id={`voiding-reason-${sendTarget.id}`}
+              value={voidingReasons[sendTarget.id] ?? sendTarget.reason ?? ""}
+              placeholder={t("femme.sifenNumberVoiding.reasonPlaceholder")}
+              onChange={(e) =>
+                setVoidingReasons((prev) => ({ ...prev, [sendTarget.id]: e.target.value }))
+              }
+              aria-invalid={!!voidingSubmitErrors[sendTarget.id]}
+              aria-describedby={
+                voidingSubmitErrors[sendTarget.id] ? `voiding-reason-${sendTarget.id}-err` : undefined
+              }
+              style={{
+                ...buildInputStyle(!!voidingSubmitErrors[sendTarget.id], false),
+                minHeight: 80,
+              }}
+            />
+            <FieldValidationError id={`voiding-reason-${sendTarget.id}-err`}>
+              {voidingSubmitErrors[sendTarget.id] || null}
+            </FieldValidationError>
+          </form>
+        ) : null}
+      </Modal>
 
       <Modal
         open={manualOpen}
@@ -565,6 +660,18 @@ export default function SifenCertificatesPage() {
             </div>
           </div>
           <FieldValidationError id="manual-range-err">{manualErrors.range || null}</FieldValidationError>
+          {(() => {
+            const from = parsePositiveInt(manualFrom);
+            const to = parsePositiveInt(manualTo);
+            return from !== null && to !== null && from <= to ? (
+              <p
+                data-testid="sifen-number-voiding-manual-preview"
+                className="rounded-[var(--radius-lg)] bg-primary-lt px-3 py-2 text-sm font-bold text-primary-dk"
+              >
+                {t("femme.sifenNumberVoiding.manualPreview", { count: to - from + 1, from, to })}
+              </p>
+            ) : null;
+          })()}
           <div>
             <label htmlFor="manual-reason" style={labelStyle}>
               {t("femme.sifenNumberVoiding.manualReasonLabel")}
@@ -591,6 +698,110 @@ export default function SifenCertificatesPage() {
           {manualError ? (
             <Alert variant="destructive" title={t("femme.sifenCertificates.errorTitle")}>
               {manualError}
+            </Alert>
+          ) : null}
+        </form>
+      </Modal>
+
+      <Modal
+        open={resolveTarget != null}
+        onClose={() => setResolveTarget(null)}
+        title={t("femme.sifenNumberVoiding.resolveTitle")}
+        description={
+          resolveTarget
+            ? t("femme.sifenNumberVoiding.resolveLead", {
+                label: `${resolveTarget.documentType} ${resolveTarget.rangeFrom}${
+                  resolveTarget.rangeTo !== resolveTarget.rangeFrom ? `–${resolveTarget.rangeTo}` : ""
+                }`,
+              })
+            : undefined
+        }
+        className="max-w-lg"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              className={`${ACTION_BUTTON} w-full sm:w-auto`}
+              onClick={() => setResolveTarget(null)}
+            >
+              {t("femme.fiscalStamp.cancel")}
+            </Button>
+            <Button
+              type="submit"
+              form="sifen-number-voiding-resolve-form"
+              className={`${ACTION_BUTTON} w-full sm:w-auto`}
+              data-testid="sifen-number-voiding-resolve-confirm"
+              disabled={resolveSubmitting}
+            >
+              {resolveSubmitting
+                ? t("femme.sifenNumberVoiding.resolving")
+                : t("femme.sifenNumberVoiding.resolveSubmit")}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="sifen-number-voiding-resolve-form"
+          data-testid="sifen-number-voiding-resolve-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submitResolve();
+          }}
+          noValidate
+          className="flex flex-col gap-4"
+        >
+          <Alert variant="warning">{t("femme.sifenNumberVoiding.resolveWarning")}</Alert>
+          <div className="flex flex-col gap-1">
+            <span id="resolve-reason-legend" style={labelStyle}>
+              {t("femme.sifenNumberVoiding.resolveReasonLegend")}
+            </span>
+            <RadioGroup
+              aria-labelledby="resolve-reason-legend"
+              name="resolve-reason"
+              value={resolveReason}
+              onChange={(value) => setResolveReason(value as ResolutionReasonCode)}
+            >
+              {RESOLUTION_REASONS.map((r) => (
+                <label
+                  key={r.code}
+                  className="flex min-h-11 items-center gap-3 rounded-card border border-line px-3 py-2 text-sm text-ink has-[:checked]:border-primary has-[:checked]:bg-primary-lt"
+                >
+                  <Radio value={r.code} />
+                  {t(r.labelKey)}
+                </label>
+              ))}
+            </RadioGroup>
+          </div>
+          <div>
+            <label htmlFor="resolve-detail" style={labelStyle}>
+              {t("femme.sifenNumberVoiding.resolveDetailLabel")}
+            </label>
+            <textarea
+              id="resolve-detail"
+              value={resolveDetail}
+              placeholder={t("femme.sifenNumberVoiding.resolveDetailPlaceholder")}
+              onChange={(e) => {
+                setResolveDetail(e.target.value);
+                setResolveDetailError(null);
+              }}
+              aria-invalid={!!resolveDetailError}
+              aria-describedby={resolveDetailError ? "resolve-detail-err" : "resolve-detail-help"}
+              onFocus={() => setFocusField("resolve-detail")}
+              onBlur={() => setFocusField(null)}
+              style={{
+                ...buildInputStyle(!!resolveDetailError, focusField === "resolve-detail"),
+                minHeight: 60,
+              }}
+            />
+            <FieldValidationError id="resolve-detail-err">{resolveDetailError || null}</FieldValidationError>
+            <p id="resolve-detail-help" className="mt-1 text-sm text-ink-3">
+              {t("femme.sifenNumberVoiding.resolveDetailHelp")}
+            </p>
+          </div>
+          {resolveError ? (
+            <Alert variant="destructive" title={t("femme.sifenCertificates.errorTitle")}>
+              {resolveError}
             </Alert>
           ) : null}
         </form>

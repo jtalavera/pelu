@@ -22,3 +22,13 @@ export function formatDayLabel(ymd: string, language: string, style: "short" | "
     month: style === "long" ? "long" : "short",
   }).format(new Date(Date.UTC(y, m - 1, d, 12)));
 }
+
+/** The three parts of the date block of the confirmation («JUE» · «17» · «DIC»), in the page language. */
+export function formatDayParts(ymd: string, language: string): { weekday: string; day: string; month: string } | null {
+  const [y, m, d] = ymd.split("-").map(Number);
+  if (!y || !m || !d) return null;
+  const at = new Date(Date.UTC(y, m - 1, d, 12));
+  const part = (opts: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(language, { timeZone: "UTC", ...opts }).format(at).replace(/\./g, "").toUpperCase();
+  return { weekday: part({ weekday: "short" }), day: String(d), month: part({ month: "short" }) };
+}

@@ -1,7 +1,7 @@
 import { withDisplayNames } from "../../lib/professionalDisplay";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Badge } from "@design-system";
+import { StatusPill, type StatusTone } from "../../components/StatusPill";
 import { femmeJson } from "../../api/femmeClient";
 
 export type ProfessionalOption = { id: number; fullName: string; displayName?: string | null; active: boolean };
@@ -38,23 +38,27 @@ export { todayYmd, oneMonthAgoYmd } from "../../lib/dateRange";
 
 export function SettlementStatusBadge({ status }: { status: string | null }) {
   const { t } = useTranslation();
-  const variant =
-    status === "PAID" ? "success" : status === "APPROVED" ? "info" : status === "VOIDED" ? "destructive" : "warning";
+  const tone: StatusTone =
+    status === "PAID" ? "success" : status === "APPROVED" ? "info" : status === "VOIDED" ? "neutral" : "warning";
   return (
-    <Badge variant={variant} data-testid="settlement-status">
+    <StatusPill tone={tone} data-testid="settlement-status">
       {t(`femme.commissions.settlementStatus.${status ?? "UNSETTLED"}`)}
-    </Badge>
+    </StatusPill>
   );
 }
 
+/** Same look as the design-system `DataTable`: small uppercase header over a hairline, 44 px rows. */
 export const thClass =
-  "px-3 py-2 text-left text-[10px] font-medium uppercase text-[var(--color-ink-3)] whitespace-nowrap";
-export const tdClass = "px-3 py-2 align-top";
+  "px-2 py-2 text-left text-[11px] font-extrabold uppercase tracking-wider text-ink-3 whitespace-nowrap border-b border-line";
+export const tdClass = "px-2 py-2 align-middle";
 
 export function TableWrap({ children, testId }: { children: ReactNode; testId?: string }) {
   return (
-    <div className="w-full overflow-x-auto" data-testid={testId}>
-      <table className="min-w-full text-sm">{children}</table>
+    <div
+      className="w-full overflow-x-auto rounded-[var(--radius-xl)] border border-[var(--border-default)]"
+      data-testid={testId}
+    >
+      <table className="min-w-full border-collapse text-sm">{children}</table>
     </div>
   );
 }

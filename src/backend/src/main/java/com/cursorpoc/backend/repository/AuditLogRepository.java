@@ -11,6 +11,12 @@ import org.springframework.data.repository.query.Param;
 public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
 
   /**
+   * The newest row of one kind of action on a salon (HU-83: «último cambio» of its fiscal data).
+   */
+  java.util.Optional<AuditLog> findFirstByTenantIdAndResourceAndOperationOrderByCreatedAtDescIdDesc(
+      Long tenantId, String resource, String operation);
+
+  /**
    * Newest first. {@code tenantId} null = every tenant (platform view); {@code q} is matched
    * against the user's email, case-insensitively.
    */

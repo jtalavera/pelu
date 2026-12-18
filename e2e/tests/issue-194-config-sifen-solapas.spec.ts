@@ -56,21 +56,22 @@ test.describe("Issue #194 · Configuración → SIFEN por solapas", () => {
     await expect(cscFold).toBeVisible();
     await expect(voidingFold).toBeVisible();
 
-    // "Certificate" is open by default: the (read-only) list is visible — the upload belongs to
-    // the platform's root user — and the voiding section is closed.
+    // HU-82: "Voided numbering" comes first and is the one open by default; "Certificate" and
+    // "Security code (CSC)" follow, closed.
+    await expect(voidingFold).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByTestId("sifen-number-voiding-section")).toBeVisible();
+    await expect(certFold).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByTestId("sifen-certificate-list-section")).toBeHidden();
+    await expect(cscFold).toHaveAttribute("aria-expanded", "false");
+
+    // Opening "Certificate" shows the (read-only) list — the upload belongs to the platform's root user.
+    await certFold.click();
     await expect(certFold).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByTestId("sifen-certificate-list-section")).toBeVisible();
     await expect(page.getByTestId("sifen-certificate-upload-section")).toHaveCount(0);
-    await expect(voidingFold).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByTestId("sifen-number-voiding-section")).toBeHidden();
-
-    // Opening "Voided numbering" shows the voiding content.
-    await voidingFold.click();
-    await expect(voidingFold).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByTestId("sifen-number-voiding-section")).toBeVisible();
   });
 
-  test("AC1 · en 'Numeración inutilizada' el alta manual se abre desde un enlace bajo la lista y muestra su formulario", async ({
+  test("AC1 · en 'Numeración inutilizada' el alta manual se abre desde el botón principal sobre la lista y muestra su formulario", async ({
     page,
     request,
   }) => {
@@ -81,14 +82,15 @@ test.describe("Issue #194 · Configuración → SIFEN por solapas", () => {
     await page.goto("/app/settings/sifen");
     await unfoldSifen(page, "numberVoiding");
 
-    // Redesign: the manual-registration option is a link under the list that opens a dialog.
+    // HU-84: the manual-registration option is the primary button «Void numbers» ABOVE the list
+    // (it used to be a link under it) and opens a dialog.
     const open = page.getByTestId("sifen-number-voiding-manual-open");
     const firstRow = page.getByTestId("sifen-number-voiding-row").first();
     await expect(open).toBeVisible();
     await expect(firstRow).toBeVisible();
     const openBox = await open.boundingBox();
     const rowBox = await firstRow.boundingBox();
-    expect(openBox!.y).toBeGreaterThan(rowBox!.y);
+    expect(openBox!.y).toBeLessThan(rowBox!.y);
     const form = await openManualVoidingForm(page);
     await expect(form.locator("#manual-range-from")).toBeVisible();
     await expect(form.locator("#manual-range-to")).toBeVisible();

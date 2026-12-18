@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { I18nextProvider } from "react-i18next";
 import i18n from "../../i18n";
-import SettingsLayout from "./SettingsLayout";
+import SettingsLayout, { SettingsIndex } from "./SettingsLayout";
 
 let meRole: "ADMIN" | "PROFESSIONAL" = "ADMIN";
 vi.mock("../../hooks/useMe", () => ({
@@ -21,19 +20,39 @@ vi.mock("../../hooks/useMe", () => ({
 }));
 
 let sifenFlagEnabled = true;
+let bookingFlagEnabled = true;
 vi.mock("../../hooks/useFeatureFlags", () => ({
-  useFeatureFlag: (key: string) =>
-    key === "SIFEN_ELECTRONIC_INVOICING" ? sifenFlagEnabled : false,
+  useFeatureFlag: (key: string) => {
+    if (key === "SIFEN_ELECTRONIC_INVOICING") return sifenFlagEnabled;
+    if (key === "ONLINE_BOOKING") return bookingFlagEnabled;
+    return false;
+  },
 }));
 
-function renderLayout() {
+let wideScreen = true;
+vi.mock("../../hooks/useMediaQuery", () => ({
+  useMediaQuery: () => wideScreen,
+}));
+
+function renderLayout(path = "/app/settings/business") {
   return render(
     <I18nextProvider i18n={i18n}>
-      <MemoryRouter initialEntries={["/app/settings/business"]}>
-        <SettingsLayout />
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/app/settings" element={<SettingsLayout />}>
+            <Route index element={<SettingsIndex />} />
+            <Route path="business" element={<div>Negocio content</div>} />
+            <Route path="fiscal-stamp" element={<div>Timbrado content</div>} />
+            <Route path="taxes" element={<div>Impuestos content</div>} />
+          </Route>
+        </Routes>
       </MemoryRouter>
     </I18nextProvider>,
   );
+}
+
+function nav() {
+  return screen.getByRole("navigation", { name: "Configuración" });
 }
 
 describe("SettingsLayout", () => {
@@ -41,47 +60,87 @@ describe("SettingsLayout", () => {
     void i18n.changeLanguage("es");
     meRole = "ADMIN";
     sifenFlagEnabled = true;
+    bookingFlagEnabled = true;
+    wideScreen = true;
   });
 
   afterEach(() => {
     cleanup();
   });
 
-  it("shows the SIFEN tab for a tenant admin when the SIFEN feature flag is enabled", () => {
+  it("lists every section for an admin, grouped, with no «Más» menu", () => {
     renderLayout();
-    expect(screen.getByRole("link", { name: "SIFEN" })).toBeTruthy();
+    const n = within(nav());
+    for (const name of [
+      "Negocio",
+      "Reservas online",
+      "Ausencias y cierres",
+      "Dispositivos compartidos",
+      "Timbrado",
+      "Impuestos",
+      "SIFEN",
+      "Auditoría",
+    ]) {
+      expect(n.getByRole("link", { name })).toBeTruthy();
+    }
+    expect(screen.queryByRole("button", { name: "Más" })).toBeNull();
+    expect(n.getByText("Mi salón")).toBeTruthy();
+    expect(n.getByText("Facturación")).toBeTruthy();
+    expect(n.getByText("Seguridad")).toBeTruthy();
   });
 
-  it("hides the SIFEN tab when the SIFEN feature flag is disabled for the tenant", () => {
+  it("marks the open section as the current page and titles the content with it", () => {
+    renderLayout("/app/settings/taxes");
+    expect(within(nav()).getByRole("link", { name: "Impuestos" }).getAttribute("aria-current")).toBe("page");
+    expect(within(nav()).getByRole("link", { name: "Negocio" }).getAttribute("aria-current")).toBeNull();
+    expect(screen.getByTestId("settings-section-title").textContent).toBe("Impuestos");
+    expect(screen.getByText("Impuestos content")).toBeTruthy();
+  });
+
+  it("hides SIFEN when its feature flag is off for the tenant; the other sections stay", () => {
     sifenFlagEnabled = false;
     renderLayout();
-    expect(screen.queryByRole("link", { name: "SIFEN" })).toBeNull();
-    // other tabs are unaffected
-    expect(screen.getByRole("link", { name: "Negocio" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Timbrado" })).toBeTruthy();
+    const n = within(nav());
+    expect(n.queryByRole("link", { name: "SIFEN" })).toBeNull();
+    expect(n.getByRole("link", { name: "Negocio" })).toBeTruthy();
+    expect(n.getByRole("link", { name: "Timbrado" })).toBeTruthy();
   });
 
-  it("lists Impuestos, Auditoría and Dispositivos compartidos under the more menu for an admin", async () => {
+  it("hides Reservas online when ONLINE_BOOKING is off", () => {
+    bookingFlagEnabled = false;
     renderLayout();
-    expect(screen.queryByRole("link", { name: "Impuestos" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Más" }));
-    expect(screen.getByRole("menuitem", { name: "Impuestos" })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: "Auditoría" })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: "Dispositivos compartidos" })).toBeTruthy();
+    expect(within(nav()).queryByRole("link", { name: "Reservas online" })).toBeNull();
   });
 
-  it("a non-admin only gets Impuestos in the more menu", async () => {
+  it("a non-admin only gets Timbrado and Impuestos, under Facturación", () => {
     meRole = "PROFESSIONAL";
-    renderLayout();
-    await userEvent.click(screen.getByRole("button", { name: "Más" }));
-    expect(screen.getByRole("menuitem", { name: "Impuestos" })).toBeTruthy();
-    expect(screen.queryByRole("menuitem", { name: "Auditoría" })).toBeNull();
+    renderLayout("/app/settings/taxes");
+    const n = within(nav());
+    expect(n.getByRole("link", { name: "Timbrado" })).toBeTruthy();
+    expect(n.getByRole("link", { name: "Impuestos" })).toBeTruthy();
+    for (const name of ["Negocio", "SIFEN", "Auditoría", "Ausencias y cierres", "Dispositivos compartidos"]) {
+      expect(n.queryByRole("link", { name })).toBeNull();
+    }
+    expect(n.queryByText("Mi salón")).toBeNull();
+    expect(n.queryByText("Seguridad")).toBeNull();
   });
 
-  it("hides the SIFEN tab for a non-admin even when the flag is enabled", () => {
-    meRole = "PROFESSIONAL";
-    sifenFlagEnabled = true;
-    renderLayout();
-    expect(screen.queryByRole("link", { name: "SIFEN" })).toBeNull();
+  it("on a wide screen /app/settings opens the first section", () => {
+    renderLayout("/app/settings");
+    expect(screen.getByText("Negocio content")).toBeTruthy();
+    expect(screen.getByTestId("settings-section-title").textContent).toBe("Negocio");
+  });
+
+  it("on a phone /app/settings shows the list and no back link; a section shows «‹ Configuración»", () => {
+    wideScreen = false;
+    const first = renderLayout("/app/settings");
+    expect(screen.queryByTestId("settings-back")).toBeNull();
+    expect(within(nav()).getByRole("link", { name: "Negocio" })).toBeTruthy();
+    expect(screen.queryByText("Negocio content")).toBeNull();
+    first.unmount();
+
+    renderLayout("/app/settings/business");
+    const back = screen.getByTestId("settings-back");
+    expect(back.getAttribute("href")).toBe("/app/settings");
   });
 });

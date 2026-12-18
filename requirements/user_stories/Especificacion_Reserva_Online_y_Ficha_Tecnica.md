@@ -95,7 +95,7 @@ Aplican a todas las historias de esta especificación (se verifican en la revisi
 | **RT-08** | Datos técnicos sensibles (alergias, tests de parche, correcciones de registros cerrados): toda edición queda en `audit_log` y **no** se incluyen en exportaciones, páginas públicas ni mensajes. |
 | **RT-09** | Cada pantalla nueva autenticada suma su tour guiado (`docs/guided-tour-conventions.md`). |
 | **RT-10** | La profesional **nunca** ve montos ni costos, también en las pantallas nuevas (regla vigente del producto). |
-| **RT-11** | **Consentimiento antes de WhatsApp.** Ningún mensaje que no sea el código de verificación se envía a una clienta sin `whatsapp_opt_in` vigente. Retirar el consentimiento (por la clienta o por el salón) tiene efecto inmediato y queda registrado. |
+| **RT-11** | **Consentimiento antes de WhatsApp.** Ningún mensaje que no sea el código de verificación se envía a una clienta sin `whatsapp_opt_in` vigente. Retirar el consentimiento (por la clienta o por el salón) tiene efecto inmediato y queda registrado. La baja es **solo de WhatsApp**: el aviso o recordatorio sigue saliendo por email si hay una dirección. |
 | **RT-12** | **Solo plantillas aprobadas.** El sistema no envía texto libre fuera de la ventana de 24 h de una conversación iniciada por la clienta. Una plantilla no aprobada o pausada por Meta **no se usa**: el mensaje cae al respaldo por email. |
 | **RT-13** | **WhatsApp no debe filtrar datos.** Los mensajes llevan solo lo necesario (nombre de pila, salón, servicio, fecha y hora, enlace de gestión). Nunca alergias, tests de parche, montos ni notas internas. En los logs reales solo se registra destinatario enmascarado, plantilla y estado (hoy el modo desarrollo imprime parámetros: debe verificarse que no esté activo en producción). |
 | **RT-14** | **Nada falla en silencio.** Cada envío deja un registro (`whatsapp_messages`) con plantilla, estado y error si lo hubo; un fallo de envío nunca rompe la operación de negocio que lo originó (crear, aprobar o cancelar un turno) ni se pierde: se reintenta o se cae al respaldo. |
@@ -137,7 +137,7 @@ Aplican a todas las historias de esta especificación (se verifican en la revisi
 
 ### Criterios de aceptación
 1. **Activación** — Configuración → «Reservas online» (solo con `ONLINE_BOOKING`). Interruptor «Aceptar reservas». Apagarlo corta la página pública al instante sin tocar los turnos ya creados.
-2. **Dirección propia (slug)** — Única en **toda la plataforma**: 3–40 caracteres, minúsculas, números y guiones; se rechazan palabras reservadas (`admin`, `api`, `app`, `login`, `r`…) y duplicados (`409 BOOKING_SLUG_TAKEN`). Al cambiarla se advierte que el enlace anterior deja de funcionar.
+2. **Dirección propia (slug)** — Única en **toda la plataforma**: 3–40 caracteres, minúsculas, números y guiones; se rechazan palabras reservadas (`admin`, `api`, `app`, `login`, `r`…) y duplicados (`409 BOOKING_SLUG_TAKEN`). **(RSV-02e) La fija solo el administrador de la plataforma** (root), desde el diálogo del tenant en Plataforma → Salones (`PUT /api/platform/tenants/{id}/booking-address`); el administrador del salón la ve en solo lectura (con «Copiar» y «Abrir») y si intenta enviarla el servidor responde `403 BOOKING_SLUG_PLATFORM_ONLY`. Cada rechazo dice la regla que se rompió: `BOOKING_SLUG_LENGTH_INVALID` (largo), `BOOKING_SLUG_FORMAT_INVALID` (espacios, tildes, `_`, guiones mal puestos) o `BOOKING_SLUG_RESERVED` (palabra reservada), cada uno con ejemplo. Al cambiarla se advierte que el enlace anterior (y los QR o carteles ya impresos) deja de funcionar.
 3. **Servicios reservables** — Casilla por servicio (apagada por defecto). Solo servicios activos de tipo `SERVICE`.
 4. **Profesionales y qué hace cada una** — Casilla «Reservable online» por profesional y, para cada una, **qué servicios reservables atiende** (selector múltiple con atajo «Todos»). *El modelo actual no relaciona profesionales con servicios; sin esto una clienta podría reservar «Coloración» con quien no la hace.*
 5. **«Cualquiera»** — Opción global para permitir que la clienta no elija profesional.
@@ -154,7 +154,7 @@ Aplican a todas las historias de esta especificación (se verifican en la revisi
 
 ### Notas
 - **Migración:** `booking_settings` (1 fila por tenant, `slug` con índice único global), `salon_services.bookable_online`, `professionals.bookable_online`, `booking_professional_services`; columnas de WhatsApp en `booking_settings` (`wa_booking_confirmations`, `wa_reminders`, `wa_reply_buttons`, `wa_show_salon_phone`).
-- **Errores nuevos:** `BOOKING_SLUG_TAKEN`, `BOOKING_SLUG_INVALID`, `BOOKING_NOT_READY`, `BOOKING_NOT_CONFIGURED`.
+- **Errores nuevos:** `BOOKING_SLUG_TAKEN`, `BOOKING_SLUG_LENGTH_INVALID`, `BOOKING_SLUG_FORMAT_INVALID`, `BOOKING_SLUG_RESERVED`, `BOOKING_SLUG_PLATFORM_ONLY`, `BOOKING_NOT_READY`, `BOOKING_NOT_CONFIGURED`.
 - **Código:** `BookingAccess` (calca `AssistantAccess`, `FLAG = "ONLINE_BOOKING"`); `WhatsAppAccess` combina ambos flags.
 - **E2E:** `hu-rsv-02-configurar-reservas.spec.ts`.
 
@@ -288,7 +288,7 @@ Aplican a todas las historias de esta especificación (se verifican en la revisi
 **para** ponerlo en Instagram, WhatsApp y el local.
 
 ### Criterios de aceptación
-1. **Pantalla «Compartir»** (dentro de Reservas online) — Enlace copiable, texto sugerido para la biografía de Instagram y un botón para compartir por WhatsApp (abre WhatsApp con el texto; **no usa la API de WhatsApp**).
+1. **Pantalla «Compartir»** (dentro de Reservas online) — Texto sugerido para la biografía de Instagram (copiable), mensaje de WhatsApp **visible y copiable** con un botón para compartir por WhatsApp (abre WhatsApp con el texto; **no usa la API de WhatsApp**) y **un enlace copiable por cada origen** (Instagram, Facebook, TikTok, Google, cartel o local y WhatsApp), cada uno con su `?c=` para poder medirlo.
 2. **QR** — Descarga en PNG y una vista imprimible para cartel (impresión del navegador). Reutiliza la generación de QR que ya existe para el KuDE.
 3. **Enlaces por origen** — `?c=instagram|facebook|tiktok|google|local|whatsapp`. Se guarda en el turno y, si la clienta es nueva, como su canal de adquisición. Mapeo: `local` → `PASO_POR_EL_LOCAL`; `whatsapp` → `OTRO` con detalle «WhatsApp» (el enum actual no tiene WhatsApp).
 4. **Origen desconocido** — Se ignora y no rompe la reserva.
@@ -500,7 +500,7 @@ Texto base de ejemplo (`pelu_turno_confirmado`): «Hola {{1}}, tu turno en {{2}}
 1. **Modelo** — La clienta guarda `whatsapp_opt_in`, fecha, origen (`ONLINE_BOOKING`, `STAFF`, `EMAIL_LINK`, `REPLY`) y, si se retira, `whatsapp_opt_out_at`. Los turnos online además guardan su propio consentimiento (RSV-05, criterio 9).
 2. **Alta en el salón** — En la ficha de la clienta, un interruptor «Acepta recibir avisos por WhatsApp», con texto de ayuda: «Activalo solo si la clienta lo aceptó». Queda registrado quién y cuándo (`audit_log`).
 3. **Alta desde el email** — El recordatorio por email que sigue existiendo incluye el enlace «Recibir mis avisos por WhatsApp», firmado y regenerable como el de RSV-06, hacia una página mínima con un botón de confirmación; al confirmar, registra el consentimiento con origen `EMAIL_LINK`. Es la vía para las clientas existentes que hoy no tienen consentimiento.
-4. **Retiro** — Por el salón (el mismo interruptor) o por la clienta respondiendo `BAJA` (HU-WAP-06). Surte efecto **de inmediato**: un mensaje en cola se cancela antes de enviarse (RT-11).
+4. **Retiro** — Por el salón (el mismo interruptor) o por la clienta respondiendo `BAJA` (HU-WAP-06). Surte efecto **de inmediato**: un mensaje en cola no se envía por WhatsApp (RT-11). El retiro es solo de WhatsApp: ese mismo aviso sale **por email** si el mensaje tiene dirección (el respaldo de HU-WAP-07, una sola vez), igual que cuando el retiro ya se conocía al armar el aviso.
 5. **Baja a nivel de plataforma** — Como el número es **uno solo**, una baja por respuesta se guarda por **celular** en `whatsapp_opt_outs` y aplica a **todos** los salones. Un salón no puede reactivar ese celular con su interruptor; la clienta debe responder `ALTA` (o volver a marcar la casilla en una reserva online, que la reactiva).
 6. **Clientas existentes** — No se les asume consentimiento. Mientras no lo den, siguen recibiendo recordatorio por email como hoy (D11).
 7. **Clienta ocasional** — La genérica «CLIENTE OCASIONAL» nunca recibe WhatsApp.

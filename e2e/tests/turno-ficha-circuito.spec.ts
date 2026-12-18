@@ -367,6 +367,23 @@ test.describe("Turno y ficha de servicio", () => {
     expect(appt.serviceRecordId).not.toBeNull();
   });
 
+  test("la ficha creada desde el turno toma el precio del servicio del catálogo (no 0)", async ({ request }) => {
+    const admin = await loginAsDemoApi(request);
+    const seed = await seedCategoryServiceProfessional(request, admin); // service at 50.000
+    const client = await seedClient(request, admin, `E2E TF Precio ${Date.now()}`);
+    const turno = await seedTurno(request, admin, seed, client.id);
+
+    const created = await apiPostJson<Ficha & { totalAmount: string | number }>(
+      request,
+      admin,
+      `/api/appointments/${turno.id}/service-record`,
+      {},
+    );
+    expect(created.lines).toHaveLength(1);
+    expect(Number(created.lines[0].unitPrice)).toBe(50_000);
+    expect(Number(created.totalAmount)).toBe(50_000);
+  });
+
   test("cancelar el turno suelta la ficha abierta (queda abierta, sin turno)", async ({ request }) => {
     const admin = await loginAsDemoApi(request);
     const seed = await seedCategoryServiceProfessional(request, admin);
@@ -827,9 +844,18 @@ test.describe("Turno y ficha de servicio", () => {
       data: {},
     });
     expect(created.status(), await created.text()).toBe(201);
-    const body = (await created.json()) as { totalAmount: unknown; lines: { unitPrice: unknown }[] };
+    const body = (await created.json()) as { id: number; totalAmount: unknown; lines: { unitPrice: unknown }[] };
     expect(body.totalAmount).toBeNull();
     expect(body.lines.every((l) => l.unitPrice === null)).toBe(true);
+    // She never sees the amount, but the ficha is born with the catalog price of the turno's
+    // service (seeded at 50.000), not with 0: the administrator reads it.
+    const seen = await apiGetJson<Ficha & { totalAmount: string | number }>(
+      request,
+      admin,
+      `/api/service-records/${body.id}`,
+    );
+    expect(Number(seen.lines[0].unitPrice)).toBe(50_000);
+    expect(Number(seen.totalAmount)).toBe(50_000);
 
     // Someone else's turno: forbidden.
     const foreign = await seedTurno(request, admin, seed, client.id);

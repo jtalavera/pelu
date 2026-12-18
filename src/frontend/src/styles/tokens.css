@@ -300,22 +300,3 @@ h1, h2, h3, h4 {
   border: none;
   color: var(--color-danger);
 }
-
-.badge {
-  font-size: 10px;
-  font-weight: 500;
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  display: inline-block;
-  white-space: nowrap;
-}
-
-.badge.b-ok {
-  background: var(--color-success-lt);
-  color: var(--color-success);
-}
-
-.badge.b-neu {
-  background: var(--color-stone-md);
-  color: var(--color-ink-3);
-}

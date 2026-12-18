@@ -91,6 +91,8 @@ test.describe("HU-62 · Sincronizar catálogo", () => {
     await page.locator("#platform-tenants-search").fill(world.s1.name);
     await page.locator("#platform-tenants-search").press("Enter");
     await page.getByTestId(`platform-tenant-row-${world.s1.id}`).click();
+    // HU-85: the Stock block is its own section of the dialog (its tab shows once Stock is known to be on).
+    await page.getByTestId("tenant-edit-tab-stock").click();
     const section = page.getByTestId("tenant-stock-section");
     await expect(section).toBeVisible();
     await expect(page.getByTestId("tenant-stock-last-sync")).toContainText("Last catalog sync:");
@@ -114,6 +116,7 @@ test.describe("HU-62 · Sincronizar catálogo", () => {
     await page.getByTestId(`platform-tenant-row-${world.s3.id}`).click();
     await expect(page.locator("#tenant-edit-tier")).toBeVisible();
     await expect(page.getByTestId("tenant-stock-section")).toHaveCount(0);
+    await expect(page.getByTestId("tenant-edit-tab-stock")).toHaveCount(0);
     // …and the endpoint refuses it.
     const refused = await pelu(`/api/platform/tenants/${world.s3.id}/stock/catalog-sync`, {
       token: platform,

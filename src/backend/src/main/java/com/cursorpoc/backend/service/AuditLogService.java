@@ -39,6 +39,15 @@ public class AuditLogService {
   /** Largest page a client may ask for. */
   static final int MAX_PAGE_SIZE = 100;
 
+  /** HU-83: where the platform saves a salon's fiscal data (audited by its controller). */
+  public static final String PLATFORM_FISCAL_DATA_PATTERN =
+      "/api/platform/tenants/{id}/fiscal-data";
+
+  /** HU-83: resource / operation under which that change is recorded. */
+  public static final String FISCAL_DATA_RESOURCE = "tenants";
+
+  public static final String FISCAL_DATA_OPERATION = "fiscal-data";
+
   private static final Set<String> MUTATING_METHODS = Set.of("POST", "PUT", "PATCH", "DELETE");
 
   /**
@@ -86,7 +95,11 @@ public class AuditLogService {
     if (!pattern.startsWith("/api/")) {
       return false;
     }
-    if (pattern.contains("-test-support") || pattern.endsWith("/validate-headers")) {
+    // HU-83: the platform's fiscal-data change is recorded by its own controller, against the
+    // salon and with the reason; the generic row would repeat it with no tenant.
+    if (pattern.contains("-test-support")
+        || pattern.endsWith("/validate-headers")
+        || pattern.equals(PLATFORM_FISCAL_DATA_PATTERN)) {
       return false;
     }
     return EXCLUDED_PREFIXES.stream().noneMatch(pattern::startsWith);
@@ -223,6 +236,46 @@ public class AuditLogService {
     }
   }
 
+  /**
+   * HU-83: records an action the Platform Admin takes ON a salon from the platform console (not
+   * inside it), against that salon's trail, with the optional reason they gave. Same guarantees as
+   * {@link #record}: never throws, own transaction.
+   */
+  @Transactional(propagation = Propagation.REQUIRES_NEW)
+  public void recordPlatformAction(
+      FemmeUserPrincipal principal,
+      long tenantId,
+      String resource,
+      String operation,
+      String entityId,
+      String detail) {
+    try {
+      AuditLog row = new AuditLog();
+      row.setTenantId(tenantId);
+      row.setUserId(principal.getUserId());
+      row.setUserEmail(principal.getUsername());
+      row.setUserRole(UserRole.PLATFORM_ADMIN.name());
+      row.setHttpMethod("PUT");
+      row.setResource(truncate(resource, 64));
+      row.setOperation(truncate(operation, 64));
+      row.setPathPattern(truncate("/api/platform/tenants/{id}/" + operation, 255));
+      row.setEntityId(truncate(entityId, 64));
+      row.setStatusCode(200);
+      row.setDetail(truncate(detail, 500));
+      row.setCreatedAt(Instant.now());
+      auditLogRepository.save(row);
+    } catch (RuntimeException e) {
+      log.error("audit: could not record {}/{} ({})", resource, operation, e.toString());
+    }
+  }
+
+  /** The newest row of {@code resource}/{@code operation} on a salon, if any. */
+  @Transactional(readOnly = true)
+  public java.util.Optional<AuditLog> lastAction(long tenantId, String resource, String operation) {
+    return auditLogRepository.findFirstByTenantIdAndResourceAndOperationOrderByCreatedAtDescIdDesc(
+        tenantId, resource, operation);
+  }
+
   /** Source of the actions a client takes by replying over WhatsApp (HU-WAP-06). */
   public static final String SOURCE_WHATSAPP = "WHATSAPP";
 
@@ -260,9 +313,29 @@ public class AuditLogService {
     }
   }
 
+  /** The salon's view: rows never carry the free-text reason (see {@link AuditLogResponse}). */
   @Transactional(readOnly = true)
   public PageResponse<AuditLogResponse> search(
       Long tenantId, String from, String to, String resource, String q, int page, int size) {
+    return search(tenantId, from, to, resource, q, page, size, false);
+  }
+
+  /** The platform's view: rows carry the reason the person gave, when there is one. */
+  @Transactional(readOnly = true)
+  public PageResponse<AuditLogResponse> searchForPlatform(
+      Long tenantId, String from, String to, String resource, String q, int page, int size) {
+    return search(tenantId, from, to, resource, q, page, size, true);
+  }
+
+  private PageResponse<AuditLogResponse> search(
+      Long tenantId,
+      String from,
+      String to,
+      String resource,
+      String q,
+      int page,
+      int size,
+      boolean withDetail) {
     Instant fromInstant =
         SearchRangeLimits.resolveFrom(
             parseDayStart(from), timeProperties.zoneId(), SearchRangeLimits.TOO_OLD);
@@ -299,7 +372,8 @@ public class AuditLogService {
                         a.getOperation(),
                         a.getEntityId(),
                         a.getStatusCode(),
-                        a.getCreatedAt()))
+                        a.getCreatedAt(),
+                        withDetail ? a.getDetail() : null))
             .toList();
     return new PageResponse<>(
         content,

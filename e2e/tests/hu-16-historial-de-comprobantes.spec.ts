@@ -1,14 +1,5 @@
 import { expect, test } from "@playwright/test";
-import {
-  apiBaseUrl,
-  apiPostJson,
-  apiPutJson,
-  ensureActiveFiscalStampForInvoices,
-  ensureCashSessionOpenApi,
-  loginAsDemoApi,
-  seedCategoryServiceProfessional,
-  seedClient,
-} from "../fixtures/api";
+import { apiBaseUrl, apiPostJson, ensureActiveFiscalStampForInvoices, ensureCashSessionOpenApi, loginAsDemoApi, seedCategoryServiceProfessional, seedClient, putBusinessProfileApi } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
 import { ensureCashSessionOpen, fillPaymentAmount, goToBillingHome, goToInvoiceHistory, searchInvoiceHistory, showPaymentAmounts } from "../fixtures/billing";
 import { clickIssueInvoiceAndExpectSuccess, pickServiceLine } from "../fixtures/invoice";
@@ -24,7 +15,7 @@ test.describe("HU-16 · Historial de comprobantes", () => {
   test("HU-16 · 2 filtros por fecha y estado", async ({ page, request }) => {
     test.setTimeout(90_000);
     const token = await loginAsDemoApi(request);
-    await apiPutJson(request, token, "/api/business-profile", {
+    await putBusinessProfileApi(request, {
       businessName: "Demo salon",
       ruc: "80000005-6",
       address: null,

@@ -41,7 +41,8 @@ import { openBookingTab } from "../fixtures/ui";
 // requirements/user_stories/Especificacion_Reserva_Online_y_Ficha_Tecnica.md
 //
 // Cobertura por criterio:
-//  1 pantalla «Compartir» ... enlace con origen, texto para la biografía de Instagram (copiable) y botón de WhatsApp (wa.me, sin la API)
+//  1 pantalla «Compartir» ... enlace con origen, texto para la biografía de Instagram (copiable), mensaje de WhatsApp (visible, copiable y botón wa.me, sin la API)
+//                             y un enlace copiable por cada origen (Instagram, Facebook, TikTok, Google, local, WhatsApp)
 //  2 QR ..................... PNG por API y descarga desde la pantalla; vista imprimible con el cartel (el contenido del QR: JUnit)
 //  3 enlaces por origen ..... `?c=` se guarda en el turno y, si la clienta es nueva, como su canal; local → PASO_POR_EL_LOCAL;
 //                             whatsapp → OTRO con detalle «WhatsApp»; la pantalla pública manda el origen al confirmar
@@ -191,6 +192,33 @@ test.describe("HU-RSV-10 · Compartir, QR y origen", () => {
     await expect(page.getByTestId("booking-share-print-now")).toBeVisible();
   });
 
+  test("AC1 pantalla: el mensaje de WhatsApp se ve y se copia, y hay un enlace copiable por cada origen", async ({ page }) => {
+    await loginAsDemo(page);
+    await page.goto("/app/settings/booking");
+    await openBookingTab(page, "share");
+    await expect(page.getByTestId("booking-share")).toBeVisible({ timeout: 15_000 });
+    const api = await share(page.request);
+
+    // WhatsApp: its message is on screen (not only behind the button), copyable and with its own origin.
+    await expect(page.getByTestId("booking-share-whatsapp-text")).toHaveValue(new RegExp(`/r/${slug}\\?c=whatsapp`));
+    await page.getByTestId("booking-share-whatsapp-copy").click();
+    await expect(page.getByTestId("booking-share-whatsapp-copy")).toHaveText("Copied!");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(api.whatsappText);
+
+    // One link per origin, each with its own ?c=, and its button copies exactly that link.
+    const origins = ["instagram", "facebook", "tiktok", "google", "local", "whatsapp"];
+    await expect(page.getByTestId("booking-share-links").locator("li")).toHaveCount(origins.length);
+    for (const origin of origins) {
+      const link = page.getByTestId(`booking-share-link-${origin}`);
+      await expect(link).toHaveText(new RegExp(`/r/${slug}\\?c=${origin}$`));
+      await page.getByTestId(`booking-share-link-copy-${origin}`).click();
+      await expect(page.getByTestId(`booking-share-link-copy-${origin}`)).toHaveText("Copied!");
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(api.links.find((l) => l.origin === origin)!.url);
+    }
+    // Only the link just copied shows «Copied!»; the others keep «Copy link».
+    await expect(page.getByTestId("booking-share-link-copy-instagram")).toHaveText("Copy link");
+  });
+
   test("AC2 API: el QR es un PNG, solo para la administradora", async ({ request }) => {
     const res = await getShareQrApi(request, token, "local");
     expect(res.status()).toBe(200);
@@ -270,6 +298,8 @@ test.describe("HU-RSV-10 · Compartir, QR y origen", () => {
     }
     const total = s.counts.reduce((sum, c) => sum + c.count, 0);
     await expect(page.getByTestId("booking-share-count-total")).toContainText(String(total));
+    // HU-86 AC5: the counts go in the standard table (Source / Bookings) with a total row.
+    await expect(page.getByTestId("booking-share-stats-table").locator("thead th")).toHaveText(["Source", "Bookings"]);
   });
 
   test("seguridad: sin sesión o con una profesional, 403; sin dirección configurada, 409", async ({ request }) => {

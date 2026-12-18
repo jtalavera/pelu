@@ -12,7 +12,16 @@ import {
  * HU-62: Stock block in the Platform Admin's tenant dialog — last catalog sync and a
  * "Sincronizar catálogo con Stock" button. Rendered only when the tenant has Stock.
  */
-export function TenantStockSection({ tenantId, dateLocale }: { tenantId: number; dateLocale: string }) {
+export function TenantStockSection({
+  tenantId,
+  dateLocale,
+  onStockEnabled,
+}: {
+  tenantId: number;
+  dateLocale: string;
+  /** HU-85: lets the dialog show its «Stock» section only when the tenant has Stock. */
+  onStockEnabled?: (enabled: boolean) => void;
+}) {
   const { t } = useTranslation();
   const [status, setStatus] = useState<TenantStockStatus | null>(null);
   const [syncing, setSyncing] = useState(false);
@@ -21,11 +30,14 @@ export function TenantStockSection({ tenantId, dateLocale }: { tenantId: number;
 
   const load = useCallback(async () => {
     try {
-      setStatus(await fetchTenantStockStatus(tenantId));
+      const next = await fetchTenantStockStatus(tenantId);
+      setStatus(next);
+      onStockEnabled?.(next.stockEnabled);
     } catch {
       setStatus(null);
+      onStockEnabled?.(false);
     }
-  }, [tenantId]);
+  }, [tenantId, onStockEnabled]);
 
   useEffect(() => {
     void load();

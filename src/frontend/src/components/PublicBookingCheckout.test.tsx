@@ -279,6 +279,30 @@ describe("PublicBookingCheckout", () => {
     expect(screen.getByTestId("public-booking-done-title").textContent).toContain("Recibimos tu solicitud");
   });
 
+  it("the success screen shows the progress steps and the date block of the turno", async () => {
+    confirmMock.mockResolvedValue({ ...booked, status: "PENDING" });
+    await reachCodeStep();
+    await userEvent.type(screen.getByTestId("public-booking-code-input"), "123456");
+    await userEvent.click(screen.getByTestId("public-booking-confirm"));
+    const steps = await screen.findByTestId("public-booking-done-steps");
+    const items = Array.from(steps.querySelectorAll("li"));
+    expect(items.map((li) => li.textContent)).toEqual(["Solicitud enviada", "Pendiente de aprobación", "Confirmado"]);
+    expect(items[1].getAttribute("aria-current")).toBe("step"); // waiting for the salon
+    expect(items[0].getAttribute("aria-current")).toBeNull();
+    const details = screen.getByTestId("public-booking-done-details").textContent ?? "";
+    expect(details).toMatch(/\b11\b/); // the day of 2026-12-11 on the date block
+  });
+
+  it("a confirmed turno shows every step as done", async () => {
+    confirmMock.mockResolvedValue(booked);
+    await reachCodeStep();
+    await userEvent.type(screen.getByTestId("public-booking-code-input"), "123456");
+    await userEvent.click(screen.getByTestId("public-booking-confirm"));
+    const steps = await screen.findByTestId("public-booking-done-steps");
+    expect(steps.querySelector("[aria-current]")).toBeNull();
+    expect(screen.getByTestId("public-booking-done-status").textContent).toBe("Confirmado");
+  });
+
   it("without email or consent, the screen promises no message and says to keep the data", async () => {
     confirmMock.mockResolvedValue(booked);
     await reachCodeStep();

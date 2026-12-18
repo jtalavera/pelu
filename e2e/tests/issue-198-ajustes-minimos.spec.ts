@@ -1,16 +1,7 @@
 import { createRequire } from "node:module";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
-import {
-  apiBaseUrl,
-  apiPostJson,
-  apiPutJson,
-  ensureActiveFiscalStampForInvoices,
-  ensureCashSessionOpenApi,
-  loginAsDemoApi,
-  seedCategoryServiceProfessional,
-  setTenantFeatureFlag,
-} from "../fixtures/api";
+import { apiBaseUrl, apiPostJson, ensureActiveFiscalStampForInvoices, ensureCashSessionOpenApi, loginAsDemoApi, seedCategoryServiceProfessional, setTenantFeatureFlag, putBusinessProfileApi } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
 import { goToBillingHome } from "../fixtures/billing";
 import { openManualVoidingForm, unfoldSifen } from "../fixtures/ui";
@@ -33,7 +24,7 @@ const FIXTURE_CERT_RUC = "12345678-9";
 
 async function enableSifen(request: APIRequestContext, token: string) {
   await setTenantFeatureFlag(request, DEMO_TENANT_ID, FLAG_KEY, true);
-  await apiPutJson(request, token, "/api/business-profile", {
+  await putBusinessProfileApi(request, {
     businessName: "Peluqueria E2E 198",
     ruc: FIXTURE_CERT_RUC,
     address: "Avda. Mcal. Lopez 1234",

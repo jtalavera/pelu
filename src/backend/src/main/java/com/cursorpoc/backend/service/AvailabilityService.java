@@ -3,10 +3,12 @@ package com.cursorpoc.backend.service;
 import com.cursorpoc.backend.config.FemmeTimeProperties;
 import com.cursorpoc.backend.domain.Appointment;
 import com.cursorpoc.backend.domain.Professional;
+import com.cursorpoc.backend.domain.ProfessionalBreak;
 import com.cursorpoc.backend.domain.ProfessionalSchedule;
 import com.cursorpoc.backend.domain.ProfessionalTimeOff;
 import com.cursorpoc.backend.domain.SalonClosure;
 import com.cursorpoc.backend.repository.AppointmentRepository;
+import com.cursorpoc.backend.repository.ProfessionalBreakRepository;
 import com.cursorpoc.backend.repository.ProfessionalRepository;
 import com.cursorpoc.backend.repository.ProfessionalScheduleRepository;
 import com.cursorpoc.backend.repository.ProfessionalTimeOffRepository;
@@ -66,6 +68,7 @@ public class AvailabilityService {
 
   private final ProfessionalRepository professionalRepository;
   private final ProfessionalScheduleRepository scheduleRepository;
+  private final ProfessionalBreakRepository breakRepository;
   private final AppointmentRepository appointmentRepository;
   private final AppointmentConflictChecker conflictChecker;
   private final FemmeTimeProperties timeProperties;
@@ -75,6 +78,7 @@ public class AvailabilityService {
   public AvailabilityService(
       ProfessionalRepository professionalRepository,
       ProfessionalScheduleRepository scheduleRepository,
+      ProfessionalBreakRepository breakRepository,
       AppointmentRepository appointmentRepository,
       FemmeTimeProperties timeProperties,
       ProfessionalTimeOffRepository timeOffRepository,
@@ -83,6 +87,7 @@ public class AvailabilityService {
     this.closureRepository = closureRepository;
     this.professionalRepository = professionalRepository;
     this.scheduleRepository = scheduleRepository;
+    this.breakRepository = breakRepository;
     this.appointmentRepository = appointmentRepository;
     this.conflictChecker = new AppointmentConflictChecker(appointmentRepository);
     this.timeProperties = timeProperties;
@@ -225,6 +230,7 @@ public class AvailabilityService {
   private record Loaded(
       List<Professional> professionals,
       Map<Long, List<ProfessionalSchedule>> schedules,
+      Map<Long, ProfessionalBreak> breaks,
       Map<Long, List<Appointment>> busy,
       Map<Long, List<ProfessionalTimeOff>> away,
       List<SalonClosure> closures) {
@@ -247,6 +253,7 @@ public class AvailabilityService {
             .filter(p -> onlyIds == null || onlyIds.contains(p.getId()))
             .toList();
     Map<Long, List<ProfessionalSchedule>> schedules = new HashMap<>();
+    Map<Long, ProfessionalBreak> breaks = new HashMap<>();
     Map<Long, List<Appointment>> busy = new HashMap<>();
     Map<Long, List<ProfessionalTimeOff>> away = new HashMap<>();
     List<SalonClosure> closures = List.of();
@@ -255,6 +262,10 @@ public class AvailabilityService {
       for (ProfessionalSchedule s :
           scheduleRepository.findByProfessionalIdInOrderByDayOfWeekAscIdAsc(ids)) {
         schedules.computeIfAbsent(s.getProfessional().getId(), k -> new ArrayList<>()).add(s);
+      }
+      // HU-79: the daily break of each professional (one per professional).
+      for (ProfessionalBreak b : breakRepository.findByProfessionalIdIn(ids)) {
+        breaks.put(b.getProfessional().getId(), b);
       }
       Instant rangeStart = from.atStartOfDay(zone).toInstant();
       Instant rangeEnd = to.plusDays(1).atStartOfDay(zone).toInstant();
@@ -276,7 +287,7 @@ public class AvailabilityService {
       }
       closures = closureRepository.findOverlapping(tenantId, rangeStart, rangeEnd);
     }
-    return new Loaded(professionals, schedules, busy, away, closures);
+    return new Loaded(professionals, schedules, breaks, busy, away, closures);
   }
 
   /** Free start times of one professional on one day, from already loaded data. */
@@ -291,6 +302,7 @@ public class AvailabilityService {
       int max) {
     ZoneId zone = timeProperties.zoneId();
     List<Slot> slots = new ArrayList<>();
+    ProfessionalBreak dailyBreak = data.breaks().get(p.getId());
     for (ProfessionalSchedule block : data.schedules().getOrDefault(p.getId(), List.of())) {
       if (block.getDayOfWeek() != date.getDayOfWeek().getValue()) {
         continue;
@@ -303,6 +315,10 @@ public class AvailabilityService {
         Instant start = date.atTime(time).atZone(zone).toInstant();
         Instant end = start.plus(Duration.ofMinutes(durationMinutes));
         if (start.isBefore(notBefore) || !matches(part, time)) {
+          continue;
+        }
+        // HU-79: no slot may overlap her daily break (one ending exactly when it starts is fine).
+        if (overlapsBreak(dailyBreak, date, time, durationMinutes)) {
           continue;
         }
         boolean closed =
@@ -330,6 +346,18 @@ public class AvailabilityService {
     }
     slots.sort((a, b) -> a.startAt().compareTo(b.startAt()));
     return slots.size() > max ? slots.subList(0, max) : slots;
+  }
+
+  /** Whether [time, time + duration) overlaps her daily break of {@code date}, if it applies. */
+  private static boolean overlapsBreak(
+      ProfessionalBreak dailyBreak, LocalDate date, LocalTime time, int durationMinutes) {
+    if (dailyBreak == null || !dailyBreak.appliesOn(date.getDayOfWeek().getValue())) {
+      return false;
+    }
+    int start = time.toSecondOfDay() / 60;
+    int end = start + durationMinutes;
+    return start < dailyBreak.getEndTime().toSecondOfDay() / 60
+        && end > dailyBreak.getStartTime().toSecondOfDay() / 60;
   }
 
   /** The first day after {@code after} (within {@code daysAhead}) that has any free slot. */
@@ -377,6 +405,19 @@ public class AvailabilityService {
         scheduleRepository.findByProfessionalIdOrderByDayOfWeekAscIdAsc(professionalId);
     if (all.isEmpty()) {
       return true;
+    }
+    // HU-79: a stretch that touches her daily break is not «inside her hours» either.
+    boolean sameDay = s.toLocalDate().equals(e.toLocalDate());
+    if (sameDay
+        && breakRepository
+            .findByProfessionalId(professionalId)
+            .filter(b -> b.appliesOn(s.getDayOfWeek().getValue()))
+            .filter(
+                b ->
+                    s.toLocalTime().isBefore(b.getEndTime())
+                        && e.toLocalTime().isAfter(b.getStartTime()))
+            .isPresent()) {
+      return false;
     }
     return all.stream()
         .filter(b -> b.getDayOfWeek() == s.getDayOfWeek().getValue())

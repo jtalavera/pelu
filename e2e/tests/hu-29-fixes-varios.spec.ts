@@ -1,14 +1,5 @@
 import { expect, test } from "@playwright/test";
-import {
-  API_BASE,
-  apiPostJson,
-  apiPutJson,
-  ensureActiveFiscalStampForInvoices,
-  ensureCashSessionOpenApi,
-  loginAsDemoApi,
-  seedCategoryServiceProfessional,
-  seedClient,
-} from "../fixtures/api";
+import { API_BASE, apiPostJson, ensureActiveFiscalStampForInvoices, ensureCashSessionOpenApi, loginAsDemoApi, seedCategoryServiceProfessional, seedClient, putBusinessProfileApi } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
 import { ensureCashSessionOpen, fillPaymentAmount, goToBillingHome, openMoreOptions, openLineMoreOptions } from "../fixtures/billing";
 import { pickServiceLine, ensurePaymentMethodChosen } from "../fixtures/invoice";
@@ -17,7 +8,7 @@ import { setControlledInputValue } from "../fixtures/ui";
 test.describe.configure({ mode: "serial" });
 
 async function setBusinessRuc(request: import("@playwright/test").APIRequestContext, token: string) {
-  await apiPutJson(request, token, "/api/business-profile", {
+  await putBusinessProfileApi(request, {
     businessName: "Demo salon",
     ruc: "80000005-6",
     address: null,

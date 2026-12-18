@@ -19,7 +19,14 @@ function share(overrides: Partial<BookingShare> = {}): BookingShare {
     url: "https://app.example.com/r/bella",
     instagramText: "Reservá tu turno en Salón Bella 👇\nhttps://app.example.com/r/bella?c=instagram",
     whatsappText: "Hola! Podés reservar acá: https://app.example.com/r/bella?c=whatsapp",
-    links: [],
+    links: [
+      { origin: "instagram", url: "https://app.example.com/r/bella?c=instagram" },
+      { origin: "facebook", url: "https://app.example.com/r/bella?c=facebook" },
+      { origin: "tiktok", url: "https://app.example.com/r/bella?c=tiktok" },
+      { origin: "google", url: "https://app.example.com/r/bella?c=google" },
+      { origin: "local", url: "https://app.example.com/r/bella?c=local" },
+      { origin: "whatsapp", url: "https://app.example.com/r/bella?c=whatsapp" },
+    ],
     counts: [
       { origin: "instagram", count: 3 },
       { origin: "facebook", count: 0 },
@@ -57,6 +64,33 @@ describe("BookingShareSection (RSV-10)", () => {
     expect(wa.getAttribute("href")).toBe(`https://wa.me/?text=${encodeURIComponent(share().whatsappText)}`);
     expect(await screen.findByTestId("booking-share-qr")).toBeTruthy();
     expect(api.fetchBookingQr).toHaveBeenCalledWith("local");
+  });
+
+  it("shows the WhatsApp message in its own box, copyable, next to the button that opens WhatsApp", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    show();
+    const box = (await screen.findByTestId("booking-share-whatsapp-text")) as HTMLTextAreaElement;
+    expect(box.value).toBe(share().whatsappText);
+    await userEvent.click(screen.getByTestId("booking-share-whatsapp-copy"));
+    expect(writeText).toHaveBeenCalledWith(share().whatsappText);
+    expect((await screen.findByTestId("booking-share-whatsapp-copy")).textContent).toBe("¡Copiado!");
+  });
+
+  it("lists one link per origin, each with its own ?c= and a button that copies exactly that link", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    show();
+    await screen.findByTestId("booking-share-links");
+    for (const origin of ["instagram", "facebook", "tiktok", "google", "local", "whatsapp"]) {
+      expect(screen.getByTestId(`booking-share-link-${origin}`).textContent).toBe(`https://app.example.com/r/bella?c=${origin}`);
+    }
+    expect(screen.getByTestId("booking-share-link-row-local").textContent).toContain("Cartel o local");
+    await userEvent.click(screen.getByTestId("booking-share-link-copy-tiktok"));
+    expect(writeText).toHaveBeenCalledWith("https://app.example.com/r/bella?c=tiktok");
+    expect(screen.getByTestId("booking-share-link-copy-tiktok").textContent).toBe("¡Copiado!");
+    expect(screen.getByTestId("booking-share-link-copy-google").textContent).toBe("Copiar enlace"); // only the one copied
+    expect(screen.getByRole("button", { name: "Copiar el enlace de TikTok" })).toBeTruthy();
   });
 
   it("lists the bookings by origin of the last 30 days, without the empty ones, and the total", async () => {

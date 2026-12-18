@@ -18,17 +18,7 @@
 
 import zlib from "node:zlib";
 import { expect, test } from "@playwright/test";
-import {
-  API_BASE,
-  apiGetJson,
-  apiPostJson,
-  apiPutJson,
-  ensureActiveFiscalStampForInvoices,
-  ensureCashSessionOpenApi,
-  loginAsDemoApi,
-  seedCategoryServiceProfessional,
-  seedClient,
-} from "../fixtures/api";
+import { API_BASE, apiGetJson, apiPostJson, ensureActiveFiscalStampForInvoices, ensureCashSessionOpenApi, loginAsDemoApi, seedCategoryServiceProfessional, seedClient, putBusinessProfileApi } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
 import { choosePaymentMethod, ensureCashSessionOpen, fillPaymentAmount, goToBillingHome, showPaymentAmounts } from "../fixtures/billing";
 import { clickIssueInvoiceAndExpectSuccess, pickServiceLine, ensurePaymentMethodChosen } from "../fixtures/invoice";
@@ -62,7 +52,7 @@ async function setBusinessRuc(
   token: string,
   ruc: string | null,
 ) {
-  await apiPutJson(request, token, "/api/business-profile", {
+  await putBusinessProfileApi(request, {
     businessName: "Demo salon",
     ruc,
     address: null,
@@ -670,7 +660,7 @@ test("Issue #55 · PDF de comprobante contiene monto total en letras en español
   request,
 }) => {
   const token = await loginAsDemoApi(request);
-  await apiPutJson(request, token, "/api/business-profile", {
+  await putBusinessProfileApi(request, {
     businessName: "Demo salon",
     ruc: "80000005-6",
     address: null,

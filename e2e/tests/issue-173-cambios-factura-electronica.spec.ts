@@ -6,18 +6,7 @@ const nodeRequire = createRequire(import.meta.url);
 const pdfParse = nodeRequire("pdf-parse/lib/pdf-parse.js") as (
   data: Buffer,
 ) => Promise<{ text: string }>;
-import {
-  apiBaseUrl,
-  apiGetJson,
-  apiPostJson,
-  apiPutJson,
-  ensureActiveFiscalStampForInvoices,
-  ensureCashSessionOpenApi,
-  loginAsDemoApi,
-  seedCategoryServiceProfessional,
-  seedClient,
-  setTenantFeatureFlag,
-} from "../fixtures/api";
+import { apiBaseUrl, apiGetJson, apiPostJson, ensureActiveFiscalStampForInvoices, ensureCashSessionOpenApi, loginAsDemoApi, seedCategoryServiceProfessional, seedClient, setTenantFeatureFlag, putBusinessProfileApi } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
 import { openFichaByText } from "../fixtures/ui";
 import { ensureCashSessionOpen, fillPaymentAmount, goToBillingHome, goToInvoiceHistory } from "../fixtures/billing";
@@ -50,7 +39,7 @@ const line = (serviceId: number, description: string) => ({
 const payment = { method: "CASH", amount: 45000 };
 
 async function ensureSifenIssuerBusinessProfile(request: APIRequestContext, token: string) {
-  await apiPutJson(request, token, "/api/business-profile", {
+  await putBusinessProfileApi(request, {
     businessName: "Peluqueria E2E 173",
     ruc: FIXTURE_CERT_RUC,
     address: "Avda. Mcal. Lopez 1234",

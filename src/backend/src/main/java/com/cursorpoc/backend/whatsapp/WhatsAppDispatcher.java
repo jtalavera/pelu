@@ -173,14 +173,17 @@ public class WhatsAppDispatcher {
             throw new WhatsAppSendException(WhatsAppErrorCode.INVALID_RECIPIENT);
           }
           if (block != null) {
-            // Consent withdrawn or phone opted out since it was queued: not sent, no email either
-            // (RT-11). The client asked not to be told over WhatsApp.
-            store.markCancelled(messageId, block.name());
+            // Consent withdrawn or phone opted out since it was queued: not sent over WhatsApp
+            // (RT-11). A BAJA only stops WhatsApp, so the notice still goes by email if the
+            // message has an address, the same as when the opt-out is known before queuing.
+            store.markFailed(messageId, block.name());
             log.info(
-                "WHATSAPP message cancelled tenantId={} messageId={} reason={}",
+                "WHATSAPP message not sent (no consent) tenantId={} messageId={} reason={};"
+                    + " trying email",
                 m.getTenantId(),
                 messageId,
                 block);
+            fallback.sendIfEligible(messageId);
             return;
           }
         }

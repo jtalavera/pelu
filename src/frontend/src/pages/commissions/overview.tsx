@@ -18,13 +18,13 @@ export const useOverview = () => useContext(OverviewContext);
 /** How each state of a professional in a period is told, colored and acted on. */
 export const STATUS_META: Record<
   OverviewStatus,
-  { chip: string; action: "GENERATE" | "APPROVE" | "PAY" | "VIEW" | null; dot: string }
+  { action: "GENERATE" | "APPROVE" | "PAY" | "VIEW" | null; dot: string }
 > = {
-  UNSETTLED: { chip: "bg-warning-lt text-warning", action: "GENERATE", dot: "bg-[#F0B35A]" },
-  DRAFT: { chip: "bg-primary-lt text-primary", action: "APPROVE", dot: "bg-[#8FC1C5]" },
-  APPROVED: { chip: "bg-success-lt text-success", action: "PAY", dot: "bg-[#4FA97A]" },
-  PAID: { chip: "bg-bg text-ink-2", action: "VIEW", dot: "bg-ink-3" },
-  NONE: { chip: "bg-bg text-ink-3", action: null, dot: "bg-line" },
+  UNSETTLED: { action: "GENERATE", dot: "bg-[#F0B35A]" },
+  DRAFT: { action: "APPROVE", dot: "bg-[#8FC1C5]" },
+  APPROVED: { action: "PAY", dot: "bg-[#4FA97A]" },
+  PAID: { action: "VIEW", dot: "bg-ink-3" },
+  NONE: { action: null, dot: "bg-line" },
 };
 
 /** «Quincena del 01/11/2026 al 14/11/2026» (the wording follows the salon's periodicity). */

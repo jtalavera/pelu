@@ -103,6 +103,42 @@ export async function apiPostJson<T>(
   return res.json() as Promise<T>;
 }
 
+/**
+ * HU-82: the salon's fiscal data (RUC, taxpayer type, economic activity, department/city) is the
+ * platform's, so `PUT /api/business-profile` only accepts changes to it from a Platform Admin working
+ * inside the tenant (an impersonation session). Returns that session's tenant-bound ADMIN token.
+ */
+export async function impersonateTenantApi(
+  request: APIRequestContext,
+  tenantId = 1,
+): Promise<string> {
+  const platformToken = await loginPlatformAdminApi(request);
+  const res = await request.post(`${API_BASE}/api/platform/tenants/${tenantId}/impersonation`, {
+    headers: authHeaders(platformToken),
+  });
+  expect(res.ok(), await res.text()).toBeTruthy();
+  return ((await res.json()) as { accessToken: string }).accessToken;
+}
+
+/**
+ * Saves the demo tenant's business profile (fiscal data included) the way the platform does: through an
+ * impersonation session. Specs that only need the fiscal profile in place use this instead of the
+ * tenant admin's own token, which can no longer change it.
+ */
+export async function putBusinessProfileApi<T = unknown>(
+  request: APIRequestContext,
+  data: unknown,
+  tenantId = 1,
+): Promise<T> {
+  const token = await impersonateTenantApi(request, tenantId);
+  const res = await request.put(`${API_BASE}/api/business-profile`, {
+    headers: authHeaders(token),
+    data,
+  });
+  expect(res.ok(), await res.text()).toBeTruthy();
+  return res.json() as Promise<T>;
+}
+
 export async function apiPutJson<T>(
   request: APIRequestContext,
   token: string,
@@ -134,9 +170,9 @@ export const SIFEN_FIXTURE_CERT_RUC = "12345678-9";
  */
 export async function ensureValidSifenIssuerProfile(
   request: APIRequestContext,
-  token: string,
+  _token: string,
 ): Promise<void> {
-  await apiPutJson(request, token, "/api/business-profile", {
+  await putBusinessProfileApi(request, {
     businessName: "Peluqueria E2E SIFEN",
     ruc: SIFEN_FIXTURE_CERT_RUC,
     address: "Avda. Mcal. Lopez 1234",

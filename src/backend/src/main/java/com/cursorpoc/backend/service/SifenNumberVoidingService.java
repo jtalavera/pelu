@@ -13,21 +13,23 @@ import com.cursorpoc.backend.repository.SifenNumberVoidingEventRepository;
 import com.cursorpoc.backend.stock.InvoiceStockEvent;
 import com.cursorpoc.backend.web.dto.PagedSifenNumberVoidingResponse;
 import com.cursorpoc.backend.web.dto.SifenNumberVoidingEventResponse;
+import java.text.Normalizer;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.ApplicationEventPublisherAware;
 import org.springframework.context.annotation.Lazy;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -79,6 +81,13 @@ public class SifenNumberVoidingService implements ApplicationEventPublisherAware
 
   static final String AUTO_TRIGGER_REASON_PLACEHOLDER =
       "Factura rechazada por SIFEN; la numeración no será reutilizada.";
+
+  /** HU-80: why an administrator may declare a rejected voiding resolved outside the app. */
+  static final Set<String> RESOLUTION_REASON_CODES =
+      Set.of("ALREADY_REPORTED", "NOT_APPLICABLE", "OTHER");
+
+  static final int RESOLUTION_DETAIL_MIN_LENGTH = 10;
+  static final int RESOLUTION_DETAIL_MAX_LENGTH = 500;
 
   /** "Genuinely dead" per Manual Técnico V150 — SIFEN accepted the inutilización. */
   private static final List<SifenNumberVoidingStatus> APPROVED_STATUSES =
@@ -272,32 +281,137 @@ public class SifenNumberVoidingService implements ApplicationEventPublisherAware
     return eventDate.plusMonths(1).withDayOfMonth(1).plusDays(14);
   }
 
+  /** HU-84: what the "Numeración inutilizada" tabs show. */
+  public enum ListFilter {
+    /** PENDING / REJECTED that no approved range already covers: what the salon still has to do. */
+    ACTION,
+    /** APPROVED / APPROVED_WITH_OBSERVATION. */
+    APPROVED,
+    /** RESOLVED_MANUALLY, CANCELLED, and the ones superseded by an approved range. */
+    RESOLVED,
+    ALL;
+
+    /** Unknown or missing values mean {@link #ALL}, like the endpoint did before the tabs. */
+    public static ListFilter parse(String raw) {
+      if (raw == null || raw.isBlank()) {
+        return ALL;
+      }
+      try {
+        return valueOf(raw.trim().toUpperCase(Locale.ROOT));
+      } catch (IllegalArgumentException ex) {
+        return ALL;
+      }
+    }
+  }
+
+  private static ListFilter categoryOf(SifenNumberVoidingEventResponse row) {
+    SifenNumberVoidingStatus status = SifenNumberVoidingStatus.valueOf(row.status());
+    if (APPROVED_STATUSES.contains(status)) {
+      return ListFilter.APPROVED;
+    }
+    if (ACTIONABLE_STATUSES.contains(status) && !row.supersededByApproved()) {
+      return ListFilter.ACTION;
+    }
+    return ListFilter.RESOLVED;
+  }
+
   /**
-   * Issue #194: the "Numeración inutilizada" tab paginates this list server-side, like the invoice
-   * history table. The response also carries the tenant-wide pending summary so the "X pendientes"
-   * line stays correct on any page.
+   * Free text over the number (inside the range too), the reason, SIFEN's message and who resolved
+   * it.
+   */
+  private static boolean matchesText(SifenNumberVoidingEventResponse row, String q) {
+    String needle = q.trim().toLowerCase(Locale.ROOT);
+    if (needle.isEmpty()) {
+      return true;
+    }
+    if (needle.chars().allMatch(Character::isDigit) && needle.length() <= 9) {
+      long n = Long.parseLong(needle);
+      if (n >= row.rangeFrom() && n <= row.rangeTo()) {
+        return true;
+      }
+    }
+    return Stream.of(
+            String.valueOf(row.rangeFrom()),
+            String.valueOf(row.rangeTo()),
+            row.documentType(),
+            row.reason(),
+            row.message(),
+            row.resolutionDetail(),
+            row.resolvedBy())
+        .filter(Objects::nonNull)
+        .anyMatch(v -> v.toLowerCase(Locale.ROOT).contains(needle));
+  }
+
+  /**
+   * Issue #194 + HU-84: the "Numeración inutilizada" tab pages this list server-side. {@code
+   * filter} picks the tab and {@code q} narrows it by text; the response always carries the
+   * tenant-wide counts, so the tabs and the "X para resolver" line stay right on any page and
+   * search.
    */
   @Transactional(readOnly = true)
-  public PagedSifenNumberVoidingResponse listForTenant(long tenantId, int page, int size) {
+  public PagedSifenNumberVoidingResponse listForTenant(
+      long tenantId, int page, int size, ListFilter filter, String q) {
     // Deadline first (soonest on top), then newest first within the same deadline so a just-created
     // row lands on page 1.
-    Pageable pageable =
-        PageRequest.of(
-            Math.max(0, page),
-            Math.max(1, Math.min(size, 200)),
-            Sort.by(Sort.Order.asc("deadlineDate"), Sort.Order.desc("id")));
-    Page<SifenNumberVoidingEvent> result = repository.findByTenantId(tenantId, pageable);
-    List<SifenNumberVoidingEventResponse> content =
-        result.getContent().stream().map(this::toResponse).toList();
+    List<SifenNumberVoidingEventResponse> all =
+        repository
+            .findByTenantId(
+                tenantId, Sort.by(Sort.Order.asc("deadlineDate"), Sort.Order.desc("id")))
+            .stream()
+            .map(this::toResponse)
+            .toList();
+
+    int action = 0;
+    int approved = 0;
+    int resolved = 0;
+    int overdue = 0;
+    LocalDate today = LocalDate.now(timeProperties.zoneId());
+    LocalDate soonestAhead = null;
+    for (SifenNumberVoidingEventResponse row : all) {
+      switch (categoryOf(row)) {
+        case ACTION -> {
+          action++;
+          if (row.deadlineDate().isBefore(today)) {
+            overdue++;
+          } else if (soonestAhead == null || row.deadlineDate().isBefore(soonestAhead)) {
+            soonestAhead = row.deadlineDate();
+          }
+        }
+        case APPROVED -> approved++;
+        default -> resolved++;
+      }
+    }
+
+    String text = q == null ? "" : q;
+    List<SifenNumberVoidingEventResponse> matching =
+        all.stream()
+            .filter(r -> filter == ListFilter.ALL || categoryOf(r) == filter)
+            .filter(r -> matchesText(r, text))
+            .toList();
+
+    int pageSize = Math.max(1, Math.min(size, 200));
+    int totalPages = (int) Math.ceil(matching.size() / (double) pageSize);
+    int pageIndex = Math.max(0, page);
+    int from = Math.min(pageIndex * pageSize, matching.size());
+    int to = Math.min(from + pageSize, matching.size());
     Optional<PendingVoidingSummary> summary = pendingSummary(tenantId);
     return new PagedSifenNumberVoidingResponse(
-        content,
-        result.getNumber(),
-        result.getSize(),
-        result.getTotalElements(),
-        result.getTotalPages(),
+        matching.subList(from, to),
+        pageIndex,
+        pageSize,
+        matching.size(),
+        totalPages,
         summary.map(PendingVoidingSummary::count).orElse(0),
-        summary.map(PendingVoidingSummary::soonestDeadline).orElse(null));
+        summary.map(PendingVoidingSummary::soonestDeadline).orElse(null),
+        new PagedSifenNumberVoidingResponse.Counts(action, approved, resolved, all.size()),
+        overdue,
+        soonestAhead);
+  }
+
+  /** Without tabs or search: every row, like before HU-84. */
+  @Transactional(readOnly = true)
+  public PagedSifenNumberVoidingResponse listForTenant(long tenantId, int page, int size) {
+    return listForTenant(tenantId, page, size, ListFilter.ALL, null);
   }
 
   /**
@@ -525,11 +639,88 @@ public class SifenNumberVoidingService implements ApplicationEventPublisherAware
   }
 
   private static void requireSubmittable(SifenNumberVoidingEvent event) {
+    if (event.getStatus() == SifenNumberVoidingStatus.RESOLVED_MANUALLY) {
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "SIFEN_NUMBER_VOIDING_ALREADY_RESOLVED");
+    }
     if (event.getStatus() == SifenNumberVoidingStatus.APPROVED
         || event.getStatus() == SifenNumberVoidingStatus.APPROVED_WITH_OBSERVATION) {
       throw new ResponseStatusException(
           HttpStatus.CONFLICT, "SIFEN_NUMBER_VOIDING_ALREADY_APPROVED");
     }
+  }
+
+  /**
+   * HU-80: an administrator declares a {@code REJECTED} voiding resolved outside the app — reported
+   * through SIFEN's own portal, or not applicable (test data). Only the record changes: nothing is
+   * sent to SIFEN and the invoice is untouched. Keeps who/when/why; {@link #reopen} undoes it.
+   *
+   * <p>Guards ({@link ResponseStatusException}): {@code INVALID_RESOLUTION_REASON} and {@code
+   * RESOLUTION_DETAIL_INVALID} (400); {@code SIFEN_NUMBER_VOIDING_NOT_RESOLVABLE} (409) unless the
+   * event is {@code REJECTED} and not superseded by an approved one.
+   */
+  @Transactional
+  public SifenNumberVoidingEventResponse resolveManually(
+      long tenantId, long id, String reasonCode, String detail, String resolvedBy) {
+    SifenNumberVoidingEvent event = requireEvent(tenantId, id);
+    if (reasonCode == null || !RESOLUTION_REASON_CODES.contains(reasonCode)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RESOLUTION_REASON");
+    }
+    String trimmed = detail == null ? "" : detail.trim();
+    if (trimmed.length() < RESOLUTION_DETAIL_MIN_LENGTH
+        || trimmed.length() > RESOLUTION_DETAIL_MAX_LENGTH) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "RESOLUTION_DETAIL_INVALID");
+    }
+    if (event.getStatus() != SifenNumberVoidingStatus.REJECTED || isSuperseded(event)) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "SIFEN_NUMBER_VOIDING_NOT_RESOLVABLE");
+    }
+    event.setStatus(SifenNumberVoidingStatus.RESOLVED_MANUALLY);
+    event.setResolvedAt(LocalDateTime.now(timeProperties.zoneId()));
+    event.setResolvedBy(resolvedBy);
+    event.setResolutionReasonCode(reasonCode);
+    event.setResolutionDetail(trimmed);
+    log.info(
+        "SIFEN number voiding resolved manually tenantId={} id={} reasonCode={}",
+        tenantId,
+        id,
+        reasonCode);
+    return toResponse(event);
+  }
+
+  /** HU-80: undoes {@link #resolveManually} — the event goes back to {@code REJECTED}. */
+  @Transactional
+  public SifenNumberVoidingEventResponse reopen(long tenantId, long id) {
+    SifenNumberVoidingEvent event = requireEvent(tenantId, id);
+    if (event.getStatus() != SifenNumberVoidingStatus.RESOLVED_MANUALLY) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "SIFEN_NUMBER_VOIDING_NOT_RESOLVED");
+    }
+    event.setStatus(SifenNumberVoidingStatus.REJECTED);
+    event.setResolvedAt(null);
+    event.setResolvedBy(null);
+    event.setResolutionReasonCode(null);
+    event.setResolutionDetail(null);
+    log.info("SIFEN number voiding reopened tenantId={} id={}", tenantId, id);
+    return toResponse(event);
+  }
+
+  /**
+   * HU-80: names a SIFEN rejection the UI knows how to explain. {@code STAMP_NOT_OWNED}: SIFEN says
+   * the timbrado does not belong to the contribuyente (message mentions "timbrado" and
+   * "contribuyente"), which resending cannot fix. Matching is on the message text, accent- and
+   * case-insensitive; null when the cause is not recognised.
+   */
+  static String classifyRejection(String message) {
+    if (message == null) {
+      return null;
+    }
+    String normalized =
+        Normalizer.normalize(message, Normalizer.Form.NFD)
+            .replaceAll("\\p{M}", "")
+            .toLowerCase(Locale.ROOT);
+    if (normalized.contains("timbrado") && normalized.contains("contribuyente")) {
+      return "STAMP_NOT_OWNED";
+    }
+    return null;
   }
 
   private SifenNumberVoidingEvent requireEvent(long tenantId, long id) {
@@ -558,7 +749,16 @@ public class SifenNumberVoidingService implements ApplicationEventPublisherAware
         event.getMessage(),
         event.getProtocolNumber(),
         event.getInvoiceId(),
-        isSuperseded(event));
+        isSuperseded(event),
+        event.getStatus() == SifenNumberVoidingStatus.REJECTED
+            ? classifyRejection(event.getMessage())
+            : null,
+        event.getResolutionReasonCode(),
+        event.getResolutionDetail(),
+        event.getResolvedAt() == null
+            ? null
+            : event.getResolvedAt().atZone(timeProperties.zoneId()).toInstant(),
+        event.getResolvedBy());
   }
 
   private record SubmitPreparation(

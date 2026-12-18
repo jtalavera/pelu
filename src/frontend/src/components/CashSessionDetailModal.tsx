@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Badge, Button, Modal, Spinner, Text } from "@design-system";
+import { Alert, Button, Modal, Spinner, Text } from "@design-system";
+import { StatusPill } from "./StatusPill";
 import { translateApiError } from "../api/parseApiErrorMessage";
 import { getSessionDetail, type CashSessionDetail } from "../api/cashSessions";
 import { CashSessionSummaryCard } from "./CashSessionSummaryCard";
@@ -44,9 +45,9 @@ export function CashSessionDetailModal({
         <span className="flex flex-wrap items-center gap-2">
           {t("femme.billing.cashHistory.detailTitle")}
           {detail && (
-            <Badge variant={detail.isOpen ? "success" : "secondary"}>
+            <StatusPill tone={detail.isOpen ? "success" : "neutral"}>
               {t(detail.isOpen ? "femme.billing.cashHistory.statusOpenBadge" : "femme.billing.cashHistory.statusClosedBadge")}
-            </Badge>
+            </StatusPill>
           )}
         </span>
       }

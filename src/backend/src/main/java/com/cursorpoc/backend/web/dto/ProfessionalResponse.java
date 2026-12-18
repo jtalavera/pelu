@@ -27,6 +27,11 @@ public record ProfessionalResponse(
     List<SharedDeviceService.PinLockResponse> pinLocks,
     // Optional nickname and what lists show (the nickname when set, otherwise the full name).
     String nickname,
-    String displayName) {
+    String displayName,
+    // HU-79: the daily break (lunch…), null when she has none.
+    DailyBreak dailyBreak) {
   public record Schedule(short dayOfWeek, LocalTime startTime, LocalTime endTime) {}
+
+  public record DailyBreak(
+      LocalTime startTime, LocalTime endTime, String label, List<Short> days) {}
 }

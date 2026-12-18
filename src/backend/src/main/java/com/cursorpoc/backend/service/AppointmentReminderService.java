@@ -128,8 +128,21 @@ public class AppointmentReminderService {
     // HU-WAP-05: WhatsApp first; the email below is the path for everyone else (never both).
     WhatsAppReminderNotifier.Result wa = whatsAppNotifier.tryWhatsApp(appointmentId, now);
     if (wa.outcome() != WhatsAppReminderNotifier.Outcome.NOT_ELIGIBLE) {
+      if (wa.outcome() != WhatsAppReminderNotifier.Outcome.QUEUED) {
+        log.info(
+            "Appointment reminder not sent this run appointmentId={} outcome={} reason={}",
+            appointmentId,
+            wa.outcome(),
+            wa.reason());
+      }
       return;
     }
+    // Why the reminder is not going over WhatsApp (NO_CONSENT, REMINDERS_DISABLED, ...), so a
+    // reminder that arrives by email can be explained from the log alone.
+    log.info(
+        "Appointment reminder not eligible for WhatsApp appointmentId={} reason={}; trying email",
+        appointmentId,
+        wa.reason());
     ReminderContext context = persistenceService.resolveReminderContext(appointmentId);
     if (context == null) {
       // Nothing to send — already logged (skip reason) by resolveReminderContext, or the

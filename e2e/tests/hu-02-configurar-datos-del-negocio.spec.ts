@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { loginAsDemo } from "../fixtures/auth";
+import { loginAsDemo, loginAsDemoImpersonation } from "../fixtures/auth";
 import { openBusinessSection, setControlledInputValue } from "../fixtures/ui";
 
 /** The demo tenant's profile is shared with other specs: make sure the phone is a valid one. */
@@ -32,9 +32,15 @@ test.describe("HU-02 · Configurar datos del negocio", () => {
     await expect(page.getByText("Your business details were saved.")).toBeVisible();
   });
 
-  test("HU-02 · 3 validación de formato RUC en cliente", async ({ page }) => {
-    await loginAsDemo(page);
+  test("HU-02 · 3 validación de formato RUC en cliente (solo la plataforma lo edita, HU-82)", async ({
+    page,
+    request,
+  }) => {
+    // The RUC is fiscal data: the tenant admin sees it read-only (HU-82), so the format check runs
+    // for the Platform Admin working inside the tenant.
+    await loginAsDemoImpersonation(page, request);
     await page.goto("/app/settings/business");
+    await openBusinessSection(page, "fiscal");
     await page.getByLabel("RUC", { exact: true }).fill("bad-ruc");
     await page.getByRole("button", { name: "Save changes" }).click();
     /** `#ruc-error`: stable hook; body is i18n (en/es). Both locales cite the canonical example. */

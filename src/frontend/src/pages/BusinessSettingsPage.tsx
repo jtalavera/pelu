@@ -86,6 +86,26 @@ function formSnapshot(v: {
   return JSON.stringify(v);
 }
 
+/** One read-only fiscal value (HU-82): label, value and a lock, never an input. */
+function FiscalValue({ testId, label, value }: { testId: string; label: string; value: string }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <dt className="text-sm font-bold text-ink-2">{label}</dt>
+      <dd
+        data-testid={`business-fiscal-${testId}`}
+        className="m-0 flex min-h-11 items-center justify-between gap-2 rounded-xl border border-line bg-bg px-3.5 text-[15px] text-ink"
+      >
+        <span className={`min-w-0 break-words ${value ? "" : "text-ink-3"}`}>{value || t("femme.businessSettings.fiscalNotSet")}</span>
+        <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0 text-ink-3">
+          <rect x="5" y="11" width="14" height="9" rx="2.5" />
+          <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+        </svg>
+      </dd>
+    </div>
+  );
+}
+
 function SectionFold({
   id,
   title,
@@ -132,6 +152,9 @@ export default function BusinessSettingsPage() {
   const { t } = useTranslation();
   const { me } = useMe();
   const isTenantAdmin = me?.role === "ADMIN";
+  // HU-82: the fiscal data (RUC, taxpayer type, economic activity, locality) is the platform's: only a
+  // Platform Admin working inside the salon (impersonation) can change it; the salon's own admin reads it.
+  const canEditFiscal = me?.impersonation === true;
   const sifenInvoicingEnabled = useFeatureFlag("SIFEN_ELECTRONIC_INVOICING");
   const guidedTourEnabled = useFeatureFlag("GUIDED_TOUR");
   useTour("business-settings", businessSettingsSteps, undefined, guidedTourEnabled);
@@ -291,7 +314,7 @@ export default function BusinessSettingsPage() {
       return;
     }
     const rucTrim = ruc.trim();
-    if (rucTrim.length > 0 && !isValidParaguayRuc(rucTrim)) {
+    if (canEditFiscal && rucTrim.length > 0 && !isValidParaguayRuc(rucTrim)) {
       setRucError(t("femme.businessSettings.rucInvalid"));
       return;
     }
@@ -361,10 +384,10 @@ export default function BusinessSettingsPage() {
     }) !== baseline;
 
   const sectionHasError: Record<string, boolean> = {
-    general: !!businessNameError || !!rucError,
+    general: !!businessNameError,
     contact: !!phoneError || !!contactEmailError,
-    sifen: false,
     logo: !!logoError,
+    fiscal: !!rucError,
   };
   const isOpen = (k: string) => !!openSections[k] || sectionHasError[k];
   const toggleSection = (k: string) => setOpenSections((o) => ({ ...o, [k]: !isOpen(k) }));
@@ -443,28 +466,6 @@ export default function BusinessSettingsPage() {
             <FieldValidationError id="business-name-error">{businessNameError}</FieldValidationError>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="ruc">{t("femme.businessSettings.ruc")}</Label>
-              <Input
-                id="ruc"
-                value={ruc}
-                onChange={(e) => {
-                  setRuc(e.target.value);
-                  if (rucError) setRucError(null);
-                  touched();
-                }}
-                placeholder="80000005-6"
-                invalid={!!rucError}
-                aria-describedby={rucError ? "ruc-error" : "ruc-hint"}
-              />
-              {rucError ? (
-                <FieldValidationError id="ruc-error">{rucError}</FieldValidationError>
-              ) : (
-                <p id="ruc-hint" className={hint}>
-                  {t("femme.businessSettings.rucHint")}
-                </p>
-              )}
-            </div>
             <div className="flex flex-col gap-1">
               <Label htmlFor="sifenFantasyName">{t("femme.businessSettings.sifenFantasyName")}</Label>
               <Input
@@ -547,8 +548,83 @@ export default function BusinessSettingsPage() {
           </div>
         </SectionFold>
 
-        {sifenInvoicingEnabled ? (
-          <SectionFold id="sifen" title={t("femme.businessSettings.sectionSifen")} open={isOpen("sifen")} onToggle={() => toggleSection("sifen")}>
+        <SectionFold id="logo" title={t("femme.businessSettings.sectionLogo")} open={isOpen("logo")} onToggle={() => toggleSection("logo")} tour="settings-logo">
+          <input
+            ref={logoInputRef}
+            id="logo-file-input"
+            type="file"
+            accept="image/*"
+            onChange={onLogoFile}
+            className="sr-only"
+            aria-label={t("femme.businessSettings.logo")}
+          />
+          {logoPreview ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-line bg-surface">
+                <img src={logoPreview} alt="" className="size-full object-contain" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-semibold text-ink">
+                  {logoFileLabel
+                    ? t("femme.businessSettings.logoFileName", { name: logoFileLabel })
+                    : t("femme.businessSettings.logoUploaded")}
+                </div>
+                {logoDims ? (
+                  <div className="text-sm text-ink-3">
+                    {t("femme.businessSettings.logoDimensions", { width: logoDims.w, height: logoDims.h })}
+                  </div>
+                ) : null}
+              </div>
+              <div className="flex gap-2">
+                <Button type="button" variant="secondary" className="min-h-11" onClick={() => logoInputRef.current?.click()}>
+                  {t("femme.businessSettings.changeLogo")}
+                </Button>
+                <Button type="button" variant="ghost" className="min-h-11 text-danger" onClick={clearLogo}>
+                  {t("femme.businessSettings.removeLogo")}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => logoInputRef.current?.click()}
+              aria-invalid={!!logoError}
+              aria-describedby={logoError ? "logo-err" : undefined}
+              className="min-h-20 w-full rounded-2xl border-[1.5px] border-dashed border-line px-4 py-5 text-center text-sm text-ink-2 hover:border-primary hover:bg-primary-lt"
+            >
+              {t("femme.businessSettings.logo")}
+            </button>
+          )}
+          <FieldValidationError id="logo-err">{logoError}</FieldValidationError>
+        </SectionFold>
+
+        <SectionFold id="fiscal" title={t("femme.businessSettings.sectionFiscal")} open={isOpen("fiscal")} onToggle={() => toggleSection("fiscal")}>
+          {canEditFiscal ? (
+            <>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="ruc">{t("femme.businessSettings.ruc")}</Label>
+              <Input
+                id="ruc"
+                value={ruc}
+                onChange={(e) => {
+                  setRuc(e.target.value);
+                  if (rucError) setRucError(null);
+                  touched();
+                }}
+                placeholder="80000005-6"
+                invalid={!!rucError}
+                aria-describedby={rucError ? "ruc-error" : "ruc-hint"}
+              />
+              {rucError ? (
+                <FieldValidationError id="ruc-error">{rucError}</FieldValidationError>
+              ) : (
+                <p id="ruc-hint" className={hint}>
+                  {t("femme.businessSettings.rucHint")}
+                </p>
+              )}
+            </div>
+              {sifenInvoicingEnabled ? (
+                <>
             <div className="flex flex-col gap-1">
               <Label id="taxpayer-type-label">{t("femme.businessSettings.taxpayerTypeLabel")}</Label>
               <RadioGroup
@@ -620,57 +696,50 @@ export default function BusinessSettingsPage() {
                 {t("femme.clients.localityHint")}
               </Text>
             </div>
-          </SectionFold>
-        ) : null}
 
-        <SectionFold id="logo" title={t("femme.businessSettings.sectionLogo")} open={isOpen("logo")} onToggle={() => toggleSection("logo")} tour="settings-logo">
-          <input
-            ref={logoInputRef}
-            id="logo-file-input"
-            type="file"
-            accept="image/*"
-            onChange={onLogoFile}
-            className="sr-only"
-            aria-label={t("femme.businessSettings.logo")}
-          />
-          {logoPreview ? (
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-line bg-surface">
-                <img src={logoPreview} alt="" className="size-full object-contain" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-semibold text-ink">
-                  {logoFileLabel
-                    ? t("femme.businessSettings.logoFileName", { name: logoFileLabel })
-                    : t("femme.businessSettings.logoUploaded")}
-                </div>
-                {logoDims ? (
-                  <div className="text-sm text-ink-3">
-                    {t("femme.businessSettings.logoDimensions", { width: logoDims.w, height: logoDims.h })}
-                  </div>
-                ) : null}
-              </div>
-              <div className="flex gap-2">
-                <Button type="button" variant="secondary" className="min-h-11" onClick={() => logoInputRef.current?.click()}>
-                  {t("femme.businessSettings.changeLogo")}
-                </Button>
-                <Button type="button" variant="ghost" className="min-h-11 text-danger" onClick={clearLogo}>
-                  {t("femme.businessSettings.removeLogo")}
-                </Button>
-              </div>
-            </div>
+                </>
+              ) : null}
+            </>
           ) : (
-            <button
-              type="button"
-              onClick={() => logoInputRef.current?.click()}
-              aria-invalid={!!logoError}
-              aria-describedby={logoError ? "logo-err" : undefined}
-              className="min-h-20 w-full rounded-2xl border-[1.5px] border-dashed border-line px-4 py-5 text-center text-sm text-ink-2 hover:border-primary hover:bg-primary-lt"
-            >
-              {t("femme.businessSettings.logo")}
-            </button>
+            <>
+              <Alert variant="info" data-testid="business-fiscal-locked">
+                {t("femme.businessSettings.fiscalLockedNotice")}
+              </Alert>
+              <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="business-fiscal-readonly">
+                <FiscalValue testId="ruc" label={t("femme.businessSettings.ruc")} value={ruc} />
+                {sifenInvoicingEnabled ? (
+                  <>
+                    <FiscalValue
+                      testId="taxpayer-type"
+                      label={t("femme.businessSettings.taxpayerTypeLabel")}
+                      value={
+                        taxpayerType === "INDIVIDUAL"
+                          ? t("femme.businessSettings.taxpayerTypeIndividual")
+                          : taxpayerType === "LEGAL_ENTITY"
+                            ? t("femme.businessSettings.taxpayerTypeLegalEntity")
+                            : ""
+                      }
+                    />
+                    <FiscalValue
+                      testId="economic-activity-code"
+                      label={t("femme.businessSettings.economicActivityCode")}
+                      value={economicActivityCode}
+                    />
+                    <FiscalValue
+                      testId="economic-activity-description"
+                      label={t("femme.businessSettings.economicActivityDescription")}
+                      value={economicActivityDescription}
+                    />
+                    <FiscalValue
+                      testId="locality"
+                      label={t("femme.clients.locality")}
+                      value={locality ? `${locality.departmentName} · ${locality.cityName}` : ""}
+                    />
+                  </>
+                ) : null}
+              </dl>
+            </>
           )}
-          <FieldValidationError id="logo-err">{logoError}</FieldValidationError>
         </SectionFold>
 
         <div className="h-16" aria-hidden />

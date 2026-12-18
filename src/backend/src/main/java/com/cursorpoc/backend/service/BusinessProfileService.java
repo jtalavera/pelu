@@ -8,6 +8,9 @@ import com.cursorpoc.backend.repository.TenantRepository;
 import com.cursorpoc.backend.util.ParaguayRucValidator;
 import com.cursorpoc.backend.web.dto.BusinessProfileResponse;
 import com.cursorpoc.backend.web.dto.BusinessProfileUpdateRequest;
+import com.cursorpoc.backend.web.dto.TenantFiscalDataRequest;
+import com.cursorpoc.backend.web.dto.TenantFiscalDataResponse;
+import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,15 +52,29 @@ public class BusinessProfileService {
         .orElse(false);
   }
 
+  /**
+   * Saves the salon's profile. The fiscal data (RUC, taxpayer type, economic activity, SIFEN
+   * department and city) is administered by the platform, not by the tenant: with {@code
+   * canEditFiscalData == false} (a tenant administrator) the request may carry those fields only as
+   * they already are, otherwise it is refused with {@code BUSINESS_FISCAL_DATA_LOCKED} and nothing
+   * is saved. The platform (a Platform Admin working inside the tenant) passes {@code true}.
+   */
   @Transactional
-  public BusinessProfileResponse update(long tenantId, BusinessProfileUpdateRequest request) {
+  public BusinessProfileResponse update(
+      long tenantId, BusinessProfileUpdateRequest request, boolean canEditFiscalData) {
     BusinessProfile bp = loadOrThrow(tenantId);
     String ruc = blankToNull(request.ruc());
     if (ruc != null && !ParaguayRucValidator.isValid(ruc)) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RUC_FORMAT");
     }
+    SifenTaxpayerType taxpayerType = parseTaxpayerType(request.taxpayerType());
+    if (!canEditFiscalData && changesFiscalData(bp, request, ruc, taxpayerType)) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "BUSINESS_FISCAL_DATA_LOCKED");
+    }
     bp.setBusinessName(request.businessName().trim());
-    bp.setRuc(ruc);
+    if (canEditFiscalData) {
+      bp.setRuc(ruc);
+    }
     bp.setAddress(blankToNull(request.address()));
     bp.setPhone(blankToNull(request.phone()));
     bp.setContactEmail(blankToNull(request.contactEmail()));
@@ -69,16 +86,80 @@ public class BusinessProfileService {
         bp.setLogoDataUrl(request.logoDataUrl());
       }
     }
-    bp.setTaxpayerType(parseTaxpayerType(request.taxpayerType()));
+    if (canEditFiscalData) {
+      bp.setTaxpayerType(taxpayerType);
+      bp.setEconomicActivityCode(blankToNull(request.economicActivityCode()));
+      bp.setEconomicActivityDescription(blankToNull(request.economicActivityDescription()));
+      bp.setSifenDepartmentCode(blankToNull(request.sifenDepartmentCode()));
+      bp.setSifenDepartmentName(blankToNull(request.sifenDepartmentName()));
+      bp.setSifenCityCode(blankToNull(request.sifenCityCode()));
+      bp.setSifenCityName(blankToNull(request.sifenCityName()));
+    }
+    bp.setSifenFantasyName(blankToNull(request.sifenFantasyName()));
+    bp.setKudeFooterMessage(blankToNull(request.kudeFooterMessage()));
+    return toDto(bp);
+  }
+
+  /**
+   * HU-83: the salon's fiscal data, for the platform (no "last change" yet: see the controller).
+   */
+  @Transactional(readOnly = true)
+  public TenantFiscalDataResponse getFiscalData(long tenantId) {
+    return toFiscalDto(loadOrThrow(tenantId));
+  }
+
+  /**
+   * HU-83: the platform saves the salon's fiscal data from the tenant dialog, without entering the
+   * salon. Same validation as {@link #update}; the other profile fields are not touched.
+   */
+  @Transactional
+  public TenantFiscalDataResponse updateFiscalData(long tenantId, TenantFiscalDataRequest request) {
+    BusinessProfile bp = loadOrThrow(tenantId);
+    String ruc = blankToNull(request.ruc());
+    if (ruc != null && !ParaguayRucValidator.isValid(ruc)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RUC_FORMAT");
+    }
+    SifenTaxpayerType taxpayerType = parseTaxpayerType(request.taxpayerType());
+    bp.setRuc(ruc);
+    bp.setTaxpayerType(taxpayerType);
     bp.setEconomicActivityCode(blankToNull(request.economicActivityCode()));
     bp.setEconomicActivityDescription(blankToNull(request.economicActivityDescription()));
     bp.setSifenDepartmentCode(blankToNull(request.sifenDepartmentCode()));
     bp.setSifenDepartmentName(blankToNull(request.sifenDepartmentName()));
     bp.setSifenCityCode(blankToNull(request.sifenCityCode()));
     bp.setSifenCityName(blankToNull(request.sifenCityName()));
-    bp.setSifenFantasyName(blankToNull(request.sifenFantasyName()));
-    bp.setKudeFooterMessage(blankToNull(request.kudeFooterMessage()));
-    return toDto(bp);
+    return toFiscalDto(bp);
+  }
+
+  private static TenantFiscalDataResponse toFiscalDto(BusinessProfile bp) {
+    return new TenantFiscalDataResponse(
+        bp.getRuc(),
+        bp.getTaxpayerType() != null ? bp.getTaxpayerType().name() : null,
+        bp.getEconomicActivityCode(),
+        bp.getEconomicActivityDescription(),
+        bp.getSifenDepartmentCode(),
+        bp.getSifenDepartmentName(),
+        bp.getSifenCityCode(),
+        bp.getSifenCityName(),
+        null,
+        null);
+  }
+
+  private static boolean changesFiscalData(
+      BusinessProfile bp,
+      BusinessProfileUpdateRequest request,
+      String requestedRuc,
+      SifenTaxpayerType requestedTaxpayerType) {
+    return !Objects.equals(bp.getRuc(), requestedRuc)
+        || bp.getTaxpayerType() != requestedTaxpayerType
+        || !Objects.equals(
+            bp.getEconomicActivityCode(), blankToNull(request.economicActivityCode()))
+        || !Objects.equals(
+            bp.getEconomicActivityDescription(), blankToNull(request.economicActivityDescription()))
+        || !Objects.equals(bp.getSifenDepartmentCode(), blankToNull(request.sifenDepartmentCode()))
+        || !Objects.equals(bp.getSifenDepartmentName(), blankToNull(request.sifenDepartmentName()))
+        || !Objects.equals(bp.getSifenCityCode(), blankToNull(request.sifenCityCode()))
+        || !Objects.equals(bp.getSifenCityName(), blankToNull(request.sifenCityName()));
   }
 
   private static SifenTaxpayerType parseTaxpayerType(String raw) {

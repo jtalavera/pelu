@@ -67,6 +67,11 @@ public class AppointmentServiceRecordService {
         appointment.getClient() != null
             ? appointment.getClient().getId()
             : clientService.getOrCreateGenericClient(tenantId).getId();
+    // The line takes the service's catalog price (the same one «assign» uses when it adds the
+    // service). Without an explicit price a new ficha line is priced 0; the line request rejects a
+    // price of 0 or less, so a free (or unpriced) service is sent without one.
+    BigDecimal catalogPrice = appointment.getSalonService().getPriceMinor();
+    BigDecimal unitPrice = catalogPrice != null && catalogPrice.signum() > 0 ? catalogPrice : null;
     ServiceRecordResponse created =
         serviceRecordService.createServiceRecord(
             tenantId,
@@ -77,7 +82,7 @@ public class AppointmentServiceRecordService {
                         appointment.getSalonService().getId(),
                         appointment.getProfessional().getId(),
                         1,
-                        null)),
+                        unitPrice)),
                 List.of()));
     ServiceRecord record = requireRecord(tenantId, created.id());
     return link(tenantId, appointment, record);

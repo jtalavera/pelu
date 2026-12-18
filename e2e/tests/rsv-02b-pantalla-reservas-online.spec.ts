@@ -1,35 +1,27 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-import {
-  API_BASE,
-  apiPutJson,
-  authHeaders,
-  loginAsDemoApi,
-  putProfessionalSchedules,
-  seedCategoryServiceProfessional,
-  setTenantFeatureFlag,
-  type SeededSalon,
-} from "../fixtures/api";
+import { API_BASE, authHeaders, loginAsDemoApi, loginPlatformAdminApi, putProfessionalSchedules, seedCategoryServiceProfessional, setTenantFeatureFlag, type SeededSalon, putBusinessProfileApi } from "../fixtures/api";
 import { workingWeek } from "../fixtures/assistant";
 import { loginAsDemo } from "../fixtures/auth";
 import {
   ONLINE_BOOKING_FLAG,
   getBookingSettingsApi,
   getPublicBooking,
+  putBookingAddressApi,
   putBookingCatalogApi,
   resetBookingSettings,
   setBookingFlagGlobally,
   uniqueSlug,
 } from "../fixtures/booking";
 import { WHATSAPP_FLAG, createClientApi, enableWhatsAppFlags, restoreWhatsAppFlags, setConsentApi } from "../fixtures/whatsapp";
-import { openBookingTab, openSettingsMoreItem } from "../fixtures/ui";
+import { openBookingTab, openSettingsSection } from "../fixtures/ui";
 
 // HU-RSV-02 · A2b: la pantalla Configuración → «Reservas online»
 // requirements/user_stories/Especificacion_Reserva_Online_y_Ficha_Tecnica.md
 //
 // Lo que garantiza el servidor está en rsv-02-configurar-reservas.spec.ts; acá, lo que ve y hace la administradora:
 //  1  activación ............. el interruptor se habilita solo cuando está todo y abre la página pública
-//  2  dirección y enlace ..... validación con ejemplo, enlace copiable, aviso al cambiarla
+//  2  dirección y enlace ..... solo lectura para el salón (la fija la plataforma, RSV-02e), enlace copiable y abrible
 //  3-4 qué se reserva ........ casillas por servicio y por profesional, «Todos», profesional sin horario
 //  5-10 reglas ............... se guardan y se ven al volver; aprobación manual/automática; cancelación; avisos
 //  11-12 WhatsApp ............ solo con el flag; cuántas clientas dieron consentimiento; teléfono del salón
@@ -97,7 +89,7 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
   async function openScreen(page: Page) {
     await loginAsDemo(page);
     await page.goto("/app/settings/business");
-    await openSettingsMoreItem(page, "Online booking");
+    await openSettingsSection(page, "Online booking");
     await expect(page.getByTestId("booking-settings-page")).toBeVisible();
   }
 
@@ -111,16 +103,19 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await expect(page.getByTestId("booking-saved")).toBeVisible();
   }
 
-  async function saveSlug(page: Page, slug: string) {
-    await page.getByLabel("Your page address").fill(slug);
-    await page.getByTestId("booking-save").click();
-    await expect(page.getByTestId("booking-saved")).toBeVisible();
+  /** The address is the platform's: the Platform Admin assigns it, then the salon's screen shows it. */
+  async function assignSlug(page: Page, request: APIRequestContext, slug: string) {
+    const res = await putBookingAddressApi(request, await loginPlatformAdminApi(request), TENANT_ID, slug);
+    expect(res.ok(), await res.text()).toBeTruthy();
+    await page.reload();
+    await expect(page.getByTestId("booking-slug")).toContainText(slug);
   }
 
   // ── Criterios 1 y 13: activación y lo que falta ─────────────────────────────────────────────
 
   test("AC13: el interruptor está bloqueado y la pantalla dice qué falta, y se habilita al completarlo", async ({
     page,
+    request,
   }) => {
     await openScreen(page);
     const toggle = page.getByTestId("booking-accepting");
@@ -135,7 +130,7 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await expect(missing.getByTestId("booking-missing-SLUG")).toBeVisible();
     await expect(toggle).toBeDisabled();
 
-    await saveSlug(page, uniqueSlug("pantalla"));
+    await assignSlug(page, request, uniqueSlug("pantalla"));
     await expect(page.getByTestId("booking-missing")).toHaveCount(0);
     await expect(toggle).toBeEnabled();
   });
@@ -144,7 +139,7 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await openScreen(page);
     await chooseWhatIsBookable(page);
     const slug = uniqueSlug("abre");
-    await saveSlug(page, slug);
+    await assignSlug(page, request, slug);
 
     await setSwitch(page, "booking-accepting", true);
     await expect(page.getByText("Your page is open")).toBeVisible();
@@ -162,40 +157,33 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
 
   // ── Criterio 2: dirección y enlace ──────────────────────────────────────────────────────────
 
-  test("AC2: la dirección inválida se explica con un ejemplo y no se envía", async ({ page }) => {
+  test("AC2: sin dirección asignada la pantalla lo dice y no ofrece escribirla", async ({ page }) => {
     await openScreen(page);
-    await page.getByLabel("Your page address").fill("Con Espacios");
-    await page.getByTestId("booking-save").click();
-
-    const error = page.getByText(/must be 3 to 40 characters.*Example: salon-bella/);
-    await expect(error).toBeVisible();
-    await expect(error).toHaveAttribute("role", "alert");
-    await expect(page.getByTestId("booking-saved")).toHaveCount(0);
+    await expect(page.getByTestId("booking-slug-unset")).toContainText("Ask Flowbit to set it up");
+    await expect(page.getByTestId("booking-slug")).toHaveCount(0);
+    await expect(page.getByTestId("booking-copy")).toHaveCount(0);
+    await expect(page.getByTestId("booking-open")).toHaveCount(0);
+    await expect(page.getByRole("textbox", { name: /page address/i })).toHaveCount(0);
   });
 
-  test("AC2: el enlace se muestra, se copia y avisa que cambiarlo deja inservible el anterior", async ({ page }) => {
+  test("AC2: la dirección se ve solo como texto, sin campo para editarla; el enlace se copia y se abre", async ({
+    page,
+    request,
+  }) => {
     await openScreen(page);
     const slug = uniqueSlug("enlace");
-    await saveSlug(page, slug);
+    await assignSlug(page, request, slug);
 
-    // The address field shows what comes before it («host/r/») and the address itself.
-    await expect(page.getByLabel("Your page address")).toHaveValue(slug);
-    await expect(page.getByTestId("booking-link-section")).toContainText("/r/");
+    // Plain text: «host/r/» and the address, no input the administrator could type in.
+    await expect(page.getByTestId("booking-slug")).toContainText(`/r/${slug}`);
+    await expect(page.getByLabel("Your page address")).toHaveCount(0);
+    await expect(page.getByTestId("booking-link-section").locator("input")).toHaveCount(0);
+    await expect(page.getByTestId("booking-link-section")).toContainText("Flowbit sets your page address");
+
     await page.getByTestId("booking-copy").click();
     await expect(page.getByTestId("booking-copy")).toHaveText("Copied!");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`/r/${slug}$`));
     await expect(page.getByTestId("booking-open")).toHaveAttribute("href", new RegExp(`/r/${slug}$`));
-
-    await expect(page.getByTestId("booking-slug-change-warning")).toHaveCount(0);
-    await page.getByLabel("Your page address").fill(uniqueSlug("otra"));
-    await expect(page.getByTestId("booking-slug-change-warning")).toBeVisible();
-  });
-
-  test("AC2: una dirección reservada la rechaza el servidor y se explica", async ({ page }) => {
-    await openScreen(page);
-    await page.getByLabel("Your page address").fill("admin");
-    await page.getByTestId("booking-save").click();
-    await expect(page.getByText(/cannot be a reserved word/)).toBeVisible();
   });
 
   // ── Criterios 3 y 4: qué se reserva ─────────────────────────────────────────────────────────
@@ -347,18 +335,18 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     const profile = (await (await request.get(`${API_BASE}/api/business-profile`, { headers: authHeaders(token) })).json()) as Record<string, unknown>;
     const original = { ...profile };
     try {
-      await apiPutJson(request, token, "/api/business-profile", { ...profile, phone: null });
+      await putBusinessProfileApi(request, { ...profile, phone: null });
       await openScreen(page);
       await openBookingTab(page, "whatsapp");
       await expect(page.getByTestId("booking-wa-showSalonPhone")).toBeDisabled();
       await expect(page.getByText(/Enter the phone in Settings/)).toBeVisible();
 
-      await apiPutJson(request, token, "/api/business-profile", { ...profile, phone: "0981 123 456" });
+      await putBusinessProfileApi(request, { ...profile, phone: "0981 123 456" });
       await page.reload();
       await openBookingTab(page, "whatsapp");
       await expect(page.getByTestId("booking-wa-showSalonPhone")).toBeEnabled();
     } finally {
-      await apiPutJson(request, token, "/api/business-profile", original);
+      await putBusinessProfileApi(request, original);
     }
   });
 
@@ -382,7 +370,7 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     const summary = page.getByTestId("booking-summary");
     await expect(summary.getByTestId("booking-accepting")).toBeAttached();
     await expect(summary.getByTestId("booking-status")).toHaveText("Closed");
-    await expect(summary.getByLabel("Your page address")).toBeVisible();
+    await expect(summary.getByTestId("booking-link-section")).toBeVisible();
 
     // No WhatsApp (flag off for this salon) and no «Share» (no address yet): only three tabs.
     const tabs = page.getByRole("tablist", { name: "Booking sections" }).getByRole("tab");
@@ -395,7 +383,7 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await expectOnlyPanel(page, "Rules");
     await expect(page.getByLabel("Minimum notice (hours)")).toBeVisible();
     await expect(page.getByTestId(`booking-service-${salon.serviceId}`)).toBeHidden();
-    await expect(summary.getByLabel("Your page address")).toBeVisible(); // still there
+    await expect(summary.getByTestId("booking-link-section")).toBeVisible(); // still there
 
     await openBookingTab(page, "presentation");
     await expectOnlyPanel(page, "Presentation and notices");
@@ -415,7 +403,7 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await expect(page.getByTestId("booking-tab-whatsapp")).toBeVisible();
 
     await chooseWhatIsBookable(page);
-    await saveSlug(page, uniqueSlug("pestanas"));
+    await assignSlug(page, request, uniqueSlug("pestanas"));
     const tabs = page.getByRole("tablist", { name: "Booking sections" }).getByRole("tab");
     await expect(tabs).toHaveText(["What can be booked", "Rules", "Presentation and notices", "WhatsApp", "Share"]);
 
@@ -424,15 +412,15 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await expect(page.getByTestId("booking-share")).toBeVisible();
   });
 
-  test("C2: un solo «Save changes» guarda lo que se reserva y las reglas a la vez", async ({ page }) => {
+  test("C2: un solo «Save changes» guarda lo que se reserva y las reglas a la vez", async ({ page, request }) => {
     await openScreen(page);
+    await assignSlug(page, request, uniqueSlug("unico")); // the platform's job; the rest is the salon's
     await openBookingTab(page, "catalog");
     await page.getByTestId(`booking-service-${salon.serviceId}`).check();
     await page.getByTestId(`booking-pro-check-${salon.professionalId}`).check();
     await page.getByTestId(`booking-pro-all-${salon.professionalId}`).click();
     await openBookingTab(page, "rules");
     await page.getByLabel("How many days ahead (days)").fill("45");
-    await page.getByLabel("Your page address").fill(uniqueSlug("unico"));
 
     await page.getByTestId("booking-save").click();
     await expect(page.getByTestId("booking-saved")).toBeVisible();
@@ -445,13 +433,6 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await expect(page.getByTestId(`booking-pro-check-${salon.professionalId}`)).toBeChecked();
     await openBookingTab(page, "rules");
     await expect(page.getByLabel("How many days ahead (days)")).toHaveValue("45");
-  });
-
-  test("C2: Enter en la dirección guarda con el mismo botón", async ({ page }) => {
-    await openScreen(page);
-    await page.getByLabel("Your page address").fill(uniqueSlug("enter"));
-    await page.getByLabel("Your page address").press("Enter");
-    await expect(page.getByTestId("booking-saved")).toBeVisible();
   });
 
   test("C3: avisa que hay cambios sin guardar y «Discard» devuelve lo guardado en todas las pestañas", async ({
@@ -547,9 +528,9 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     try {
       await loginAsDemo(page);
       await page.goto("/app/settings/business");
-      await page.getByRole("button", { name: "More", exact: true }).click();
-      await expect(page.getByRole("menuitem", { name: "Time off & closures" })).toBeVisible(); // the menu is open
-      await expect(page.getByRole("menuitem", { name: "Online booking" })).toHaveCount(0);
+      const settingsNav = page.getByRole("navigation", { name: "Settings" });
+      await expect(settingsNav.getByRole("link", { name: "Time off & closures" })).toBeVisible(); // the list is loaded
+      await expect(settingsNav.getByRole("link", { name: "Online booking" })).toHaveCount(0);
     } finally {
       await setTenantFeatureFlag(request, TENANT_ID, ONLINE_BOOKING_FLAG, true);
     }

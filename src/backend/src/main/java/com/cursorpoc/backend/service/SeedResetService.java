@@ -20,6 +20,7 @@ import com.cursorpoc.backend.repository.InvoiceRepository;
 import com.cursorpoc.backend.repository.ManualTipRepository;
 import com.cursorpoc.backend.repository.PasswordResetTokenRepository;
 import com.cursorpoc.backend.repository.ProfessionalActivationTokenRepository;
+import com.cursorpoc.backend.repository.ProfessionalBreakRepository;
 import com.cursorpoc.backend.repository.ProfessionalPinLockRepository;
 import com.cursorpoc.backend.repository.ProfessionalRepository;
 import com.cursorpoc.backend.repository.ProfessionalScheduleRepository;
@@ -65,6 +66,7 @@ public class SeedResetService {
   private final SalonServiceRepository salonServiceRepository;
   private final ProfessionalRepository professionalRepository;
   private final ProfessionalScheduleRepository professionalScheduleRepository;
+  private final ProfessionalBreakRepository professionalBreakRepository;
   private final ProfessionalActivationTokenRepository professionalActivationTokenRepository;
   private final ProfessionalPinLockRepository professionalPinLockRepository;
   private final SharedDeviceRepository sharedDeviceRepository;
@@ -103,6 +105,7 @@ public class SeedResetService {
       SalonServiceRepository salonServiceRepository,
       ProfessionalRepository professionalRepository,
       ProfessionalScheduleRepository professionalScheduleRepository,
+      ProfessionalBreakRepository professionalBreakRepository,
       ProfessionalActivationTokenRepository professionalActivationTokenRepository,
       ProfessionalPinLockRepository professionalPinLockRepository,
       SharedDeviceRepository sharedDeviceRepository,
@@ -142,6 +145,7 @@ public class SeedResetService {
     this.salonServiceRepository = salonServiceRepository;
     this.professionalRepository = professionalRepository;
     this.professionalScheduleRepository = professionalScheduleRepository;
+    this.professionalBreakRepository = professionalBreakRepository;
     this.professionalActivationTokenRepository = professionalActivationTokenRepository;
     this.professionalPinLockRepository = professionalPinLockRepository;
     this.sharedDeviceRepository = sharedDeviceRepository;
@@ -252,6 +256,10 @@ public class SeedResetService {
     long deletedSchedules =
         professionalScheduleRepository.deleteByProfessional_Tenant_Id(DEMO_TENANT_ID);
     log.info("Deleted {} professional_schedules", deletedSchedules);
+
+    // HU-79: daily breaks of the professionals (FK).
+    long deletedBreaks = professionalBreakRepository.deleteByProfessional_Tenant_Id(DEMO_TENANT_ID);
+    log.info("Deleted {} professional_breaks", deletedBreaks);
 
     long deletedProfessionals = professionalRepository.deleteByTenant_Id(DEMO_TENANT_ID);
     log.info("Deleted {} professionals", deletedProfessionals);

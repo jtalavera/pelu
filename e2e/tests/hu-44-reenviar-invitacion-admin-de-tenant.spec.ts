@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { apiBaseUrl, authHeaders, loginPlatformAdminApi } from "../fixtures/api";
 import { loginAsPlatformAdmin } from "../fixtures/auth";
+import { openTenantEditSection } from "../fixtures/ui";
 
 // HU-44 · Reenviar invitación / reseteo de contraseña para un admin de tenant
 // requirements/multi-tenant/HU-44-reenviar-invitacion-admin-de-tenant.md
@@ -138,6 +139,7 @@ test.describe("HU-44 · Reenviar invitación / reseteo de contraseña para un ad
     await page.getByTestId(`platform-tenant-row-${tenant.id}`).click();
     const dlg = page.getByRole("dialog", { name: "Edit tenant" });
     await expect(dlg).toBeVisible();
+    await openTenantEditSection(dlg, "users");
 
     const row = dlg.getByTestId(`tenant-user-row-${admin.userId}`);
     await expect(row).toBeVisible();
@@ -176,6 +178,7 @@ test.describe("HU-44 · Reenviar invitación / reseteo de contraseña para un ad
     await page.getByTestId(`platform-tenant-row-${tenant.id}`).click();
     const dlg = page.getByRole("dialog", { name: "Edit tenant" });
     await expect(dlg).toBeVisible();
+    await openTenantEditSection(dlg, "users");
 
     const row = dlg.getByTestId(`tenant-user-row-${admin.userId}`);
     await expect(row.getByText("Active", { exact: true })).toBeVisible();
@@ -344,6 +347,7 @@ test.describe("HU-44 · Reenviar invitación / reseteo de contraseña para un ad
     await page.getByTestId(`platform-tenant-row-${tenant.id}`).click();
     const dlg = page.getByRole("dialog", { name: "Edit tenant" });
     await expect(dlg).toBeVisible();
+    await openTenantEditSection(dlg, "users");
 
     const row = dlg.getByTestId(`tenant-user-row-${admin.userId}`);
     await expect(row.getByText("Disabled", { exact: true })).toBeVisible();

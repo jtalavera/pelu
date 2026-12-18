@@ -1,13 +1,16 @@
 package com.cursorpoc.backend.service;
 
 import com.cursorpoc.backend.domain.Professional;
+import com.cursorpoc.backend.domain.ProfessionalBreak;
 import com.cursorpoc.backend.domain.ProfessionalSchedule;
 import com.cursorpoc.backend.domain.Tenant;
+import com.cursorpoc.backend.repository.ProfessionalBreakRepository;
 import com.cursorpoc.backend.repository.ProfessionalRepository;
 import com.cursorpoc.backend.repository.ProfessionalScheduleRepository;
 import com.cursorpoc.backend.repository.TenantRepository;
 import com.cursorpoc.backend.web.dto.GrantAccessResponse;
 import com.cursorpoc.backend.web.dto.PageResponse;
+import com.cursorpoc.backend.web.dto.ProfessionalBreakRequest;
 import com.cursorpoc.backend.web.dto.ProfessionalOptionResponse;
 import com.cursorpoc.backend.web.dto.ProfessionalResponse;
 import com.cursorpoc.backend.web.dto.ProfessionalScheduleRequest;
@@ -35,6 +38,7 @@ public class ProfessionalDirectoryService {
   private final TenantRepository tenantRepository;
   private final ProfessionalRepository professionalRepository;
   private final ProfessionalScheduleRepository professionalScheduleRepository;
+  private final ProfessionalBreakRepository professionalBreakRepository;
   private final ProfessionalAccessService professionalAccessService;
   private final SharedDeviceService sharedDeviceService;
   private final PasswordEncoder passwordEncoder;
@@ -43,12 +47,14 @@ public class ProfessionalDirectoryService {
       TenantRepository tenantRepository,
       ProfessionalRepository professionalRepository,
       ProfessionalScheduleRepository professionalScheduleRepository,
+      ProfessionalBreakRepository professionalBreakRepository,
       ProfessionalAccessService professionalAccessService,
       SharedDeviceService sharedDeviceService,
       PasswordEncoder passwordEncoder) {
     this.tenantRepository = tenantRepository;
     this.professionalRepository = professionalRepository;
     this.professionalScheduleRepository = professionalScheduleRepository;
+    this.professionalBreakRepository = professionalBreakRepository;
     this.professionalAccessService = professionalAccessService;
     this.sharedDeviceService = sharedDeviceService;
     this.passwordEncoder = passwordEncoder;
@@ -58,8 +64,10 @@ public class ProfessionalDirectoryService {
   public List<ProfessionalResponse> list(long tenantId) {
     List<Professional> all = professionalRepository.findByTenant_IdOrderByFullNameAsc(tenantId);
     Map<Long, List<ProfessionalSchedule>> schedules = schedulesByProfessional(all);
+    Map<Long, ProfessionalBreak> breaks = breaksByProfessional(all);
     return all.stream()
-        .map(p -> toResponse(p, schedules.getOrDefault(p.getId(), List.of())))
+        .map(
+            p -> toResponse(p, schedules.getOrDefault(p.getId(), List.of()), breaks.get(p.getId())))
         .toList();
   }
 
@@ -82,8 +90,12 @@ public class ProfessionalDirectoryService {
   public List<ProfessionalResponse> listDirectory(long tenantId) {
     List<Professional> all = professionalRepository.findByTenant_IdOrderByFullNameAsc(tenantId);
     Map<Long, List<ProfessionalSchedule>> schedules = schedulesByProfessional(all);
+    Map<Long, ProfessionalBreak> breaks = breaksByProfessional(all);
     return all.stream()
-        .map(p -> toDirectoryResponse(p, schedules.getOrDefault(p.getId(), List.of())))
+        .map(
+            p ->
+                toDirectoryResponse(
+                    p, schedules.getOrDefault(p.getId(), List.of()), breaks.get(p.getId())))
         .toList();
   }
 
@@ -94,9 +106,13 @@ public class ProfessionalDirectoryService {
     Page<Professional> result =
         professionalRepository.findByTenantFilteredPaged(tenantId, qTrimmed, pageable);
     Map<Long, List<ProfessionalSchedule>> schedules = schedulesByProfessional(result.getContent());
+    Map<Long, ProfessionalBreak> breaks = breaksByProfessional(result.getContent());
     List<ProfessionalResponse> content =
         result.getContent().stream()
-            .map(p -> toResponse(p, schedules.getOrDefault(p.getId(), List.of())))
+            .map(
+                p ->
+                    toResponse(
+                        p, schedules.getOrDefault(p.getId(), List.of()), breaks.get(p.getId())))
             .collect(Collectors.toList());
     return new PageResponse<>(
         content,
@@ -122,7 +138,7 @@ public class ProfessionalDirectoryService {
     if (wantsAccess) {
       professionalAccessService.invite(p, locale);
     }
-    return toResponse(p, schedulesFor(p.getId()));
+    return toResponse(p, schedulesFor(p.getId()), breakFor(p.getId()));
   }
 
   /**
@@ -155,7 +171,7 @@ public class ProfessionalDirectoryService {
     } else if (!wantsAccess && hadAccess) {
       professionalAccessService.revoke(p);
     }
-    return toResponse(p, schedulesFor(p.getId()));
+    return toResponse(p, schedulesFor(p.getId()), breakFor(p.getId()));
   }
 
   /** HU-23 AC-4/13: (re)issue the invitation, no cooldown — the explicit "grant" action. */
@@ -170,7 +186,7 @@ public class ProfessionalDirectoryService {
   public ProfessionalResponse resendAccess(long tenantId, long professionalId, Locale locale) {
     Professional p = loadProfessionalOrThrow(tenantId, professionalId);
     professionalAccessService.resend(p, locale);
-    return toResponse(p, schedulesFor(p.getId()));
+    return toResponse(p, schedulesFor(p.getId()), breakFor(p.getId()));
   }
 
   /** HU-66: lifts the professional's PIN lock on every shared device. */
@@ -178,7 +194,7 @@ public class ProfessionalDirectoryService {
   public ProfessionalResponse unlockPin(long tenantId, long professionalId) {
     Professional p = loadProfessionalOrThrow(tenantId, professionalId);
     sharedDeviceService.unlockProfessional(tenantId, professionalId);
-    return toResponse(p, schedulesFor(p.getId()));
+    return toResponse(p, schedulesFor(p.getId()), breakFor(p.getId()));
   }
 
   /** HU-23 AC-14. */
@@ -192,7 +208,7 @@ public class ProfessionalDirectoryService {
     Professional p = loadProfessionalOrThrow(tenantId, professionalId);
     p.setActive(false);
     professionalRepository.save(p);
-    return toResponse(p, schedulesFor(p.getId()));
+    return toResponse(p, schedulesFor(p.getId()), breakFor(p.getId()));
   }
 
   @Transactional
@@ -200,7 +216,7 @@ public class ProfessionalDirectoryService {
     Professional p = loadProfessionalOrThrow(tenantId, professionalId);
     p.setActive(true);
     professionalRepository.save(p);
-    return toResponse(p, schedulesFor(p.getId()));
+    return toResponse(p, schedulesFor(p.getId()), breakFor(p.getId()));
   }
 
   @Transactional
@@ -209,7 +225,68 @@ public class ProfessionalDirectoryService {
     Professional p = loadProfessionalOrThrow(tenantId, professionalId);
     validateSchedules(schedules);
     replaceSchedules(p.getId(), schedules);
-    return toResponse(p, schedulesFor(p.getId()));
+    return toResponse(p, schedulesFor(p.getId()), breakFor(p.getId()));
+  }
+
+  /** HU-79: sets (or, with {@code enabled=false}, removes) her daily break. */
+  @Transactional
+  public ProfessionalResponse updateBreak(
+      long tenantId, long professionalId, ProfessionalBreakRequest request) {
+    Professional p = loadProfessionalOrThrow(tenantId, professionalId);
+    if (request == null || !request.enabled()) {
+      professionalBreakRepository.deleteByProfessionalId(p.getId());
+      professionalBreakRepository.flush();
+      return toResponse(p, schedulesFor(p.getId()), null);
+    }
+    validateBreak(request);
+    ProfessionalBreak b =
+        professionalBreakRepository
+            .findByProfessionalId(p.getId())
+            .orElseGet(ProfessionalBreak::new);
+    b.setProfessional(p);
+    b.setStartTime(request.startTime());
+    b.setEndTime(request.endTime());
+    b.setLabel(blankToNull(request.label()));
+    b.setDaysMask(ProfessionalBreak.maskOf(request.days()));
+    professionalBreakRepository.save(b);
+    return toResponse(p, schedulesFor(p.getId()), b);
+  }
+
+  static final int MAX_BREAK_LABEL_LENGTH = 40;
+
+  private static void validateBreak(ProfessionalBreakRequest r) {
+    if (r.startTime() == null || r.endTime() == null) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_BREAK_RANGE");
+    }
+    if (!r.startTime().isBefore(r.endTime())) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_BREAK_RANGE");
+    }
+    if (r.days() == null || r.days().isEmpty()) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "BREAK_DAYS_REQUIRED");
+    }
+    for (Short d : r.days()) {
+      if (d == null || d < 1 || d > 7) {
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_DAY_OF_WEEK");
+      }
+    }
+    String label = blankToNull(r.label());
+    if (label != null && label.length() > MAX_BREAK_LABEL_LENGTH) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "BREAK_LABEL_TOO_LONG");
+    }
+  }
+
+  private Map<Long, ProfessionalBreak> breaksByProfessional(List<Professional> professionals) {
+    if (professionals.isEmpty()) {
+      return Map.of();
+    }
+    return professionalBreakRepository
+        .findByProfessionalIdIn(professionals.stream().map(Professional::getId).toList())
+        .stream()
+        .collect(Collectors.toMap(b -> b.getProfessional().getId(), b -> b, (a, b) -> a));
+  }
+
+  private ProfessionalBreak breakFor(Long professionalId) {
+    return professionalBreakRepository.findByProfessionalId(professionalId).orElse(null);
   }
 
   private void applyUpsert(Professional p, ProfessionalUpsertRequest request, long tenantId) {
@@ -374,7 +451,8 @@ public class ProfessionalDirectoryService {
 
   static final int MAX_NICKNAME_LENGTH = 60;
 
-  private ProfessionalResponse toResponse(Professional p, List<ProfessionalSchedule> schedules) {
+  private ProfessionalResponse toResponse(
+      Professional p, List<ProfessionalSchedule> schedules, ProfessionalBreak dailyBreak) {
     ProfessionalAccessService.AccessInfo access = professionalAccessService.info(p);
     return new ProfessionalResponse(
         p.getId(),
@@ -394,11 +472,12 @@ public class ProfessionalDirectoryService {
         access.resendAvailableAt(),
         p.getId() == null ? List.of() : sharedDeviceService.activeLocks(p.getId()),
         p.getNickname(),
-        p.getDisplayName());
+        p.getDisplayName(),
+        toBreakResponse(dailyBreak));
   }
 
   private static ProfessionalResponse toDirectoryResponse(
-      Professional p, List<ProfessionalSchedule> schedules) {
+      Professional p, List<ProfessionalSchedule> schedules, ProfessionalBreak dailyBreak) {
     return new ProfessionalResponse(
         p.getId(),
         p.getFullName(),
@@ -417,7 +496,15 @@ public class ProfessionalDirectoryService {
         null,
         List.of(),
         p.getNickname(),
-        p.getDisplayName());
+        p.getDisplayName(),
+        toBreakResponse(dailyBreak));
+  }
+
+  private static ProfessionalResponse.DailyBreak toBreakResponse(ProfessionalBreak b) {
+    return b == null
+        ? null
+        : new ProfessionalResponse.DailyBreak(
+            b.getStartTime(), b.getEndTime(), b.getLabel(), b.days());
   }
 
   private static List<ProfessionalResponse.Schedule> toScheduleResponses(

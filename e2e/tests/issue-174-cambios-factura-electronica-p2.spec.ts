@@ -6,18 +6,7 @@ const pdfParse = nodeRequire("pdf-parse/lib/pdf-parse.js") as (
   data: Buffer,
 ) => Promise<{ text: string }>;
 
-import {
-  apiBaseUrl,
-  apiGetJson,
-  apiPostJson,
-  apiPutJson,
-  ensureActiveFiscalStampForInvoices,
-  ensureCashSessionOpenApi,
-  loginAsDemoApi,
-  seedCategoryServiceProfessional,
-  seedClient,
-  setTenantFeatureFlag,
-} from "../fixtures/api";
+import { apiBaseUrl, apiGetJson, apiPostJson, ensureActiveFiscalStampForInvoices, ensureCashSessionOpenApi, loginAsDemoApi, seedCategoryServiceProfessional, seedClient, setTenantFeatureFlag, putBusinessProfileApi } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
 import { choosePaymentMethod, ensureCashSessionOpen, goToBillingHome, goToInvoiceHistory, openInvoicePanel, openInvoiceSifenTab, openMoreOptions, searchInvoiceHistory, showPaymentAmounts } from "../fixtures/billing";
 import { clickIssueInvoiceAndExpectSuccess, pickServiceLine, ensurePaymentMethodChosen } from "../fixtures/invoice";
@@ -38,7 +27,7 @@ const FIXTURE_CERT_RUC = "12345678-9";
 
 async function enableSifen(request: APIRequestContext, token: string) {
   await setTenantFeatureFlag(request, DEMO_TENANT_ID, FLAG_KEY, true);
-  await apiPutJson(request, token, "/api/business-profile", {
+  await putBusinessProfileApi(request, {
     businessName: "Peluqueria E2E 174",
     ruc: FIXTURE_CERT_RUC,
     address: "Avda. Mcal. Lopez 1234",

@@ -13,7 +13,7 @@ import {
 } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
 import { goToInvoiceHistory, openInvoiceSifenTab, searchInvoiceHistory, showPaymentAmounts } from "../fixtures/billing";
-import { unfoldSifen } from "../fixtures/ui";
+import { selectVoidingTab, unfoldSifen } from "../fixtures/ui";
 
 const DEMO_TENANT_ID = 1;
 const SIFEN_FLAG_KEY = "SIFEN_ELECTRONIC_INVOICING";
@@ -211,6 +211,8 @@ test.describe("Issue #175 · SIFEN — corregir y reenviar una factura rechazada
     try {
       await page.goto("/app/settings/sifen");
       await unfoldSifen(page, "numberVoiding");
+      // HU-84: a cancelled voiding is nothing left to do, so it lives in the «Resolved» tab.
+      await selectVoidingTab(page, "RESOLVED");
       const voidingRow = page
         .getByTestId("sifen-number-voiding-row")
         .filter({ hasText: `FACTURA ${before.invoiceNumber}` });

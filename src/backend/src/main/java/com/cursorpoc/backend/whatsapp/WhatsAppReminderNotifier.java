@@ -124,12 +124,21 @@ public class WhatsAppReminderNotifier {
     if (client == null) {
       return Result.notEligible("NO_CLIENT");
     }
-    String phone = PhoneNumberNormalizer.normalize(client.getPhone()).orElse(null);
+    // Same contact and consent as the booking notices: an online turno carries its own phone and
+    // the consent ticked in the booking form, which the client's file may not have (an existing
+    // client is linked without changing her record); a salon-made turno uses the client's file.
+    BookingContact contact = BookingContact.of(appt);
+    String phone = PhoneNumberNormalizer.normalize(contact.phone()).orElse(null);
     if (phone == null) {
       return Result.notEligible("INVALID_PHONE");
     }
+    if (contact.basis() == BookingContact.Basis.NONE) {
+      return Result.notEligible(WhatsAppConsentService.Block.NO_CONSENT.name());
+    }
+    Long clientIdForConsent =
+        contact.basis() == BookingContact.Basis.CLIENT ? client.getId() : null;
     Optional<WhatsAppConsentService.Block> block =
-        consent.blockFor(tenantId, client.getId(), phone);
+        consent.blockFor(tenantId, clientIdForConsent, phone);
     if (block.isPresent()) {
       return Result.notEligible(block.get().name());
     }
@@ -172,8 +181,9 @@ public class WhatsAppReminderNotifier {
     buttons.add(WhatsAppButton.url(2, link.get().trim()));
     WhatsAppOutboundMessage message = template.message(phone, variables, buttons);
     String dedupKey = "appt:" + appointmentId + ":REMINDER:" + appt.getStartAt().getEpochSecond();
+    String fallbackEmail = contact.email() != null ? contact.email() : client.getEmail();
     outbox.enqueue(
-        tenantId, appointmentId, client.getId(), PURPOSE, message, dedupKey, client.getEmail());
+        tenantId, appointmentId, clientIdForConsent, PURPOSE, message, dedupKey, fallbackEmail);
     appt.setReminderSentAt(Instant.now());
     log.info("WHATSAPP reminder queued tenantId={} appointmentId={}", tenantId, appointmentId);
     return new Result(Outcome.QUEUED, null);

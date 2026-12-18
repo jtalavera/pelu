@@ -1,10 +1,5 @@
 import { expect, test } from "@playwright/test";
-import {
-  apiPutJson,
-  ensureActiveFiscalStampForInvoices,
-  loginAsDemoApi,
-  seedCategoryServiceProfessional,
-} from "../fixtures/api";
+import { ensureActiveFiscalStampForInvoices, loginAsDemoApi, seedCategoryServiceProfessional, putBusinessProfileApi } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
 import { ensureCashSessionOpen, fillPaymentAmount, goToBillingHome } from "../fixtures/billing";
 import { clickIssueInvoiceAndExpectSuccess, pickServiceLine } from "../fixtures/invoice";
@@ -39,7 +34,7 @@ test.describe("Issue-153 · Mejoras a facturación", () => {
     request,
   }) => {
     const token = await loginAsDemoApi(request);
-    await apiPutJson(request, token, "/api/business-profile", {
+    await putBusinessProfileApi(request, {
       businessName: "Demo salon",
       ruc: "80000005-6",
       address: null,

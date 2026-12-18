@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDaysYmd, formatDayLabel, minYmd } from "./publicBookingDates";
+import { addDaysYmd, formatDayLabel, formatDayParts, minYmd } from "./publicBookingDates";
 
 describe("publicBookingDates", () => {
   it("adds days across month and year ends", () => {
@@ -21,5 +21,11 @@ describe("publicBookingDates", () => {
     expect(formatDayLabel("2026-12-07", "en")).toContain("7");
     expect(formatDayLabel("2026-12-07", "en", "long")).toContain("Monday");
     expect(formatDayLabel("2026-12-07", "es", "long")).toContain("lunes");
+  });
+
+  it("splits a day into the three parts of the date block, in capitals and without dots", () => {
+    expect(formatDayParts("2026-12-17", "es")).toEqual({ weekday: "JUE", day: "17", month: "DIC" });
+    expect(formatDayParts("2026-12-17", "en")).toEqual({ weekday: "THU", day: "17", month: "DEC" });
+    expect(formatDayParts("no", "es")).toBeNull();
   });
 });

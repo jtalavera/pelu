@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { apiBaseUrl, authHeaders, loginPlatformAdminApi } from "../fixtures/api";
 import { loginAsPlatformAdmin } from "../fixtures/auth";
+import { openTenantEditSection } from "../fixtures/ui";
 
 // HU-43 · Desactivar / reactivar un usuario de un tenant
 // requirements/multi-tenant/HU-43-desactivar-reactivar-usuario-de-tenant.md
@@ -139,6 +140,7 @@ test.describe("HU-43 · Desactivar / reactivar un usuario de un tenant", () => {
     await page.getByTestId(`platform-tenant-row-${tenant.id}`).click();
     const dlg = page.getByRole("dialog", { name: "Edit tenant" });
     await expect(dlg).toBeVisible();
+    await openTenantEditSection(dlg, "users");
 
     const row = dlg.getByTestId(`tenant-user-row-${admin.userId}`);
     await expect(row).toBeVisible();
@@ -179,6 +181,7 @@ test.describe("HU-43 · Desactivar / reactivar un usuario de un tenant", () => {
     await page.getByTestId(`platform-tenant-row-${tenant.id}`).click();
     const dlg = page.getByRole("dialog", { name: "Edit tenant" });
     await expect(dlg).toBeVisible();
+    await openTenantEditSection(dlg, "users");
 
     const row = dlg.getByTestId(`tenant-user-row-${admin.userId}`);
     await expect(row.getByText("Disabled", { exact: true })).toBeVisible();

@@ -10,6 +10,7 @@ import {
   listFiscalStamps,
   loginAsDemoApi,
   loginPlatformAdminApi,
+  putBusinessProfileApi,
   seedCategoryServiceProfessional,
   seedClient,
 } from "../fixtures/api";
@@ -64,11 +65,8 @@ test.describe("SIFEN · Emisión atómica ante datos del emisor incompletos", ()
     token: string,
     overrides: Partial<typeof COMPLETE_PROFILE>,
   ) {
-    const res = await request.put(`${apiBaseUrl()}/api/business-profile`, {
-      headers: authHeaders(token),
-      data: { ...COMPLETE_PROFILE, ...overrides },
-    });
-    expect(res.ok(), await res.text()).toBeTruthy();
+    // Fiscal data can only be saved by the platform (HU-82): through an impersonation session.
+    await putBusinessProfileApi(request, { ...COMPLETE_PROFILE, ...overrides });
   }
 
   async function invoicePayload(request: APIRequestContext, token: string) {
@@ -179,11 +177,8 @@ test.describe("SIFEN · Corregir y reenviar atómico ante datos del emisor incom
     token: string,
     overrides: Partial<typeof COMPLETE_PROFILE>,
   ) {
-    const res = await request.put(`${apiBaseUrl()}/api/business-profile`, {
-      headers: authHeaders(token),
-      data: { ...COMPLETE_PROFILE, ...overrides },
-    });
-    expect(res.ok(), await res.text()).toBeTruthy();
+    // Fiscal data can only be saved by the platform (HU-82): through an impersonation session.
+    await putBusinessProfileApi(request, { ...COMPLETE_PROFILE, ...overrides });
   }
 
   test.afterEach(async ({ request }) => {

@@ -298,10 +298,38 @@ export async function openManualVoidingForm(page: import("@playwright/test").Pag
   return form;
 }
 
+/**
+ * HU-84 · Voided numbering: «Submit to SIFEN» on a row opens a dialog that asks for the reason.
+ * Opens it from `row` and returns the dialog (reason textarea + `sifen-number-voiding-send-confirm`).
+ */
+export async function openVoidingSendDialog(
+  page: import("@playwright/test").Page,
+  row: import("@playwright/test").Locator,
+) {
+  await row.getByTestId("sifen-number-voiding-submit").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.waitFor({ state: "visible" });
+  return dialog;
+}
+
+/** HU-84 · Opens the row's «⋯» menu (Mark as resolved / Reopen live there). */
+export async function openVoidingRowMenu(row: import("@playwright/test").Locator) {
+  await row.getByTestId("sifen-number-voiding-more").click();
+}
+
+/** HU-84 · Switches the voided-numbers list to a tab (`ACTION` | `APPROVED` | `RESOLVED` | `ALL`). */
+export async function selectVoidingTab(
+  page: import("@playwright/test").Page,
+  tab: "ACTION" | "APPROVED" | "RESOLVED" | "ALL",
+) {
+  await page.getByTestId(`sifen-number-voiding-tab-${tab}`).click();
+  await page.getByTestId(`sifen-number-voiding-tab-${tab}`).and(page.locator('[aria-selected="true"]')).waitFor();
+}
+
 /** Configuración → Negocio: opens a fold (`general` | `contact` | `sifen` | `logo`) if closed. */
 export async function openBusinessSection(
   page: import("@playwright/test").Page,
-  id: "general" | "contact" | "sifen" | "logo",
+  id: "general" | "contact" | "fiscal" | "logo",
 ) {
   const toggle = page.getByTestId(`business-section-${id}-toggle`);
   await toggle.waitFor({ state: "visible" });
@@ -335,13 +363,16 @@ export async function openSummaryMore(page: import("@playwright/test").Page) {
   await page.getByTestId("summary-more").waitFor({ state: "visible" });
 }
 
-/** Configuración: opens the "More" (⋯) menu and picks one of its items (Taxes | Audit | Shared devices). */
-export async function openSettingsMoreItem(
+/**
+ * Configuración (HU-81): opens one section from the grouped settings list. Every section (Business, Online
+ * booking, Time off & closures, Shared devices, Timbrado, Taxes, SIFEN, Audit) is a link in that list, so this is
+ * a single click on it (no «More» menu any more).
+ */
+export async function openSettingsSection(
   page: import("@playwright/test").Page,
   name: RegExp | string,
 ) {
-  await page.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("menuitem", { name }).click();
+  await page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name }).click();
 }
 
 export type BookingSettingsTab = "catalog" | "rules" | "presentation" | "whatsapp" | "share";
@@ -355,4 +386,13 @@ export async function openBookingTab(page: Page, tab: BookingSettingsTab): Promi
   const trigger = page.getByTestId(`booking-tab-${tab}`);
   await trigger.click();
   await expect(trigger).toHaveAttribute("aria-selected", "true");
+}
+
+/** HU-85: sections of the platform «Edit tenant» dialog (a left list; one section is showing at a time). */
+export type TenantEditSection = "general" | "users" | "billing" | "booking" | "stock";
+
+/** Opens a section of the «Edit tenant» dialog and waits until its content is showing. */
+export async function openTenantEditSection(dialog: Locator, section: TenantEditSection): Promise<void> {
+  await dialog.getByTestId(`tenant-edit-tab-${section}`).click();
+  await expect(dialog.getByTestId(`tenant-edit-panel-${section}`)).toBeVisible();
 }

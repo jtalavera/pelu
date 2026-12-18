@@ -48,4 +48,30 @@ class BookingSlugTest {
     assertThat(BookingSlug.normalize("ab")).isEmpty();
     assertThat(BookingSlug.normalize(null)).isEmpty();
   }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", " ", "ab", "abcdefghijklmnopqrstuvwxyzabcdefghijklmno"})
+  void tooShortOrTooLongIsALengthProblem(String raw) {
+    assertThat(raw.trim().length() < 3 || raw.trim().length() > 40).isTrue();
+    assertThat(BookingSlug.problem(raw)).hasValue(BookingSlug.Problem.LENGTH);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {"-bella", "bella-", "be--lla", "bella_salon", "bella salon", "bélla", "bella.com"})
+  void rightLengthButWrongCharactersIsAFormatProblem(String raw) {
+    assertThat(BookingSlug.problem(raw)).hasValue(BookingSlug.Problem.FORMAT);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"admin", "ADMIN", "reservas", "login", "flowbit", "swagger-ui"})
+  void aRouteWordIsAReservedProblemNotALengthOne(String raw) {
+    assertThat(BookingSlug.problem(raw)).hasValue(BookingSlug.Problem.RESERVED);
+  }
+
+  @Test
+  void nullIsALengthProblemAndAValidSlugHasNone() {
+    assertThat(BookingSlug.problem(null)).hasValue(BookingSlug.Problem.LENGTH);
+    assertThat(BookingSlug.problem("salon-bella")).isEmpty();
+  }
 }

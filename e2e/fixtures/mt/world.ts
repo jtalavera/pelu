@@ -325,7 +325,7 @@ async function deriveSifenEnabled(platformToken: string, tenantId: number): Prom
 }
 
 // --------------------------------------------------------------------------------------------------
-// Tenant-scoped seeding (uses the tenant admin's own token).
+// Tenant-scoped seeding (uses the tenant admin's own token; the business profile goes through impersonation).
 // --------------------------------------------------------------------------------------------------
 
 /**
@@ -338,7 +338,8 @@ async function deriveSifenEnabled(platformToken: string, tenantId: number): Prom
  * SIFEN is off for them, so the extra fields would be inert anyway.
  */
 async function putBusinessProfile(
-  token: string,
+  platformToken: string,
+  tenantId: number,
   businessName: string,
   opts: { sifenIssuer?: boolean } = {},
 ): Promise<void> {
@@ -356,9 +357,16 @@ async function putBusinessProfile(
         sifenCityName: "FERNANDO DE LA MORA",
       }
     : { address: null, phone: null, contactEmail: null };
+  // The RUC and the rest of the fiscal data can only be saved by the platform (HU-82): the world
+  // works inside the tenant through an impersonation session, like a Platform Admin would.
+  const { accessToken } = await must<{ accessToken: string }>(
+    "POST",
+    `/api/platform/tenants/${tenantId}/impersonation`,
+    { token: platformToken },
+  );
   await must("PUT", "/api/business-profile", {
     body: { businessName, ruc: MT_RUC, logoDataUrl: null, ...sifen },
-    token,
+    token: accessToken,
   });
 }
 
@@ -530,7 +538,7 @@ async function fullProvision(platformToken: string): Promise<MtWorld> {
   const tokenC = await loginOrThrow(MT.C.adminEmail, MT.C.adminPassword);
 
   // --- T-A: RUC + stamp + 2 categories / 3 services / 2 professionals / 3 clients ---
-  await putBusinessProfile(tokenA, MT.A.name, { sifenIssuer: true });
+  await putBusinessProfile(platformToken, tenantAId, MT.A.name, { sifenIssuer: true });
   const aCat1 = await createCategory(tokenA, "MT Cat Aurora Cabello");
   const aCat2 = await createCategory(tokenA, "MT Cat Aurora Color");
   const aSvc1 = await createService(tokenA, A_SERVICE_NAMES[0], aCat1);
@@ -546,7 +554,7 @@ async function fullProvision(platformToken: string): Promise<MtWorld> {
   // --- T-B: RUC, minimal (non-SIFEN) profile, 1 category / 2 services (names copied from A) /
   //     2 professionals / 3 clients, + an active fiscal stamp (traditional numbering still needs
   //     one — see InvoiceService.issueInvoice step 2), but NO SIFEN certificate. ---
-  await putBusinessProfile(tokenB, MT.B.name);
+  await putBusinessProfile(platformToken, tenantBId, MT.B.name);
   const bCat = await createCategory(tokenB, "MT Cat Boreal");
   const bSvc1 = await createService(tokenB, A_SERVICE_NAMES[0], bCat);
   const bSvc2 = await createService(tokenB, A_SERVICE_NAMES[1], bCat);

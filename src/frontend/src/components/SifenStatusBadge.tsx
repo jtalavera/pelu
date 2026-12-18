@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Badge } from "@design-system";
+import { StatusPill, type StatusTone } from "./StatusPill";
 
 /** SIFEN HU-07/RT-20: badge variant + i18n key per sifenSubmissionStatus literal. */
 function sifenStatusLabelKey(status: string): string {
@@ -19,12 +19,10 @@ function sifenStatusLabelKey(status: string): string {
   }
 }
 
-function sifenStatusBadgeVariant(
-  status: string,
-): "success" | "destructive" | "warning" | "info" {
+function sifenStatusTone(status: string): StatusTone {
   if (status === "QUEUED") return "info";
   if (status === "APPROVED" || status === "APPROVED_WITH_OBSERVATION") return "success";
-  if (status === "REJECTED" || status === "CANCELLED") return "destructive";
+  if (status === "REJECTED" || status === "CANCELLED") return "danger";
   return "warning";
 }
 
@@ -37,5 +35,5 @@ function sifenStatusBadgeVariant(
 export function SifenStatusBadge({ status }: { status?: string | null }) {
   const { t } = useTranslation();
   if (!status) return <>—</>;
-  return <Badge variant={sifenStatusBadgeVariant(status)}>{t(sifenStatusLabelKey(status))}</Badge>;
+  return <StatusPill tone={sifenStatusTone(status)}>{t(sifenStatusLabelKey(status))}</StatusPill>;
 }

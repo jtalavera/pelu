@@ -21,6 +21,7 @@ import {
   optOutPhone,
   restoreCatalog,
   restoreWhatsAppFlags,
+  sentEmails,
   sentMessages,
   setConsentApi,
   waitForFinalStatus,
@@ -33,7 +34,7 @@ import {
 //  1 modelo ................................ consentimiento con fecha y origen «STAFF» en la ficha
 //  2 alta en el salón ...................... interruptor con su ayuda, registro en la auditoría
 //  4 retiro (por el salón) ................. efecto inmediato: un mensaje en cola se cancela
-//  5 baja a nivel de plataforma ............ un celular dado de baja no recibe nada y el salón no lo reactiva
+//  5 baja a nivel de plataforma ............ un celular dado de baja no recibe WhatsApp (sí el email) y el salón no lo reactiva
 //  6 clientas existentes ................... nacen sin consentimiento
 //  7 clienta ocasional ..................... nunca recibe WhatsApp
 //  8 cambio de celular ..................... invalida el consentimiento anterior
@@ -165,19 +166,25 @@ test.describe("HU-WAP-03 · Consentimiento de la clienta para recibir WhatsApp",
       buttons: [CONFIRMED_LINK],
       dedupKey: key("sin-consent"),
       clientId: c.id,
-      fallbackEmail: "ana@example.com",
+      fallbackEmail: "ana-retiro@example.com",
     });
     const row = await waitForFinalStatus(
       request,
       token,
       ((await afterWithdrawal.json()) as { id: number }).id,
     );
-    expect(row.status).toBe("CANCELLED");
+    expect(row.status).toBe("FAILED");
     expect(row.errorCode).toBe("NO_CONSENT");
     expect(await sentMessages(request, token)).toHaveLength(1); // only the first one
+    // Withdrawing the consent stops WhatsApp only: the notice still goes by email.
+    await expect
+      .poll(async () =>
+        (await sentEmails(request, token)).filter((e) => e.to === "ana-retiro@example.com").length,
+      )
+      .toBe(1);
   });
 
-  test("AC6: una clienta sin consentimiento no recibe WhatsApp (ni respaldo: no lo pidió)", async ({
+  test("AC6: una clienta sin consentimiento no recibe WhatsApp, pero sí el email", async ({
     request,
   }) => {
     const c = await createClientApi(request, token, unique("sinconsent"), PHONE_FORM);
@@ -188,14 +195,20 @@ test.describe("HU-WAP-03 · Consentimiento de la clienta para recibir WhatsApp",
       buttons: [CONFIRMED_LINK],
       dedupKey: key("nc"),
       clientId: c.id,
-      fallbackEmail: "ana@example.com",
+      fallbackEmail: "ana-sin-consent@example.com",
     });
 
     const row = await waitForFinalStatus(request, token, ((await res.json()) as { id: number }).id);
 
-    expect(row.status).toBe("CANCELLED");
+    expect(row.status).toBe("FAILED");
     expect(row.errorCode).toBe("NO_CONSENT");
     expect(await sentMessages(request, token)).toHaveLength(0);
+    await expect
+      .poll(async () =>
+        (await sentEmails(request, token)).filter((e) => e.to === "ana-sin-consent@example.com")
+          .length,
+      )
+      .toBe(1);
   });
 
   test("AC8: al cambiar el celular de la clienta el consentimiento anterior se invalida", async ({
@@ -282,7 +295,7 @@ test.describe("HU-WAP-03 · Consentimiento de la clienta para recibir WhatsApp",
     expect(await res.text()).toContain("WHATSAPP_CLIENT_PHONE_INVALID");
   });
 
-  test("AC5: un celular dado de baja no recibe nada y el salón no puede reactivarlo", async ({
+  test("AC5: un celular dado de baja no recibe WhatsApp (sí el email) y el salón no puede reactivarlo", async ({
     page,
     request,
   }) => {
@@ -290,7 +303,8 @@ test.describe("HU-WAP-03 · Consentimiento de la clienta para recibir WhatsApp",
     expect((await setConsentApi(request, token, c.id, true)).ok()).toBeTruthy();
     await optOutPhone(request, token, PHONE_E164);
 
-    // Messages to that phone are not sent, with or without a registered client.
+    // Messages to that phone are not sent over WhatsApp, with or without a registered client;
+    // a BAJA only stops WhatsApp, so each notice still goes by email.
     for (const clientId of [c.id, undefined]) {
       const res = await enqueueMessage(request, token, {
         template: "pelu_turno_confirmado",
@@ -299,12 +313,18 @@ test.describe("HU-WAP-03 · Consentimiento de la clienta para recibir WhatsApp",
         buttons: [CONFIRMED_LINK],
         dedupKey: key("optout"),
         clientId,
+        fallbackEmail: "ana-baja@example.com",
       });
       const row = await waitForFinalStatus(request, token, ((await res.json()) as { id: number }).id);
-      expect(row.status).toBe("CANCELLED");
+      expect(row.status).toBe("FAILED");
       expect(row.errorCode).toBe("OPTED_OUT");
     }
     expect(await sentMessages(request, token)).toHaveLength(0);
+    await expect
+      .poll(async () =>
+        (await sentEmails(request, token)).filter((e) => e.to === "ana-baja@example.com").length,
+      )
+      .toBe(2);
 
     // The salon cannot turn it back on: not through the API, not through the screen.
     await setConsentApi(request, token, c.id, false);
@@ -336,7 +356,8 @@ test.describe("HU-WAP-03 · Consentimiento de la clienta para recibir WhatsApp",
       clientId: genericId,
     });
     const row = await waitForFinalStatus(request, token, ((await queued.json()) as { id: number }).id);
-    expect(row.status).toBe("CANCELLED");
+    expect(row.status).toBe("FAILED");
+    expect(row.errorCode).toBe("GENERIC_CLIENT");
     expect(await sentMessages(request, token)).toHaveLength(0);
   });
 

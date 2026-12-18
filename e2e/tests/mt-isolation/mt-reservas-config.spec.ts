@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
 
-import { setTenantFeatureFlag } from "../../fixtures/api";
+import { loginPlatformAdminApi, setTenantFeatureFlag } from "../../fixtures/api";
 import {
   ONLINE_BOOKING_FLAG,
   getBookingCatalogApi,
   getBookingSettingsApi,
+  putBookingAddressApi,
   putBookingCatalogApi,
   putBookingSettingsApi,
   resetBookingSettings,
@@ -61,16 +62,18 @@ test.describe("mt-reservas-config · aislamiento de la configuración de reserva
   });
 
   test("una dirección es única en toda la plataforma, sin importar mayúsculas", async ({ request }) => {
-    expect((await putBookingSettingsApi(request, tokenA, { slug: slugA })).ok()).toBeTruthy();
+    // The address belongs to the platform: only the Platform Admin sets it, for each salon.
+    const platform = await loginPlatformAdminApi(request);
+    expect((await putBookingAddressApi(request, platform, world.tenantA.id, slugA)).ok()).toBeTruthy();
 
-    const taken = await putBookingSettingsApi(request, tokenB, { slug: slugA.toUpperCase() });
+    const taken = await putBookingAddressApi(request, platform, world.tenantB.id, slugA.toUpperCase());
     expect(taken.status()).toBe(409);
     expect(await taken.text()).toContain("BOOKING_SLUG_TAKEN");
     expect((await settings(request, tokenB)).slug).toBeNull(); // B got nothing
 
-    // A can save its own address again, and B can choose another.
-    expect((await putBookingSettingsApi(request, tokenA, { slug: slugA })).ok()).toBeTruthy();
-    expect((await putBookingSettingsApi(request, tokenB, { slug: uniqueSlug("mt-cfg-b") })).ok()).toBeTruthy();
+    // A can have its own address saved again, and B can be given another.
+    expect((await putBookingAddressApi(request, platform, world.tenantA.id, slugA)).ok()).toBeTruthy();
+    expect((await putBookingAddressApi(request, platform, world.tenantB.id, uniqueSlug("mt-cfg-b"))).ok()).toBeTruthy();
   });
 
   test("cada salón lee y cambia solo sus propias reglas y su propio enlace", async ({ request }) => {

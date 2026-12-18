@@ -1,6 +1,6 @@
 import { inflateSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
-import { API_BASE, apiPostJson, apiPutJson, authHeaders, loginAsDemoApi } from "../fixtures/api";
+import { API_BASE, apiPostJson, authHeaders, loginAsDemoApi, putBusinessProfileApi } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
 
 // Issue #217 "Lista de precios compartible":
@@ -68,7 +68,7 @@ test.describe("Issue #217 · Lista de precios compartible", () => {
 
     // AC: fantasy name is the document header.
     const fantasyName = `Salón Fantasía ${suffix}`;
-    await apiPutJson(request, token, "/api/business-profile", {
+    await putBusinessProfileApi(request, {
       businessName: `Demo salon ${suffix}`,
       ruc: null,
       address: null,
