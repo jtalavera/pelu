@@ -283,6 +283,8 @@ export function tomorrowLocalIso(hour: number, minute: number): string {
 
 export type SeededSalon = {
   categoryId: number;
+  /** Name of the seeded category (it holds only the seeded service): its tile in «What can be booked». */
+  categoryName: string;
   serviceId: number;
   professionalId: number;
   /** Exact full name of the seeded professional (required when multiple "E2E Prof …" exist in DB). */
@@ -296,8 +298,9 @@ export async function seedCategoryServiceProfessional(
   token: string,
 ): Promise<SeededSalon> {
   const suffix = Date.now();
+  const categoryName = `E2E Cat ${suffix}`;
   const cat = await apiPostJson<{ id: number }>(request, token, "/api/service-categories", {
-    name: `E2E Cat ${suffix}`,
+    name: categoryName,
     accentKey: "stone",
   });
   const serviceFullName = `E2E Svc ${suffix}`;
@@ -320,6 +323,7 @@ export async function seedCategoryServiceProfessional(
   );
   return {
     categoryId: cat.id,
+    categoryName,
     serviceId: svc.id,
     professionalId: prof.id,
     // Names are stored in UPPERCASE (issue #155 AC3) — return what's actually displayed,

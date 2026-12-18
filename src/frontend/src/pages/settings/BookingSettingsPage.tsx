@@ -34,7 +34,7 @@ import {
   catalogDraftPayload,
   catalogToDraft,
   type CatalogDraft,
-  type CatalogSection,
+  type CatalogStep,
 } from "../../components/BookingCatalogSection";
 import { BookingStatusCard, type BookingStatusTarget } from "../../components/BookingStatusCard";
 import { BookingShareSection } from "../../components/BookingShareSection";
@@ -126,7 +126,7 @@ export default function BookingSettingsPage() {
   const [form, setForm] = useState<Form | null>(null);
   const [draft, setDraft] = useState<CatalogDraft | null>(null);
   const [tab, setTab] = useState<TabId>("catalog");
-  const [catalogSection, setCatalogSection] = useState<CatalogSection>("services");
+  const [catalogStep, setCatalogStep] = useState<CatalogStep>(1);
   const [errors, setErrors] = useState<Errors>({});
   const [pageError, setPageError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -272,13 +272,13 @@ export default function BookingSettingsPage() {
     setSaved(false);
   }
 
-  /** The status card's step buttons: open the tab (and inner section) where that step is solved. */
+  /** The status card's step buttons: open the tab (and inner step: services → 1, professionals → 3) where that step is solved. */
   function goTo(target: BookingStatusTarget) {
     if (target === "share") {
       setTab("share");
     } else {
       setTab("catalog");
-      setCatalogSection(target);
+      setCatalogStep(target === "services" ? 1 : 3);
     }
     window.setTimeout(() => {
       document.querySelector('[data-testid="booking-tabs-anchor"]')?.scrollIntoView?.({ behavior: "smooth", block: "start" });
@@ -379,8 +379,8 @@ export default function BookingSettingsPage() {
               draft={draft}
               onChange={changeDraft}
               error={catalogError}
-              section={catalogSection}
-              onSectionChange={setCatalogSection}
+              step={catalogStep}
+              onStepChange={setCatalogStep}
             />
           </TabsContent>
 

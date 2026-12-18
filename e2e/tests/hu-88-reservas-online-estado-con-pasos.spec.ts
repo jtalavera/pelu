@@ -18,7 +18,7 @@ import {
   setBookingFlagGlobally,
   uniqueSlug,
 } from "../fixtures/booking";
-import { openBookingTab, openCatalogSection, openSettingsSection } from "../fixtures/ui";
+import { offerSeededCategory, openBookingTab, openCatalogStep, openSettingsSection } from "../fixtures/ui";
 
 // HU-88 · Configuración → Reservas online: el estado de la página con pasos (Opción A de los mockups).
 // requirements/user_stories/HU-88-reservas-online-estado-con-pasos.md
@@ -85,16 +85,12 @@ test.describe("HU-88 · Estado de «Reservas online» con pasos", () => {
     await expect(page.getByTestId("booking-settings-page")).toBeVisible();
   }
 
-  /** The demo salon collects services from other specs: search by the seeded one so its category opens. */
+  /** HU-89: offers the seeded service (the tile of its own category) and a professional that does it. */
   async function chooseWhatIsBookable(page: Page) {
     await openBookingTab(page, "catalog");
-    await openCatalogSection(page, "services");
-    await page.getByTestId("booking-services-search").fill(salon.serviceFullName);
-    await expect(page.getByTestId(`booking-service-${salon.serviceId}`)).toBeVisible();
-    await page.getByTestId(`booking-service-${salon.serviceId}`).check();
-    await openCatalogSection(page, "professionals");
+    await offerSeededCategory(page, salon.categoryName, true);
+    await openCatalogStep(page, 3);
     await setSwitch(page, `booking-pro-check-${salon.professionalId}`, true);
-    await page.getByTestId(`booking-pro-open-${salon.professionalId}`).click();
     await page.getByTestId(`booking-pro-all-${salon.professionalId}`).click();
     await page.getByTestId("booking-save").click();
     await expect(page.getByTestId("booking-saved")).toBeVisible();
@@ -140,22 +136,23 @@ test.describe("HU-88 · Estado de «Reservas online» con pasos", () => {
 
   // ── 2 ───────────────────────────────────────────────────────────────────────────────────────
 
-  test("AC2: «Marcar servicios» y «Elegir profesionales» abren la sección donde se resuelve cada paso", async ({ page }) => {
+  test("AC2: «Marcar servicios» y «Elegir profesionales» abren el paso donde se resuelve cada uno", async ({ page }) => {
     await openScreen(page);
 
     await page.getByTestId("booking-step-professionals").click();
     await expect(page.getByTestId("booking-tab-catalog")).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByTestId("booking-catalog-tab-professionals")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("booking-catalog-step-3")).toHaveAttribute("aria-current", "step");
+    await expect(page.getByTestId("booking-professionals-section")).toBeVisible();
 
     await page.getByTestId("booking-step-services").click();
-    await expect(page.getByTestId("booking-catalog-tab-services")).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByTestId("booking-services-search")).toBeVisible();
+    await expect(page.getByTestId("booking-catalog-step-1")).toHaveAttribute("aria-current", "step");
+    await expect(page.getByTestId("booking-categories-section")).toBeVisible();
 
     // From another tab, the button brings the person back to «What can be booked».
     await openBookingTab(page, "rules");
     await page.getByTestId("booking-step-professionals").click();
     await expect(page.getByTestId("booking-tab-catalog")).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByTestId("booking-catalog-tab-professionals")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("booking-catalog-step-3")).toHaveAttribute("aria-current", "step");
   });
 
   // ── 3 ───────────────────────────────────────────────────────────────────────────────────────
