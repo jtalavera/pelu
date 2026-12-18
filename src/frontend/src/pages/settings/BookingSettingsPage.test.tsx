@@ -210,8 +210,9 @@ describe("BookingSettingsPage", () => {
 
   it("saves the bookable services and what each professional does", async () => {
     renderPage();
-    await userEvent.click(await screen.findByTestId("booking-cat-switch-Pelo")); // offers Corte and Tintura
-    await userEvent.click(screen.getByTestId("booking-catalog-step-3"));
+    await userEvent.click(await screen.findByTestId("booking-service-1"));
+    await userEvent.click(screen.getByTestId("booking-service-2"));
+    await userEvent.click(screen.getByTestId("booking-catalog-tab-professionals"));
     await userEvent.click(screen.getByTestId("booking-pro-check-7"));
     await userEvent.click(screen.getByTestId("booking-pro-all-7")); // «All»
     await userEvent.click(screen.getByTestId("booking-save"));
@@ -230,9 +231,7 @@ describe("BookingSettingsPage", () => {
       professionals: [{ id: 7, name: "Ana", bookable: true, serviceIds: [1, 2], hasSchedule: true }],
     });
     renderPage();
-    await userEvent.click(await screen.findByTestId("booking-catalog-step-2"));
-    await userEvent.click(screen.getByTestId("booking-category-toggle-Pelo")); // complete, so it starts folded
-    await userEvent.click(screen.getByTestId("booking-service-2")); // turn Tintura off
+    await userEvent.click(await screen.findByTestId("booking-service-2")); // turn Tintura off
     await userEvent.click(screen.getByTestId("booking-save"));
 
     await waitFor(() => expect(api.updateBookingCatalog).toHaveBeenCalledTimes(1));
@@ -249,7 +248,7 @@ describe("BookingSettingsPage", () => {
     });
     api.updateBookingCatalog.mockRejectedValue(new Error(JSON.stringify({ error: "BOOKING_PROFESSIONAL_NO_SERVICES" })));
     renderPage();
-    await userEvent.click(await screen.findByTestId("booking-catalog-step-3"));
+    await userEvent.click(await screen.findByTestId("booking-catalog-tab-professionals"));
     expect(await screen.findByTestId("booking-pro-no-schedule-7")).toBeTruthy();
     await userEvent.click(screen.getByTestId("booking-pro-check-7"));
     await userEvent.click(screen.getByTestId("booking-save"));
@@ -349,20 +348,20 @@ describe("BookingSettingsPage", () => {
     const horizon = screen.getByLabelText("How many days ahead (days)") as HTMLInputElement;
     await userEvent.clear(horizon);
     await userEvent.type(horizon, "90");
-    await userEvent.click(screen.getByTestId("booking-cat-switch-Pelo")); // and in another tab
+    await userEvent.click(screen.getByTestId("booking-service-1")); // and in another tab
     expect(screen.getByTestId("booking-unsaved").textContent).toContain("unsaved changes");
 
     await userEvent.click(screen.getByTestId("booking-discard"));
     expect(screen.queryByTestId("booking-unsaved")).toBeNull();
     expect((screen.getByLabelText("How many days ahead (days)") as HTMLInputElement).value).toBe("30");
-    expect((screen.getByTestId("booking-cat-switch-Pelo") as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByTestId("booking-service-1") as HTMLInputElement).checked).toBe(false);
     expect(api.updateBookingSettings).not.toHaveBeenCalled();
   });
 
   it("one save sends what is bookable first and then the rest, and says it was saved", async () => {
     renderPage();
-    await userEvent.click(await screen.findByTestId("booking-cat-switch-Pelo"));
-    await userEvent.click(screen.getByTestId("booking-catalog-step-3"));
+    await userEvent.click(await screen.findByTestId("booking-service-1"));
+    await userEvent.click(screen.getByTestId("booking-catalog-tab-professionals"));
     await userEvent.click(screen.getByTestId("booking-pro-check-7"));
     await userEvent.click(screen.getByTestId("booking-pro-all-7"));
     await openTab("rules");
@@ -452,13 +451,13 @@ describe("BookingSettingsPage", () => {
     expect(screen.getByTestId("booking-tab-share").getAttribute("aria-selected")).toBe("true");
   });
 
-  it("the step buttons open the catalog step where each one is solved", async () => {
+  it("the step buttons open the section where each step is solved", async () => {
     renderPage();
     await userEvent.click(await screen.findByTestId("booking-step-professionals"));
     expect(screen.getByTestId("booking-tab-catalog").getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByTestId("booking-catalog-step-3").getAttribute("aria-current")).toBe("step");
+    expect(screen.getByTestId("booking-catalog-tab-professionals").getAttribute("aria-selected")).toBe("true");
 
     await userEvent.click(screen.getByTestId("booking-step-services"));
-    expect(screen.getByTestId("booking-catalog-step-1").getAttribute("aria-current")).toBe("step");
+    expect(screen.getByTestId("booking-catalog-tab-services").getAttribute("aria-selected")).toBe("true");
   });
 });
