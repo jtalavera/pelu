@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Checkbox, Input, Switch, Text, cn } from "@design-system";
+import { Button, Checkbox, Input, Text, cn } from "@design-system";
 import type { BookingCatalog } from "../api/bookingSettings";
 import { ACTION_BUTTON } from "./actionButtons";
-import { groupByCategory, matchesText } from "./bookingCatalogGroups";
+import { groupByCategory, groupSlug, matchesText } from "./bookingCatalogGroups";
 
 type Props = {
   catalog: BookingCatalog;
@@ -11,10 +11,15 @@ type Props = {
   offered: ReadonlySet<number>;
   /** Marks or unmarks several services at once; one that is turned off is taken from every professional too. */
   onSetServices: (ids: number[], on: boolean) => void;
+  /** The categories this step lists (their keys): the ones that were on when the step opened. */
+  categoryKeys: readonly string[];
+  /** A category to open (the «Adjust» button of its tile in step 1). */
+  focusKey?: string | null;
+  /** «Back to categories», shown when nothing is on yet. */
+  onBack: () => void;
+  /** «Next: professionals». */
+  onNext: () => void;
 };
-
-/** Up to this many services every category opens by itself; above it only the first one does. */
-const OPEN_ALL_UP_TO = 10;
 
 /** The small «Todos / Ninguno» pair shared by the screen and by each category. */
 function BulkButtons({ onAll, onNone, testId, label }: { onAll: () => void; onNone: () => void; testId: string; label: string }) {
@@ -32,35 +37,37 @@ function BulkButtons({ onAll, onNone, testId, label }: { onAll: () => void; onNo
 }
 
 /**
- * HU-87 · the «Services» section of «What can be booked»: which services the salon offers online,
- * grouped by category (collapsible), with a search, an «only the offered ones» filter and «All / None»
- * for the whole list and for each category. It edits the draft only; the screen's save bar saves it.
+ * HU-89 · step 2 of «What can be booked»: fine-tune the categories that are on. Each one lists its services
+ * with a checkbox (a search, and «All / None» per category); the ones offered only in part open by themselves.
+ * It edits the draft only; the screen's save bar saves it.
  */
-export function BookingCatalogServices({ catalog, offered, onSetServices }: Props) {
+export function BookingCatalogServices({ catalog, offered, onSetServices, categoryKeys, focusKey = null, onBack, onNext }: Props) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
-  const [onlyOffered, setOnlyOffered] = useState(false);
   const [openKeys, setOpenKeys] = useState<Set<string> | null>(null);
 
-  const searching = query.trim() !== "" || onlyOffered;
-  const groups = useMemo(() => groupByCategory(catalog.services), [catalog.services]);
+  const searching = query.trim() !== "";
+  const listed = useMemo(() => new Set(categoryKeys), [categoryKeys]);
+  const groups = useMemo(() => groupByCategory(catalog.services).filter((g) => listed.has(g.key)), [catalog.services, listed]);
   const visibleGroups = useMemo(
     () =>
       groups
-        .map((g) => ({
-          ...g,
-          visible: g.services.filter(
-            (s) => (!onlyOffered || offered.has(s.id)) && (query.trim() === "" || matchesText(s.name, query)),
-          ),
-        }))
+        .map((g) => ({ ...g, visible: g.services.filter((s) => query.trim() === "" || matchesText(s.name, query)) }))
         .filter((g) => g.visible.length > 0),
-    [groups, offered, onlyOffered, query],
+    [groups, query],
   );
 
-  const initialOpen = useMemo(
-    () => new Set(catalog.services.length <= OPEN_ALL_UP_TO ? groups.map((g) => g.key) : groups.slice(0, 1).map((g) => g.key)),
-    [catalog.services.length, groups],
-  );
+  /** What opens by itself: the categories offered only in part (they are what step 2 is for) and the one asked for. */
+  const initialOpen = useMemo(() => {
+    const keys = new Set<string>();
+    for (const g of groups) {
+      const on = g.services.filter((s) => offered.has(s.id)).length;
+      if (on > 0 && on < g.services.length) keys.add(g.key);
+    }
+    if (focusKey !== null && listed.has(focusKey)) keys.add(focusKey);
+    return keys;
+    // `offered` is left out on purpose: ticking a service must not fold or open a category while the step is showing.
+  }, [groups, focusKey, listed]);
   const open = openKeys ?? initialOpen;
   const toggleOpen = (key: string) => {
     const next = new Set(open);
@@ -69,14 +76,29 @@ export function BookingCatalogServices({ catalog, offered, onSetServices }: Prop
     setOpenKeys(next);
   };
 
-  const visibleIds = visibleGroups.flatMap((g) => g.visible.map((s) => s.id));
-
-  if (catalog.services.length === 0) {
-    return <Text variant="muted">{t("femme.booking.catalog.noServices")}</Text>;
+  if (categoryKeys.length === 0) {
+    return (
+      <div className="flex min-w-0 flex-col items-start gap-3" data-testid="booking-services-empty-step">
+        <Text variant="muted">{t("femme.booking.catalog.step2.none")}</Text>
+        <Button type="button" variant="outline" className={ACTION_BUTTON} onClick={onBack} data-testid="booking-step-back">
+          {t("femme.booking.catalog.step2.backToCategories")}
+        </Button>
+      </div>
+    );
   }
 
+  const visibleIds = visibleGroups.flatMap((g) => g.visible.map((s) => s.id));
+  const offeredHere = groups.reduce((n, g) => n + g.services.filter((s) => offered.has(s.id)).length, 0);
+  const totalHere = groups.reduce((n, g) => n + g.services.length, 0);
+  const hasPartial = initialOpen.size > 0;
+
   return (
-    <div className="flex min-w-0 flex-col gap-3" data-testid="booking-services-section">
+    <div className="flex min-w-0 flex-col gap-4" data-testid="booking-services-section">
+      <div className="min-w-0">
+        <h3 className="font-heading text-xl font-extrabold text-ink">{t("femme.booking.catalog.step2.title")}</h3>
+        <p className="text-sm text-ink-2">{hasPartial ? t("femme.booking.catalog.step2.hint") : t("femme.booking.catalog.step2.hintAll")}</p>
+      </div>
+
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <div className="min-w-0 sm:w-72">
           <Input
@@ -88,15 +110,9 @@ export function BookingCatalogServices({ catalog, offered, onSetServices }: Prop
             data-testid="booking-services-search"
           />
         </div>
-        <div className="flex min-h-11 items-center gap-2 text-sm text-ink-2">
-          <Switch id="booking-services-only-offered" checked={onlyOffered} onChange={(e) => setOnlyOffered(e.target.checked)} data-testid="booking-services-only-offered" />
-          <label htmlFor="booking-services-only-offered" className="cursor-pointer">
-            {t("femme.booking.catalog.onlyOffered")}
-          </label>
-        </div>
         <span className="hidden flex-1 sm:block" />
         <span className="text-sm text-ink-3" data-testid="booking-services-count">
-          {t("femme.booking.catalog.servicesCount", { count: offered.size, total: catalog.services.length })}
+          {t("femme.booking.catalog.servicesCount", { count: offeredHere, total: totalHere })}
         </span>
         <BulkButtons
           label={t("femme.booking.catalog.servicesTitle")}
@@ -113,10 +129,11 @@ export function BookingCatalogServices({ catalog, offered, onSetServices }: Prop
       ) : (
         <ul className="flex flex-col gap-3">
           {visibleGroups.map((g) => {
+            const slug = groupSlug(g);
             const isOpen = searching || open.has(g.key);
             const label = g.name ?? t("femme.booking.catalog.uncategorized");
             const on = g.services.filter((s) => offered.has(s.id)).length;
-            const panelId = `booking-cat-panel-${g.key || "none"}`.replace(/\s+/g, "-");
+            const panelId = `booking-cat-panel-${slug}`.replace(/\s+/g, "-");
             return (
               <li key={g.key} className={cn("min-w-0 overflow-hidden rounded-card border bg-surface", isOpen ? "border-primary-md" : "border-line")} data-testid="booking-category">
                 <div className={cn("flex min-w-0 flex-wrap items-center gap-2 px-3 py-1 sm:px-4", isOpen && "bg-primary-lt")}>
@@ -126,10 +143,10 @@ export function BookingCatalogServices({ catalog, offered, onSetServices }: Prop
                     aria-expanded={isOpen}
                     aria-controls={panelId}
                     onClick={() => toggleOpen(g.key)}
-                    data-testid={`booking-category-toggle-${g.key || "none"}`}
+                    data-testid={`booking-category-toggle-${slug}`}
                   >
                     <span className="min-w-0 break-words font-heading text-base font-extrabold text-ink">{label}</span>
-                    <span className="text-sm text-ink-2" data-testid={`booking-category-count-${g.key || "none"}`}>
+                    <span className="text-sm text-ink-2" data-testid={`booking-category-count-${slug}`}>
                       {t("femme.booking.catalog.categoryCount", { offered: on, total: g.services.length })}
                     </span>
                     <span aria-hidden className={cn("ml-auto text-ink-3 transition-transform", isOpen && "rotate-180")}>
@@ -138,7 +155,7 @@ export function BookingCatalogServices({ catalog, offered, onSetServices }: Prop
                   </button>
                   <BulkButtons
                     label={label}
-                    testId={`booking-category-${g.key || "none"}`}
+                    testId={`booking-category-${slug}`}
                     onAll={() => onSetServices(g.visible.map((s) => s.id), true)}
                     onNone={() => onSetServices(g.visible.map((s) => s.id), false)}
                   />
@@ -177,6 +194,15 @@ export function BookingCatalogServices({ catalog, offered, onSetServices }: Prop
           })}
         </ul>
       )}
+
+      <div className="flex min-w-0 flex-wrap items-center justify-end gap-3">
+        <Button type="button" variant="outline" className={ACTION_BUTTON} onClick={onBack} data-testid="booking-step-back">
+          {t("femme.booking.catalog.back")}
+        </Button>
+        <Button type="button" className={ACTION_BUTTON} onClick={onNext} data-testid="booking-step-next">
+          {t("femme.booking.catalog.step2.next")}
+        </Button>
+      </div>
     </div>
   );
 }
