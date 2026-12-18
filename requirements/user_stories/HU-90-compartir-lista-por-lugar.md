@@ -1,5 +1,8 @@
 # HU-90 — Reservas online › Compartir: una sola lista, un lugar por fila
 
+> **Presentación actualizada por [HU-93](HU-93-compartir-tabla-alineada.md):** la lista pasó a una tabla alineada y
+> las acciones secundarias de cada fila (texto de bio, mensaje de WhatsApp, descargar QR, cartel) ahora están en su menú «⋯».
+
 **Como** administradora del salón, **quiero** ver en «Compartir» una sola lista donde cada lugar (Instagram,
 WhatsApp, el cartel del local, Google, Facebook, TikTok) tenga su enlace, cuántas reservas trajo y su propia
 acción **para** no tener que bajar hasta el final de la pantalla para ver los resultados ni buscar entre cuatro

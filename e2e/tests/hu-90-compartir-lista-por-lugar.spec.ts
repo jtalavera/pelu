@@ -29,7 +29,7 @@ import {
   type BookingShareApi,
   type PublicSlot,
 } from "../fixtures/booking";
-import { openBookingTab } from "../fixtures/ui";
+import { chooseShareAction, openBookingTab } from "../fixtures/ui";
 
 // HU-90 · Configuración → Reservas online → Compartir: una sola lista, un lugar por fila (Opción A de los mockups).
 // requirements/user_stories/HU-90-compartir-lista-por-lugar.md
@@ -240,10 +240,7 @@ test.describe("HU-90 · Compartir: una lista, un lugar por fila", () => {
     await openShare(page);
 
     await expect(page.getByTestId("booking-share-text")).toHaveCount(0);
-    const toggle = page.getByTestId("booking-share-text-toggle-instagram");
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await chooseShareAction(page, "instagram", "booking-share-text-toggle-instagram");
 
     const row = page.getByTestId("booking-share-link-row-instagram");
     const text = row.getByTestId("booking-share-text");
@@ -255,7 +252,6 @@ test.describe("HU-90 · Compartir: una lista, un lugar por fila", () => {
 
     await row.getByRole("button", { name: "Close" }).click();
     await expect(page.getByTestId("booking-share-text")).toHaveCount(0);
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
   });
 
   // ── 6 ───────────────────────────────────────────────────────────────────────────────────────
@@ -264,9 +260,9 @@ test.describe("HU-90 · Compartir: una lista, un lugar por fila", () => {
     const api = await share(request);
     await openShare(page);
 
-    await page.getByTestId("booking-share-text-toggle-instagram").click();
+    await chooseShareAction(page, "instagram", "booking-share-text-toggle-instagram");
     await expect(page.getByTestId("booking-share-text")).toBeVisible();
-    await page.getByTestId("booking-share-text-toggle-whatsapp").click();
+    await chooseShareAction(page, "whatsapp", "booking-share-text-toggle-whatsapp");
     await expect(page.getByTestId("booking-share-text")).toHaveCount(0);
 
     const row = page.getByTestId("booking-share-link-row-whatsapp");
@@ -291,11 +287,12 @@ test.describe("HU-90 · Compartir: una lista, un lugar por fila", () => {
     await expect(qr).toBeVisible();
     await expect.poll(() => qr.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(100);
 
-    const [download] = await Promise.all([page.waitForEvent("download"), row.getByTestId("booking-share-download").click()]);
+    await page.getByTestId("booking-share-more-local").click();
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("booking-share-download").click()]);
     expect(download.suggestedFilename()).toBe("reservas-qr.png");
     expect([...readFileSync((await download.path())!).subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
 
-    await row.getByTestId("booking-share-print").click();
+    await chooseShareAction(page, "local", "booking-share-print");
     const poster = page.getByTestId("booking-poster");
     await expect(poster).toBeVisible();
     await expect(poster).toContainText("Book your appointment online");
@@ -328,21 +325,26 @@ test.describe("HU-90 · Compartir: una lista, un lugar por fila", () => {
   test("AC9: en el móvil la lista no tiene scroll horizontal y los botones miden al menos 44 px", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openShare(page);
-    await page.getByTestId("booking-share-text-toggle-whatsapp").click();
+    await chooseShareAction(page, "whatsapp", "booking-share-text-toggle-whatsapp");
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);
     const ids = [
       ...ORIGINS.map((o) => `booking-share-link-copy-${o}`),
-      "booking-share-text-toggle-instagram",
-      "booking-share-text-toggle-whatsapp",
-      "booking-share-download",
-      "booking-share-print",
+      "booking-share-more-instagram",
+      "booking-share-more-whatsapp",
+      "booking-share-more-local",
       "booking-share-whatsapp-copy",
       "booking-share-whatsapp",
     ];
     for (const id of ids) {
       const box = await page.getByTestId(id).first().boundingBox();
+      expect(box?.height ?? 0, `${id} mide al menos 44 px de alto`).toBeGreaterThanOrEqual(43.5);
+    }
+    // The items of the «⋯» menu too.
+    await page.getByTestId("booking-share-more-local").click();
+    for (const id of ["booking-share-download", "booking-share-print"]) {
+      const box = await page.getByTestId(id).boundingBox();
       expect(box?.height ?? 0, `${id} mide al menos 44 px de alto`).toBeGreaterThanOrEqual(43.5);
     }
   });
@@ -375,7 +377,7 @@ test.describe("HU-90 · Compartir: una lista, un lugar por fila", () => {
       "booking-share-link-instagram",
       "booking-share-count-instagram",
       "booking-share-link-copy-instagram",
-      "booking-share-text-toggle-instagram",
+      "booking-share-more-instagram",
     ]) {
       const c = await colors(id);
       expect(c.text, `${id}: el texto no se pierde en el fondo`).not.toBe(c.bg);

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Alert, Button, Modal, Spinner, Text, Textarea } from "@design-system";
 import { fetchBookingQr, getBookingShare, whatsappShareUrl, type BookingShare } from "../api/bookingShare";
 import { ACTION_BUTTON } from "./actionButtons";
+import { MoreActionsMenu, type MoreActionsItem } from "./MoreActionsMenu";
 
 /** Order of the rows: where salons share first; unknown origins go last. */
 const ROW_ORDER = ["instagram", "whatsapp", "local", "google", "facebook", "tiktok"];
@@ -13,6 +14,24 @@ const orderOf = (origin: string) => {
 
 /** Decorative badge of each place (brand abbreviations, not copy); the sign shows its QR instead. */
 const ORIGIN_BADGE: Record<string, string> = { instagram: "Ig", whatsapp: "Wa", google: "G", facebook: "Fb", tiktok: "Tk" };
+
+const iconProps = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true, className: "size-4" } as const;
+const IconText = () => (
+  <svg {...iconProps}>
+    <path d="M5 6h14M5 12h14M5 18h9" />
+  </svg>
+);
+const IconDownload = () => (
+  <svg {...iconProps}>
+    <path d="M12 4v10M8 10l4 4 4-4M5 19h14" />
+  </svg>
+);
+const IconPrint = () => (
+  <svg {...iconProps}>
+    <path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2" />
+    <rect x="7" y="14" width="10" height="6" rx="1" />
+  </svg>
+);
 
 /** The origin printed on the poster's QR: the sign at the salon. */
 const POSTER_ORIGIN = "local";
@@ -35,6 +54,8 @@ export function BookingShareSection() {
   const [printOpen, setPrintOpen] = useState(false);
   /** The row whose suggested text (Instagram bio / WhatsApp message) is open. */
   const [openText, setOpenText] = useState<string | null>(null);
+  /** The row whose «⋯» menu is open. */
+  const [menuOpen, setMenuOpen] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -111,6 +132,9 @@ export function BookingShareSection() {
   const maxCount = Math.max(1, ...share.links.map((l) => countOf(l.origin)));
   const rows = [...share.links].sort((x, y) => orderOf(x.origin) - orderOf(y.origin));
 
+  const ROW_GRID = "grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[13rem_minmax(0,1fr)_9.5rem_10.5rem_2.75rem]";
+  const anyEmpty = rows.some((l) => countOf(l.origin) === 0);
+
   return (
     <section className="flex min-w-0 flex-col gap-4" data-testid="booking-share">
       <Text variant="muted">{t("femme.booking.share.lead")}</Text>
@@ -132,6 +156,15 @@ export function BookingShareSection() {
           </p>
         ) : null}
 
+        {/* One grid for every row: place · link · bookings · copy · menu fall on the same vertical in all of them. */}
+        <div
+          className={`hidden gap-x-4 border-b border-line bg-surface-2 px-4 py-2 text-xs font-bold uppercase tracking-wide text-ink-3 sm:px-5 md:grid ${ROW_GRID}`}
+          data-testid="booking-share-columns"
+        >
+          <span>{t("femme.booking.share.columnPlace")}</span>
+          <span>{t("femme.booking.share.columnLink")}</span>
+          <span className="text-right">{t("femme.booking.share.columnBookings")}</span>
+        </div>
         <ul className="flex min-w-0 flex-col divide-y divide-line" data-testid="booking-share-links">
           {rows.map((l) => {
             const origin = t(`femme.booking.share.origin.${l.origin}`);
@@ -139,44 +172,79 @@ export function BookingShareSection() {
             const count = countOf(l.origin);
             const text = l.origin === "instagram" ? share.instagramText : l.origin === "whatsapp" ? share.whatsappText : null;
             const open = openText === l.origin;
+            const items: MoreActionsItem[] = [];
+            if (text !== null) {
+              items.push({
+                id: `text-${l.origin}`,
+                label: l.origin === "instagram" ? t("femme.booking.share.bioText") : t("femme.booking.share.whatsappMessage"),
+                icon: <IconText />,
+                active: open,
+                testId: `booking-share-text-toggle-${l.origin}`,
+                onSelect: () => setOpenText(open ? null : l.origin),
+              });
+            }
+            if (l.origin === "local") {
+              items.push(
+                {
+                  id: "download",
+                  label: t("femme.booking.share.download"),
+                  icon: <IconDownload />,
+                  disabled: !qrBlob,
+                  testId: "booking-share-download",
+                  onSelect: download,
+                },
+                {
+                  id: "print",
+                  label: t("femme.booking.share.print"),
+                  icon: <IconPrint />,
+                  disabled: !qrUrl,
+                  testId: "booking-share-print",
+                  onSelect: () => setPrintOpen(true),
+                },
+              );
+            }
             return (
               <li key={l.origin} className="min-w-0" data-testid={`booking-share-link-row-${l.origin}`}>
-                <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 p-4 sm:px-5 xl:grid-cols-[auto_minmax(0,1fr)_160px_400px] xl:gap-x-4">
-                  <div
-                    aria-hidden={l.origin !== "local"}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-lt text-xs font-extrabold text-primary"
-                  >
-                    {l.origin === "local" ? (
-                      qrError ? null : qrUrl ? (
-                        <img
-                          src={qrUrl}
-                          alt={t("femme.booking.share.qrAlt")}
-                          width={40}
-                          height={40}
-                          className="h-10 w-10 bg-white p-0.5"
-                          data-testid="booking-share-qr"
-                        />
+                <div className={`grid min-w-0 items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-5 md:min-h-[4.25rem] ${ROW_GRID}`}>
+                  <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-3 md:col-auto md:row-auto">
+                    <div
+                      aria-hidden={l.origin !== "local"}
+                      className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-lt text-xs font-extrabold text-primary"
+                    >
+                      {l.origin === "local" ? (
+                        qrError ? null : qrUrl ? (
+                          <img
+                            src={qrUrl}
+                            alt={t("femme.booking.share.qrAlt")}
+                            width={40}
+                            height={40}
+                            className="h-10 w-10 bg-white p-0.5"
+                            data-testid="booking-share-qr"
+                          />
+                        ) : (
+                          <Spinner size="sm" label={t("femme.booking.share.qrLoading")} />
+                        )
                       ) : (
-                        <Spinner size="sm" label={t("femme.booking.share.qrLoading")} />
-                      )
-                    ) : (
-                      ORIGIN_BADGE[l.origin] ?? origin.slice(0, 2)
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-sm font-bold text-ink">{origin}</div>
-                    <div className="break-all text-sm text-ink-2" data-testid={`booking-share-link-${l.origin}`}>
-                      {l.url}
+                        ORIGIN_BADGE[l.origin] ?? origin.slice(0, 2)
+                      )}
                     </div>
+                    <span className="min-w-0 truncate text-sm font-bold text-ink">{origin}</span>
                   </div>
-                  <div className="flex min-w-0 items-center justify-end gap-3 text-right xl:justify-start xl:text-left">
+                  <div
+                    className="col-span-2 row-start-2 min-w-0 truncate text-sm text-ink-2 md:col-span-1 md:row-auto"
+                    title={l.url}
+                    data-testid={`booking-share-link-${l.origin}`}
+                  >
+                    {l.url}
+                  </div>
+                  <div className="col-start-2 row-start-1 flex min-w-0 items-center justify-end gap-3 md:col-auto md:row-auto">
                     {count > 0 ? (
                       <>
-                        <div className="hidden h-2 flex-1 overflow-hidden rounded-full bg-line xl:block" aria-hidden>
+                        <div className="hidden h-2 w-[4.5rem] overflow-hidden rounded-full bg-line md:block" aria-hidden>
                           <div className="h-full rounded-full bg-primary" style={{ width: `${Math.round((count / maxCount) * 100)}%` }} />
                         </div>
                         <span
-                          className="w-8 shrink-0 text-right text-base font-bold tabular-nums text-ink xl:text-left"
+                          className="text-lg font-extrabold tabular-nums text-ink"
                           aria-label={t("femme.booking.share.bookingsAria", { count, origin })}
                           data-testid={`booking-share-count-${l.origin}`}
                         >
@@ -184,59 +252,35 @@ export function BookingShareSection() {
                         </span>
                       </>
                     ) : (
-                      <span className="text-sm text-ink-3" data-testid={`booking-share-none-${l.origin}`}>
-                        {t("femme.booking.share.noBookings")}
+                      <span
+                        className="text-sm text-ink-3 before:content-['—'] [&>span]:sr-only"
+                        data-testid={`booking-share-none-${l.origin}`}
+                      >
+                        <span>{t("femme.booking.share.noBookings")}</span>
                       </span>
                     )}
                   </div>
-                  <div className="col-span-3 flex min-w-0 flex-wrap gap-2 xl:col-span-1 xl:justify-end">
+                  <div className="col-span-2 row-start-3 flex min-w-0 items-center gap-2 md:contents">
                     <Button
                       type="button"
                       variant="outline"
-                      className={ACTION_BUTTON}
+                      className={`${ACTION_BUTTON} w-full`}
                       onClick={() => void copy(key, l.url)}
                       aria-label={t("femme.booking.share.copyLinkAria", { origin })}
                       data-testid={`booking-share-link-copy-${l.origin}`}
                     >
                       {copiedKey === key ? t("femme.booking.share.copied") : t("femme.booking.share.copyLink")}
                     </Button>
-                    {text !== null ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className={ACTION_BUTTON}
-                        aria-expanded={open}
-                        aria-controls={`booking-share-text-panel-${l.origin}`}
-                        onClick={() => setOpenText(open ? null : l.origin)}
-                        data-testid={`booking-share-text-toggle-${l.origin}`}
-                      >
-                        {l.origin === "instagram" ? t("femme.booking.share.bioText") : t("femme.booking.share.whatsappMessage")}
-                      </Button>
-                    ) : null}
-                    {l.origin === "local" ? (
-                      <>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          className={ACTION_BUTTON}
-                          disabled={!qrBlob}
-                          onClick={download}
-                          data-testid="booking-share-download"
-                        >
-                          {t("femme.booking.share.download")}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          className={ACTION_BUTTON}
-                          disabled={!qrUrl}
-                          onClick={() => setPrintOpen(true)}
-                          aria-label={t("femme.booking.share.printTitle")}
-                          data-testid="booking-share-print"
-                        >
-                          {t("femme.booking.share.print")}
-                        </Button>
-                      </>
+                    {items.length > 0 ? (
+                      <MoreActionsMenu
+                        compact
+                        label={t("femme.booking.share.moreActions", { origin })}
+                        items={items}
+                        open={menuOpen === l.origin}
+                        onOpenChange={(o) => setMenuOpen(o ? l.origin : null)}
+                        triggerTestId={`booking-share-more-${l.origin}`}
+                        menuTestId={`booking-share-menu-${l.origin}`}
+                      />
                     ) : null}
                   </div>
                 </div>
@@ -299,6 +343,11 @@ export function BookingShareSection() {
             );
           })}
         </ul>
+        {anyEmpty && total > 0 ? (
+          <p className="border-t border-line px-4 py-3 text-xs text-ink-3 sm:px-5" data-testid="booking-share-dash-note">
+            {t("femme.booking.share.dashNote")}
+          </p>
+        ) : null}
         {direct > 0 ? (
           <p className="border-t border-line px-4 py-3 text-sm text-ink-3 sm:px-5" data-testid="booking-share-count-direct">
             {t("femme.booking.share.directNote", { count: direct })}
