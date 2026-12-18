@@ -1,5 +1,9 @@
 # HU-89 — «Qué se reserva» como asistente de 3 pasos: categorías → ajustes → profesionales
 
+> **Reemplazada por [HU-91](HU-91-reservas-online-categorias-lista-y-detalle.md):** el asistente no convenció.
+> «Qué se reserva» volvió a las dos secciones «Servicios» y «Profesionales» (como en HU-87), con «Servicios»
+> rediseñado como lista de categorías + detalle. Los criterios de abajo describen la pantalla anterior.
+
 **Como** administradora del salón, **quiero** elegir qué se puede reservar online y quién lo hace con pasos
 cortos y claros **para** no tener que tildar servicio por servicio cuando el salón tiene cientos de servicios
 y varias profesionales.

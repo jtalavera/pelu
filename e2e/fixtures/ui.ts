@@ -388,31 +388,14 @@ export async function openBookingTab(page: Page, tab: BookingSettingsTab): Promi
   await expect(trigger).toHaveAttribute("aria-selected", "true");
 }
 
-/** HU-89: the three steps inside «What can be booked»: 1 categories, 2 adjustments, 3 professionals. */
-export type BookingCatalogStep = 1 | 2 | 3;
+/** HU-87: the two sections inside «What can be booked». */
+export type BookingCatalogSection = "services" | "professionals";
 
-/** Opens a step of «What can be booked» (stepper) and waits until it is the current one. */
-export async function openCatalogStep(page: Page, step: BookingCatalogStep): Promise<void> {
-  const trigger = page.getByTestId(`booking-catalog-step-${step}`);
+/** Opens «Services» or «Professionals» inside the «What can be booked» tab and waits until it is showing. */
+export async function openCatalogSection(page: Page, section: BookingCatalogSection): Promise<void> {
+  const trigger = page.getByTestId(`booking-catalog-tab-${section}`);
   await trigger.click();
-  await expect(trigger).toHaveAttribute("aria-current", "step");
-}
-
-/** Turns a design-system switch (an sr-only input inside a label) on or off by clicking its label. */
-export async function setSwitch(page: Page, testId: string, on: boolean): Promise<void> {
-  const input = page.getByTestId(testId);
-  if ((await input.isChecked()) !== on) await page.locator("label", { has: input }).click();
-  if (on) await expect(input).toBeChecked();
-  else await expect(input).not.toBeChecked();
-}
-
-/**
- * Offers the seeded service online by turning on the tile of its category (step 1). The seeded category holds only
- * that service, so the demo salon's other categories are not touched.
- */
-export async function offerSeededCategory(page: Page, categoryName: string, on = true): Promise<void> {
-  await openCatalogStep(page, 1);
-  await setSwitch(page, `booking-cat-switch-${categoryName}`, on);
+  await expect(trigger).toHaveAttribute("aria-selected", "true");
 }
 
 /** HU-85: sections of the platform «Edit tenant» dialog (a left list; one section is showing at a time). */

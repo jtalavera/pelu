@@ -1,7 +1,8 @@
 # HU-87 — «Qué se reserva» en dos secciones: Servicios y Profesionales
 
-> **Reemplazada por [HU-89](HU-89-reservas-online-que-se-reserva-asistente.md):** «Qué se reserva» pasó a ser un
-> asistente de 3 pasos (categorías → ajustes → profesionales). Los criterios de abajo describen la pantalla anterior.
+> **Reemplazada en parte por [HU-91](HU-91-reservas-online-categorias-lista-y-detalle.md):** la sección
+> «Profesionales» sigue tal cual está acá; la sección «Servicios» (categorías plegables) pasó a ser una lista de
+> categorías con su detalle. (HU-89, el asistente de 3 pasos, la había reemplazado y fue a su vez reemplazada.)
 
 **Como** administradora del salón, **quiero** configurar qué se puede reservar online en dos secciones
 claras («Servicios» y «Profesionales») **para** entender de un vistazo qué ofrezco y quién lo hace, aunque

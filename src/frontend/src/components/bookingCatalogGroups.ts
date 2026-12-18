@@ -33,6 +33,11 @@ export function groupByCategory(services: CatalogService[]): ServiceGroup[] {
   });
 }
 
+/** Whether this is the «Tratamientos» group, the one that is always shown last. */
+export function isLastGroup(g: Pick<ServiceGroup, "name">): boolean {
+  return g.name !== null && plain(g.name) === LAST_CATEGORY;
+}
+
 /** Stable id of a group for test ids and DOM ids («» → «none»). */
 export function groupSlug(g: Pick<ServiceGroup, "key">): string {
   return g.key || "none";
