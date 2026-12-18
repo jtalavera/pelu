@@ -25,11 +25,37 @@
   },
   "femme": {
     "booking": {
-      "lead": "Set up how your clients book on their own: your address, what can be booked, the rules and how you are notified. While «Accept bookings» is off, nobody can book from your link.",
+      "lead": "Set up how your clients book on their own.",
       "saving": "Saving…",
       "save": "Save changes",
       "saved": "Changes saved.",
       "summaryAria": "Status and link of your booking page",
+      "status": {
+        "closedTitle": "Your page is closed",
+        "closedHint_one": "Nobody can book yet. Complete the missing step to be able to open it.",
+        "closedHint_other": "Nobody can book yet. Complete the {{count}} steps to be able to open it.",
+        "readyTitle": "Everything is ready to open your page",
+        "readyHint": "Once you turn on «Accept bookings», your clients can book from your link.",
+        "openTitle": "Your page is open",
+        "openHint": "Clients can book from your link.",
+        "progress": "{{done}} of {{total}} steps",
+        "progressAria": "Steps to open your page",
+        "switchLocked": "Turns on once the steps are done",
+        "stepsAria": "Steps to open your booking page",
+        "change": "Change",
+        "share": "Share",
+        "byFlowbit": "Flowbit does this",
+        "slugTitle": "Your page address",
+        "slugChip": "Address",
+        "serviceTitle": "Which services are offered",
+        "servicePending": "You have not marked any yet.",
+        "serviceDone": "{{offered}} of {{total}} services",
+        "serviceAction": "Mark services",
+        "professionalTitle": "Which professionals can be chosen",
+        "professionalPending": "No professional can be chosen yet.",
+        "professionalDone": "{{done}} of {{total}} professionals",
+        "professionalAction": "Choose professionals"
+      },
       "tabs": {
         "aria": "Booking sections",
         "catalog": "What can be booked",
@@ -48,13 +74,8 @@
         "label": "Accept bookings",
         "statusOpen": "Open",
         "statusClosed": "Closed",
-        "on": "Your page is open: clients can book.",
         "off": "Your page is closed: nobody can book.",
-        "missingTitle": "To accept bookings you still need:",
         "missing": {
-          "SLUG": "Ask Flowbit to set up your page address.",
-          "SERVICE": "Mark at least one bookable service.",
-          "PROFESSIONAL": "Mark at least one bookable professional and the services she does.",
           "SCHEDULE": "Enter that professional's working hours (Catalog → Professionals)."
         }
       },
