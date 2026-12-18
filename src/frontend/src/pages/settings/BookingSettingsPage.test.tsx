@@ -406,6 +406,7 @@ describe("BookingSettingsPage", () => {
     const card = await screen.findByTestId("booking-summary");
     expect(card.getAttribute("data-view")).toBe("incomplete");
     expect(within(card).getByRole("heading", { name: "Your page is closed" })).toBeTruthy();
+    expect(within(card).queryByTestId("booking-status")).toBeNull();
     expect(within(card).getByRole("progressbar").getAttribute("aria-valuenow")).toBe("0");
     expect(within(card).getByText("0 of 3 steps")).toBeTruthy();
     expect(within(card).getByText("Turns on once the steps are done")).toBeTruthy();
@@ -441,8 +442,11 @@ describe("BookingSettingsPage", () => {
     renderPage();
     const card = await screen.findByTestId("booking-summary");
     expect(card.getAttribute("data-view")).toBe("open");
-    expect(within(card).getByRole("heading", { name: "Your page is open" })).toBeTruthy();
-    expect(within(card).getByTestId("booking-status").textContent).toBe("Open");
+    // HU-94: the switch is the title; no «Open / Closed» tag and no «Your page is open» headline.
+    expect(within(card).getByRole("heading", { name: "Accept bookings" })).toBeTruthy();
+    expect(within(card).getByText("Clients can book from your link.")).toBeTruthy();
+    expect(within(card).queryByTestId("booking-status")).toBeNull();
+    expect((within(card).getByLabelText("Accept bookings") as HTMLInputElement).checked).toBe(true);
     expect(within(card).getByTestId("booking-copy")).toBeTruthy();
     expect(within(card).getByTestId("booking-open")).toBeTruthy();
     expect(within(card).getByTestId("booking-open-summary").textContent).toContain("Address");

@@ -36,7 +36,6 @@
         "closedHint_other": "Nadie puede reservar todavía. Completá los {{count}} pasos para poder abrirla.",
         "readyTitle": "Todo listo para abrir tu página",
         "readyHint": "Cuando prendas «Aceptar reservas», tus clientas ya pueden reservar desde tu enlace.",
-        "openTitle": "Tu página está abierta",
         "openHint": "Las clientas pueden reservar desde tu enlace.",
         "progress": "{{done}} de {{total}} pasos",
         "progressAria": "Pasos para abrir tu página",
@@ -72,8 +71,6 @@
       },
       "accepting": {
         "label": "Aceptar reservas",
-        "statusOpen": "Abierta",
-        "statusClosed": "Cerrada",
         "off": "Tu página está cerrada: nadie puede reservar.",
         "missing": {
           "SCHEDULE": "Cargar el horario de trabajo de esa profesional (Catálogo → Profesionales)."
