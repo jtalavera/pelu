@@ -264,13 +264,13 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
   }) => {
     await openScreen(page);
     await openBookingTab(page, "rules");
-    await page.getByLabel("Minimum notice (hours)").fill("6");
-    await page.getByLabel("How many days ahead (days)").fill("60");
-    await page.getByLabel("Gap between times").selectOption("15");
-    await page.getByLabel("Maximum future appointments per phone").fill("5");
+    await page.getByLabel("Minimum notice", { exact: true }).fill("6");
+    await page.getByLabel("How many days ahead", { exact: true }).fill("60");
+    await page.locator("label", { has: page.getByTestId("booking-step-minutes-15") }).click();
+    await page.getByLabel("Future appointments per phone", { exact: true }).fill("5");
     await setSwitch(page, "booking-any-professional", true);
     await setSwitch(page, "booking-approval-auto", true);
-    await page.getByLabel("Hours before the appointment to cancel or reschedule alone").fill("24");
+    await page.getByLabel("Time limit to cancel or reschedule", { exact: true }).fill("24");
     await page.getByLabel("Cancellation policy (optional)").fill("Avisá con un día de anticipación.");
     await openBookingTab(page, "presentation");
     await page.getByLabel("Welcome message (optional)").fill("¡Bienvenida!");
@@ -281,13 +281,13 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
 
     await page.reload();
     await openBookingTab(page, "rules");
-    await expect(page.getByLabel("Minimum notice (hours)")).toHaveValue("6");
-    await expect(page.getByLabel("How many days ahead (days)")).toHaveValue("60");
-    await expect(page.getByLabel("Gap between times")).toHaveValue("15");
-    await expect(page.getByLabel("Maximum future appointments per phone")).toHaveValue("5");
+    await expect(page.getByLabel("Minimum notice", { exact: true })).toHaveValue("6");
+    await expect(page.getByLabel("How many days ahead", { exact: true })).toHaveValue("60");
+    await expect(page.getByTestId("booking-step-minutes-15")).toBeChecked();
+    await expect(page.getByLabel("Future appointments per phone", { exact: true })).toHaveValue("5");
     await expect(page.getByTestId("booking-any-professional")).toBeChecked();
     await expect(page.getByTestId("booking-approval-auto")).toBeChecked();
-    await expect(page.getByLabel("Hours before the appointment to cancel or reschedule alone")).toHaveValue("24");
+    await expect(page.getByLabel("Time limit to cancel or reschedule", { exact: true })).toHaveValue("24");
     await expect(page.getByLabel("Cancellation policy (optional)")).toHaveValue("Avisá con un día de anticipación.");
     await openBookingTab(page, "presentation");
     await expect(page.getByLabel("Welcome message (optional)")).toHaveValue("¡Bienvenida!");
@@ -299,9 +299,9 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await openScreen(page);
     await openBookingTab(page, "rules");
     await expect(page.getByTestId("booking-approval-manual")).toBeChecked();
-    await expect(page.getByLabel("Hours to answer before the request expires")).toHaveValue("4");
+    await expect(page.getByLabel("Time to answer", { exact: true })).toHaveValue("4");
     await setSwitch(page, "booking-approval-auto", true);
-    await expect(page.getByLabel("Hours to answer before the request expires")).toHaveCount(0);
+    await expect(page.getByLabel("Time to answer", { exact: true })).toHaveCount(0);
   });
 
   test("AC6+8+10: los valores fuera de rango se explican con su límite y un ejemplo", async ({ page }) => {
@@ -309,9 +309,9 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await openBookingTab(page, "presentation");
     await page.getByLabel("Email for booking notices").fill("no-es-un-email");
     await openBookingTab(page, "rules");
-    await page.getByLabel("Minimum notice (hours)").fill("999");
-    await page.getByLabel("How many days ahead (days)").fill("0");
-    await page.getByLabel("Hours before the appointment to cancel or reschedule alone").fill("-5");
+    await page.getByLabel("Minimum notice", { exact: true }).fill("999");
+    await page.getByLabel("How many days ahead", { exact: true }).fill("0");
+    await page.getByLabel("Time limit to cancel or reschedule", { exact: true }).fill("-5");
     await page.getByTestId("booking-save").click();
 
     await expect(page.getByText(/between 0 and 168 hours?\.? ?Example: 2|between 0 and 168\. Example: 2/).first()).toBeVisible();
@@ -408,11 +408,11 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await expectOnlyPanel(page, "What can be booked");
     await showSalonService(page);
     await expect(page.getByTestId(`booking-service-${salon.serviceId}`)).toBeVisible();
-    await expect(page.getByLabel("Minimum notice (hours)")).toBeHidden();
+    await expect(page.getByLabel("Minimum notice", { exact: true })).toBeHidden();
 
     await openBookingTab(page, "rules");
     await expectOnlyPanel(page, "Rules");
-    await expect(page.getByLabel("Minimum notice (hours)")).toBeVisible();
+    await expect(page.getByLabel("Minimum notice", { exact: true })).toBeVisible();
     await expect(page.getByTestId(`booking-service-${salon.serviceId}`)).toBeHidden();
     await expect(summary.getByTestId("booking-link-section")).toBeVisible(); // still there
 
@@ -451,7 +451,7 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await page.getByTestId(`booking-service-${salon.serviceId}`).check();
     await markProfessionalDoingAll(page, salon.professionalId);
     await openBookingTab(page, "rules");
-    await page.getByLabel("How many days ahead (days)").fill("45");
+    await page.getByLabel("How many days ahead", { exact: true }).fill("45");
 
     await page.getByTestId("booking-save").click();
     await expect(page.getByTestId("booking-saved")).toBeVisible();
@@ -465,7 +465,7 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await openCatalogSection(page, "professionals");
     await expect(page.getByTestId(`booking-pro-check-${salon.professionalId}`)).toBeChecked();
     await openBookingTab(page, "rules");
-    await expect(page.getByLabel("How many days ahead (days)")).toHaveValue("45");
+    await expect(page.getByLabel("How many days ahead", { exact: true })).toHaveValue("45");
   });
 
   test("C3: avisa que hay cambios sin guardar y «Discard» devuelve lo guardado en todas las pestañas", async ({
@@ -479,7 +479,7 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await showSalonService(page);
     await page.getByTestId(`booking-service-${salon.serviceId}`).check();
     await openBookingTab(page, "rules");
-    await page.getByLabel("How many days ahead (days)").fill("90");
+    await page.getByLabel("How many days ahead", { exact: true }).fill("90");
     await openBookingTab(page, "presentation");
     await page.getByLabel("Welcome message (optional)").fill("Texto sin guardar");
     await expect(page.getByTestId("booking-unsaved")).toContainText("You have unsaved changes");
@@ -489,7 +489,7 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await expect(page.getByTestId("booking-unsaved")).toHaveCount(0);
     await expect(page.getByLabel("Welcome message (optional)")).toHaveValue("");
     await openBookingTab(page, "rules");
-    await expect(page.getByLabel("How many days ahead (days)")).toHaveValue("30");
+    await expect(page.getByLabel("How many days ahead", { exact: true })).toHaveValue("30");
     await openBookingTab(page, "catalog");
     await showSalonService(page);
     await expect(page.getByTestId(`booking-service-${salon.serviceId}`)).not.toBeChecked();
@@ -522,7 +522,7 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await openCatalogSection(page, "professionals");
     await setSwitch(page, `booking-pro-check-${salon.professionalId}`, true); // marked, with no service
     await openBookingTab(page, "rules");
-    await page.getByLabel("How many days ahead (days)").fill("45");
+    await page.getByLabel("How many days ahead", { exact: true }).fill("45");
 
     await page.getByTestId("booking-save").click();
     await expect(page.getByTestId("booking-tab-catalog")).toHaveAttribute("aria-selected", "true");
@@ -553,7 +553,7 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
       return !button.contains(top);
     });
     expect(covered).toBe(false);
-    await page.getByLabel("How many days ahead (days)").fill("45");
+    await page.getByLabel("How many days ahead", { exact: true }).fill("45");
     await page.getByTestId("booking-save").click(); // reachable with one tap
     await expect(page.getByTestId("booking-saved")).toBeVisible();
   });

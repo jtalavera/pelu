@@ -159,10 +159,10 @@ describe("BookingSettingsPage", () => {
   it("validates the numbers, each with its limit and an example", async () => {
     renderPage();
     await openTab("rules");
-    const minNotice = await screen.findByLabelText("Minimum notice (hours)");
+    const minNotice = await screen.findByLabelText("Minimum notice");
     await userEvent.clear(minNotice);
     await userEvent.type(minNotice, "999");
-    const horizon = screen.getByLabelText("How many days ahead (days)");
+    const horizon = screen.getByLabelText("How many days ahead");
     await userEvent.clear(horizon);
     await userEvent.type(horizon, "abc");
     await userEvent.click(screen.getByTestId("booking-save"));
@@ -177,7 +177,7 @@ describe("BookingSettingsPage", () => {
     await openTab("presentation");
     await userEvent.type(await screen.findByLabelText("Welcome message (optional)"), "Hola");
     await openTab("rules");
-    await userEvent.selectOptions(screen.getByLabelText("Gap between times"), "15");
+    await userEvent.click(screen.getByTestId("booking-step-minutes-15"));
     await userEvent.click(screen.getByTestId("booking-approval-auto"));
     await userEvent.click(screen.getByTestId("booking-any-professional"));
     await userEvent.type(screen.getByLabelText("Cancellation policy (optional)"), "Avisá con tiempo");
@@ -201,9 +201,9 @@ describe("BookingSettingsPage", () => {
   it("manual approval asks for the hours to answer; automatic does not", async () => {
     renderPage();
     await openTab("rules");
-    expect(await screen.findByLabelText("Hours to answer before the request expires")).toBeTruthy();
+    expect(await screen.findByLabelText("Time to answer")).toBeTruthy();
     await userEvent.click(screen.getByTestId("booking-approval-auto"));
-    expect(screen.queryByLabelText("Hours to answer before the request expires")).toBeNull();
+    expect(screen.queryByLabelText("Time to answer")).toBeNull();
   });
 
   // ── What is bookable ───────────────────────────────────────────────────────────────────────
@@ -345,7 +345,7 @@ describe("BookingSettingsPage", () => {
     expect(screen.queryByTestId("booking-unsaved")).toBeNull();
     expect((screen.getByTestId("booking-discard") as HTMLButtonElement).disabled).toBe(true);
 
-    const horizon = screen.getByLabelText("How many days ahead (days)") as HTMLInputElement;
+    const horizon = screen.getByLabelText("How many days ahead") as HTMLInputElement;
     await userEvent.clear(horizon);
     await userEvent.type(horizon, "90");
     await userEvent.click(screen.getByTestId("booking-service-1")); // and in another tab
@@ -353,7 +353,7 @@ describe("BookingSettingsPage", () => {
 
     await userEvent.click(screen.getByTestId("booking-discard"));
     expect(screen.queryByTestId("booking-unsaved")).toBeNull();
-    expect((screen.getByLabelText("How many days ahead (days)") as HTMLInputElement).value).toBe("30");
+    expect((screen.getByLabelText("How many days ahead") as HTMLInputElement).value).toBe("30");
     expect((screen.getByTestId("booking-service-1") as HTMLInputElement).checked).toBe(false);
     expect(api.updateBookingSettings).not.toHaveBeenCalled();
   });
@@ -365,7 +365,7 @@ describe("BookingSettingsPage", () => {
     await userEvent.click(screen.getByTestId("booking-pro-check-7"));
     await userEvent.click(screen.getByTestId("booking-pro-all-7"));
     await openTab("rules");
-    const horizon = screen.getByLabelText("How many days ahead (days)");
+    const horizon = screen.getByLabelText("How many days ahead");
     await userEvent.clear(horizon);
     await userEvent.type(horizon, "90");
     await userEvent.click(screen.getByTestId("booking-save"));

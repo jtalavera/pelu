@@ -5,9 +5,6 @@ import {
   Button,
   Input,
   Label,
-  Radio,
-  RadioGroup,
-  Select,
   Spinner,
   Switch,
   TabsContent,
@@ -36,6 +33,7 @@ import {
   type CatalogDraft,
   type CatalogSection,
 } from "../../components/BookingCatalogSection";
+import { BookingRulesSection, type RulesSetter } from "../../components/BookingRulesSection";
 import { BookingStatusCard, type BookingStatusTarget } from "../../components/BookingStatusCard";
 import { BookingShareSection } from "../../components/BookingShareSection";
 import { BookingWhatsAppSection, type WhatsAppForm } from "../../components/BookingWhatsAppSection";
@@ -385,84 +383,7 @@ export default function BookingSettingsPage() {
           </TabsContent>
 
           <TabsContent value="rules">
-            <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
-              <section className={CARD} data-testid="booking-rules-section">
-                <h3 className="font-heading text-base font-extrabold text-ink">{t("femme.booking.rules.title")}</h3>
-                <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-                  <NumberField id="booking-min-notice" label={t("femme.booking.rules.minNotice")} value={form.minNoticeHours} error={errors.minNotice} onChange={(v) => set("minNoticeHours", v)} />
-                  <NumberField id="booking-horizon" label={t("femme.booking.rules.horizon")} value={form.horizonDays} error={errors.horizon} onChange={(v) => set("horizonDays", v)} />
-                  <div className="flex flex-col gap-1">
-                    <Label htmlFor="booking-step">{t("femme.booking.rules.step")}</Label>
-                    <Select id="booking-step" value={form.stepMinutes} onChange={(e) => set("stepMinutes", e.target.value)}>
-                      {["15", "30", "60"].map((m) => (
-                        <option key={m} value={m}>
-                          {t("femme.booking.rules.stepOption", { minutes: m })}
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
-                  <NumberField id="booking-max-future" label={t("femme.booking.rules.maxFuture")} value={form.maxFutureAppointments} error={errors.maxFuture} onChange={(v) => set("maxFutureAppointments", v)} />
-                </div>
-                <div className="flex min-h-11 items-center justify-between gap-3 border-t border-line pt-3">
-                  <div className="min-w-0">
-                    <Label htmlFor="booking-any-professional">{t("femme.booking.rules.anyProfessional")}</Label>
-                    <p className="text-sm text-ink-3">{t("femme.booking.rules.anyProfessionalHint")}</p>
-                  </div>
-                  <Switch
-                    id="booking-any-professional"
-                    checked={form.allowAnyProfessional}
-                    onChange={(e) => set("allowAnyProfessional", e.target.checked)}
-                    data-testid="booking-any-professional"
-                  />
-                </div>
-              </section>
-
-              <div className="flex min-w-0 flex-col gap-4">
-                <section className={CARD} data-testid="booking-approval-section">
-                  <h3 className="font-heading text-base font-extrabold text-ink">{t("femme.booking.approval.title")}</h3>
-                  <RadioGroup
-                    name="booking-approval"
-                    value={form.requireApproval ? "manual" : "auto"}
-                    onChange={(v) => set("requireApproval", v === "manual")}
-                    aria-label={t("femme.booking.approval.title")}
-                    className="grid gap-2"
-                  >
-                    {(["manual", "auto"] as const).map((mode) => {
-                      const selected = (mode === "manual") === form.requireApproval;
-                      return (
-                        <label
-                          key={mode}
-                          className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border px-3 py-2 transition-colors ${
-                            selected ? "border-primary bg-primary-lt" : "border-line hover:bg-primary-lt/50"
-                          }`}
-                        >
-                          <Radio value={mode} data-testid={`booking-approval-${mode}`} />
-                          <span>
-                            <span className="block text-sm font-semibold text-ink">{t(`femme.booking.approval.${mode}`)}</span>
-                            <span className="block text-sm text-ink-3">{t(`femme.booking.approval.${mode}Hint`)}</span>
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </RadioGroup>
-                  {form.requireApproval ? (
-                    <NumberField id="booking-expiry" label={t("femme.booking.approval.expiry")} value={form.approvalExpiryHours} error={errors.expiry} onChange={(v) => set("approvalExpiryHours", v)} />
-                  ) : null}
-                </section>
-
-                <section className={CARD} data-testid="booking-cancel-section">
-                  <div>
-                    <h3 className="font-heading text-base font-extrabold text-ink">{t("femme.booking.cancel.title")}</h3>
-                    <Text variant="muted">{t("femme.booking.cancel.lead")}</Text>
-                  </div>
-                  <NumberField id="booking-deadline" label={t("femme.booking.cancel.deadline")} value={form.cancelDeadlineHours} error={errors.deadline} onChange={(v) => set("cancelDeadlineHours", v)} />
-                  <div className="flex flex-col gap-1">
-                    <Label htmlFor="booking-policy">{t("femme.booking.cancel.policy")}</Label>
-                    <Textarea id="booking-policy" rows={3} maxLength={500} value={form.cancelPolicyText} onChange={(e) => set("cancelPolicyText", e.target.value)} />
-                  </div>
-                </section>
-              </div>
-            </div>
+            <BookingRulesSection form={form} errors={errors} set={set as RulesSetter} />
           </TabsContent>
 
           <TabsContent value="presentation">
@@ -552,35 +473,6 @@ export default function BookingSettingsPage() {
           </div>
         </div>
       </form>
-    </div>
-  );
-}
-
-function NumberField({
-  id,
-  label,
-  value,
-  error,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  error?: string;
-  onChange: (v: string) => void;
-}) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        inputMode="numeric"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={Boolean(error)}
-        aria-describedby={error ? `${id}-error` : undefined}
-      />
-      {error ? <FieldValidationError id={`${id}-error`}>{error}</FieldValidationError> : null}
     </div>
   );
 }
