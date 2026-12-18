@@ -212,6 +212,7 @@ describe("BookingSettingsPage", () => {
     renderPage();
     await userEvent.click(await screen.findByTestId("booking-service-1"));
     await userEvent.click(screen.getByTestId("booking-service-2"));
+    await userEvent.click(screen.getByTestId("booking-catalog-tab-professionals"));
     await userEvent.click(screen.getByTestId("booking-pro-check-7"));
     await userEvent.click(screen.getByTestId("booking-pro-all-7")); // «All»
     await userEvent.click(screen.getByTestId("booking-save"));
@@ -247,6 +248,7 @@ describe("BookingSettingsPage", () => {
     });
     api.updateBookingCatalog.mockRejectedValue(new Error(JSON.stringify({ error: "BOOKING_PROFESSIONAL_NO_SERVICES" })));
     renderPage();
+    await userEvent.click(await screen.findByTestId("booking-catalog-tab-professionals"));
     expect(await screen.findByTestId("booking-pro-no-schedule-7")).toBeTruthy();
     await userEvent.click(screen.getByTestId("booking-pro-check-7"));
     await userEvent.click(screen.getByTestId("booking-save"));
@@ -315,7 +317,7 @@ describe("BookingSettingsPage", () => {
     expect(await screen.findByTestId("booking-accepting")).toBeTruthy();
     expect(screen.getByTestId("booking-link-section")).toBeTruthy();
 
-    const tabs = within(screen.getByRole("tablist")).getAllByRole("tab");
+    const tabs = within(screen.getByRole("tablist", { name: "Booking sections" })).getAllByRole("tab");
     // No WhatsApp (flag off) and no «Share» (no address yet).
     expect(tabs.map((t) => t.textContent)).toEqual(["What can be booked", "Rules", "Presentation and notices"]);
     expect(screen.getByRole("tab", { name: "What can be booked" }).getAttribute("aria-selected")).toBe("true");
@@ -331,7 +333,7 @@ describe("BookingSettingsPage", () => {
     api.getBookingSettings.mockResolvedValue({ ...ready, whatsapp: { ...base.whatsapp, available: true } });
     renderPage();
     await screen.findByTestId("booking-tab-share");
-    const names = within(screen.getByRole("tablist"))
+    const names = within(screen.getByRole("tablist", { name: "Booking sections" }))
       .getAllByRole("tab")
       .map((t) => t.textContent);
     expect(names).toEqual(["What can be booked", "Rules", "Presentation and notices", "WhatsApp", "Share"]);
@@ -359,6 +361,7 @@ describe("BookingSettingsPage", () => {
   it("one save sends what is bookable first and then the rest, and says it was saved", async () => {
     renderPage();
     await userEvent.click(await screen.findByTestId("booking-service-1"));
+    await userEvent.click(screen.getByTestId("booking-catalog-tab-professionals"));
     await userEvent.click(screen.getByTestId("booking-pro-check-7"));
     await userEvent.click(screen.getByTestId("booking-pro-all-7"));
     await openTab("rules");

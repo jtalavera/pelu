@@ -1,8 +1,9 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Checkbox, Label, MultiSelect, Text } from "@design-system";
+import { Alert, Tabs, TabsContent, TabsList, TabsTrigger, Text } from "@design-system";
 import type { BookingCatalog } from "../api/bookingSettings";
-import { ACTION_BUTTON } from "./actionButtons";
+import { BookingCatalogProfessionals } from "./BookingCatalogProfessionals";
+import { BookingCatalogServices } from "./BookingCatalogServices";
 
 type ProState = { bookable: boolean; serviceIds: number[] };
 
@@ -44,33 +45,39 @@ type Props = {
   error: string | null;
 };
 
+type Section = "services" | "professionals";
+
+const SEGMENT_LIST = "h-auto sm:h-auto sm:min-h-0 w-auto justify-start gap-1 self-start rounded-full bg-primary-lt p-1";
+const SEGMENT =
+  "min-h-11 gap-2 rounded-full border-2 border-transparent px-4 text-sm font-semibold text-ink-2 aria-selected:border-primary aria-selected:bg-surface aria-selected:font-extrabold aria-selected:text-primary";
+
 /**
- * RSV-02 criterios 3 y 4: which services are offered online, which professionals can be chosen and
- * which of the bookable services each one does (the model had no such relation). It only edits the
- * draft; the screen's save bar saves it.
+ * RSV-02 criterios 3 y 4, HU-87: which services are offered online, which professionals can be chosen
+ * and which of the offered services each one does. Two sections («Services» / «Professionals») instead
+ * of two side-by-side cards, so it stays readable with many services and many professionals. It only
+ * edits the draft; the screen's save bar saves it.
  */
 export function BookingCatalogSection({ catalog, draft, onChange, error }: Props) {
   const { t } = useTranslation();
+  const [section, setSection] = useState<Section>("services");
   const offered = useMemo(() => new Set(draft.services), [draft.services]);
 
-  const serviceOptions = useMemo(
-    () => catalog.services.filter((s) => offered.has(s.id)).map((s) => ({ value: s.id, label: s.name })),
-    [catalog.services, offered],
-  );
-
-  function toggleService(id: number, on: boolean) {
-    const services = on ? [...draft.services, id] : draft.services.filter((s) => s !== id);
+  function setServices(ids: number[], on: boolean) {
+    const touched = new Set(ids);
+    const services = on
+      ? [...new Set([...draft.services, ...ids])]
+      : draft.services.filter((s) => !touched.has(s));
     // A service that is no longer offered cannot be done by anyone.
     const pros = on
       ? draft.pros
       : Object.fromEntries(
-          Object.entries(draft.pros).map(([k, v]) => [k, { ...v, serviceIds: v.serviceIds.filter((s) => s !== id) }]),
+          Object.entries(draft.pros).map(([k, v]) => [k, { ...v, serviceIds: v.serviceIds.filter((s) => !touched.has(s)) }]),
         );
     onChange({ services, pros });
   }
 
   function setPro(id: number, patch: Partial<ProState>) {
-    onChange({ ...draft, pros: { ...draft.pros, [id]: { ...draft.pros[id], ...patch } } });
+    onChange({ ...draft, pros: { ...draft.pros, [id]: { ...(draft.pros[id] ?? { bookable: false, serviceIds: [] }), ...patch } } });
   }
 
   return (
@@ -83,109 +90,35 @@ export function BookingCatalogSection({ catalog, draft, onChange, error }: Props
         </Alert>
       ) : null}
 
-      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start">
-        <div className="flex min-w-0 flex-col gap-3 rounded-card border border-line bg-surface p-4 sm:p-5">
-          <div className="flex items-baseline justify-between gap-3">
-            <h3 className="font-heading text-base font-extrabold text-ink">{t("femme.booking.catalog.servicesTitle")}</h3>
-            {catalog.services.length > 0 ? (
-              <span className="text-sm text-ink-3" data-testid="booking-services-count">
-                {t("femme.booking.catalog.servicesCount", { count: offered.size, total: catalog.services.length })}
+      <div className="flex min-w-0 flex-col gap-4 rounded-card border border-line bg-surface p-4 sm:p-5">
+        <Tabs value={section} onValueChange={(v) => setSection(v as Section)}>
+          <TabsList className={SEGMENT_LIST} aria-label={t("femme.booking.catalog.sectionAria")}>
+            <TabsTrigger value="services" className={SEGMENT} data-testid="booking-catalog-tab-services">
+              {t("femme.booking.catalog.servicesTitle")}
+              <span className="text-xs font-bold text-ink-3" data-testid="booking-catalog-tab-services-count">
+                {t("femme.booking.catalog.servicesTabCount", { offered: offered.size, total: catalog.services.length })}
               </span>
-            ) : null}
-          </div>
-          {catalog.services.length === 0 ? (
-            <Text variant="muted">{t("femme.booking.catalog.noServices")}</Text>
-          ) : (
-            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {catalog.services.map((s) => {
-                const on = offered.has(s.id);
-                return (
-                  <li key={s.id} className="min-w-0">
-                    <label
-                      htmlFor={`booking-service-${s.id}`}
-                      className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 transition-colors ${
-                        on ? "border-primary-md bg-primary-lt" : "border-line bg-surface hover:bg-primary-lt/50"
-                      }`}
-                    >
-                      <Checkbox
-                        id={`booking-service-${s.id}`}
-                        checked={on}
-                        onChange={(e) => toggleService(s.id, e.target.checked)}
-                        data-testid={`booking-service-${s.id}`}
-                      />
-                      <span className="min-w-0 break-words text-sm leading-snug">
-                        <span className="block font-bold text-ink">{s.name}</span>
-                        <span className="text-ink-3">{t("femme.booking.catalog.minutes", { count: s.durationMinutes })}</span>
-                      </span>
-                    </label>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-3 rounded-card border border-line bg-surface p-4 sm:p-5">
-          <div>
-            <h3 className="font-heading text-base font-extrabold text-ink">{t("femme.booking.catalog.professionalsTitle")}</h3>
-            <p className="text-sm text-ink-3">{t("femme.booking.catalog.professionalsLead")}</p>
-          </div>
-          {catalog.professionals.length === 0 ? (
-            <Text variant="muted">{t("femme.booking.catalog.noProfessionals")}</Text>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {catalog.professionals.map((p) => {
-                const st = draft.pros[p.id] ?? { bookable: false, serviceIds: [] };
-                return (
-                  <li key={p.id} className="flex min-w-0 flex-col gap-2 rounded-xl border border-line px-3 py-2" data-testid={`booking-pro-${p.id}`}>
-                    <div className="flex min-h-11 items-center gap-3">
-                      <Checkbox
-                        id={`booking-pro-check-${p.id}`}
-                        checked={st.bookable}
-                        onChange={(e) => setPro(p.id, { bookable: e.target.checked })}
-                        data-testid={`booking-pro-check-${p.id}`}
-                      />
-                      <Label htmlFor={`booking-pro-check-${p.id}`} className="min-w-0 flex-1 break-words">
-                        {p.name}
-                      </Label>
-                    </div>
-                    {!p.hasSchedule ? (
-                      <Text variant="muted" className="text-sm text-warning" data-testid={`booking-pro-no-schedule-${p.id}`}>
-                        {t("femme.booking.catalog.noSchedule")}
-                      </Text>
-                    ) : null}
-                    {st.bookable ? (
-                      <div className="flex min-w-0 flex-col gap-2 pb-1 sm:flex-row sm:items-end">
-                        <div className="min-w-0 flex-1">
-                          <MultiSelect<number>
-                            id={`booking-pro-services-${p.id}`}
-                            label={t("femme.booking.catalog.doesServices")}
-                            value={st.serviceIds}
-                            onChange={(ids) => setPro(p.id, { serviceIds: ids })}
-                            options={serviceOptions}
-                            placeholder={t("femme.booking.catalog.pickServices")}
-                            filterPlaceholder={t("femme.booking.catalog.filterServices")}
-                            noResultsText={t("femme.booking.catalog.noMatches")}
-                            summaryTemplate={t("femme.booking.catalog.servicesSelected")}
-                          />
-                        </div>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className={ACTION_BUTTON}
-                          onClick={() => setPro(p.id, { serviceIds: serviceOptions.map((o) => o.value) })}
-                          data-testid={`booking-pro-all-${p.id}`}
-                        >
-                          {t("femme.booking.catalog.allServices")}
-                        </Button>
-                      </div>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
+            </TabsTrigger>
+            <TabsTrigger value="professionals" className={SEGMENT} data-testid="booking-catalog-tab-professionals">
+              {t("femme.booking.catalog.professionalsTitle")}
+              <span className="text-xs font-bold text-ink-3" data-testid="booking-catalog-tab-professionals-count">
+                {catalog.professionals.length}
+              </span>
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="services" className="mt-4">
+            <BookingCatalogServices catalog={catalog} offered={offered} onSetServices={setServices} />
+          </TabsContent>
+          <TabsContent value="professionals" className="mt-4">
+            <BookingCatalogProfessionals
+              catalog={catalog}
+              offered={offered}
+              pros={draft.pros}
+              onSetPro={setPro}
+              onGoToServices={() => setSection("services")}
+            />
+          </TabsContent>
+        </Tabs>
       </div>
     </section>
   );

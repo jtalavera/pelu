@@ -388,6 +388,16 @@ export async function openBookingTab(page: Page, tab: BookingSettingsTab): Promi
   await expect(trigger).toHaveAttribute("aria-selected", "true");
 }
 
+/** HU-87: the two sections inside «What can be booked». */
+export type BookingCatalogSection = "services" | "professionals";
+
+/** Opens «Services» or «Professionals» inside the «What can be booked» tab and waits until it is showing. */
+export async function openCatalogSection(page: Page, section: BookingCatalogSection): Promise<void> {
+  const trigger = page.getByTestId(`booking-catalog-tab-${section}`);
+  await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-selected", "true");
+}
+
 /** HU-85: sections of the platform «Edit tenant» dialog (a left list; one section is showing at a time). */
 export type TenantEditSection = "general" | "users" | "billing" | "booking" | "stock";
 
