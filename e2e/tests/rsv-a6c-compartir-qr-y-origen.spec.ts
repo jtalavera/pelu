@@ -35,7 +35,7 @@ import {
   type PublicSlot,
 } from "../fixtures/booking";
 import { enableWhatsAppFlags, getClientApi, resetFake, restoreWhatsAppFlags, setManageLinks } from "../fixtures/whatsapp";
-import { openBookingTab } from "../fixtures/ui";
+import { chooseShareAction, openBookingTab } from "../fixtures/ui";
 
 // HU-RSV-10 · Enlace, QR y origen de la reserva
 // requirements/user_stories/Especificacion_Reserva_Online_y_Ficha_Tecnica.md
@@ -163,14 +163,14 @@ test.describe("HU-RSV-10 · Compartir, QR y origen", () => {
     await expect(section).toBeVisible({ timeout: 15_000 });
 
     // Instagram text: opens under its row (HU-90); the link with its origin, copied to the clipboard.
-    await page.getByTestId("booking-share-text-toggle-instagram").click();
+    await chooseShareAction(page, "instagram", "booking-share-text-toggle-instagram");
     await expect(page.getByTestId("booking-share-text")).toHaveValue(new RegExp(`/r/${slug}\\?c=instagram`));
     await page.getByTestId("booking-share-copy").click();
     await expect(page.getByTestId("booking-share-copy")).toHaveText("Copied!");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`/r/${slug}?c=instagram`);
 
     // WhatsApp: its message opens under its row (HU-90) with a button that opens wa.me — it does not use the WhatsApp API.
-    await page.getByTestId("booking-share-text-toggle-whatsapp").click();
+    await chooseShareAction(page, "whatsapp", "booking-share-text-toggle-whatsapp");
     const href = (await page.getByTestId("booking-share-whatsapp").getAttribute("href"))!;
     expect(href.startsWith("https://wa.me/?text=")).toBe(true);
     expect(decodeURIComponent(href.slice("https://wa.me/?text=".length))).toContain(`/r/${slug}?c=whatsapp`);
@@ -179,13 +179,14 @@ test.describe("HU-RSV-10 · Compartir, QR y origen", () => {
     const qr = page.getByTestId("booking-share-qr");
     await expect(qr).toBeVisible();
     await expect.poll(() => qr.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(100);
+    await page.getByTestId("booking-share-more-local").click();
     const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("booking-share-download").click()]);
     expect(download.suggestedFilename()).toBe("reservas-qr.png");
     const png = readFileSync((await download.path())!);
     expect([...png.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
 
     // Printable sign: salon, heading, QR and address.
-    await page.getByTestId("booking-share-print").click();
+    await chooseShareAction(page, "local", "booking-share-print");
     const poster = page.getByTestId("booking-poster");
     await expect(poster).toBeVisible();
     await expect(poster).toContainText("Book your appointment online");
@@ -202,7 +203,7 @@ test.describe("HU-RSV-10 · Compartir, QR y origen", () => {
     const api = await share(page.request);
 
     // WhatsApp: its message opens under its row (HU-90, not only behind the button), copyable and with its own origin.
-    await page.getByTestId("booking-share-text-toggle-whatsapp").click();
+    await chooseShareAction(page, "whatsapp", "booking-share-text-toggle-whatsapp");
     await expect(page.getByTestId("booking-share-whatsapp-text")).toHaveValue(new RegExp(`/r/${slug}\\?c=whatsapp`));
     await page.getByTestId("booking-share-whatsapp-copy").click();
     await expect(page.getByTestId("booking-share-whatsapp-copy")).toHaveText("Copied!");

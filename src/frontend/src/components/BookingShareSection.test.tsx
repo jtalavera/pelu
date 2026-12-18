@@ -62,6 +62,12 @@ describe("BookingShareSection (RSV-10 / HU-90)", () => {
     return writeText;
   }
 
+  /** The secondary actions of a place live in its «⋯» menu: open it first. */
+  async function openMenu(origin: string) {
+    await userEvent.click(screen.getByTestId(`booking-share-more-${origin}`));
+    return screen.findByRole("menu");
+  }
+
   it("lists one row per place in a fixed order, each with its own link", async () => {
     show();
     await screen.findByTestId("booking-share-links");
@@ -73,6 +79,20 @@ describe("BookingShareSection (RSV-10 / HU-90)", () => {
       expect(screen.getByTestId(`booking-share-link-${origin}`).textContent).toBe(`https://app.example.com/r/bella?c=${origin}`);
     }
     expect(screen.getByTestId("booking-share-link-row-local").textContent).toContain("Cartel o local");
+  });
+
+  it("has column titles and a «⋯» menu only in the places that have more actions", async () => {
+    show();
+    await screen.findByTestId("booking-share-links");
+    expect(screen.getByTestId("booking-share-columns").textContent).toBe("LugarEnlaceReservas");
+    for (const origin of ["instagram", "whatsapp", "local"]) expect(screen.getByTestId(`booking-share-more-${origin}`)).toBeTruthy();
+    for (const origin of ["google", "facebook", "tiktok"]) expect(screen.queryByTestId(`booking-share-more-${origin}`)).toBeNull();
+    // the actions are not on the row any more: they appear when the menu opens
+    expect(screen.queryByTestId("booking-share-text-toggle-instagram")).toBeNull();
+    expect(screen.queryByTestId("booking-share-download")).toBeNull();
+    await openMenu("local");
+    expect(screen.getByTestId("booking-share-download")).toBeTruthy();
+    expect(screen.getByTestId("booking-share-print")).toBeTruthy();
   });
 
   it("copies exactly the link of the row and flags only that button as copied", async () => {
@@ -93,6 +113,7 @@ describe("BookingShareSection (RSV-10 / HU-90)", () => {
     expect(screen.queryByTestId("booking-share-count-facebook")).toBeNull();
     expect(screen.getByTestId("booking-share-none-facebook").textContent).toBe("Sin reservas todavía");
     expect(screen.getByTestId("booking-share-none-tiktok")).toBeTruthy();
+    expect(screen.getByTestId("booking-share-dash-note").textContent).toContain("«—»");
     expect(screen.getByTestId("booking-share-count-total").textContent).toContain("6");
     expect(screen.getByTestId("booking-share-count-total").textContent).toContain("últimos 30 días");
     expect(screen.getByTestId("booking-share-count-direct").textContent).toBe("2 reservas más llegaron por el enlace directo, sin origen.");
@@ -124,10 +145,13 @@ describe("BookingShareSection (RSV-10 / HU-90)", () => {
     show();
     await screen.findByTestId("booking-share-links");
     expect(screen.queryByTestId("booking-share-text")).toBeNull();
-    const toggle = screen.getByTestId("booking-share-text-toggle-instagram");
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    await userEvent.click(toggle);
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    await openMenu("instagram");
+    expect(screen.getByTestId("booking-share-text-toggle-instagram").getAttribute("aria-pressed")).toBe("false");
+    await userEvent.click(screen.getByTestId("booking-share-text-toggle-instagram"));
+    expect(screen.queryByRole("menu")).toBeNull(); // choosing closes the menu
+    await openMenu("instagram");
+    expect(screen.getByTestId("booking-share-text-toggle-instagram").getAttribute("aria-pressed")).toBe("true");
+    await userEvent.keyboard("{Escape}");
     const text = screen.getByTestId("booking-share-text") as HTMLTextAreaElement;
     expect(text.value).toContain("?c=instagram");
     expect(screen.getByTestId("booking-share-link-row-instagram").contains(text)).toBe(true);
@@ -142,7 +166,9 @@ describe("BookingShareSection (RSV-10 / HU-90)", () => {
     const writeText = copyMock();
     show();
     await screen.findByTestId("booking-share-links");
+    await openMenu("instagram");
     await userEvent.click(screen.getByTestId("booking-share-text-toggle-instagram"));
+    await openMenu("whatsapp");
     await userEvent.click(screen.getByTestId("booking-share-text-toggle-whatsapp"));
     expect(screen.queryByTestId("booking-share-text")).toBeNull();
     const box = screen.getByTestId("booking-share-whatsapp-text") as HTMLTextAreaElement;
@@ -159,6 +185,7 @@ describe("BookingShareSection (RSV-10 / HU-90)", () => {
     const qr = await screen.findByTestId("booking-share-qr");
     expect(screen.getByTestId("booking-share-link-row-local").contains(qr)).toBe(true);
     expect(api.fetchBookingQr).toHaveBeenCalledWith("local");
+    await openMenu("local");
     await waitFor(() => expect((screen.getByTestId("booking-share-print") as HTMLButtonElement).disabled).toBe(false));
     expect((screen.getByTestId("booking-share-download") as HTMLButtonElement).disabled).toBe(false);
     await userEvent.click(screen.getByTestId("booking-share-print"));

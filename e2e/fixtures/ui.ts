@@ -406,3 +406,12 @@ export async function openTenantEditSection(dialog: Locator, section: TenantEdit
   await dialog.getByTestId(`tenant-edit-tab-${section}`).click();
   await expect(dialog.getByTestId(`tenant-edit-panel-${section}`)).toBeVisible();
 }
+
+/**
+ * HU-93: the secondary actions of a place in «Share» (bio text, WhatsApp message, download QR, sign) live in
+ * the «⋯» menu of its row. Opens that menu and chooses the item (its `data-testid` is the one the row used to have).
+ */
+export async function chooseShareAction(page: Page, origin: string, itemTestId: string): Promise<void> {
+  await page.getByTestId(`booking-share-more-${origin}`).click();
+  await page.getByTestId(itemTestId).click();
+}
