@@ -90,6 +90,8 @@ test.describe("HU-88 · Estado de «Reservas online» con pasos", () => {
     await openBookingTab(page, "catalog");
     await openCatalogSection(page, "services");
     await page.getByTestId("booking-services-search").fill(salon.serviceFullName);
+    // On a phone the categories and the services of one are two screens: open the category first.
+    await page.getByTestId(`booking-category-open-${salon.categoryName}`).click();
     await expect(page.getByTestId(`booking-service-${salon.serviceId}`)).toBeVisible();
     await page.getByTestId(`booking-service-${salon.serviceId}`).check();
     await openCatalogSection(page, "professionals");

@@ -145,7 +145,6 @@
         "totalCaption": "bookings · last {{days}} days",
         "noBookings": "No bookings yet",
         "columnPlace": "Place",
-        "columnLink": "Link",
         "columnBookings": "Bookings",
         "moreActions": "More actions for {{origin}}",
         "dashNote": "Places with no bookings show «—». The other actions of each place are in the «⋯» menu.",

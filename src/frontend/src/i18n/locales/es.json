@@ -145,7 +145,6 @@
         "totalCaption": "reservas · últimos {{days}} días",
         "noBookings": "Sin reservas todavía",
         "columnPlace": "Lugar",
-        "columnLink": "Enlace",
         "columnBookings": "Reservas",
         "moreActions": "Más acciones de {{origin}}",
         "dashNote": "Los lugares sin reservas muestran «—». Las demás acciones de cada lugar están en el menú «⋯».",
