@@ -41,7 +41,7 @@ import { openBookingTab } from "../fixtures/ui";
 // requirements/user_stories/Especificacion_Reserva_Online_y_Ficha_Tecnica.md
 //
 // Cobertura por criterio:
-//  1 pantalla «Compartir» ... enlace con origen, texto para la biografía de Instagram (copiable), mensaje de WhatsApp (visible, copiable y botón wa.me, sin la API)
+//  1 pantalla «Compartir» ... (HU-90: una lista con una fila por lugar) enlace con origen, texto para la biografía de Instagram (copiable), mensaje de WhatsApp (visible, copiable y botón wa.me, sin la API)
 //                             y un enlace copiable por cada origen (Instagram, Facebook, TikTok, Google, local, WhatsApp)
 //  2 QR ..................... PNG por API y descarga desde la pantalla; vista imprimible con el cartel (el contenido del QR: JUnit)
 //  3 enlaces por origen ..... `?c=` se guarda en el turno y, si la clienta es nueva, como su canal; local → PASO_POR_EL_LOCAL;
@@ -162,13 +162,15 @@ test.describe("HU-RSV-10 · Compartir, QR y origen", () => {
     const section = page.getByTestId("booking-share");
     await expect(section).toBeVisible({ timeout: 15_000 });
 
-    // Instagram text: the link with its origin, copied to the clipboard.
+    // Instagram text: opens under its row (HU-90); the link with its origin, copied to the clipboard.
+    await page.getByTestId("booking-share-text-toggle-instagram").click();
     await expect(page.getByTestId("booking-share-text")).toHaveValue(new RegExp(`/r/${slug}\\?c=instagram`));
     await page.getByTestId("booking-share-copy").click();
     await expect(page.getByTestId("booking-share-copy")).toHaveText("Copied!");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`/r/${slug}?c=instagram`);
 
-    // WhatsApp: opens wa.me with the text — it does not use the WhatsApp API.
+    // WhatsApp: its message opens under its row (HU-90) with a button that opens wa.me — it does not use the WhatsApp API.
+    await page.getByTestId("booking-share-text-toggle-whatsapp").click();
     const href = (await page.getByTestId("booking-share-whatsapp").getAttribute("href"))!;
     expect(href.startsWith("https://wa.me/?text=")).toBe(true);
     expect(decodeURIComponent(href.slice("https://wa.me/?text=".length))).toContain(`/r/${slug}?c=whatsapp`);
@@ -199,7 +201,8 @@ test.describe("HU-RSV-10 · Compartir, QR y origen", () => {
     await expect(page.getByTestId("booking-share")).toBeVisible({ timeout: 15_000 });
     const api = await share(page.request);
 
-    // WhatsApp: its message is on screen (not only behind the button), copyable and with its own origin.
+    // WhatsApp: its message opens under its row (HU-90, not only behind the button), copyable and with its own origin.
+    await page.getByTestId("booking-share-text-toggle-whatsapp").click();
     await expect(page.getByTestId("booking-share-whatsapp-text")).toHaveValue(new RegExp(`/r/${slug}\\?c=whatsapp`));
     await page.getByTestId("booking-share-whatsapp-copy").click();
     await expect(page.getByTestId("booking-share-whatsapp-copy")).toHaveText("Copied!");
@@ -298,8 +301,8 @@ test.describe("HU-RSV-10 · Compartir, QR y origen", () => {
     }
     const total = s.counts.reduce((sum, c) => sum + c.count, 0);
     await expect(page.getByTestId("booking-share-count-total")).toContainText(String(total));
-    // HU-86 AC5: the counts go in the standard table (Source / Bookings) with a total row.
-    await expect(page.getByTestId("booking-share-stats-table").locator("thead th")).toHaveText(["Source", "Bookings"]);
+    // HU-90 replaces the HU-86 AC5 table: the counts are now one per row of the list (see hu-90-compartir-lista-por-lugar.spec.ts).
+    await expect(page.getByTestId("booking-share-stats-table")).toHaveCount(0);
   });
 
   test("seguridad: sin sesión o con una profesional, 403; sin dirección configurada, 409", async ({ request }) => {

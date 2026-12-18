@@ -31,6 +31,7 @@ una `<table>` propia o una grilla.
 4. **Móvil.** Debajo de 640 px las filas pasan a tarjetas cortas (numeración inutilizada y cupos).
 5. **Reservas online → Compartir.** Las reservas por origen se muestran en la tabla estándar
    (Origen / Reservas) con una fila de total.
+   *(Reemplazado por HU-90: los conteos pasan a cada fila de la lista de «Compartir».)*
 6. **Tema oscuro.** Los estados y la tabla se leen en el tema oscuro: el texto del estado nunca
    tiene el mismo color que su fondo.
 
