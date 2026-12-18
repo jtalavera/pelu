@@ -79,6 +79,9 @@ describe("DashboardPage fiscal alerts (HU-02b)", () => {
   it("opens on a plain «Today» title: no greeting, no date and time, and no «More for today» block", async () => {
     renderPage();
     expect((await screen.findByTestId("dashboard-title")).textContent).toBe("Today");
+    // The title is there from the first render; the summary line only once the data has loaded. Wait for it
+    // before asserting what is (and what is not) on screen, otherwise a slow run checks an unfinished page.
+    await screen.findByTestId("dashboard-summary");
     expect(screen.queryByText(/good (morning|afternoon|evening)/i)).toBeNull();
     expect(screen.queryByTestId("dashboard-more")).toBeNull();
     expect(screen.queryByTestId("dashboard-more-occupancy")).toBeNull();
@@ -86,7 +89,6 @@ describe("DashboardPage fiscal alerts (HU-02b)", () => {
     expect(screen.queryByTestId("dashboard-more-inactive")).toBeNull();
     // What stays: the actions, the summary line and the lists of the day.
     expect(screen.getByTestId("dashboard-new-service-record")).toBeTruthy();
-    expect(screen.getByTestId("dashboard-summary")).toBeTruthy();
   });
 
   it("requests today appointments with ISO-8601 day range (not bare date)", async () => {
