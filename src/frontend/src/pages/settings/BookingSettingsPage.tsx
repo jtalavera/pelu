@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
-  Badge,
   Button,
   Input,
   Label,
@@ -35,7 +34,9 @@ import {
   catalogDraftPayload,
   catalogToDraft,
   type CatalogDraft,
+  type CatalogSection,
 } from "../../components/BookingCatalogSection";
+import { BookingStatusCard, type BookingStatusTarget } from "../../components/BookingStatusCard";
 import { BookingShareSection } from "../../components/BookingShareSection";
 import { BookingWhatsAppSection, type WhatsAppForm } from "../../components/BookingWhatsAppSection";
 import { FieldValidationError } from "../../components/FieldValidationError";
@@ -125,6 +126,7 @@ export default function BookingSettingsPage() {
   const [form, setForm] = useState<Form | null>(null);
   const [draft, setDraft] = useState<CatalogDraft | null>(null);
   const [tab, setTab] = useState<TabId>("catalog");
+  const [catalogSection, setCatalogSection] = useState<CatalogSection>("services");
   const [errors, setErrors] = useState<Errors>({});
   const [pageError, setPageError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -270,6 +272,19 @@ export default function BookingSettingsPage() {
     setSaved(false);
   }
 
+  /** The status card's step buttons: open the tab (and inner section) where that step is solved. */
+  function goTo(target: BookingStatusTarget) {
+    if (target === "share") {
+      setTab("share");
+    } else {
+      setTab("catalog");
+      setCatalogSection(target);
+    }
+    window.setTimeout(() => {
+      document.querySelector('[data-testid="booking-tabs-anchor"]')?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    }, 0);
+  }
+
   async function setAccepting(on: boolean) {
     setBusy(true);
     setAcceptError(null);
@@ -295,7 +310,6 @@ export default function BookingSettingsPage() {
     }
   }
 
-  const missing = settings.readiness.missing;
   const canToggle = settings.acceptingBookings || (settings.readiness.ready && settings.serverConfigured);
   /** «salon.example.com/r/» — what comes before the address in the link, shown next to it. */
   const linkPrefix =
@@ -326,105 +340,22 @@ export default function BookingSettingsPage() {
       ) : null}
 
       <form onSubmit={saveAll} noValidate className="flex min-w-0 flex-col gap-6" data-testid="booking-form">
-        {/* ── Summary: is the page open, and where is it ── */}
-        <section className={CARD} aria-label={t("femme.booking.summaryAria")} data-testid="booking-summary">
-          <div className="flex min-w-0 flex-col gap-5 lg:flex-row lg:items-start lg:gap-6">
-            <div
-              className="flex min-w-0 items-start justify-between gap-3 lg:w-80 lg:shrink-0"
-              data-tour="booking-accepting"
-              data-testid="booking-accepting-section"
-            >
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Label htmlFor="booking-accepting" className="text-base font-extrabold">
-                    {t("femme.booking.accepting.label")}
-                  </Label>
-                  <Badge variant={settings.acceptingBookings ? "success" : "secondary"} data-testid="booking-status">
-                    {settings.acceptingBookings ? t("femme.booking.accepting.statusOpen") : t("femme.booking.accepting.statusClosed")}
-                  </Badge>
-                </div>
-                <p className="text-sm text-ink-3">
-                  {settings.acceptingBookings ? t("femme.booking.accepting.on") : t("femme.booking.accepting.off")}
-                </p>
-              </div>
-              <Switch
-                id="booking-accepting"
-                checked={settings.acceptingBookings}
-                disabled={busy || !canToggle}
-                onChange={(e) => void setAccepting(e.target.checked)}
-                data-testid="booking-accepting"
-              />
-            </div>
-
-            <div className="hidden w-px self-stretch bg-line lg:block" aria-hidden />
-
-            <div className="flex min-w-0 flex-1 flex-col gap-1" data-tour="booking-link" data-testid="booking-link-section">
-              <span className="text-sm font-semibold text-ink">{t("femme.booking.link.slug")}</span>
-              <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
-                {settings.slug ? (
-                  <p
-                    className="min-w-0 flex-1 break-all rounded-xl border border-line bg-surface-2 px-3 py-2.5 text-sm text-ink"
-                    data-testid="booking-slug"
-                  >
-                    <span className="text-ink-3">{linkPrefix}</span>
-                    {settings.slug}
-                  </p>
-                ) : (
-                  <p
-                    className="min-w-0 flex-1 rounded-xl border border-dashed border-line px-3 py-2.5 text-sm text-ink-3"
-                    data-testid="booking-slug-unset"
-                  >
-                    {t("femme.booking.link.unset")}
-                  </p>
-                )}
-                {settings.publicUrl ? (
-                  <>
-                    <Button type="button" variant="outline" className={ACTION_BUTTON} onClick={() => void copyLink()} data-testid="booking-copy">
-                      {copied ? t("femme.booking.link.copied") : t("femme.booking.link.copy")}
-                    </Button>
-                    <a
-                      href={settings.publicUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex min-h-11 items-center justify-center rounded-xl border border-primary-md px-4 text-sm font-semibold text-ink hover:bg-primary-lt"
-                      data-testid="booking-open"
-                    >
-                      {t("femme.booking.link.open")}
-                    </a>
-                  </>
-                ) : null}
-              </div>
-              <p id="booking-slug-hint" className="text-sm text-ink-3">
-                {t("femme.booking.link.platformHint")}
-              </p>
-            </div>
-          </div>
-
-          {!settings.serverConfigured ? (
-            <Alert variant="warning" data-testid="booking-not-configured">
-              {t("femme.apiErrors.BOOKING_NOT_CONFIGURED")}
-            </Alert>
-          ) : null}
-          {!settings.acceptingBookings && missing.length > 0 ? (
-            <Alert variant="info" data-testid="booking-missing">
-              <p className="mb-1 font-bold">{t("femme.booking.accepting.missingTitle")}</p>
-              <ul className="list-disc pl-5">
-                {missing.map((m) => (
-                  <li key={m} data-testid={`booking-missing-${m}`}>
-                    {t(`femme.booking.accepting.missing.${m}`)}
-                  </li>
-                ))}
-              </ul>
-            </Alert>
-          ) : null}
-          {acceptError ? (
-            <Alert variant="destructive" role="alert" data-testid="booking-accept-error">
-              {acceptError}
-            </Alert>
-          ) : null}
-        </section>
+        {/* ── Summary: is the page open, what is missing, where is it ── */}
+        <BookingStatusCard
+          settings={settings}
+          catalog={catalog}
+          busy={busy}
+          canToggle={canToggle}
+          copied={copied}
+          acceptError={acceptError}
+          linkPrefix={linkPrefix}
+          onToggle={(on) => void setAccepting(on)}
+          onCopy={() => void copyLink()}
+          onGo={goTo}
+        />
 
         {/* ── One topic at a time ── */}
+        <div data-testid="booking-tabs-anchor" className="-mt-4" aria-hidden />
         <Tabs value={tab} onValueChange={(v) => setTab(v as TabId)}>
           <TabsList className={TAB_LIST_CLASS} aria-label={t("femme.booking.tabs.aria")}>
             {tabs
@@ -443,7 +374,14 @@ export default function BookingSettingsPage() {
           </TabsList>
 
           <TabsContent value="catalog">
-            <BookingCatalogSection catalog={catalog} draft={draft} onChange={changeDraft} error={catalogError} />
+            <BookingCatalogSection
+              catalog={catalog}
+              draft={draft}
+              onChange={changeDraft}
+              error={catalogError}
+              section={catalogSection}
+              onSectionChange={setCatalogSection}
+            />
           </TabsContent>
 
           <TabsContent value="rules">

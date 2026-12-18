@@ -398,4 +398,66 @@ describe("BookingSettingsPage", () => {
     expect(await screen.findByText("Aceptar reservas")).toBeTruthy();
     expect(screen.getByText("Qué se reserva")).toBeTruthy();
   });
+
+  // ── HU-88: the status card (closed with steps / ready / open) ──
+
+  it("closed and incomplete: a headline, 0 of 3 steps, the switch locked and a button per pending step", async () => {
+    renderPage();
+    const card = await screen.findByTestId("booking-summary");
+    expect(card.getAttribute("data-view")).toBe("incomplete");
+    expect(within(card).getByRole("heading", { name: "Your page is closed" })).toBeTruthy();
+    expect(within(card).getByRole("progressbar").getAttribute("aria-valuenow")).toBe("0");
+    expect(within(card).getByText("0 of 3 steps")).toBeTruthy();
+    expect(within(card).getByText("Turns on once the steps are done")).toBeTruthy();
+    expect(within(card).getByTestId("booking-step-services").textContent).toBe("Mark services");
+    expect(within(card).getByTestId("booking-step-professionals").textContent).toBe("Choose professionals");
+    expect(within(card).getByText("Flowbit does this")).toBeTruthy();
+  });
+
+  it("counts the steps still pending", async () => {
+    api.getBookingSettings.mockResolvedValue({ ...base, slug: "salon-bella", publicUrl: "https://app.test/r/salon-bella", readiness: { ready: false, missing: ["PROFESSIONAL"] } });
+    api.getBookingCatalog.mockResolvedValue({ ...catalog, services: catalog.services.map((s) => ({ ...s, bookable: s.id === 1 })) });
+    renderPage();
+    const card = await screen.findByTestId("booking-summary");
+    expect(within(card).getByText("2 of 3 steps")).toBeTruthy();
+    expect(within(card).getByText("Nobody can book yet. Complete the missing step to be able to open it.")).toBeTruthy();
+    expect(within(card).getByTestId("booking-done-SERVICE").textContent).toContain("1 of 2 services");
+    expect(within(card).getByTestId("booking-done-SLUG")).toBeTruthy();
+    expect(within(card).getByTestId("booking-missing-PROFESSIONAL")).toBeTruthy();
+  });
+
+  it("with everything done and the page closed, says it is ready and the switch is enabled", async () => {
+    api.getBookingSettings.mockResolvedValue(ready);
+    renderPage();
+    const card = await screen.findByTestId("booking-summary");
+    expect(card.getAttribute("data-view")).toBe("ready");
+    expect(within(card).getByRole("heading", { name: "Everything is ready to open your page" })).toBeTruthy();
+    expect(within(card).queryByRole("progressbar")).toBeNull();
+    expect((screen.getByTestId("booking-accepting") as HTMLInputElement).disabled).toBe(false);
+  });
+
+  it("open: shows the link with copy, open and share, and the chips of what is set up", async () => {
+    api.getBookingSettings.mockResolvedValue({ ...ready, acceptingBookings: true });
+    renderPage();
+    const card = await screen.findByTestId("booking-summary");
+    expect(card.getAttribute("data-view")).toBe("open");
+    expect(within(card).getByRole("heading", { name: "Your page is open" })).toBeTruthy();
+    expect(within(card).getByTestId("booking-status").textContent).toBe("Open");
+    expect(within(card).getByTestId("booking-copy")).toBeTruthy();
+    expect(within(card).getByTestId("booking-open")).toBeTruthy();
+    expect(within(card).getByTestId("booking-open-summary").textContent).toContain("Address");
+
+    await userEvent.click(within(card).getByTestId("booking-share-open"));
+    expect(screen.getByTestId("booking-tab-share").getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("the step buttons open the section where each step is solved", async () => {
+    renderPage();
+    await userEvent.click(await screen.findByTestId("booking-step-professionals"));
+    expect(screen.getByTestId("booking-tab-catalog").getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByTestId("booking-catalog-tab-professionals").getAttribute("aria-selected")).toBe("true");
+
+    await userEvent.click(screen.getByTestId("booking-step-services"));
+    expect(screen.getByTestId("booking-catalog-tab-services").getAttribute("aria-selected")).toBe("true");
+  });
 });

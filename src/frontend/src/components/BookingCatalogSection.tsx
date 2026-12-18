@@ -43,9 +43,13 @@ type Props = {
   onChange: (next: CatalogDraft) => void;
   /** The server's refusal when saving what is bookable (shown here: the tab opens on it). */
   error: string | null;
+  /** Controlled section (the status card's step buttons open one); without it the section keeps its own state. */
+  section?: CatalogSection;
+  onSectionChange?: (next: CatalogSection) => void;
 };
 
-type Section = "services" | "professionals";
+export type CatalogSection = "services" | "professionals";
+type Section = CatalogSection;
 
 const SEGMENT_LIST = "h-auto sm:h-auto sm:min-h-0 w-auto justify-start gap-1 self-start rounded-full bg-primary-lt p-1";
 const SEGMENT =
@@ -57,9 +61,14 @@ const SEGMENT =
  * of two side-by-side cards, so it stays readable with many services and many professionals. It only
  * edits the draft; the screen's save bar saves it.
  */
-export function BookingCatalogSection({ catalog, draft, onChange, error }: Props) {
+export function BookingCatalogSection({ catalog, draft, onChange, error, section: sectionProp, onSectionChange }: Props) {
   const { t } = useTranslation();
-  const [section, setSection] = useState<Section>("services");
+  const [ownSection, setOwnSection] = useState<Section>("services");
+  const section = sectionProp ?? ownSection;
+  const setSection = (next: Section) => {
+    setOwnSection(next);
+    onSectionChange?.(next);
+  };
   const offered = useMemo(() => new Set(draft.services), [draft.services]);
 
   function setServices(ids: number[], on: boolean) {

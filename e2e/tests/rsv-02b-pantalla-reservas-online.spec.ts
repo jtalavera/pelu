@@ -169,7 +169,8 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
 
     await page.goto("/app/settings/booking");
     await setSwitch(page, "booking-accepting", false);
-    await expect(page.getByText("Your page is closed")).toBeVisible();
+    await expect(page.getByTestId("booking-status")).toHaveText("Closed");
+    await expect(page.getByText("Everything is ready to open your page")).toBeVisible();
     expect(((await (await getPublicBooking(request, slug)).json()) as { available: boolean }).available).toBe(false);
   });
 
