@@ -14,7 +14,7 @@ import {
   uniqueSlug,
 } from "../fixtures/booking";
 import { WHATSAPP_FLAG, createClientApi, enableWhatsAppFlags, restoreWhatsAppFlags, setConsentApi } from "../fixtures/whatsapp";
-import { openBookingTab, openSettingsSection } from "../fixtures/ui";
+import { openBookingTab, openCatalogSection, openSettingsSection } from "../fixtures/ui";
 
 // HU-RSV-02 · A2b: la pantalla Configuración → «Reservas online»
 // requirements/user_stories/Especificacion_Reserva_Online_y_Ficha_Tecnica.md
@@ -22,7 +22,7 @@ import { openBookingTab, openSettingsSection } from "../fixtures/ui";
 // Lo que garantiza el servidor está en rsv-02-configurar-reservas.spec.ts; acá, lo que ve y hace la administradora:
 //  1  activación ............. el interruptor se habilita solo cuando está todo y abre la página pública
 //  2  dirección y enlace ..... solo lectura para el salón (la fija la plataforma, RSV-02e), enlace copiable y abrible
-//  3-4 qué se reserva ........ casillas por servicio y por profesional, «Todos», profesional sin horario
+//  3-4 qué se reserva ........ dos secciones (HU-87): servicios y profesionales (lista + detalle), «Todos», profesional sin horario
 //  5-10 reglas ............... se guardan y se ven al volver; aprobación manual/automática; cancelación; avisos
 //  11-12 WhatsApp ............ solo con el flag; cuántas clientas dieron consentimiento; teléfono del salón
 //  13 completitud ............ la pantalla dice qué falta
@@ -93,12 +93,30 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await expect(page.getByTestId("booking-settings-page")).toBeVisible();
   }
 
+  /**
+   * HU-87: the demo salon is shared and collects services from other specs, so the seeded service's category can
+   * be collapsed; searching by its name opens it (a search opens the groups that match).
+   */
+  async function showSalonService(page: Page) {
+    await page.getByTestId("booking-services-search").fill(salon.serviceFullName);
+    await expect(page.getByTestId(`booking-service-${salon.serviceId}`)).toBeVisible();
+  }
+
+  /** HU-87: turns a professional «can be chosen online» on and gives her every offered service (needs the services marked first). */
+  async function markProfessionalDoingAll(page: Page, professionalId: number) {
+    await openCatalogSection(page, "professionals");
+    await setSwitch(page, `booking-pro-check-${professionalId}`, true);
+    await page.getByTestId(`booking-pro-open-${professionalId}`).click();
+    await page.getByTestId(`booking-pro-all-${professionalId}`).click();
+  }
+
   /** Marks the seeded service, the seeded professional (doing it) and saves what is bookable. */
   async function chooseWhatIsBookable(page: Page) {
     await openBookingTab(page, "catalog");
+    await openCatalogSection(page, "services");
+    await showSalonService(page);
     await page.getByTestId(`booking-service-${salon.serviceId}`).check();
-    await page.getByTestId(`booking-pro-check-${salon.professionalId}`).check();
-    await page.getByTestId(`booking-pro-all-${salon.professionalId}`).click();
+    await markProfessionalDoingAll(page, salon.professionalId);
     await page.getByTestId("booking-save").click();
     await expect(page.getByTestId("booking-saved")).toBeVisible();
   }
@@ -195,10 +213,13 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await chooseWhatIsBookable(page);
 
     await page.reload();
+    await showSalonService(page);
     await expect(page.getByTestId(`booking-service-${salon.serviceId}`)).toBeChecked();
+    await openCatalogSection(page, "professionals");
     await expect(page.getByTestId(`booking-pro-check-${salon.professionalId}`)).toBeChecked();
-    // The multi-select shows its summary as the value of its field.
-    await expect(page.getByTestId(`booking-pro-${salon.professionalId}`).getByRole("combobox")).toHaveValue("1 service(s)");
+    await expect(page.getByTestId(`booking-pro-count-${salon.professionalId}`)).toHaveText("Does 1 of 1 services");
+    await page.getByTestId(`booking-pro-open-${salon.professionalId}`).click();
+    await expect(page.getByTestId(`booking-pro-service-${salon.professionalId}-${salon.serviceId}`)).toBeChecked();
   });
 
   test("AC4: sin servicio la profesional no se puede ofrecer, y avisa la que no tiene horario", async ({
@@ -207,10 +228,14 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
   }) => {
     const noHours = await seedCategoryServiceProfessional(request, token); // no working hours loaded
     await openScreen(page);
+    await openCatalogSection(page, "professionals");
     await expect(page.getByTestId(`booking-pro-no-schedule-${noHours.professionalId}`)).toBeVisible();
+    await openCatalogSection(page, "services");
 
+    await showSalonService(page);
     await page.getByTestId(`booking-service-${salon.serviceId}`).check();
-    await page.getByTestId(`booking-pro-check-${salon.professionalId}`).check(); // marked, but with no service
+    await openCatalogSection(page, "professionals");
+    await setSwitch(page, `booking-pro-check-${salon.professionalId}`, true); // marked, but with no service
     await page.getByTestId("booking-save").click();
     await expect(page.getByTestId("booking-catalog-error")).toContainText("at least one service");
     await expect(page.getByTestId("booking-saved")).toHaveCount(0);
@@ -219,11 +244,14 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
   test("AC4: desmarcar un servicio lo quita de lo que hace la profesional", async ({ page }) => {
     await openScreen(page);
     await chooseWhatIsBookable(page);
+    await openCatalogSection(page, "services");
+    await showSalonService(page);
     await page.getByTestId(`booking-service-${salon.serviceId}`).uncheck();
     await page.getByTestId("booking-save").click();
     // She was left with no service, so the server refuses until she is unmarked too.
     await expect(page.getByTestId("booking-catalog-error")).toContainText("at least one service");
-    await page.getByTestId(`booking-pro-check-${salon.professionalId}`).uncheck();
+    await openCatalogSection(page, "professionals");
+    await setSwitch(page, `booking-pro-check-${salon.professionalId}`, false);
     await page.getByTestId("booking-save").click();
     await expect(page.getByTestId("booking-saved")).toBeVisible();
   });
@@ -355,7 +383,8 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
   /** The panel of the selected tab is the only one visible. */
   async function expectOnlyPanel(page: Page, name: string) {
     await expect(page.getByRole("tabpanel", { name })).toBeVisible();
-    await expect(page.getByRole("tabpanel")).toHaveCount(1);
+    // HU-87: «What can be booked» holds its own inner tabs («Services» / «Professionals»): count the outer panels only.
+    await expect(page.locator('[role="tabpanel"]:not([hidden]):not([role="tabpanel"] [role="tabpanel"])')).toHaveCount(1);
   }
 
   test("C1: el estado y la dirección están arriba y el resto se reparte en pestañas, una a la vez", async ({
@@ -376,6 +405,7 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     const tabs = page.getByRole("tablist", { name: "Booking sections" }).getByRole("tab");
     await expect(tabs).toHaveText(["What can be booked", "Rules", "Presentation and notices"]);
     await expectOnlyPanel(page, "What can be booked");
+    await showSalonService(page);
     await expect(page.getByTestId(`booking-service-${salon.serviceId}`)).toBeVisible();
     await expect(page.getByLabel("Minimum notice (hours)")).toBeHidden();
 
@@ -416,9 +446,9 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await openScreen(page);
     await assignSlug(page, request, uniqueSlug("unico")); // the platform's job; the rest is the salon's
     await openBookingTab(page, "catalog");
+    await showSalonService(page);
     await page.getByTestId(`booking-service-${salon.serviceId}`).check();
-    await page.getByTestId(`booking-pro-check-${salon.professionalId}`).check();
-    await page.getByTestId(`booking-pro-all-${salon.professionalId}`).click();
+    await markProfessionalDoingAll(page, salon.professionalId);
     await openBookingTab(page, "rules");
     await page.getByLabel("How many days ahead (days)").fill("45");
 
@@ -429,7 +459,9 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await expect(page.getByTestId("booking-accepting")).toBeEnabled();
 
     await page.reload();
+    await showSalonService(page);
     await expect(page.getByTestId(`booking-service-${salon.serviceId}`)).toBeChecked();
+    await openCatalogSection(page, "professionals");
     await expect(page.getByTestId(`booking-pro-check-${salon.professionalId}`)).toBeChecked();
     await openBookingTab(page, "rules");
     await expect(page.getByLabel("How many days ahead (days)")).toHaveValue("45");
@@ -443,6 +475,7 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await expect(page.getByTestId("booking-unsaved")).toHaveCount(0);
     await expect(page.getByTestId("booking-discard")).toBeDisabled();
 
+    await showSalonService(page);
     await page.getByTestId(`booking-service-${salon.serviceId}`).check();
     await openBookingTab(page, "rules");
     await page.getByLabel("How many days ahead (days)").fill("90");
@@ -457,6 +490,7 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await openBookingTab(page, "rules");
     await expect(page.getByLabel("How many days ahead (days)")).toHaveValue("30");
     await openBookingTab(page, "catalog");
+    await showSalonService(page);
     await expect(page.getByTestId(`booking-service-${salon.serviceId}`)).not.toBeChecked();
 
     // Nothing was sent to the server.
@@ -482,8 +516,10 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     request,
   }) => {
     await openScreen(page);
+    await showSalonService(page);
     await page.getByTestId(`booking-service-${salon.serviceId}`).check();
-    await page.getByTestId(`booking-pro-check-${salon.professionalId}`).check(); // marked, with no service
+    await openCatalogSection(page, "professionals");
+    await setSwitch(page, `booking-pro-check-${salon.professionalId}`, true); // marked, with no service
     await openBookingTab(page, "rules");
     await page.getByLabel("How many days ahead (days)").fill("45");
 
