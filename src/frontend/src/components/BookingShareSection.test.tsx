@@ -84,7 +84,7 @@ describe("BookingShareSection (RSV-10 / HU-90)", () => {
   it("has column titles and a «⋯» menu only in the places that have more actions", async () => {
     show();
     await screen.findByTestId("booking-share-links");
-    expect(screen.getByTestId("booking-share-columns").textContent).toBe("LugarEnlaceReservas");
+    expect(screen.getByTestId("booking-share-columns").textContent).toBe("LugarReservas");
     for (const origin of ["instagram", "whatsapp", "local"]) expect(screen.getByTestId(`booking-share-more-${origin}`)).toBeTruthy();
     for (const origin of ["google", "facebook", "tiktok"]) expect(screen.queryByTestId(`booking-share-more-${origin}`)).toBeNull();
     // the actions are not on the row any more: they appear when the menu opens

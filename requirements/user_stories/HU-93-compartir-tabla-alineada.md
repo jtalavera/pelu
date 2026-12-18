@@ -18,8 +18,9 @@ apareciendo bajo su fila, con «Copiar texto» y «Cerrar».
 
 ## Criterios de aceptación
 
-1. **Una grilla con títulos.** En escritorio la lista tiene los títulos «Lugar · Enlace · Reservas» y el lugar, el
-   enlace, las reservas, «Copiar enlace» y «⋯» caen en la misma vertical en todas las filas.
+1. **Una grilla con títulos.** En escritorio ancho (desde 1600 px de pantalla) la lista tiene los títulos «Lugar · Reservas» (el enlace va
+   debajo del nombre del lugar, así entra completo) y el lugar, el enlace, las reservas, «Copiar enlace» y «⋯» caen
+   en la misma vertical en todas las filas.
 2. **El enlace en una línea.** El enlace de cada lugar se lee en una sola línea (si no entra, se corta con «…» y
    muestra el enlace completo al pasar el mouse) y «Copiar enlace» mide lo mismo en todas las filas, igual que las
    filas entre sí.
@@ -32,6 +33,9 @@ apareciendo bajo su fila, con «Copiar texto» y «Cerrar».
 5. **Celular.** Cada lugar muestra nombre y reservas arriba, el enlace debajo, y «Copiar enlace» a todo el ancho
    con «⋯» al lado; los títulos de columna no se muestran; sin scroll horizontal y con botones de al menos 44 px.
 6. **Tema oscuro.** Los títulos, los enlaces, los números y el menú se leen en tema oscuro.
+7. **Pantalla mediana.** Entre el celular y el escritorio ancho (por ejemplo 1280 px, donde el menú de la app y el
+   de Configuración le quitan lugar a la lista) cada lugar va apilado como en el celular, con el enlace completo en
+   una línea (más de 300 px) y sin scroll horizontal; la grilla de columnas no se usa si el enlace no entra.
 
 ## Fuera de alcance
 

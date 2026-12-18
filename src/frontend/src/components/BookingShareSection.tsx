@@ -132,7 +132,7 @@ export function BookingShareSection() {
   const maxCount = Math.max(1, ...share.links.map((l) => countOf(l.origin)));
   const rows = [...share.links].sort((x, y) => orderOf(x.origin) - orderOf(y.origin));
 
-  const ROW_GRID = "grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[13rem_minmax(0,1fr)_9.5rem_10.5rem_2.75rem]";
+  const ROW_GRID = "grid-cols-[minmax(0,1fr)_auto] min-[1600px]:grid-cols-[minmax(0,1fr)_8rem_8rem_2.75rem]";
   const anyEmpty = rows.some((l) => countOf(l.origin) === 0);
 
   return (
@@ -156,13 +156,12 @@ export function BookingShareSection() {
           </p>
         ) : null}
 
-        {/* One grid for every row: place · link · bookings · copy · menu fall on the same vertical in all of them. */}
+        {/* One grid for every row: place (with its link under it) · bookings · copy · menu fall on the same vertical in all of them. */}
         <div
-          className={`hidden gap-x-4 border-b border-line bg-surface-2 px-4 py-2 text-xs font-bold uppercase tracking-wide text-ink-3 sm:px-5 md:grid ${ROW_GRID}`}
+          className={`hidden gap-x-4 border-b border-line bg-surface-2 px-4 py-2 text-xs font-bold uppercase tracking-wide text-ink-3 sm:px-5 min-[1600px]:grid ${ROW_GRID}`}
           data-testid="booking-share-columns"
         >
           <span>{t("femme.booking.share.columnPlace")}</span>
-          <span>{t("femme.booking.share.columnLink")}</span>
           <span className="text-right">{t("femme.booking.share.columnBookings")}</span>
         </div>
         <ul className="flex min-w-0 flex-col divide-y divide-line" data-testid="booking-share-links">
@@ -205,8 +204,8 @@ export function BookingShareSection() {
             }
             return (
               <li key={l.origin} className="min-w-0" data-testid={`booking-share-link-row-${l.origin}`}>
-                <div className={`grid min-w-0 items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-5 md:min-h-[4.25rem] ${ROW_GRID}`}>
-                  <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-3 md:col-auto md:row-auto">
+                <div className={`grid min-w-0 items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-5 ${ROW_GRID}`}>
+                  <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-3">
                     <div
                       aria-hidden={l.origin !== "local"}
                       className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-lt text-xs font-extrabold text-primary"
@@ -231,16 +230,16 @@ export function BookingShareSection() {
                     <span className="min-w-0 truncate text-sm font-bold text-ink">{origin}</span>
                   </div>
                   <div
-                    className="col-span-2 row-start-2 min-w-0 truncate text-sm text-ink-2 md:col-span-1 md:row-auto"
+                    className="col-span-2 row-start-2 min-w-0 truncate text-sm text-ink-2 min-[1600px]:col-span-1 min-[1600px]:pl-[3.25rem]"
                     title={l.url}
                     data-testid={`booking-share-link-${l.origin}`}
                   >
                     {l.url}
                   </div>
-                  <div className="col-start-2 row-start-1 flex min-w-0 items-center justify-end gap-3 md:col-auto md:row-auto">
+                  <div className="col-start-2 row-start-1 flex min-w-0 items-center justify-end gap-3 min-[1600px]:row-span-2 min-[1600px]:self-center">
                     {count > 0 ? (
                       <>
-                        <div className="hidden h-2 w-[4.5rem] overflow-hidden rounded-full bg-line md:block" aria-hidden>
+                        <div className="hidden h-2 w-12 overflow-hidden rounded-full bg-line min-[1600px]:block" aria-hidden>
                           <div className="h-full rounded-full bg-primary" style={{ width: `${Math.round((count / maxCount) * 100)}%` }} />
                         </div>
                         <span
@@ -260,11 +259,11 @@ export function BookingShareSection() {
                       </span>
                     )}
                   </div>
-                  <div className="col-span-2 row-start-3 flex min-w-0 items-center gap-2 md:contents">
+                  <div className="col-span-2 row-start-3 flex min-w-0 items-center gap-2 min-[1600px]:contents">
                     <Button
                       type="button"
                       variant="outline"
-                      className={`${ACTION_BUTTON} w-full`}
+                      className={`${ACTION_BUTTON} w-full sm:w-auto min-[1600px]:col-start-3 min-[1600px]:row-span-2 min-[1600px]:row-start-1 min-[1600px]:w-full min-[1600px]:self-center`}
                       onClick={() => void copy(key, l.url)}
                       aria-label={t("femme.booking.share.copyLinkAria", { origin })}
                       data-testid={`booking-share-link-copy-${l.origin}`}
@@ -272,6 +271,7 @@ export function BookingShareSection() {
                       {copiedKey === key ? t("femme.booking.share.copied") : t("femme.booking.share.copyLink")}
                     </Button>
                     {items.length > 0 ? (
+                      <div className="min-[1600px]:col-start-4 min-[1600px]:row-span-2 min-[1600px]:row-start-1 min-[1600px]:self-center">
                       <MoreActionsMenu
                         compact
                         label={t("femme.booking.share.moreActions", { origin })}
@@ -281,6 +281,7 @@ export function BookingShareSection() {
                         triggerTestId={`booking-share-more-${l.origin}`}
                         menuTestId={`booking-share-menu-${l.origin}`}
                       />
+                      </div>
                     ) : null}
                   </div>
                 </div>

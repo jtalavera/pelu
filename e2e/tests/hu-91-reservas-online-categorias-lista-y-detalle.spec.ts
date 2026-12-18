@@ -393,6 +393,7 @@ test.describe("HU-91 · «Qué se reserva»: categorías en lista y detalle", ()
 
     // Stop offering one: it disappears from her list.
     await page.getByTestId("booking-services-search").fill(STAMP);
+    await page.getByTestId(`booking-category-open-${categoryOf(seed.a1)}`).click();
     await page.getByTestId(`booking-service-${seed.a1}`).uncheck();
     await openCatalogSection(page, "professionals");
     await expect(proCount(page, seed.p1.id)).toHaveText(/^Does 1 of 1 services$/);
