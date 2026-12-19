@@ -20,15 +20,15 @@ import {
 } from "../fixtures/booking";
 import { openSettingsSection } from "../fixtures/ui";
 
-// HU-95 · Configuración → Reservas online: la tarjeta cuando la página está apagada (opción A de los mockups).
-// requirements/user_stories/HU-95-reservas-online-tarjeta-apagada.md
+// HU-97 · Configuración → Reservas online: la tarjeta apagada igual de «suave» que la encendida (opción A de los mockups).
+// requirements/user_stories/HU-97-reservas-online-tarjeta-apagada-suave.md  (reemplaza a HU-95)
 //
-//  1  lista para abrir: titular y frase nuevos, caja grande «Accept bookings» a la derecha con «Off · tap to open»
-//  2  tres tarjetas iguales (dirección, servicios, profesionales) con su dato; «Change» en servicios y profesionales
-//  3  el enlace se ve atenuado (sin Copy / Open) mientras está cerrada; abierta, vuelven Copy / Open / Share
-//  4  le faltan pasos: titular con la cuenta de pasos, barra, caja del interruptor bloqueada y tarjetas ámbar con su botón
-//  5  móvil: sin scroll horizontal, tarjetas apiladas, interruptor y botones de al menos 44 px
-//  6  tema oscuro: el titular, la frase y las tarjetas se leen
+//  1  lista para abrir: el interruptor es el título (a la izquierda), frase «All set…», sin titular, sin barra y sin fondo de color
+//  2  encender / apagar no mueve nada: el interruptor, el título y el enlace quedan en el mismo lugar
+//  3  el enlace está en la misma fila que encendida, atenuado y con Copy / Open / Share desactivados; al abrirla se activan
+//  4  la línea de datos muestra ✓ dirección, servicios y profesionales; le faltan pasos: «!» con su botón en la misma línea
+//  5  móvil: sin scroll horizontal, interruptor y botones de al menos 44 px
+//  6  tema oscuro: el título, la frase y la línea de datos se leen
 //
 // El salón demo se comparte con otros specs: los conteos («N de M») se comprueban por su forma. Cada test deja al
 // salón «sin configurar» al terminar.
@@ -37,7 +37,7 @@ test.describe.configure({ mode: "serial" });
 
 const TENANT_ID = 1;
 
-test.describe("HU-95 · Tarjeta de estado con la página apagada", () => {
+test.describe("HU-97 · Tarjeta de estado apagada, igual de suave que la encendida", () => {
   let token: string;
   let salon: SeededSalon;
 
@@ -94,26 +94,24 @@ test.describe("HU-95 · Tarjeta de estado con la página apagada", () => {
 
   // ── 1 ───────────────────────────────────────────────────────────────────────────────────────
 
-  test("AC1: lista para abrir, el titular es nuevo y la caja «Accept bookings» está a la derecha con «Off · tap to open»", async ({ page, request }) => {
+  test("AC1: lista para abrir, el interruptor es el título (a la izquierda), con su frase y sin titular, barra ni fondo de color", async ({ page, request }) => {
     await configure(request, { catalog: true, address: true });
     await openScreen(page);
 
     await expect(card(page)).toHaveAttribute("data-view", "ready");
-    const headline = card(page).getByRole("heading", { name: "Your page is ready to open" });
-    await expect(headline).toBeVisible();
-    await expect(card(page).getByText("One step left: turn on «Accept bookings» and your clients can book from your link.")).toBeVisible();
+    const title = card(page).getByRole("heading", { name: "Accept bookings" });
+    await expect(title).toBeVisible();
+    await expect(card(page).getByTestId("booking-hint")).toHaveText("All set: turn it on and your clients can book from your link.");
     await expect(card(page).getByRole("progressbar")).toHaveCount(0);
-    await expect(card(page)).toHaveClass(/border-primary/);
-
-    const box = card(page).getByTestId("booking-switch-box");
-    await expect(box).toContainText("Accept bookings");
-    await expect(box).toContainText("Off · tap to open");
+    await expect(card(page).getByTestId("booking-switch-box")).toHaveCount(0);
+    await expect(card(page).getByRole("heading", { name: "Your page is ready to open" })).toHaveCount(0);
+    await expect(card(page)).not.toHaveClass(/border-primary/);
     await expect(card(page).getByLabel("Accept bookings")).toBeEnabled();
     await expect(card(page).getByLabel("Accept bookings")).not.toBeChecked();
-    const h = (await headline.boundingBox())!;
-    const b = (await box.boundingBox())!;
-    expect(b.x, "la caja del interruptor está a la derecha del titular").toBeGreaterThan(h.x + 200);
-    expect(b.width, "la caja es grande").toBeGreaterThanOrEqual(200);
+
+    const sw = (await switchLabel(page).boundingBox())!;
+    const t = (await title.boundingBox())!;
+    expect(sw.x + sw.width, "el interruptor está a la izquierda del título").toBeLessThanOrEqual(t.x + 1);
 
     await setSwitch(page, true);
     await expect(card(page)).toHaveAttribute("data-view", "open");
@@ -123,91 +121,101 @@ test.describe("HU-95 · Tarjeta de estado con la página apagada", () => {
 
   // ── 2 ───────────────────────────────────────────────────────────────────────────────────────
 
-  test("AC2: dirección, servicios y profesionales son tres tarjetas iguales, con su dato y «Change» donde se puede cambiar", async ({ page, request }) => {
-    const slug = (await configure(request, { catalog: true, address: true }))!;
+  test("AC2: encender o apagar no mueve nada: el interruptor, el título y el enlace quedan en el mismo lugar", async ({ page, request }) => {
+    await configure(request, { catalog: true, address: true });
     await openScreen(page);
 
-    const tiles = ["SLUG", "SERVICE", "PROFESSIONAL"].map((code) => card(page).getByTestId(`booking-done-${code}`));
-    const boxes = [];
-    for (const t of tiles) {
-      await expect(t).toBeVisible();
-      await expect(t).toHaveAttribute("data-status", "done");
-      boxes.push((await t.boundingBox())!);
+    const where = async () => ({
+      sw: (await switchLabel(page).boundingBox())!,
+      title: (await card(page).getByRole("heading", { name: "Accept bookings" }).boundingBox())!,
+      link: (await card(page).getByTestId("booking-link-section").boundingBox())!,
+      slug: (await card(page).getByTestId("booking-slug").boundingBox())!,
+      line: (await card(page).getByTestId("booking-done-SLUG").boundingBox())!,
+    });
+    const closed = await where();
+    await setSwitch(page, true);
+    await expect(card(page)).toHaveAttribute("data-view", "open");
+    const open = await where();
+    for (const k of ["sw", "title", "link", "slug", "line"] as const) {
+      expect(Math.abs(open[k].x - closed[k].x), `${k}: misma posición horizontal`).toBeLessThanOrEqual(2);
+      expect(Math.abs(open[k].y - closed[k].y), `${k}: misma posición vertical`).toBeLessThanOrEqual(2);
     }
-    for (const b of boxes) {
-      expect(Math.abs(b.width - boxes[0].width), "mismo ancho").toBeLessThanOrEqual(2);
-      expect(Math.abs(b.height - boxes[0].height), "misma altura").toBeLessThanOrEqual(2);
-      expect(Math.abs(b.y - boxes[0].y), "en la misma fila").toBeLessThanOrEqual(2);
-    }
-    await expect(tiles[0]).toContainText(slug);
-    await expect(tiles[0]).toContainText("Flowbit sets it up.");
-    await expect(tiles[1]).toContainText(/\d+ of \d+ services/);
-    await expect(tiles[2]).toContainText(/\d+ of \d+ professionals/);
-    await expect(card(page).getByTestId("booking-step-services")).toHaveText("Change");
-    await expect(card(page).getByTestId("booking-step-professionals")).toHaveText("Change");
+    await setSwitch(page, false);
+    await expect(card(page)).toHaveAttribute("data-view", "ready");
   });
 
   // ── 3 ───────────────────────────────────────────────────────────────────────────────────────
 
-  test("AC3: cerrada, el enlace se ve atenuado y sin Copy / Open; al abrirla vuelven Copy / Open / Share", async ({ page, request }) => {
+  test("AC3: cerrada, el enlace está en su fila atenuado y con Copy / Open / Share desactivados; al abrirla se activan", async ({ page, request }) => {
     const slug = (await configure(request, { catalog: true, address: true }))!;
     await openScreen(page);
 
     const link = card(page).getByTestId("booking-link-section");
-    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute("data-live", "false");
     await expect(link.getByTestId("booking-slug")).toContainText(`/r/${slug}`);
-    await expect(link).toContainText("Goes live when you open your page");
-    expect(await link.evaluate((el) => getComputedStyle(el).borderTopStyle), "borde punteado").toBe("dashed");
-    for (const id of ["booking-copy", "booking-open", "booking-share-open"]) {
-      await expect(card(page).getByTestId(id)).toHaveCount(0);
-    }
+    await expect(card(page).getByTestId("booking-copy")).toBeDisabled();
+    await expect(card(page).getByTestId("booking-share-open")).toBeDisabled();
+    await expect(card(page).getByTestId("booking-open")).toHaveAttribute("aria-disabled", "true");
+    await expect(card(page).getByTestId("booking-open")).not.toHaveAttribute("href", /.+/);
 
     await setSwitch(page, true);
     await expect(card(page)).toHaveAttribute("data-view", "open");
-    for (const id of ["booking-copy", "booking-open", "booking-share-open"]) {
-      await expect(card(page).getByTestId(id)).toBeVisible();
-    }
-    await expect(card(page).getByText("Goes live when you open your page")).toHaveCount(0);
+    await expect(link).toHaveAttribute("data-live", "true");
+    await expect(card(page).getByTestId("booking-copy")).toBeEnabled();
+    await expect(card(page).getByTestId("booking-share-open")).toBeEnabled();
+    await expect(card(page).getByTestId("booking-open")).toHaveAttribute("href", new RegExp(`/r/${slug}$`));
+    await expect(card(page).getByTestId("booking-hint")).toHaveText("Clients can book from your link.");
   });
 
   // ── 4 ───────────────────────────────────────────────────────────────────────────────────────
 
-  test("AC4: le faltan pasos, el titular cuenta los que faltan, la caja está bloqueada y las tarjetas pendientes traen su botón", async ({ page, request }) => {
-    await configure(request, { catalog: false, address: false });
+  test("AC4: la línea de datos muestra ✓ lo hecho y «!» con su botón lo que falta, siempre en el mismo lugar", async ({ page, request }) => {
+    await configure(request, { catalog: true, address: true });
     await openScreen(page);
+    for (const [code, text] of [
+      ["SLUG", "Address"],
+      ["SERVICE", /\d+ of \d+ services/],
+      ["PROFESSIONAL", /\d+ of \d+ professionals/],
+    ] as const) {
+      const item = card(page).getByTestId(`booking-done-${code}`);
+      await expect(item).toHaveAttribute("data-status", "done");
+      await expect(item).toContainText(text);
+    }
+    await expect(card(page).getByTestId("booking-step-services")).toHaveCount(0);
 
+    // Nothing set up: the hint changes, the switch is locked and each pending step has its button on the same line.
+    await configure(request, { catalog: false, address: false });
+    await page.reload();
     await expect(card(page)).toHaveAttribute("data-view", "incomplete");
-    await expect(card(page).getByRole("heading", { name: "3 steps left to open your page" })).toBeVisible();
-    await expect(card(page).getByText("Complete them and you will be able to turn on «Accept bookings».")).toBeVisible();
-    await expect(card(page).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
-    await expect(card(page).getByText("0 of 3 steps")).toBeVisible();
-    await expect(card(page).getByTestId("booking-switch-box")).toContainText("Turns on once the steps are done");
+    await expect(card(page).getByTestId("booking-hint")).toHaveText("Turns on once the steps that are left are done.");
+    await expect(card(page).getByRole("progressbar")).toHaveCount(0);
     await expect(card(page).getByTestId("booking-accepting")).toBeDisabled();
+    const slugItem = card(page).getByTestId("booking-missing-SLUG");
+    await expect(slugItem).toHaveAttribute("data-status", "todo");
+    await expect(slugItem).toContainText("Address: pending");
+    await expect(slugItem).toContainText("Flowbit does this");
+    await expect(card(page).getByTestId("booking-slug-unset")).toContainText("Ask Flowbit to set it up");
+    const serviceItem = card(page).getByTestId("booking-missing-SERVICE");
+    await expect(serviceItem).toContainText("Services: still to mark");
+    await expect(serviceItem.getByTestId("booking-step-services")).toHaveText("Mark services");
+    const proItem = card(page).getByTestId("booking-missing-PROFESSIONAL");
+    await expect(proItem).toContainText("Professionals: still to choose");
+    await expect(proItem.getByTestId("booking-step-professionals")).toHaveText("Choose professionals");
+    await proItem.getByTestId("booking-step-professionals").click();
+    await expect(page.getByTestId("booking-catalog-tab-professionals")).toHaveAttribute("aria-selected", "true");
 
-    const slugTile = card(page).getByTestId("booking-missing-SLUG");
-    await expect(slugTile).toHaveAttribute("data-status", "todo");
-    await expect(slugTile).toContainText("Pending");
-    await expect(slugTile).toContainText("Flowbit does this");
-    const serviceTile = card(page).getByTestId("booking-missing-SERVICE");
-    await expect(serviceTile).toContainText("Not marked yet");
-    await expect(serviceTile.getByTestId("booking-step-services")).toHaveText("Mark services");
-    const proTile = card(page).getByTestId("booking-missing-PROFESSIONAL");
-    await expect(proTile).toContainText("Not chosen yet");
-    await expect(proTile.getByTestId("booking-step-professionals")).toHaveText("Choose professionals");
-    await expect(card(page).getByTestId("booking-link-section")).toContainText("Your link will show up here");
-
-    // Only the address is left: «1 step left».
+    // Only the address is left: the services and professionals are ✓ and have no button.
     await configure(request, { catalog: true, address: false });
     await page.reload();
-    await expect(card(page).getByRole("heading", { name: "1 step left to open your page" })).toBeVisible();
-    await expect(card(page).getByText("Complete it and you will be able to turn on «Accept bookings».")).toBeVisible();
-    await expect(card(page).getByText("2 of 3 steps")).toBeVisible();
     await expect(card(page).getByTestId("booking-done-SERVICE")).toBeVisible();
+    await expect(card(page).getByTestId("booking-done-PROFESSIONAL")).toBeVisible();
+    await expect(card(page).getByTestId("booking-missing-SLUG")).toBeVisible();
+    await expect(card(page).getByTestId("booking-step-services")).toHaveCount(0);
   });
 
   // ── 5 ───────────────────────────────────────────────────────────────────────────────────────
 
-  test("AC5: en el móvil las tarjetas se apilan, sin scroll horizontal y con interruptor y botones de al menos 44 px", async ({ page, request }) => {
+  test("AC5: en el móvil no hay scroll horizontal y el interruptor y los botones miden al menos 44 px", async ({ page, request }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await loginAsDemo(page);
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -230,17 +238,12 @@ test.describe("HU-95 · Tarjeta de estado con la página apagada", () => {
     await page.reload();
     await expect(card(page)).toHaveAttribute("data-view", "ready");
     expect(await overflow()).toBeLessThanOrEqual(1);
-    await touchable(["booking-step-services", "booking-step-professionals"]);
-    const tiles = [];
-    for (const code of ["SLUG", "SERVICE", "PROFESSIONAL"]) tiles.push((await card(page).getByTestId(`booking-done-${code}`).boundingBox())!);
-    expect(tiles[1].y, "las tarjetas se apilan").toBeGreaterThan(tiles[0].y + tiles[0].height - 1);
-    expect(tiles[2].y, "las tarjetas se apilan").toBeGreaterThan(tiles[1].y + tiles[1].height - 1);
-    expect(Math.abs(tiles[0].width - tiles[2].width), "del mismo ancho").toBeLessThanOrEqual(2);
+    await touchable(["booking-copy", "booking-open", "booking-share-open"]);
   });
 
   // ── 6 ───────────────────────────────────────────────────────────────────────────────────────
 
-  test("AC6: en tema oscuro el titular, la frase y las tarjetas se leen", async ({ page, request }) => {
+  test("AC6: en tema oscuro el título, la frase y la línea de datos se leen", async ({ page, request }) => {
     await page.addInitScript(() => localStorage.setItem("femme-theme", "dark"));
     await configure(request, { catalog: true, address: true });
     await openScreen(page);
@@ -258,10 +261,9 @@ test.describe("HU-95 · Tarjeta de estado con la página apagada", () => {
         return { text, bg };
       });
     for (const target of [
-      card(page).getByRole("heading", { name: "Your page is ready to open" }),
-      card(page).getByText("One step left: turn on"),
+      card(page).getByRole("heading", { name: "Accept bookings" }),
+      card(page).getByTestId("booking-hint"),
       card(page).getByTestId("booking-done-SERVICE").getByText(/\d+ of \d+ services/),
-      card(page).getByTestId("booking-switch-box").getByText("Off · tap to open"),
     ]) {
       const c = await colors(target);
       expect(c.text, "el texto no se pierde en el fondo").not.toBe(c.bg);
