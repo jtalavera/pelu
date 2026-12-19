@@ -175,7 +175,10 @@ test.describe("HU-22 · Asignar PIN a profesional", () => {
     await expect(page.getByRole("alert").filter({ hasText: "Changes saved successfully." })).toBeVisible();
     await expect(dlg).toHaveCount(0);
 
-    // Reopened: no PIN any more.
+    // Reopened from a fresh load (the list refreshes in the background after saving): no PIN any more.
+    await goToCatalog(page, "professionals");
+    await page.locator("#professionals-inline-search").fill(name);
+    await expect(row).toBeVisible({ timeout: 20_000 });
     await row.click();
     dlg = professionalFormDialog(page);
     await openProfessionalMoreOptions(page);

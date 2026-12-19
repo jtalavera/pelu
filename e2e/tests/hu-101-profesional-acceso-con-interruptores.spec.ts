@@ -151,7 +151,7 @@ test.describe("HU-101 · Acceso con interruptores", () => {
     const dlg2 = await openEdit(page, pro.id, pro.name);
     const steps = dlg2.getByTestId("prof-access-steps");
     await expect(steps).toHaveAttribute("data-step", "1");
-    await expect(steps.getByRole("listitem")).toHaveText(["1No access", "2Invitation sent", "3Can sign in"]);
+    await expect(steps.getByRole("listitem")).toHaveText(["✓No access", "2Invitation sent", "3Can sign in"]);
     await expect(dlg2.getByTestId("prof-access-resend")).toBeVisible();
   });
 

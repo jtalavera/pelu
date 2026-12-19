@@ -470,7 +470,7 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
         email: email.trim() || null,
         photoDataUrl: photoDataUrl.trim(),
         // Switch off deletes a saved PIN; switch on only sends a PIN she typed now.
-        pin: !pinEnabled ? (savedProfessional?.hasPinSet ? null : undefined) : pinTouched ? pinTrim : undefined,
+        pin: !pinEnabled ? (savedProfessional?.hasPinSet ? "" : undefined) : pinTouched ? pinTrim : undefined,
         systemAccessAllowed,
       };
       const isNew = savedProfessional === null;
