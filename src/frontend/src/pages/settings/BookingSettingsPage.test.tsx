@@ -133,7 +133,7 @@ describe("BookingSettingsPage", () => {
   });
 
   it("shows the address read-only, and copies and opens the link", async () => {
-    api.getBookingSettings.mockResolvedValue(ready);
+    api.getBookingSettings.mockResolvedValue({ ...ready, acceptingBookings: true });
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     renderPage();
@@ -405,7 +405,8 @@ describe("BookingSettingsPage", () => {
     renderPage();
     const card = await screen.findByTestId("booking-summary");
     expect(card.getAttribute("data-view")).toBe("incomplete");
-    expect(within(card).getByRole("heading", { name: "Your page is closed" })).toBeTruthy();
+    expect(within(card).getByRole("heading", { name: "3 steps left to open your page" })).toBeTruthy();
+    expect(within(card).getByText("Complete them and you will be able to turn on «Accept bookings».")).toBeTruthy();
     expect(within(card).queryByTestId("booking-status")).toBeNull();
     expect(within(card).getByRole("progressbar").getAttribute("aria-valuenow")).toBe("0");
     expect(within(card).getByText("0 of 3 steps")).toBeTruthy();
@@ -421,7 +422,8 @@ describe("BookingSettingsPage", () => {
     renderPage();
     const card = await screen.findByTestId("booking-summary");
     expect(within(card).getByText("2 of 3 steps")).toBeTruthy();
-    expect(within(card).getByText("Nobody can book yet. Complete the missing step to be able to open it.")).toBeTruthy();
+    expect(within(card).getByRole("heading", { name: "1 step left to open your page" })).toBeTruthy();
+    expect(within(card).getByText("Complete it and you will be able to turn on «Accept bookings».")).toBeTruthy();
     expect(within(card).getByTestId("booking-done-SERVICE").textContent).toContain("1 of 2 services");
     expect(within(card).getByTestId("booking-done-SLUG")).toBeTruthy();
     expect(within(card).getByTestId("booking-missing-PROFESSIONAL")).toBeTruthy();
@@ -432,8 +434,15 @@ describe("BookingSettingsPage", () => {
     renderPage();
     const card = await screen.findByTestId("booking-summary");
     expect(card.getAttribute("data-view")).toBe("ready");
-    expect(within(card).getByRole("heading", { name: "Everything is ready to open your page" })).toBeTruthy();
+    expect(within(card).getByRole("heading", { name: "Your page is ready to open" })).toBeTruthy();
+    expect(within(card).getByText("Off · tap to open")).toBeTruthy();
     expect(within(card).queryByRole("progressbar")).toBeNull();
+    // HU-95: three equal tiles, and the link is shown muted: it is not live until the page opens.
+    for (const code of ["SLUG", "SERVICE", "PROFESSIONAL"]) expect(within(card).getByTestId(`booking-done-${code}`)).toBeTruthy();
+    expect(within(card).getByTestId("booking-slug").textContent).toContain("salon-bella");
+    expect(within(card).getByText("Goes live when you open your page")).toBeTruthy();
+    expect(within(card).queryByTestId("booking-copy")).toBeNull();
+    expect(within(card).queryByTestId("booking-open")).toBeNull();
     expect((screen.getByTestId("booking-accepting") as HTMLInputElement).disabled).toBe(false);
   });
 

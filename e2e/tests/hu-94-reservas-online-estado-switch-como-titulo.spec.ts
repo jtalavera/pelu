@@ -27,8 +27,8 @@ import { openSettingsSection } from "../fixtures/ui";
 //     titular «Your page is open»
 //  2  abierta: una sola línea de ✓ (dirección, servicios, profesionales) con la nota de que Flowbit configura la
 //     dirección, y el enlace con Copy / Open / Share
-//  3  cerrada o lista: tampoco hay etiqueta «Closed»; el interruptor sigue a la izquierda, con su nombre accesible
-//  4  apagar o encender el interruptor cambia la frase y deja el interruptor en el mismo lugar
+//  3  cerrada o lista: tampoco hay etiqueta «Closed»; el interruptor tiene su nombre accesible
+//  4  apagar o encender el interruptor cambia la frase (la posición del interruptor cerrada la define HU-95)
 //  5  móvil: sin scroll horizontal, interruptor y botones de al menos 44 px
 //  6  tema oscuro: el título, la frase y los ✓ se leen
 //
@@ -141,7 +141,7 @@ test.describe("HU-94 · Tarjeta de estado con el interruptor como título", () =
     await setSwitch(page, false);
 
     await expect(card(page)).toHaveAttribute("data-view", "ready");
-    await expect(card(page).getByRole("heading", { name: "Everything is ready to open your page" })).toBeVisible();
+    await expect(card(page).getByRole("heading", { name: "Your page is ready to open" })).toBeVisible();
     await expect(card(page).getByTestId("booking-status")).toHaveCount(0);
     await expect(card(page).getByTestId("booking-accepting-section").getByText("Closed", { exact: true })).toHaveCount(0);
     await expect(card(page).getByLabel("Accept bookings")).not.toBeChecked();
@@ -150,26 +150,17 @@ test.describe("HU-94 · Tarjeta de estado con el interruptor como título", () =
 
   // ── 4 ───────────────────────────────────────────────────────────────────────────────────────
 
-  test("AC4: encender y apagar cambia la frase y el interruptor no se mueve de lugar", async ({ page, request }) => {
+  test("AC4: encender y apagar cambia la frase (HU-95: cerrada, el interruptor vive en su caja a la derecha)", async ({ page, request }) => {
     await configure(request);
     await openScreen(page);
     await setSwitch(page, false);
-    const where = async () => {
-      const b = (await card(page).getByTestId("booking-accepting").locator("xpath=ancestor::label[1]").boundingBox())!;
-      return { x: Math.round(b.x), centre: Math.round(b.y + b.height / 2) };
-    };
-    const closedAt = await where();
-    await expect(card(page).getByText("Once you turn on")).toBeVisible();
+    await expect(card(page).getByText("One step left: turn on")).toBeVisible();
 
     await setSwitch(page, true);
     await expect(card(page).getByText("Clients can book from your link.")).toBeVisible();
-    const openAt = await where();
-    expect(openAt.x, "el interruptor sigue en la misma columna").toBe(closedAt.x);
-    // The header is the same height in both states, so it sits at the top in the same way.
-    expect(Math.abs(openAt.centre - closedAt.centre), "y a la misma altura del encabezado").toBeLessThanOrEqual(14);
 
     await setSwitch(page, false);
-    await expect(card(page).getByText("Once you turn on")).toBeVisible();
+    await expect(card(page).getByText("One step left: turn on")).toBeVisible();
   });
 
   // ── 5 ───────────────────────────────────────────────────────────────────────────────────────
