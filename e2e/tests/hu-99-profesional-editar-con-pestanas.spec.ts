@@ -14,7 +14,7 @@ import { professionalFormDialog } from "../fixtures/ui";
 //  3  correo, PIN y foto en «Access»
 //  4  lo escrito se conserva al cambiar de pestaña
 //  5  un error de otra pestaña lleva a esa pestaña
-//  6  una pantalla: el descanso abierto entra en 1440×900
+//  6  «Guardar» siempre a la vista (pie fijo) con el descanso abierto en 1440×900
 //  7  celular sin scroll horizontal y tema oscuro legible
 
 const SUFFIX = `${Date.now() % 100000}`;
@@ -110,7 +110,7 @@ test.describe("HU-99 · Editar profesional con pestañas", () => {
     await expect(dlg.getByLabel("Full name")).toHaveAttribute("aria-invalid", "true");
   });
 
-  test("AC6: en 1440×900 el horario con el descanso abierto entra en la ventana con «Guardar» a la vista", async ({ page, request }) => {
+  test("AC6: con el horario y el descanso abiertos en 1440×900 la ventana cabe y «Guardar» queda a la vista", async ({ page, request }) => {
     const pro = await newPro(request);
     await page.setViewportSize({ width: 1440, height: 900 });
     const dlg = await openEdit(page, pro.id, pro.name);

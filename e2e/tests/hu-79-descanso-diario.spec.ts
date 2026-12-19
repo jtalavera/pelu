@@ -449,6 +449,7 @@ test.describe("HU-79 · Descanso diario de las profesionales", () => {
     // The login helper forces English on every load, so switch with the app's own language buttons.
     await page.getByRole("group", { name: "Language" }).first().getByRole("button", { name: /^es$/i }).click();
     await page.getByTestId("catalog-new-button").click();
+    await page.locator("#prof-name").fill(`E2E Es ${SUFFIX}`);
     await page.getByTestId("prof-schedule-toggle").click();
 
     const block = page.getByTestId("prof-break-block");
@@ -458,7 +459,6 @@ test.describe("HU-79 · Descanso diario de las profesionales", () => {
     await expect(block).toContainText("Se repite los días");
     await expect(page.getByTestId("prof-break-day-mon")).toHaveText("L");
     await page.getByTestId("prof-break-end").fill("11:00");
-    await page.locator("#prof-name").fill(`E2E Es ${SUFFIX}`);
     await page.getByTestId("prof-save").click();
     await expect(page.locator("#prof-break-time-err")).toContainText("12:00 a 13:00");
   });

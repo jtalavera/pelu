@@ -68,8 +68,8 @@ test.describe("HU-20 · Fixes varios profesionales", () => {
     await page.goto("/app/professionals");
     await page.getByRole("button", { name: "+ New professional" }).click();
     const dlg = professionalFormDialog(page);
-    await openProfessionalMoreOptions(page);
     await dlg.getByLabel("Full name").fill("E2E Bad ext");
+    await openProfessionalMoreOptions(page);
     await dlg.locator('input[type="file"]').setInputFiles({
       name: "bad.txt",
       mimeType: "text/plain",
@@ -110,8 +110,8 @@ test.describe("HU-20 · Fixes varios profesionales", () => {
     await page.goto("/app/professionals");
     await page.getByRole("button", { name: "+ New professional" }).click();
     const dlg = professionalFormDialog(page);
-    await openProfessionalMoreOptions(page);
     await dlg.getByLabel("Full name").fill("E2E Email");
+    await openProfessionalMoreOptions(page);
     await setControlledInputValue(dlg.getByLabel("Email"), "@no-prefix.com");
     await dlg.getByRole("button", { name: /^Save( and set schedule)?$/ }).first().click();
     await expect(dlg.locator("#prof-email-err")).toBeVisible();
