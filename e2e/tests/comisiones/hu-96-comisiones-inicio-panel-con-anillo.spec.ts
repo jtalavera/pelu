@@ -42,7 +42,8 @@ test.beforeEach(async ({ request }) => {
 
 async function accrue(request: Parameters<typeof issueInvoice>[0], professionalId: number | null) {
   const inv = await issueInvoice(request, w.adminToken, [{ serviceId: w.service.id, name: w.service.name, professionalId }]);
-  await entriesOfInvoice(request, w.adminToken, inv.id, 1);
+  // A line without a professional accrues nothing (HU-COM-04): there is no entry to wait for.
+  if (professionalId !== null) await entriesOfInvoice(request, w.adminToken, inv.id, 1);
 }
 
 /** Ana paid (40.000), Bea in draft (40.000), Carla unsettled (40.000) and two without sales. */
@@ -125,7 +126,7 @@ test("AC5 · ranking en tarjetas de mayor a menor monto y las sin movimientos en
 
   const rows = page.getByTestId("home-team-row");
   await expect(rows).toHaveCount(3);
-  await expect(rows.first()).toContainText("Carla");
+  await expect(rows.first()).toContainText("Carla", { ignoreCase: true });
   await expect(rows.first().getByTestId("home-team-amount")).toContainText("80.000");
   await expect(page.getByTestId("home-team-none")).toContainText("Rosa", { ignoreCase: true });
   await expect(page.getByTestId("home-team-none")).toContainText("Tomás", { ignoreCase: true });

@@ -279,7 +279,7 @@ export default function HomePage() {
           </ul>
           {next ? (
             <Link to={`/app/commissions/liquidar?state=${next.status}`} className="self-start" data-testid="home-cta">
-              <Button type="button" className="min-h-12 px-6 text-base">
+              <Button type="button" className="min-h-12 px-6 text-base sm:h-12 sm:min-h-12">
                 {t(`femme.commissions.home.cta.${STEP_ACTION[next.status]}`)} →
               </Button>
             </Link>

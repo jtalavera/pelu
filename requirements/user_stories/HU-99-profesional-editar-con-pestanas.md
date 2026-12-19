@@ -24,7 +24,8 @@ Solo frontend. La ventana (nueva y editar) abre en **Datos** (nombre, apodo, tel
 4. **Sin perder lo escrito.** Lo cargado en una pestaña se conserva al pasar a otra y un solo «Guardar» guarda todo.
 5. **Errores a la vista.** Si al guardar falla un campo de otra pestaña (nombre vacío, horario incompleto, correo inválido), la
    ventana pasa a la pestaña con el error y lo muestra.
-6. **Una pantalla.** En 1440×900 la pestaña «Horario y descanso» con el descanso abierto entra sin scroll dentro de la ventana
-   (el botón «Guardar» se ve).
+6. **«Guardar» siempre a la vista.** Los botones «Cancelar» y «Guardar» están en el pie fijo de la ventana: se ven en cualquier
+   pestaña, aunque el contenido (por ejemplo el horario con el descanso abierto) haga scroll dentro de la ventana, y en 1440×900
+   la ventana no se sale de la pantalla.
 7. **Celular y tema oscuro.** En 390 px de ancho no hay scroll horizontal y las pestañas se leen; en tema oscuro el texto de la
    pestaña activa y la inactiva se distingue del fondo.

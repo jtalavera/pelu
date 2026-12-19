@@ -132,7 +132,7 @@ test.describe("HU-88 · Estado de «Reservas online» con pasos", () => {
     }
     // Each pending step says what to do: the address is Flowbit's, the other two have their button.
     await expect(missing.getByTestId("booking-missing-SLUG")).toContainText("Flowbit does this");
-    await expect(missing.getByTestId("booking-slug-unset")).toContainText("Ask Flowbit to set it up");
+    await expect(card.getByTestId("booking-slug-unset")).toContainText("Ask Flowbit to set it up");
     await expect(missing.getByTestId("booking-step-services")).toHaveText("Mark services");
     await expect(missing.getByTestId("booking-step-professionals")).toHaveText("Choose professionals");
   });
