@@ -26,7 +26,7 @@ import { openBookingTab, openCatalogSection } from "../fixtures/ui";
 //  3  casilla de categoría (todo / algunos) 8  móvil: categorías → detalle → volver (y profesionales)
 //  4  detalle: buscar en la categoría,      9  tema oscuro
 //     «solo los que se ofrecen», todos/ninguno  (los botones de la tarjeta de estado: hu-88)
-//  5  buscar por categoría o servicio
+//  5  buscar por categoría o servicio       10  cambiar de categoría no agranda ni achica la página (no «salta»)
 //
 // El salón demo se comparte con otros specs, así que cada test ubica SUS filas por id y por el sello `STAMP` en
 // el nombre.
@@ -498,5 +498,29 @@ test.describe("HU-91 · «Qué se reserva»: categorías en lista y detalle", ()
     const c = await contrast(`booking-pro-count-${seed.p1.id}`);
     expect(c.text, "el texto de la lista de profesionales no se pierde en el fondo").not.toBe(c.bg);
     await expect(page.locator("html")).toHaveClass(/dark/);
+  });
+
+  // ── 10 ──────────────────────────────────────────────────────────────────────────────────────
+
+  test("AC10: cambiar entre una categoría corta y una larga no agranda ni achica la pantalla", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openScreen(page);
+    await openCatalogSection(page, "services");
+
+    const heights = async () => ({
+      section: (await page.getByTestId("booking-services-section").boundingBox())!.height,
+      page: await page.evaluate(() => document.documentElement.scrollHeight),
+    });
+    // A category with 2 services, one with 3 and one with 13 (12 shown + the «Showing 12 of 13» line): the same size.
+    const sizes: { section: number; page: number }[] = [];
+    for (const cat of [seed.catA, seed.catB, seed.treat, seed.catA]) {
+      await page.getByTestId(`booking-category-open-${cat}`).click();
+      await expect(page.getByTestId("booking-category-detail-title")).toBeVisible();
+      sizes.push(await heights());
+    }
+    for (const size of sizes) {
+      expect(Math.abs(size.section - sizes[0].section), "la sección de servicios mide lo mismo en todas las categorías").toBeLessThanOrEqual(2);
+      expect(Math.abs(size.page - sizes[0].page), "la página mide lo mismo en todas las categorías").toBeLessThanOrEqual(2);
+    }
   });
 });

@@ -40,6 +40,8 @@ categoría» y, siempre al final, «Tratamientos» (separada por un divisor «Al
 8. **Celular.** «Servicios» y «Profesionales» son dos pasos: la lista y el detalle con un botón para volver; la
    página no tiene scroll horizontal.
 9. **Tema oscuro.** Las dos secciones se leen en tema oscuro.
+10. **Sin saltos.** En pantallas anchas, cambiar entre una categoría corta (2 o 3 servicios) y una larga (12 o más) no
+    cambia el alto de la sección ni el de la página: la pantalla no se mueve al elegir otra categoría.
 
 ## Fuera de alcance
 
