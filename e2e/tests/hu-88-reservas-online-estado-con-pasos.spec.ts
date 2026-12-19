@@ -114,20 +114,17 @@ test.describe("HU-88 · Estado de «Reservas online» con pasos", () => {
 
   // ── 1 ───────────────────────────────────────────────────────────────────────────────────────
 
-  test("AC1: sin completar, el titular dice «cerrada», el interruptor está bloqueado y hay 3 pasos pendientes", async ({ page }) => {
+  test("AC1: sin completar, el interruptor está bloqueado y hay 3 pasos pendientes (HU-97: sin titular ni barra)", async ({ page }) => {
     await openScreen(page);
     const card = summary(page);
 
     await expect(card).toHaveAttribute("data-view", "incomplete");
-    await expect(card.getByRole("heading", { name: "3 steps left to open your page" })).toBeVisible();
+    await expect(card.getByRole("heading", { name: "Accept bookings" })).toBeVisible();
     await expect(card.getByTestId("booking-accepting")).not.toBeChecked();
-    await expect(card.getByText("Complete them and you will be able to turn on «Accept bookings».")).toBeVisible();
-
-    await expect(card.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
-    await expect(card.getByText("0 of 3 steps")).toBeVisible();
+    await expect(card.getByTestId("booking-hint")).toHaveText("Turns on once the steps that are left are done.");
+    await expect(card.getByRole("progressbar")).toHaveCount(0);
 
     await expect(page.getByTestId("booking-accepting")).toBeDisabled();
-    await expect(card.getByText("Turns on once the steps are done")).toBeVisible();
 
     const missing = page.getByTestId("booking-missing");
     for (const code of ["SLUG", "SERVICE", "PROFESSIONAL"]) {
@@ -171,14 +168,12 @@ test.describe("HU-88 · Estado de «Reservas online» con pasos", () => {
     await expect(card.getByTestId("booking-missing-PROFESSIONAL")).toHaveCount(0);
     await expect(card.getByTestId("booking-done-SERVICE")).toContainText(/\d+ of \d+ services/);
     await expect(card.getByTestId("booking-done-PROFESSIONAL")).toContainText(/\d+ of \d+ professionals/);
-    // Done steps keep a «Change» button that goes to the same place.
-    await expect(card.getByTestId("booking-step-services")).toHaveText("Change");
-    await expect(card.getByTestId("booking-step-professionals")).toHaveText("Change");
+    // HU-97: a done step is a ✓ with its summary; it no longer has a button.
+    await expect(card.getByTestId("booking-step-services")).toHaveCount(0);
+    await expect(card.getByTestId("booking-step-professionals")).toHaveCount(0);
 
-    // Only the address is left: 2 of 3, and the switch is still locked.
-    await expect(card.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "2");
-    await expect(card.getByText("2 of 3 steps")).toBeVisible();
-    await expect(card.getByRole("heading", { name: "1 step left to open your page" })).toBeVisible();
+    // Only the address is left, and the switch is still locked.
+    await expect(card.getByTestId("booking-hint")).toHaveText("Turns on once the steps that are left are done.");
     await expect(card.getByTestId("booking-missing-SLUG")).toBeVisible();
     await expect(page.getByTestId("booking-accepting")).toBeDisabled();
 
@@ -196,7 +191,7 @@ test.describe("HU-88 · Estado de «Reservas online» con pasos", () => {
 
     const card = summary(page);
     await expect(card).toHaveAttribute("data-view", "ready");
-    await expect(card.getByRole("heading", { name: "Your page is ready to open" })).toBeVisible();
+    await expect(card.getByTestId("booking-hint")).toHaveText("All set: turn it on and your clients can book from your link.");
     await expect(card.getByTestId("booking-accepting")).not.toBeChecked();
     await expect(card.getByRole("progressbar")).toHaveCount(0);
     await expect(page.getByTestId("booking-missing")).toHaveCount(0);
@@ -206,10 +201,10 @@ test.describe("HU-88 · Estado de «Reservas online» con pasos", () => {
     for (const code of ["SLUG", "SERVICE", "PROFESSIONAL"]) {
       await expect(ready.getByTestId(`booking-done-${code}`)).toBeVisible();
     }
-    // HU-95: the link is shown muted while the page is closed (no copy / open until it is open).
-    await expect(ready.getByTestId("booking-slug")).toContainText(slug);
-    await expect(ready.getByTestId("booking-copy")).toHaveCount(0);
-    await expect(ready.getByTestId("booking-open")).toHaveCount(0);
+    // HU-97: the link is in its row, dimmed, and copy / open / share are disabled until the page is open.
+    await expect(page.getByTestId("booking-link-section").getByTestId("booking-slug")).toContainText(slug);
+    await expect(page.getByTestId("booking-copy")).toBeDisabled();
+    await expect(page.getByTestId("booking-open")).toHaveAttribute("aria-disabled", "true");
   });
 
   // ── 5 ───────────────────────────────────────────────────────────────────────────────────────
@@ -255,7 +250,7 @@ test.describe("HU-88 · Estado de «Reservas online» con pasos", () => {
 
     const card = summary(page);
     await expect(card).toHaveAttribute("data-view", "ready");
-    await expect(card.getByRole("heading", { name: "Your page is ready to open" })).toBeVisible();
+    await expect(card.getByTestId("booking-hint")).toHaveText("All set: turn it on and your clients can book from your link.");
     await expect(card.getByTestId("booking-accepting")).not.toBeChecked();
     await expect(page.getByTestId("booking-accepting")).toBeEnabled();
   });
@@ -306,7 +301,7 @@ test.describe("HU-88 · Estado de «Reservas online» con pasos", () => {
 
   // ── 9 ───────────────────────────────────────────────────────────────────────────────────────
 
-  test("AC9: en tema oscuro el titular, los pasos y los botones se leen", async ({ page }) => {
+  test("AC9: en tema oscuro el título, los pasos y los botones se leen", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("femme-theme", "dark"));
     await openScreen(page);
     await expect(page.locator("html")).toHaveClass(/dark/);
@@ -331,7 +326,7 @@ test.describe("HU-88 · Estado de «Reservas online» con pasos", () => {
       const c = await colors(id);
       expect(c.text, `${id}: el texto no se pierde en el fondo`).not.toBe(c.bg);
     }
-    const title = await summary(page).getByRole("heading", { name: "3 steps left to open your page" }).evaluate((el) => {
+    const title = await summary(page).getByRole("heading", { name: "Accept bookings" }).evaluate((el) => {
       return getComputedStyle(el).color;
     });
     const card = await summary(page).evaluate((el) => getComputedStyle(el).backgroundColor);

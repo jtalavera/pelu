@@ -170,7 +170,7 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await page.goto("/app/settings/booking");
     await setSwitch(page, "booking-accepting", false);
     await expect(page.getByTestId("booking-accepting")).not.toBeChecked();
-    await expect(page.getByText("Your page is ready to open")).toBeVisible();
+    await expect(page.getByTestId("booking-hint")).toHaveText("All set: turn it on and your clients can book from your link.");
     expect(((await (await getPublicBooking(request, slug)).json()) as { available: boolean }).available).toBe(false);
   });
 
@@ -197,10 +197,11 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await expect(page.getByTestId("booking-slug")).toContainText(`/r/${slug}`);
     await expect(page.getByLabel("Your page address")).toHaveCount(0);
     await expect(page.getByTestId("booking-link-section").locator("input")).toHaveCount(0);
-    // HU-95: while the page is closed the link is muted, with no copy / open; the address tile says who sets it.
-    await expect(page.getByTestId("booking-done-SLUG")).toContainText("Flowbit sets it up");
-    await expect(page.getByTestId("booking-copy")).toHaveCount(0);
-    await expect(page.getByTestId("booking-open")).toHaveCount(0);
+    // HU-97: while the page is closed the link is dimmed, with copy / open / share disabled; the platform note says who sets it.
+    await expect(page.getByTestId("booking-done-SLUG")).toContainText("Address");
+    await expect(page.getByTestId("booking-link-section")).toHaveAttribute("data-live", "false");
+    await expect(page.getByTestId("booking-copy")).toBeDisabled();
+    await expect(page.getByTestId("booking-open")).toHaveAttribute("aria-disabled", "true");
 
     // Once the page is open the link is copied and opened.
     await chooseWhatIsBookable(page);

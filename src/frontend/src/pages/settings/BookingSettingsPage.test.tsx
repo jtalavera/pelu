@@ -401,49 +401,51 @@ describe("BookingSettingsPage", () => {
 
   // ── HU-88: the status card (closed with steps / ready / open) ──
 
-  it("closed and incomplete: a headline, 0 of 3 steps, the switch locked and a button per pending step", async () => {
+  it("closed and incomplete: the switch is the title, locked, and each pending step has its button", async () => {
     renderPage();
     const card = await screen.findByTestId("booking-summary");
     expect(card.getAttribute("data-view")).toBe("incomplete");
-    expect(within(card).getByRole("heading", { name: "3 steps left to open your page" })).toBeTruthy();
-    expect(within(card).getByText("Complete them and you will be able to turn on «Accept bookings».")).toBeTruthy();
-    expect(within(card).queryByTestId("booking-status")).toBeNull();
-    expect(within(card).getByRole("progressbar").getAttribute("aria-valuenow")).toBe("0");
-    expect(within(card).getByText("0 of 3 steps")).toBeTruthy();
-    expect(within(card).getByText("Turns on once the steps are done")).toBeTruthy();
+    // HU-97: the same skeleton as when it is open — the switch is the title, no headline, no progress bar, no tiles.
+    expect(within(card).getByRole("heading", { name: "Accept bookings" })).toBeTruthy();
+    expect(within(card).getByTestId("booking-hint").textContent).toBe("Turns on once the steps that are left are done.");
+    expect(within(card).queryByRole("progressbar")).toBeNull();
+    expect(within(card).queryByTestId("booking-switch-box")).toBeNull();
+    expect((within(card).getByLabelText("Accept bookings") as HTMLInputElement).disabled).toBe(true);
     expect(within(card).getByTestId("booking-step-services").textContent).toBe("Mark services");
     expect(within(card).getByTestId("booking-step-professionals").textContent).toBe("Choose professionals");
     expect(within(card).getByText("Flowbit does this")).toBeTruthy();
+    expect(within(card).getByText("Services: still to mark")).toBeTruthy();
   });
 
-  it("counts the steps still pending", async () => {
+  it("keeps showing what is done (✓) and what is left («!») in the same line", async () => {
     api.getBookingSettings.mockResolvedValue({ ...base, slug: "salon-bella", publicUrl: "https://app.test/r/salon-bella", readiness: { ready: false, missing: ["PROFESSIONAL"] } });
     api.getBookingCatalog.mockResolvedValue({ ...catalog, services: catalog.services.map((s) => ({ ...s, bookable: s.id === 1 })) });
     renderPage();
     const card = await screen.findByTestId("booking-summary");
-    expect(within(card).getByText("2 of 3 steps")).toBeTruthy();
-    expect(within(card).getByRole("heading", { name: "1 step left to open your page" })).toBeTruthy();
-    expect(within(card).getByText("Complete it and you will be able to turn on «Accept bookings».")).toBeTruthy();
     expect(within(card).getByTestId("booking-done-SERVICE").textContent).toContain("1 of 2 services");
     expect(within(card).getByTestId("booking-done-SLUG")).toBeTruthy();
-    expect(within(card).getByTestId("booking-missing-PROFESSIONAL")).toBeTruthy();
+    expect(within(card).getByTestId("booking-missing-PROFESSIONAL").textContent).toContain("Professionals: still to choose");
+    expect(within(card).queryByTestId("booking-step-services")).toBeNull();
+    expect(within(card).getByTestId("booking-step-professionals")).toBeTruthy();
   });
 
-  it("with everything done and the page closed, says it is ready and the switch is enabled", async () => {
+  it("with everything done and the page closed, says it is ready, the switch is enabled and the link is dimmed and disabled", async () => {
     api.getBookingSettings.mockResolvedValue(ready);
     renderPage();
     const card = await screen.findByTestId("booking-summary");
     expect(card.getAttribute("data-view")).toBe("ready");
-    expect(within(card).getByRole("heading", { name: "Your page is ready to open" })).toBeTruthy();
-    expect(within(card).getByText("Off · tap to open")).toBeTruthy();
+    expect(within(card).getByTestId("booking-hint").textContent).toBe("All set: turn it on and your clients can book from your link.");
     expect(within(card).queryByRole("progressbar")).toBeNull();
-    // HU-95: three equal tiles, and the link is shown muted: it is not live until the page opens.
-    for (const code of ["SLUG", "SERVICE", "PROFESSIONAL"]) expect(within(card).getByTestId(`booking-done-${code}`)).toBeTruthy();
-    expect(within(card).getByTestId("booking-slug").textContent).toContain("salon-bella");
-    expect(within(card).getByText("Goes live when you open your page")).toBeTruthy();
-    expect(within(card).queryByTestId("booking-copy")).toBeNull();
-    expect(within(card).queryByTestId("booking-open")).toBeNull();
+    expect((within(card).getByLabelText("Accept bookings") as HTMLInputElement).checked).toBe(false);
     expect((screen.getByTestId("booking-accepting") as HTMLInputElement).disabled).toBe(false);
+    for (const code of ["SLUG", "SERVICE", "PROFESSIONAL"]) expect(within(card).getByTestId(`booking-done-${code}`)).toBeTruthy();
+    // The link is there but not live: its buttons are disabled until the page opens.
+    expect(within(card).getByTestId("booking-slug").textContent).toContain("salon-bella");
+    expect(within(card).getByTestId("booking-link-section").getAttribute("data-live")).toBe("false");
+    expect((within(card).getByTestId("booking-copy") as HTMLButtonElement).disabled).toBe(true);
+    expect((within(card).getByTestId("booking-share-open") as HTMLButtonElement).disabled).toBe(true);
+    expect(within(card).getByTestId("booking-open").getAttribute("aria-disabled")).toBe("true");
+    expect(within(card).getByTestId("booking-open").getAttribute("href")).toBeNull();
   });
 
   it("open: shows the link with copy, open and share, and the chips of what is set up", async () => {
@@ -457,7 +459,9 @@ describe("BookingSettingsPage", () => {
     expect(within(card).queryByTestId("booking-status")).toBeNull();
     expect((within(card).getByLabelText("Accept bookings") as HTMLInputElement).checked).toBe(true);
     expect(within(card).getByTestId("booking-copy")).toBeTruthy();
-    expect(within(card).getByTestId("booking-open")).toBeTruthy();
+    expect(within(card).getByTestId("booking-open").getAttribute("href")).toBe("https://app.test/r/salon-bella");
+    expect((within(card).getByTestId("booking-copy") as HTMLButtonElement).disabled).toBe(false);
+    expect(within(card).getByTestId("booking-link-section").getAttribute("data-live")).toBe("true");
     expect(within(card).getByTestId("booking-open-summary").textContent).toContain("Address");
 
     await userEvent.click(within(card).getByTestId("booking-share-open"));

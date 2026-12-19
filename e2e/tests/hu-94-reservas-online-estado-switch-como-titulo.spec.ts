@@ -141,7 +141,7 @@ test.describe("HU-94 · Tarjeta de estado con el interruptor como título", () =
     await setSwitch(page, false);
 
     await expect(card(page)).toHaveAttribute("data-view", "ready");
-    await expect(card(page).getByRole("heading", { name: "Your page is ready to open" })).toBeVisible();
+    await expect(card(page).getByTestId("booking-hint")).toHaveText("All set: turn it on and your clients can book from your link.");
     await expect(card(page).getByTestId("booking-status")).toHaveCount(0);
     await expect(card(page).getByTestId("booking-accepting-section").getByText("Closed", { exact: true })).toHaveCount(0);
     await expect(card(page).getByLabel("Accept bookings")).not.toBeChecked();
@@ -150,17 +150,17 @@ test.describe("HU-94 · Tarjeta de estado con el interruptor como título", () =
 
   // ── 4 ───────────────────────────────────────────────────────────────────────────────────────
 
-  test("AC4: encender y apagar cambia la frase (HU-95: cerrada, el interruptor vive en su caja a la derecha)", async ({ page, request }) => {
+  test("AC4: encender y apagar cambia la frase (HU-97: el interruptor es el título y queda siempre a la izquierda)", async ({ page, request }) => {
     await configure(request);
     await openScreen(page);
     await setSwitch(page, false);
-    await expect(card(page).getByText("One step left: turn on")).toBeVisible();
+    await expect(card(page).getByText("All set: turn it on")).toBeVisible();
 
     await setSwitch(page, true);
     await expect(card(page).getByText("Clients can book from your link.")).toBeVisible();
 
     await setSwitch(page, false);
-    await expect(card(page).getByText("One step left: turn on")).toBeVisible();
+    await expect(card(page).getByText("All set: turn it on")).toBeVisible();
   });
 
   // ── 5 ───────────────────────────────────────────────────────────────────────────────────────
