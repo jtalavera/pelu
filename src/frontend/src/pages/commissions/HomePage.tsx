@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
-import { Button, Spinner } from "@design-system";
+import { Button, Spinner, cn } from "@design-system";
 import { getSettings, type Overview } from "../../api/commissions";
 import { ACTION_BUTTON } from "../../components/actionButtons";
 import { useDateLocale } from "../../i18n/dateLocale";
@@ -127,6 +127,19 @@ function ReviewIcon({ kind }: { kind: "lines" | "noPercent" | "drafts" }) {
   );
 }
 
+/** The color of each state in the ring (the same ones as the dots of the list). */
+const RING_COLOR = { UNSETTLED: "#F0B35A", DRAFT: "#8FC1C5", APPROVED: "#4FA97A", PAID: "#8A95A1" } as const;
+
+/** «Lucía Benítez» → «LB». */
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
 /** Comisiones › Inicio: the period's money split in what is paid and what is left, the 4 steps, and the team (HU-COM-17). */
 export default function HomePage() {
   const { t } = useTranslation();
@@ -157,182 +170,228 @@ export default function HomePage() {
     { key: "drafts" as const, n: o.drafts, to: "/app/commissions/liquidar?state=DRAFT" },
   ].filter((r) => r.n > 0);
   const STEP_ACTION = { UNSETTLED: "GENERATE", DRAFT: "APPROVE", APPROVED: "PAY", PAID: "VIEW" } as const;
-  const STEP_TONE = {
-    UNSETTLED: "border-warning/50 bg-warning-lt",
-    DRAFT: "border-[#8FC1C5] bg-primary-lt/60",
-    APPROVED: "border-[#4FA97A] bg-success-lt/70",
-    PAID: "border-line bg-surface",
-  } as const;
-  const withMoves = sum.steps.flatMap((s) => s.rows);
+  /** The step that has work to do first (the settlement goes UNSETTLED → DRAFT → APPROVED): the big button leads there. */
+  const next = sum.steps.find((s) => s.status !== "PAID" && s.people > 0) ?? null;
+  const ranking = [...sum.steps.flatMap((s) => s.rows)].sort((a, b) => b.amount - a.amount);
+  const topAmount = ranking[0]?.amount ?? 0;
   const noneNames = sum.none.rows.map((r) => r.professionalName);
+  const paidPct = sum.total > 0 ? Math.round((sum.paid / sum.total) * 100) : 0;
+  // The ring is the money of the period split by state, in the same colors as the dots of the list.
+  let acc = 0;
+  const ringStops = sum.steps
+    .filter((s) => s.amount > 0)
+    .map((s) => {
+      const from = (acc / sum.total) * 100;
+      acc += s.amount;
+      return `${RING_COLOR[s.status]} ${from}% ${(acc / sum.total) * 100}%`;
+    });
 
   return (
     <div className="flex flex-col gap-5" data-testid="commissions-home">
-      <section className="flex flex-col gap-4 rounded-[20px] bg-primary p-5 text-surface sm:p-6" data-testid="home-hero">
-        <div className="text-sm font-bold text-primary-lt">{t("femme.commissions.home.heroTitle", { period: periodLabel(t, o.period, dateLocale) })}</div>
-        <div className="flex flex-wrap items-end justify-between gap-5">
-          <div>
-            <div className="font-heading text-4xl font-extrabold leading-tight sm:text-5xl" data-testid="home-total">
-              {formatGuaraniesGs(sum.total)}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:items-start">
+        <section className="flex min-w-0 flex-col gap-5 rounded-card border border-line bg-surface p-4 shadow-sm sm:p-5" data-testid="home-hero">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-heading text-xl font-extrabold text-ink">{t("femme.commissions.home.moneyTitle")}</h2>
+            <span className="text-[13px] text-ink-3">{t("femme.commissions.home.stepsHint")}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+            <div
+              className={cn("relative size-36 shrink-0 rounded-full", ringStops.length === 0 && "bg-line")}
+              style={ringStops.length > 0 ? { background: `conic-gradient(${ringStops.join(", ")})` } : undefined}
+              role="img"
+              aria-label={t("femme.commissions.home.barAria")}
+              data-testid="home-bar"
+            >
+              <div className="absolute inset-3.5 flex flex-col items-center justify-center rounded-full bg-surface text-center">
+                <span className="text-xs font-bold text-ink-3">{t("femme.commissions.home.ringPaid")}</span>
+                <b className="font-heading text-3xl font-extrabold leading-none text-ink" data-testid="home-ring-percent">
+                  {paidPct}%
+                </b>
+              </div>
             </div>
-            <div className="mt-1 text-sm text-primary-lt" data-testid="home-progress-text">
-              {sum.withMovements === 0
-                ? t("femme.commissions.home.nothingYet")
-                : t("femme.commissions.home.totalOf", { count: sum.withMovements })}
+            <div className="min-w-0 flex-1 basis-56">
+              <div className="text-sm font-bold text-ink-3">{t("femme.commissions.home.heroTitle", { period: periodLabel(t, o.period, dateLocale) })}</div>
+              <div className="font-heading text-4xl font-extrabold leading-tight text-ink sm:text-[2.5rem]" data-testid="home-total">
+                {formatGuaraniesGs(sum.total)}
+              </div>
+              <div className="mt-0.5 text-sm text-ink-2" data-testid="home-progress-text">
+                {sum.withMovements === 0
+                  ? t("femme.commissions.home.nothingYet")
+                  : t("femme.commissions.home.totalOf", { count: sum.withMovements })}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+                <div data-testid="home-paid">
+                  <div className="text-xs font-extrabold text-ink-3">{t("femme.commissions.home.paid")}</div>
+                  <b className="font-heading text-lg tabular-nums text-ink" data-testid="home-paid-amount">
+                    {formatGuaraniesGs(sum.paid)}
+                  </b>
+                  <div className="text-xs text-ink-2">{t("femme.commissions.home.people", { count: sum.paidPeople })}</div>
+                </div>
+                <div data-testid="home-pending">
+                  <div className="text-xs font-extrabold text-ink-3">{t("femme.commissions.home.pending")}</div>
+                  <b className="font-heading text-lg tabular-nums text-primary" data-testid="home-pending-amount">
+                    {formatGuaraniesGs(sum.pending)}
+                  </b>
+                  <div className="text-xs text-ink-2">{t("femme.commissions.home.people", { count: sum.pendingPeople })}</div>
+                </div>
+              </div>
             </div>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <div className="min-w-40 rounded-2xl bg-primary-dk/60 px-4 py-3" data-testid="home-paid">
-              <div className="text-xs font-extrabold text-primary-lt">{t("femme.commissions.home.paid")}</div>
-              <b className="font-heading text-xl tabular-nums" data-testid="home-paid-amount">
-                {formatGuaraniesGs(sum.paid)}
-              </b>
-              <div className="text-xs text-primary-lt">{t("femme.commissions.home.people", { count: sum.paidPeople })}</div>
-            </div>
-            <div className="min-w-40 rounded-2xl bg-surface px-4 py-3 text-ink" data-testid="home-pending">
-              <div className="text-xs font-extrabold text-ink-3">{t("femme.commissions.home.pending")}</div>
-              <b className="font-heading text-xl tabular-nums text-primary" data-testid="home-pending-amount">
-                {formatGuaraniesGs(sum.pending)}
-              </b>
-              <div className="text-xs text-ink-2">{t("femme.commissions.home.people", { count: sum.pendingPeople })}</div>
-            </div>
-          </div>
-        </div>
-        {/* The width of each part is the money in that state. */}
-        <div
-          className="flex h-3.5 gap-[3px] overflow-hidden rounded-full bg-primary-dk"
-          role="img"
-          aria-label={t("femme.commissions.home.barAria")}
-          data-testid="home-bar"
-        >
-          {sum.steps.map((s) => (s.amount > 0 ? <div key={s.status} className={STATUS_META[s.status].dot} style={{ flex: s.amount }} /> : null))}
-        </div>
-        <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-primary-lt">
-          {sum.steps.map((s) => (
-            <span key={s.status} className="inline-flex items-center gap-2" data-testid={`home-legend-${s.status}`}>
-              <span aria-hidden className={`size-3 rounded ${STATUS_META[s.status].dot}`} />
-              {t(`femme.commissions.status.${s.status}`)} <b className="text-surface">{formatGuaraniesGs(s.amount)}</b>
-            </span>
-          ))}
-        </div>
-      </section>
 
-      <section className="flex flex-col gap-3" data-testid="home-steps">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-heading text-xl font-extrabold text-ink">{t("femme.commissions.home.stepsTitle")}</h2>
-          <span className="text-[13px] text-ink-3">{t("femme.commissions.home.stepsHint")}</span>
-        </div>
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-          {sum.steps.map((s, i) => (
-            <div key={s.status} data-testid={`home-step-${s.status}`} className={`flex flex-col gap-1.5 rounded-[18px] border-2 p-3.5 ${STEP_TONE[s.status]}`}>
-              <div className="flex items-center gap-2">
-                <span aria-hidden className="inline-flex size-6 items-center justify-center rounded-full bg-ink-2 text-xs font-extrabold text-surface">
-                  {i + 1}
-                </span>
-                <b className="text-[15px] text-ink">{t(`femme.commissions.status.${s.status}`)}</b>
-              </div>
-              <div className="font-heading text-2xl font-extrabold leading-tight text-ink" data-testid="home-step-people">
-                {t("femme.commissions.home.people", { count: s.people })}
-              </div>
-              <div className="min-h-[18px] text-[13px] text-ink-2" data-testid="home-step-amount">
-                {s.people === 0 ? "—" : t(`femme.commissions.home.stepAmount.${s.status}`, { amount: formatGuaraniesGs(s.amount) })}
-              </div>
-              {s.people > 0 ? (
-                <Link
-                  to={`/app/commissions/liquidar?state=${s.status}`}
-                  data-testid={`home-step-${s.status}-action`}
-                  className={`mt-1 inline-flex min-h-11 items-center justify-center rounded-xl border px-3 text-sm font-extrabold ${
-                    s.status === "PAID" || s.status === "UNSETTLED" ? "border-line bg-surface text-primary" : "border-primary bg-primary text-surface"
-                  }`}
-                >
-                  {t(`femme.commissions.home.stepAction.${STEP_ACTION[s.status]}`)}
-                </Link>
-              ) : (
-                <span className="mt-1 inline-flex min-h-11 items-center text-[13px] text-ink-3">{t("femme.commissions.home.stepNothing")}</span>
-              )}
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="flex flex-col gap-3" data-testid="home-review">
-        <h2 className="font-heading text-xl font-extrabold text-ink">{t("femme.commissions.home.reviewTitle")}</h2>
-        {review.length === 0 ? (
-          <p className="rounded-card border border-line bg-surface p-4 text-ink-2" data-testid="home-review-empty">
-            {t("femme.commissions.home.allGood")}
-          </p>
-        ) : (
-          <ul className="m-0 list-none divide-y divide-line overflow-hidden rounded-card border border-line bg-surface p-0">
-            {review.map((r, i) => {
-              // A group without its % is paid the general %: when that is 0 %, it is paid nothing (and that is what to fix).
-              const unpaid = r.key === "noPercent" && generalService === 0;
-              const tone = r.key === "lines" || unpaid ? "money" : r.key === "noPercent" ? "setup" : "paperwork";
-              const style = REVIEW_TONE[tone];
-              const percent = generalService === null ? "" : formatPercent(generalService).replace(/\s/g, "\u00a0");
-              const help =
-                r.key !== "noPercent" || generalService === null
-                  ? t(`femme.commissions.home.review.${r.key}.help`, { count: r.n })
-                  : t(`femme.commissions.home.review.noPercent.${unpaid ? "helpZero" : "helpPercent"}`, { percent });
+          {/* The four states are the legend of the ring and the steps to take, in one list. */}
+          <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid="home-steps">
+            {sum.steps.map((s) => {
+              const current = next?.status === s.status;
               return (
-                <li key={r.key} data-testid={`home-review-${r.key}`} data-tone={tone} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4 sm:px-5">
-                  <span aria-hidden className={`inline-flex size-12 shrink-0 items-center justify-center rounded-2xl ${style.tile}`}>
-                    <ReviewIcon kind={r.key} />
-                  </span>
-                  <div className="flex min-w-0 flex-1 basis-72 flex-col gap-0.5">
-                    <div className="leading-snug text-ink" data-testid="home-review-title">
-                      <b className={`font-heading text-xl ${style.count}`} data-testid="home-review-count">
-                        {r.n}
-                      </b>{" "}
-                      <span className="font-extrabold">{t(`femme.commissions.home.review.${r.key}.title`, { count: r.n })}</span>
+                <li
+                  key={s.status}
+                  data-testid={`home-step-${s.status}`}
+                  data-current={current ? "true" : "false"}
+                  className={cn(
+                    "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border px-4 py-3",
+                    current ? "border-2 border-warning/60 bg-warning-lt" : s.people > 0 ? "border-line bg-surface" : "border-transparent bg-bg",
+                  )}
+                >
+                  <span aria-hidden className={`size-3 shrink-0 rounded-full ${STATUS_META[s.status].dot}`} />
+                  <div className="min-w-0 flex-1 basis-36">
+                    <b className="text-[15px] text-ink">{t(`femme.commissions.status.${s.status}`)}</b>
+                    <div className="text-[13px] text-ink-2" data-testid="home-step-people">
+                      {t("femme.commissions.home.people", { count: s.people })}
                     </div>
-                    <p className={`text-sm ${unpaid ? "font-bold text-warning" : "text-ink-2"}`} data-testid="home-review-help">
-                      {help}
-                    </p>
                   </div>
-                  {/* Only the first row carries the filled button: it is the one to do first. */}
-                  <Button
-                    type="button"
-                    variant={i === 0 ? "primary" : "outline"}
-                    className={`${ACTION_BUTTON} shrink-0`}
-                    onClick={() => navigate(r.to)}
-                    data-testid={`home-review-${r.key}-action`}
-                  >
-                    {t(`femme.commissions.home.review.${r.key}.action`)}
-                  </Button>
+                  <div className="text-sm font-semibold tabular-nums text-ink-2 sm:text-right" data-testid="home-step-amount">
+                    {s.people === 0 ? "—" : t(`femme.commissions.home.stepAmount.${s.status}`, { amount: formatGuaraniesGs(s.amount) })}
+                  </div>
+                  {s.people > 0 ? (
+                    <Link
+                      to={`/app/commissions/liquidar?state=${s.status}`}
+                      data-testid={`home-step-${s.status}-action`}
+                      className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl px-2 text-sm font-extrabold text-primary after:content-['›'] hover:underline"
+                    >
+                      {t(`femme.commissions.home.stepAction.${STEP_ACTION[s.status]}`)}
+                    </Link>
+                  ) : (
+                    <span className="inline-flex min-h-11 items-center text-[13px] text-ink-3">{t("femme.commissions.home.stepNothing")}</span>
+                  )}
                 </li>
               );
             })}
           </ul>
-        )}
-      </section>
+          {next ? (
+            <Link to={`/app/commissions/liquidar?state=${next.status}`} className="self-start" data-testid="home-cta">
+              <Button type="button" className="min-h-12 px-6 text-base">
+                {t(`femme.commissions.home.cta.${STEP_ACTION[next.status]}`)} →
+              </Button>
+            </Link>
+          ) : null}
+        </section>
 
-      <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-sm sm:p-5" data-testid="home-team">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-heading text-xl font-extrabold text-ink">{t("femme.commissions.home.teamTitle")}</h2>
-          <span className="text-sm text-ink-2" data-testid="home-team-counts">
-            <b>{t("femme.commissions.home.teamActive", { count: sum.active })}</b> ·{" "}
-            {t("femme.commissions.home.teamWith", { count: sum.withMovements })} · {t("femme.commissions.home.teamWithout", { count: sum.none.people })}
-          </span>
+        <div className="flex min-w-0 flex-col gap-5">
+          <section className="flex flex-col gap-3" data-testid="home-review">
+            <h2 className="font-heading text-xl font-extrabold text-ink">{t("femme.commissions.home.reviewTitle")}</h2>
+            {review.length === 0 ? (
+              <p className="rounded-card border border-line bg-surface p-4 text-ink-2" data-testid="home-review-empty">
+                {t("femme.commissions.home.allGood")}
+              </p>
+            ) : (
+              <ul className="m-0 list-none divide-y divide-line overflow-hidden rounded-card border border-line bg-surface p-0">
+                {review.map((r, i) => {
+                  // A group without its % is paid the general %: when that is 0 %, it is paid nothing (and that is what to fix).
+                  const unpaid = r.key === "noPercent" && generalService === 0;
+                  const tone = r.key === "lines" || unpaid ? "money" : r.key === "noPercent" ? "setup" : "paperwork";
+                  const style = REVIEW_TONE[tone];
+                  const percent = generalService === null ? "" : formatPercent(generalService).replace(/\s/g, "\u00a0");
+                  const help =
+                    r.key !== "noPercent" || generalService === null
+                      ? t(`femme.commissions.home.review.${r.key}.help`, { count: r.n })
+                      : t(`femme.commissions.home.review.noPercent.${unpaid ? "helpZero" : "helpPercent"}`, { percent });
+                  return (
+                    <li key={r.key} data-testid={`home-review-${r.key}`} data-tone={tone} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4 sm:px-5">
+                      <span aria-hidden className={`inline-flex size-12 shrink-0 items-center justify-center rounded-2xl ${style.tile}`}>
+                        <ReviewIcon kind={r.key} />
+                      </span>
+                      <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
+                        <div className="leading-snug text-ink" data-testid="home-review-title">
+                          <b className={`font-heading text-xl ${style.count}`} data-testid="home-review-count">
+                            {r.n}
+                          </b>{" "}
+                          <span className="font-extrabold">{t(`femme.commissions.home.review.${r.key}.title`, { count: r.n })}</span>
+                        </div>
+                        <p className={`text-sm ${unpaid ? "font-bold text-warning" : "text-ink-2"}`} data-testid="home-review-help">
+                          {help}
+                        </p>
+                      </div>
+                      {/* Only the first row carries the filled button: it is the one to do first. */}
+                      <Button
+                        type="button"
+                        variant={i === 0 ? "primary" : "outline"}
+                        className={`${ACTION_BUTTON} shrink-0`}
+                        onClick={() => navigate(r.to)}
+                        data-testid={`home-review-${r.key}-action`}
+                      >
+                        {t(`femme.commissions.home.review.${r.key}.action`)}
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-sm">
+            <div className="flex items-center gap-3">
+              <span aria-hidden className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-primary-lt text-primary">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="9" cy="9" r="3.5" />
+                  <path d="M3 20a6 6 0 0 1 12 0" />
+                  <path d="M16 5.5a3.5 3.5 0 0 1 0 7M18 20a6 6 0 0 0-3-5.2" />
+                </svg>
+              </span>
+              <span className="min-w-0 text-sm text-ink-2" data-testid="home-team-counts">
+                <b>{t("femme.commissions.home.teamActive", { count: sum.active })}</b> ·{" "}
+                {t("femme.commissions.home.teamWith", { count: sum.withMovements })} · {t("femme.commissions.home.teamWithout", { count: sum.none.people })}
+              </span>
+            </div>
+            {sum.active > 0 && (
+              <div className="flex h-2 gap-[2px] overflow-hidden rounded-full bg-bg" role="img" aria-label={t("femme.commissions.home.teamBarAria", { with: sum.withMovements, without: sum.none.people })}>
+                {sum.withMovements > 0 && <div className="bg-primary" style={{ flex: sum.withMovements }} />}
+                {sum.none.people > 0 && <div className="bg-line" style={{ flex: sum.none.people }} />}
+              </div>
+            )}
+          </section>
         </div>
-        {sum.active > 0 && (
-          <div className="flex h-2.5 gap-[2px] overflow-hidden rounded-full bg-bg" role="img" aria-label={t("femme.commissions.home.teamBarAria", { with: sum.withMovements, without: sum.none.people })}>
-            {sum.withMovements > 0 && <div className="bg-primary" style={{ flex: sum.withMovements }} />}
-            {sum.none.people > 0 && <div className="bg-line" style={{ flex: sum.none.people }} />}
-          </div>
-        )}
+      </div>
+
+      <section className="flex flex-col gap-3" data-testid="home-team">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-heading text-xl font-extrabold text-ink">{t("femme.commissions.home.rankTitle")}</h2>
+          <Link to="/app/commissions/equipo" data-testid="home-team-all" className="inline-flex min-h-11 items-center text-sm font-extrabold text-primary">
+            {t("femme.commissions.home.teamAll")} →
+          </Link>
+        </div>
         {sum.active === 0 ? (
           <p className="text-ink-3">{t("femme.commissions.home.teamEmpty")}</p>
         ) : (
-          <ul>
-            {withMoves.slice(0, 7).map((r) => (
-              <li key={r.professionalId} data-testid="home-team-row" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line py-2">
-                <Link to={`/app/commissions/equipo/${r.professionalId}`} className="min-w-0 flex-1 basis-28 truncate font-extrabold text-ink">
-                  {r.professionalName}
-                </Link>
-                <b className="tabular-nums text-ink" data-testid="home-team-amount">
+          <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
+            {ranking.slice(0, 9).map((r) => (
+              <li key={r.professionalId} data-testid="home-team-row" className="flex min-w-0 flex-col gap-2 rounded-card border border-line bg-surface p-4 shadow-sm">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span aria-hidden className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-lt text-sm font-extrabold text-primary-dk">
+                    {initials(r.professionalName)}
+                  </span>
+                  <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                    <Link to={`/app/commissions/equipo/${r.professionalId}`} className="max-w-full truncate font-extrabold text-ink">
+                      {r.professionalName}
+                    </Link>
+                    <StatusChip status={r.status} />
+                  </div>
+                </div>
+                <b className="font-heading text-xl tabular-nums text-ink" data-testid="home-team-amount">
                   {formatGuaraniesGs(r.amount)}
                 </b>
-                <StatusChip status={r.status} />
+                <div className="h-1.5 overflow-hidden rounded-full bg-bg" aria-hidden>
+                  <div className="h-full rounded-full bg-primary" style={{ width: `${topAmount > 0 ? Math.max(4, Math.round((r.amount / topAmount) * 100)) : 0}%` }} />
+                </div>
               </li>
             ))}
           </ul>
@@ -349,9 +408,6 @@ export default function HomePage() {
             </Link>
           </div>
         )}
-        <Link to="/app/commissions/equipo" data-testid="home-team-all" className="inline-flex min-h-11 items-center self-start text-sm font-extrabold text-primary">
-          {t("femme.commissions.home.teamAll")}
-        </Link>
       </section>
 
       {o.aguinaldoEnabled && (

@@ -220,13 +220,14 @@ describe("HU-COM-15 · Inicio", () => {
     expect(screen.getByTestId("home-pending-amount").textContent).toContain("250.000");
   });
 
-  it("la barra se explica con una leyenda por estado y el monto de cada uno", async () => {
+  it("el anillo se explica con la lista por estado y el monto de cada uno", async () => {
     mount("/app/commissions");
     await screen.findByTestId("home-bar");
-    expect(screen.getByTestId("home-legend-UNSETTLED").textContent).toContain("120.000");
-    expect(screen.getByTestId("home-legend-DRAFT").textContent).toContain("80.000");
-    expect(screen.getByTestId("home-legend-APPROVED").textContent).toContain("50.000");
-    expect(screen.getByTestId("home-legend-PAID").textContent).toContain("30.000");
+    expect(screen.getByTestId("home-step-UNSETTLED").textContent).toContain("120.000");
+    expect(screen.getByTestId("home-step-DRAFT").textContent).toContain("80.000");
+    expect(screen.getByTestId("home-step-APPROVED").textContent).toContain("50.000");
+    expect(screen.getByTestId("home-step-PAID").textContent).toContain("30.000");
+    expect(screen.getByTestId("home-ring-percent").textContent).toContain("%");
   });
 
   it("«Qué falta hacer» muestra los 4 pasos con personas, plata y la acción siguiente", async () => {

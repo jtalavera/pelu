@@ -1333,7 +1333,7 @@
             "helpZero": "Today they are not paid a commission: the general % for services is {{percent}}."
           }
         },
-        "teamTitle": "Your team",
+        "rankTitle": "Who earns how much",
         "teamAll": "See the whole team",
         "teamEmpty": "There are no active professionals yet.",
         "aguinaldoTitle": "Retention balance",
@@ -1347,7 +1347,13 @@
         "people_one": "{{count}} professional",
         "people_other": "{{count}} professionals",
         "barAria": "The period's money by state",
-        "stepsTitle": "What is left to do",
+        "moneyTitle": "Where the money is",
+        "ringPaid": "Paid",
+        "cta": {
+          "GENERATE": "Generate settlements",
+          "APPROVE": "Approve settlements",
+          "PAY": "Pay settlements"
+        },
         "stepsHint": "Every professional goes through these 4 steps",
         "stepAmount": {
           "UNSETTLED": "{{amount}} to generate",

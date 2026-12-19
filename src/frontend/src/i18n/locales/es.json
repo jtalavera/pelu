@@ -1333,7 +1333,7 @@
             "helpZero": "Hoy no pagan comisión: el % general de servicios es {{percent}}."
           }
         },
-        "teamTitle": "Tu equipo",
+        "rankTitle": "Quién cobra cuánto",
         "teamAll": "Ver todo el equipo",
         "teamEmpty": "Todavía no hay profesionales activos.",
         "aguinaldoTitle": "Saldo de retención",
@@ -1347,7 +1347,13 @@
         "people_one": "{{count}} profesional",
         "people_other": "{{count}} profesionales",
         "barAria": "Distribución del dinero del período por estado",
-        "stepsTitle": "Qué falta hacer",
+        "moneyTitle": "Dónde está el dinero",
+        "ringPaid": "Pagado",
+        "cta": {
+          "GENERATE": "Generar liquidaciones",
+          "APPROVE": "Aprobar liquidaciones",
+          "PAY": "Pagar liquidaciones"
+        },
         "stepsHint": "Cada profesional pasa por estos 4 pasos",
         "stepAmount": {
           "UNSETTLED": "{{amount}} por generar",
