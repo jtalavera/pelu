@@ -4,6 +4,7 @@ import { loginAsDemo } from "../fixtures/auth";
 import { ensureCashSessionOpen, fillPaymentAmount, goToBillingHome, goToInvoiceHistory, showPaymentAmounts } from "../fixtures/billing";
 import { clickIssueInvoiceAndExpectSuccess, pickServiceLine } from "../fixtures/invoice";
 import { openProfessionalMoreOptions } from "../fixtures/catalog";
+import { setSwitchChecked } from "../fixtures/ui";
 
 test.describe.configure({ mode: "serial" });
 
@@ -247,7 +248,7 @@ test.describe("HU-30 · Fixes varios", () => {
     await openProfessionalMoreOptions(page);
     const accessToggle = dialog.locator("#prof-system-access");
     await expect(accessToggle).toBeVisible({ timeout: 10_000 });
-    await accessToggle.check();
+    await setSwitchChecked(accessToggle, true);
 
     // Saving with access enabled sends the invitation (PUT /api/professionals/{id}); the email
     // language comes from its Accept-Language.

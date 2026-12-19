@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@design-system";
 import { resendProfessionalAccess } from "../api/professionalAccess";
 import { translateApiError } from "../api/parseApiErrorMessage";
+import { AccessWayCard } from "./AccessWayCard";
 
 export type ProfessionalAccessStatus = "NO_ACCESS" | "INVITATION_SENT" | "INVITATION_EXPIRED" | "ACTIVE";
 
@@ -32,6 +33,8 @@ type Props<T extends ProfessionalAccessState> = {
   onResent: (updated: T) => void;
   /** Success message of the last save (e.g. invitation sent). */
   message: string | null;
+  /** The email field (and its errors): it lives inside the card, on or off, because the switch needs it. */
+  emailField: ReactNode;
 };
 
 function normalizeEmail(email: string | null | undefined): string {
@@ -46,9 +49,10 @@ function formatCountdown(ms: number): string {
 }
 
 /**
- * HU-23 + issue #38: the "Acceso al sistema" block of the professional form — the toggle (only
- * enabled with a valid email), the "Estatus del acceso al sistema" line and the "Reenviar
- * invitación" button (pending invitations only, once every 2 minutes).
+ * HU-23 + issue #38 + HU-101: the «Desde su celular o computadora» card of the professional form —
+ * the switch (only enabled with a valid email), the email, the 3-step progress and the
+ * «Estatus del acceso al sistema» line, and the «Reenviar invitación» button (pending
+ * invitations only, once every 2 minutes).
  */
 export function ProfessionalAccessSection<T extends ProfessionalAccessState>({
   checked,
@@ -58,6 +62,7 @@ export function ProfessionalAccessSection<T extends ProfessionalAccessState>({
   saved,
   onResent,
   message,
+  emailField,
 }: Props<T>) {
   const { t } = useTranslation();
   const [now, setNow] = useState(() => Date.now());
@@ -120,67 +125,80 @@ export function ProfessionalAccessSection<T extends ProfessionalAccessState>({
   }
 
   const canToggleOn = checked || emailValid;
+  // Where the invitation stands (only once it is saved): 0 none · 1 invited · 2 can sign in.
+  const step = pendingSave ? -1 : savedStatus === "ACTIVE" ? 2 : savedStatus === "NO_ACCESS" ? -1 : 1;
+  const stepLabels = [
+    t("femme.professionals.access.stepNone"),
+    t("femme.professionals.access.stepInvited"),
+    t("femme.professionals.access.stepActive"),
+  ];
 
   return (
-    <div
-      style={{
-        padding: 12,
-        border: "var(--border-default)",
-        borderRadius: "var(--radius-md)",
-        background: "var(--color-stone)",
-      }}
-    >
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-        <div style={{ minWidth: 0, flex: "1 1 200px" }}>
-          <div style={{ fontSize: 12, fontWeight: 500, color: "var(--color-ink)" }}>
-            {t("femme.professionals.form.systemAccess")}
-          </div>
-          <div style={{ fontSize: 11, color: "var(--color-ink-3)", marginTop: 2 }} id="prof-system-access-hint">
+    <AccessWayCard
+      icon="phone"
+      title={t("femme.professionals.access.accTitle")}
+      description={t("femme.professionals.access.accDesc")}
+      checked={checked}
+      onCheckedChange={onCheckedChange}
+      disabled={!canToggleOn}
+      switchId="prof-system-access"
+      describedBy="prof-system-access-hint"
+      testId="prof-access-card"
+      always={
+        <>
+          {emailField}
+          <p
+            id="prof-system-access-hint"
+            className="m-0 text-xs leading-normal text-ink-3"
+          >
             {canToggleOn
               ? t("femme.professionals.form.systemAccessHint")
               : t("femme.professionals.form.systemAccessNeedsEmail")}
+          </p>
+          <div
+            data-testid="prof-access-status"
+            data-status={!checked ? "NO_ACCESS" : pendingSave ? "PENDING_SAVE" : savedStatus}
+            className="text-sm text-ink-2"
+          >
+            <span className="font-semibold text-ink">{t("femme.professionals.form.accessStatusLabel")}</span>{" "}
+            <span data-testid="prof-access-status-text">{statusText}</span>
           </div>
-        </div>
-        <label
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            cursor: canToggleOn ? "pointer" : "not-allowed",
-            flexShrink: 0,
-            minHeight: 44,
-            opacity: canToggleOn ? 1 : 0.6,
-          }}
+        </>
+      }
+    >
+      {step >= 0 ? (
+        <ol
+          className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-1 p-0 text-xs"
+          aria-label={t("femme.professionals.access.stepsAria")}
+          data-testid="prof-access-steps"
+          data-step={step}
         >
-          <input
-            id="prof-system-access"
-            type="checkbox"
-            checked={checked}
-            disabled={!canToggleOn}
-            onChange={(e) => onCheckedChange(e.target.checked)}
-            style={{ width: 16, height: 16, cursor: canToggleOn ? "pointer" : "not-allowed" }}
-            aria-label={t("femme.professionals.form.systemAccessAllow")}
-            aria-describedby="prof-system-access-hint"
-          />
-          <span style={{ fontSize: 12, color: "var(--color-ink-2)" }}>
-            {t("femme.professionals.form.systemAccessAllow")}
-          </span>
-        </label>
-      </div>
-
-      <div
-        data-testid="prof-access-status"
-        data-status={!checked ? "NO_ACCESS" : pendingSave ? "PENDING_SAVE" : savedStatus}
-        style={{ marginTop: 10, fontSize: 12, color: "var(--color-ink-2)" }}
-      >
-        <span style={{ fontWeight: 500, color: "var(--color-ink)" }}>
-          {t("femme.professionals.form.accessStatusLabel")}
-        </span>{" "}
-        <span data-testid="prof-access-status-text">{statusText}</span>
-      </div>
+          {stepLabels.map((label, i) => (
+            <li
+              key={label}
+              className={`flex items-center gap-2 ${i === step ? "font-bold text-ink" : "text-ink-3"}`}
+              aria-current={i === step ? "step" : undefined}
+            >
+              <span
+                className={`inline-flex size-5 items-center justify-center rounded-full border-2 text-[11px] font-bold ${
+                  i < step || (i === step && i === 2)
+                    ? "border-success bg-success text-white"
+                    : i === step
+                      ? "border-primary bg-primary text-white"
+                      : "border-line text-ink-3"
+                }`}
+              >
+                {i < step || (i === step && i === 2) ? "✓" : i + 1}
+              </span>
+              {label}
+              {i < stepLabels.length - 1 ? <span className="mx-1 h-0.5 w-4 bg-line" aria-hidden /> : null}
+            </li>
+          ))}
+        </ol>
+      ) : null}
 
       {invitationPending ? (
-        <div style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <div className="flex flex-wrap items-center gap-2.5">
           <Button
             type="button"
             size="sm"
@@ -194,7 +212,7 @@ export function ProfessionalAccessSection<T extends ProfessionalAccessState>({
               : t("femme.professionals.form.accessResend")}
           </Button>
           {waitMs > 0 ? (
-            <span data-testid="prof-access-resend-wait" style={{ fontSize: 11, color: "var(--color-ink-3)" }}>
+            <span data-testid="prof-access-resend-wait" className="text-xs text-ink-3">
               {t("femme.professionals.form.accessResendWait", { time: formatCountdown(waitMs) })}
             </span>
           ) : null}
@@ -202,18 +220,15 @@ export function ProfessionalAccessSection<T extends ProfessionalAccessState>({
       ) : null}
 
       {resendError ? (
-        <div role="alert" className="mt-2 text-xs text-danger">
+        <div role="alert" className="text-xs text-danger">
           {resendError}
         </div>
       ) : null}
       {message || resendMessage ? (
-        <div
-          data-testid="prof-access-message"
-          style={{ marginTop: 8, fontSize: 11, color: "var(--color-success)", fontWeight: 500 }}
-        >
+        <div data-testid="prof-access-message" className="text-xs font-semibold text-success">
           {resendMessage ?? message}
         </div>
       ) : null}
-    </div>
+    </AccessWayCard>
   );
 }

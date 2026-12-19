@@ -58,7 +58,6 @@ test.describe("HU-20 · Fixes varios profesionales", () => {
     await loginAsDemo(page);
     await page.goto("/app/professionals");
     await page.getByRole("button", { name: "+ New professional" }).click();
-    await openProfessionalMoreOptions(page);
     const fileInput = page.locator('input[type="file"]');
     await expect(fileInput).toHaveAttribute("accept", PROFESSIONAL_PHOTO_ACCEPT);
   });
@@ -69,7 +68,6 @@ test.describe("HU-20 · Fixes varios profesionales", () => {
     await page.getByRole("button", { name: "+ New professional" }).click();
     const dlg = professionalFormDialog(page);
     await dlg.getByLabel("Full name").fill("E2E Bad ext");
-    await openProfessionalMoreOptions(page);
     await dlg.locator('input[type="file"]').setInputFiles({
       name: "bad.txt",
       mimeType: "text/plain",

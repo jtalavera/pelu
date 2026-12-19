@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import { DEMO_EMAIL, loginAsDemo } from "../fixtures/auth";
 import { apiBaseUrl, authHeaders, loginAsDemoApi } from "../fixtures/api";
 import { openProfessionalMoreOptions } from "../fixtures/catalog";
+import { setSwitchChecked } from "../fixtures/ui";
 
 /**
  * Issue #38 · Acceso al sistema para profesionales
@@ -119,8 +120,8 @@ test.describe("Issue #38 · Acceso al sistema para profesionales", () => {
     await page.goto("/app/professionals");
     await page.getByRole("button", { name: "+ New professional" }).click();
     const dlg = page.getByRole("dialog");
-    await openProfessionalMoreOptions(page);
     await dlg.getByLabel("Full name").fill(`E2E I38 NoMail ${Date.now()}`);
+    await openProfessionalMoreOptions(page);
     const toggle = dlg.locator("#prof-system-access");
     await expect(toggle).toBeDisabled();
     await expect(dlg.getByText(/Enter a valid email \(e\.g\. ana@salon\.com\) to enable system access/)).toBeVisible();
@@ -136,11 +137,11 @@ test.describe("Issue #38 · Acceso al sistema para profesionales", () => {
     await page.goto("/app/professionals");
     await page.getByRole("button", { name: "+ New professional" }).click();
     const dlg = page.getByRole("dialog");
-    await openProfessionalMoreOptions(page);
     const name = `E2E I38 Clear ${Date.now()}`;
     await dlg.getByLabel("Full name").fill(name);
+    await openProfessionalMoreOptions(page);
     await dlg.locator("#prof-email").fill(uniqueEmail("i38clear"));
-    await dlg.locator("#prof-system-access").check();
+    await setSwitchChecked(dlg.locator("#prof-system-access"), true);
     await dlg.locator("#prof-email").fill("");
     await saveDetails(page);
     await expect(dlg.locator("#prof-email-err")).toContainText(/no email configured/i);
@@ -290,10 +291,10 @@ test.describe("Issue #38 · Acceso al sistema para profesionales", () => {
     await page.goto("/app/professionals");
     await page.getByRole("button", { name: "+ New professional" }).click();
     const dlg = page.getByRole("dialog");
-    await openProfessionalMoreOptions(page);
     await dlg.getByLabel("Full name").fill(`E2E I38 Dup ${Date.now()}`);
+    await openProfessionalMoreOptions(page);
     await dlg.locator("#prof-email").fill(DEMO_EMAIL);
-    await dlg.locator("#prof-system-access").check();
+    await setSwitchChecked(dlg.locator("#prof-system-access"), true);
     await saveDetails(page);
     await expect(dlg.locator("#prof-email-err")).toContainText(/already belongs to another user/i);
   });
@@ -322,15 +323,15 @@ test.describe("Issue #38 · Acceso al sistema para profesionales", () => {
     await page.goto("/app/professionals");
     await page.getByRole("button", { name: "+ New professional" }).click();
     const dlg = page.getByRole("dialog");
-    await openProfessionalMoreOptions(page);
     const name = `E2E I38 Status ${Date.now()}`;
     const email = uniqueEmail("i38status");
     await dlg.getByLabel("Full name").fill(name);
+    await openProfessionalMoreOptions(page);
     await expect(dlg.getByTestId("prof-access-status")).toContainText("System access status:");
     await expect(statusText(page)).toHaveText("No access");
 
     await dlg.locator("#prof-email").fill(email);
-    await dlg.locator("#prof-system-access").check();
+    await setSwitchChecked(dlg.locator("#prof-system-access"), true);
     await expect(statusText(page)).toHaveText("An invitation will be sent when you save");
     await saveDetails(page);
     // Catalog redesign: saving a new professional closes the form and shows the success message.
@@ -346,7 +347,7 @@ test.describe("Issue #38 · Acceso al sistema para profesionales", () => {
     await expect(statusText(page)).toHaveText("Invitation sent, please open the link to create the password");
 
     // Unticking (without saving) shows "No access" again.
-    await dlgInvited.locator("#prof-system-access").uncheck();
+    await setSwitchChecked(dlgInvited.locator("#prof-system-access"), false);
     await expect(statusText(page)).toHaveText("No access");
     await page.keyboard.press("Escape");
 
@@ -398,7 +399,7 @@ test.describe("Issue #38 · Acceso al sistema para profesionales", () => {
     expect(await tooSoon.text()).toContain("ACTIVATION_RESEND_TOO_SOON");
 
     // Unticking the access hides the button.
-    await dlg.locator("#prof-system-access").uncheck();
+    await setSwitchChecked(dlg.locator("#prof-system-access"), false);
     await expect(resend).toHaveCount(0);
     await page.keyboard.press("Escape");
 
