@@ -466,32 +466,117 @@ test.describe("HU-WAP-07 · Seguimiento de entrega, reintentos y respaldo por em
     await expect(page.getByTestId("appointment-notice")).toContainText("Notice read on WhatsApp");
   });
 
-  test("AC7 (HU-100): el detalle del turno abre completo, con el aviso, sin crecer después", async ({ page, request }) => {
-    const { seed, client, appt } = await seedAppointment(request, 13);
+  /** HU-102: a turno that shows a reminder was sent (what the calendar block and the detail rely on). */
+  async function markReminderSent(request: import("@playwright/test").APIRequestContext, appointmentId: number) {
+    const res = await request.post(`${API_BASE}/api/admin/appointment-test-support/${appointmentId}/mark-reminder-sent`, {
+      headers: authHeaders(token),
+    });
+    expect(res.ok()).toBeTruthy();
+  }
+
+  /** Seeds a turno with a delivered reminder and opens the week with its card on screen. */
+  async function openCalendarWithReminder(
+    page: import("@playwright/test").Page,
+    request: import("@playwright/test").APIRequestContext,
+    hour: number,
+  ) {
+    const { seed, client, appt } = await seedAppointment(request, hour);
     const id = await queue(request, { appointmentId: appt.id, clientId: client.id, purpose: "REMINDER" });
     const { wamid } = await waitForFinalStatus(request, token, id);
     await postWebhook(request, messageStatusEvent(wamid, "delivered"));
-
+    await markReminderSent(request, appt.id);
     await loginAsDemo(page);
     await page.goto("/app/calendar?view=week");
     await filterAgendaByProfessional(page, new RegExp(seed.professionalFullName));
     await ensureCalendarShowsClientCard(page, new RegExp(client.fullName));
-    // A slow answer for the notices: before, the dialog opened first and grew when the line arrived.
+    return { client, appt };
+  }
+
+  const detailDialog = (page: import("@playwright/test").Page) =>
+    page.getByRole("dialog", { name: /Appointment detail|Detalle del turno/ });
+
+  test("AC1 (HU-102): el detalle del turno abre al instante, aunque el aviso tarde", async ({ page, request }) => {
+    const { client } = await openCalendarWithReminder(page, request, 13);
     await page.route("**/api/appointments/*/messages", async (route) => {
-      await new Promise((r) => setTimeout(r, 400));
+      await new Promise((r) => setTimeout(r, 1500));
       await route.continue();
     });
     await page.getByRole("button", { name: new RegExp(client.fullName) }).click();
 
-    const dialog = page.getByRole("dialog", { name: /Appointment detail|Detalle del turno/ });
-    await expect(dialog).toBeVisible();
-    // The very moment it shows, the notice is already in it…
-    await expect(dialog.getByTestId("appointment-notice")).toBeVisible({ timeout: 100 });
+    const dialog = detailDialog(page);
+    // The dialog is there long before the slow answer, with the line's place held…
+    await expect(dialog).toBeVisible({ timeout: 700 });
+    await expect(dialog.getByTestId("appointment-notice-pending")).toBeVisible();
+    // …and the notice takes that place when the answer arrives.
+    await expect(dialog.getByTestId("appointment-notice")).toContainText("Notice delivered by WhatsApp");
+    await expect(dialog.getByTestId("appointment-notice-pending")).toHaveCount(0);
+  });
+
+  test("AC2 (HU-102): el detalle no cambia de tamaño cuando llega el aviso", async ({ page, request }) => {
+    const { client } = await openCalendarWithReminder(page, request, 14);
+    await page.route("**/api/appointments/*/messages", async (route) => {
+      await new Promise((r) => setTimeout(r, 800));
+      await route.continue();
+    });
+    await page.getByRole("button", { name: new RegExp(client.fullName) }).click();
+
+    const dialog = detailDialog(page);
+    await expect(dialog.getByTestId("appointment-notice-pending")).toBeVisible();
     const first = (await dialog.boundingBox())!;
-    // …and it does not change size afterwards.
-    await page.waitForTimeout(1000);
+    await expect(dialog.getByTestId("appointment-notice")).toBeVisible();
+    await page.waitForTimeout(300);
     const later = (await dialog.boundingBox())!;
-    expect(Math.abs(later.height - first.height), "la ventana no crece después de abrir").toBeLessThanOrEqual(1);
+    expect(Math.abs(later.height - first.height), "la ventana no crece al llegar el aviso").toBeLessThanOrEqual(1);
+  });
+
+  test("AC3 (HU-102): al pasar el mouse por el turno el aviso ya está al abrir", async ({ page, request }) => {
+    const { client } = await openCalendarWithReminder(page, request, 15);
+    const card = page.getByRole("button", { name: new RegExp(client.fullName) });
+    const warmed = page.waitForResponse((r) => /\/api\/appointments\/\d+\/messages/.test(r.url()));
+    await card.hover();
+    await warmed;
+
+    await card.click();
+    const dialog = detailDialog(page);
+    await expect(dialog).toBeVisible();
+    // The answer was already there: the line shows at once, with no placeholder in between.
+    await expect(dialog.getByTestId("appointment-notice")).toBeVisible({ timeout: 300 });
+    await expect(dialog.getByTestId("appointment-notice-pending")).toHaveCount(0);
+  });
+
+  test("AC4 (HU-102): sin recordatorio en el turno no se reserva lugar para el aviso", async ({ page, request }) => {
+    const { seed, client } = await seedAppointment(request, 16);
+    await loginAsDemo(page);
+    await page.goto("/app/calendar?view=week");
+    await filterAgendaByProfessional(page, new RegExp(seed.professionalFullName));
+    await ensureCalendarShowsClientCard(page, new RegExp(client.fullName));
+    await page.route("**/api/appointments/*/messages", async (route) => {
+      await new Promise((r) => setTimeout(r, 600));
+      await route.continue();
+    });
+    await page.getByRole("button", { name: new RegExp(client.fullName) }).click();
+
+    const dialog = detailDialog(page);
+    await expect(dialog).toBeVisible({ timeout: 400 });
+    await expect(dialog.getByTestId("appointment-notice-pending")).toHaveCount(0);
+    await expect(dialog.getByTestId("appointment-notice")).toHaveCount(0);
+  });
+
+  test("AC5 (HU-102): si el aviso falla, el detalle queda abierto sin la línea ni el lugar reservado", async ({
+    page,
+    request,
+  }) => {
+    const { client } = await openCalendarWithReminder(page, request, 17);
+    await page.route("**/api/appointments/*/messages", (route) =>
+      route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "BOOM" }) }),
+    );
+    await page.getByRole("button", { name: new RegExp(client.fullName) }).click();
+
+    const dialog = detailDialog(page);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByTestId("appointment-notice-pending")).toHaveCount(0);
+    await expect(dialog.getByTestId("appointment-notice")).toHaveCount(0);
+    await expect(dialog.getByText(client.fullName, { exact: false }).first()).toBeVisible();
   });
 
   test("AC7: un aviso que falló sin email muestra a quién llamar", async ({ page, request }) => {
