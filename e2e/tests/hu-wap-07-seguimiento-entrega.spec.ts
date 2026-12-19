@@ -466,6 +466,34 @@ test.describe("HU-WAP-07 · Seguimiento de entrega, reintentos y respaldo por em
     await expect(page.getByTestId("appointment-notice")).toContainText("Notice read on WhatsApp");
   });
 
+  test("AC7 (HU-100): el detalle del turno abre completo, con el aviso, sin crecer después", async ({ page, request }) => {
+    const { seed, client, appt } = await seedAppointment(request, 13);
+    const id = await queue(request, { appointmentId: appt.id, clientId: client.id, purpose: "REMINDER" });
+    const { wamid } = await waitForFinalStatus(request, token, id);
+    await postWebhook(request, messageStatusEvent(wamid, "delivered"));
+
+    await loginAsDemo(page);
+    await page.goto("/app/calendar?view=week");
+    await filterAgendaByProfessional(page, new RegExp(seed.professionalFullName));
+    await ensureCalendarShowsClientCard(page, new RegExp(client.fullName));
+    // A slow answer for the notices: before, the dialog opened first and grew when the line arrived.
+    await page.route("**/api/appointments/*/messages", async (route) => {
+      await new Promise((r) => setTimeout(r, 400));
+      await route.continue();
+    });
+    await page.getByRole("button", { name: new RegExp(client.fullName) }).click();
+
+    const dialog = page.getByRole("dialog", { name: /Appointment detail|Detalle del turno/ });
+    await expect(dialog).toBeVisible();
+    // The very moment it shows, the notice is already in it…
+    await expect(dialog.getByTestId("appointment-notice")).toBeVisible({ timeout: 100 });
+    const first = (await dialog.boundingBox())!;
+    // …and it does not change size afterwards.
+    await page.waitForTimeout(1000);
+    const later = (await dialog.boundingBox())!;
+    expect(Math.abs(later.height - first.height), "la ventana no crece después de abrir").toBeLessThanOrEqual(1);
+  });
+
   test("AC7: un aviso que falló sin email muestra a quién llamar", async ({ page, request }) => {
     const { seed, client, appt } = await seedAppointment(request, 12);
     await failNext(request, token, "AUTH_FAILED");
