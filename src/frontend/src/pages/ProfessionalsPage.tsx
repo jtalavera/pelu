@@ -824,6 +824,23 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
             ? t("femme.professionals.editTitle")
             : t("femme.professionals.addTitle")
         }
+        // HU-99: the buttons live in the dialog's own footer, so «Guardar» is in sight on any tab, scrolled or not.
+        footer={
+          <>
+            <Button type="button" variant="secondary" onClick={closeModal} className="min-h-11">
+              {t("femme.professionals.cancel")}
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void saveDetails()}
+              disabled={detailSaving}
+              className="min-h-11"
+              data-testid="prof-save"
+            >
+              {detailSaving ? t("femme.professionals.saving") : t("femme.catalog.save")}
+            </Button>
+          </>
+        }
       >
         <div className="flex flex-col gap-4">
           {editSuccess ? <Alert variant="success">{t("femme.professionals.editSuccess")}</Alert> : null}
@@ -1337,20 +1354,6 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
               </div>
           ) : null}
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-            <Button type="button" variant="secondary" onClick={closeModal} className="min-h-11">
-              {t("femme.professionals.cancel")}
-            </Button>
-            <Button
-              type="button"
-              onClick={() => void saveDetails()}
-              disabled={detailSaving}
-              className="min-h-11"
-              data-testid="prof-save"
-            >
-              {detailSaving ? t("femme.professionals.saving") : t("femme.catalog.save")}
-            </Button>
-          </div>
         </div>
       </Modal>
 
