@@ -301,8 +301,8 @@ test.describe("HU-66 · Ingreso con PIN en un dispositivo compartido", () => {
         await adminPage.locator("#professionals-inline-search").fill(pro.fullName);
         await filtered;
         await adminPage.getByTestId(`prof-row-${pro.id}`).click();
-        // The PIN (and its lock) live under "More options".
-        await adminPage.getByTestId("prof-more-options-toggle").click();
+        // The PIN (and its lock) live in the «Access» tab.
+        await adminPage.getByTestId("prof-tab-access").click();
         const lockedAlert = adminPage.getByTestId("prof-pin-locked");
         await expect(lockedAlert).toContainText(device.name);
         await adminPage.getByTestId("prof-pin-unlock").click();

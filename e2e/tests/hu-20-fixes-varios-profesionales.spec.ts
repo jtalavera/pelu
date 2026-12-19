@@ -50,7 +50,8 @@ test.describe("HU-20 · Fixes varios profesionales", () => {
     const dlg = professionalFormDialog(page);
     await expect(dlg.getByLabel("Full name")).toHaveValue(fullName.toUpperCase());
     await expect(dlg.getByTestId("prof-schedule-block")).toBeVisible();
-    await expect(dlg.getByRole("tab")).toHaveCount(0);
+    // HU-99: the form has three tabs; the opening one is «Details».
+    await expect(dlg.getByRole("tab")).toHaveText(["Details", "Schedule and break", "Access"]);
   });
 
   test("HU-20 · 1 input de foto usa accept de tipos de imagen", async ({ page }) => {

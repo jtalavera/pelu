@@ -31,18 +31,18 @@ export async function openItemMoreOptions(page: Page): Promise<void> {
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
 }
 
-/** Opens the "Más opciones" section of the professional form (email, PIN, access, photo). */
+/** Opens the «Acceso» tab of the professional form (email, PIN, access, photo); no-op when already there. */
 export async function openProfessionalMoreOptions(page: Page): Promise<void> {
-  const toggle = page.getByTestId("prof-more-options-toggle");
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const tab = page.getByTestId("prof-tab-access");
+  if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
 }
 
-/** Opens the schedule day rows of the professional form ("Cambiar"); no-op when already open. */
+/** Opens the «Horario y descanso» tab of the professional form (day rows and daily break); no-op when already there. */
 export async function openProfessionalSchedule(page: Page): Promise<void> {
-  const toggle = page.getByTestId("prof-schedule-toggle");
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const tab = page.getByTestId("prof-tab-schedule");
+  if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
 }
 
 /** Row switch of a service / product (`svc-switch-<id>`) or professional (`prof-switch-<id>`). */
