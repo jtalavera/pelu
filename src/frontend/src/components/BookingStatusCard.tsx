@@ -24,14 +24,6 @@ type Props = {
 
 const SVG = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true, className: "shrink-0" } as const;
 
-function IconLock() {
-  return (
-    <svg {...SVG}>
-      <rect x="5" y="11" width="14" height="9" rx="2.5" />
-      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-    </svg>
-  );
-}
 function IconCheck({ size = 22, stroke = 3 }: { size?: number; stroke?: number }) {
   return (
     <svg {...SVG} width={size} height={size} strokeWidth={stroke}>
@@ -39,14 +31,6 @@ function IconCheck({ size = 22, stroke = 3 }: { size?: number; stroke?: number }
     </svg>
   );
 }
-function IconSpark() {
-  return (
-    <svg {...SVG}>
-      <path d="M12 3l2 5.5L19.5 10 14 12l-2 5.5L10 12 4.5 10 10 8.5z" />
-    </svg>
-  );
-}
-
 /** A step of «what is left to open the page»: a numbered circle (or a check once it is done), text and an action. */
 function StepRow({
   done,
@@ -111,8 +95,8 @@ export function BookingStatusCard({ settings, catalog, busy, canToggle, copied, 
   const servicesText = t("femme.booking.status.serviceDone", { offered, total: catalog.services.length });
   const prosText = t("femme.booking.status.professionalDone", { done: bookablePros, total: catalog.professionals.length });
 
-  const title =
-    view === "open" ? t("femme.booking.status.openTitle") : view === "ready" ? t("femme.booking.status.readyTitle") : t("femme.booking.status.closedTitle");
+  // Open: the switch's own label is the title («Accept bookings»). Closed or ready: what is left to do.
+  const title = view === "ready" ? t("femme.booking.status.readyTitle") : t("femme.booking.status.closedTitle");
   const hint =
     view === "open"
       ? t("femme.booking.status.openHint")
@@ -155,38 +139,34 @@ export function BookingStatusCard({ settings, catalog, busy, canToggle, copied, 
       data-testid="booking-summary"
       data-view={view}
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3">
-        <span
-          className={cn(
-            "inline-flex size-11 shrink-0 items-center justify-center rounded-full",
-            view === "incomplete" ? "bg-page text-ink-2" : "bg-success-lt text-success",
-          )}
-        >
-          {view === "incomplete" ? <IconLock /> : view === "ready" ? <IconSpark /> : <IconCheck />}
-        </span>
-        <div className="min-w-0 flex-1 basis-60">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-heading text-lg font-extrabold text-ink sm:text-xl">{title}</h3>
-            <Badge variant={accepting ? "success" : "secondary"} data-testid="booking-status">
-              {accepting ? t("femme.booking.accepting.statusOpen") : t("femme.booking.accepting.statusClosed")}
-            </Badge>
-          </div>
-          <p className="text-sm text-ink-2">{hint}</p>
+      {/* HU-94 · the switch is the title: no icon, no «Open / Closed» tag (the switch and the sentence say it). */}
+      <div className="flex min-w-0 items-start gap-3 sm:items-center" data-tour="booking-accepting" data-testid="booking-accepting-section">
+        <div className="flex shrink-0 items-center">
+          <Switch
+            id="booking-accepting"
+            checked={accepting}
+            disabled={busy || !canToggle}
+            onChange={(e) => onToggle(e.target.checked)}
+            className={cn("min-h-11 min-w-14 justify-center rounded-full", view === "ready" && "bg-primary-lt ring-2 ring-primary")}
+            data-testid="booking-accepting"
+          />
         </div>
-        <div className="flex flex-col items-start gap-1 sm:items-end" data-tour="booking-accepting" data-testid="booking-accepting-section">
-          <div className="flex min-h-11 items-center gap-3">
-            <Label htmlFor="booking-accepting" className="text-sm font-bold">
-              {t("femme.booking.accepting.label")}
-            </Label>
-            <Switch
-              id="booking-accepting"
-              checked={accepting}
-              disabled={busy || !canToggle}
-              onChange={(e) => onToggle(e.target.checked)}
-              className={view === "ready" ? "rounded-full ring-2 ring-primary ring-offset-4 ring-offset-surface" : undefined}
-              data-testid="booking-accepting"
-            />
-          </div>
+        <div className="min-w-0 flex-1">
+          {view === "open" ? (
+            <h3 className="font-heading text-lg font-extrabold text-ink sm:text-xl">
+              <Label htmlFor="booking-accepting" className="font-heading text-lg font-extrabold text-ink sm:text-xl">
+                {t("femme.booking.accepting.label")}
+              </Label>
+            </h3>
+          ) : (
+            <>
+              <Label htmlFor="booking-accepting" className="sr-only">
+                {t("femme.booking.accepting.label")}
+              </Label>
+              <h3 className="font-heading text-lg font-extrabold text-ink sm:text-xl">{title}</h3>
+            </>
+          )}
+          <p className="text-sm text-ink-2">{hint}</p>
           {view === "incomplete" && missing.length > 0 ? <span className="text-xs text-ink-3">{t("femme.booking.status.switchLocked")}</span> : null}
         </div>
       </div>
@@ -298,11 +278,26 @@ export function BookingStatusCard({ settings, catalog, busy, canToggle, copied, 
               </Button>
             ) : null}
           </div>
-          <p className="text-xs text-ink-3">{t("femme.booking.link.platformHint")}</p>
-          <div className="flex flex-wrap gap-2" data-testid="booking-open-summary">
-            <Badge variant="success">✓ {t("femme.booking.status.slugChip")}</Badge>
-            <Badge variant="success">✓ {servicesText}</Badge>
-            <Badge variant="success">✓ {prosText}</Badge>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-2" data-testid="booking-open-summary">
+            <span className="inline-flex items-center gap-1.5 font-semibold">
+              <span className="inline-flex text-success">
+                <IconCheck size={14} stroke={3} />
+              </span>
+              {t("femme.booking.status.slugChip")}
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-semibold">
+              <span className="inline-flex text-success">
+                <IconCheck size={14} stroke={3} />
+              </span>
+              {servicesText}
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-semibold">
+              <span className="inline-flex text-success">
+                <IconCheck size={14} stroke={3} />
+              </span>
+              {prosText}
+            </span>
+            <span className="text-xs text-ink-3">{t("femme.booking.link.platformHint")}</span>
           </div>
         </>
       )}

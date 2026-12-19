@@ -36,7 +36,6 @@
         "closedHint_other": "Nobody can book yet. Complete the {{count}} steps to be able to open it.",
         "readyTitle": "Everything is ready to open your page",
         "readyHint": "Once you turn on «Accept bookings», your clients can book from your link.",
-        "openTitle": "Your page is open",
         "openHint": "Clients can book from your link.",
         "progress": "{{done}} of {{total}} steps",
         "progressAria": "Steps to open your page",
@@ -72,8 +71,6 @@
       },
       "accepting": {
         "label": "Accept bookings",
-        "statusOpen": "Open",
-        "statusClosed": "Closed",
         "off": "Your page is closed: nobody can book.",
         "missing": {
           "SCHEDULE": "Enter that professional's working hours (Catalog → Professionals)."

@@ -160,7 +160,7 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await assignSlug(page, request, slug);
 
     await setSwitch(page, "booking-accepting", true);
-    await expect(page.getByText("Your page is open")).toBeVisible();
+    await expect(page.getByTestId("booking-summary")).toHaveAttribute("data-view", "open");
     expect(((await (await getPublicBooking(request, slug)).json()) as { available: boolean }).available).toBe(true);
 
     // The public page, in the same browser, with no further login needed.
@@ -169,7 +169,7 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
 
     await page.goto("/app/settings/booking");
     await setSwitch(page, "booking-accepting", false);
-    await expect(page.getByTestId("booking-status")).toHaveText("Closed");
+    await expect(page.getByTestId("booking-accepting")).not.toBeChecked();
     await expect(page.getByText("Everything is ready to open your page")).toBeVisible();
     expect(((await (await getPublicBooking(request, slug)).json()) as { available: boolean }).available).toBe(false);
   });
@@ -399,7 +399,7 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     // Always visible, whatever the tab: the switch, its status and the address.
     const summary = page.getByTestId("booking-summary");
     await expect(summary.getByTestId("booking-accepting")).toBeAttached();
-    await expect(summary.getByTestId("booking-status")).toHaveText("Closed");
+    await expect(summary.getByTestId("booking-accepting")).not.toBeChecked();
     await expect(summary.getByTestId("booking-link-section")).toBeVisible();
 
     // No WhatsApp (flag off for this salon) and no «Share» (no address yet): only three tabs.

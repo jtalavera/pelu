@@ -120,7 +120,7 @@ test.describe("HU-88 · Estado de «Reservas online» con pasos", () => {
 
     await expect(card).toHaveAttribute("data-view", "incomplete");
     await expect(card.getByRole("heading", { name: "Your page is closed" })).toBeVisible();
-    await expect(card.getByTestId("booking-status")).toHaveText("Closed");
+    await expect(card.getByTestId("booking-accepting")).not.toBeChecked();
     await expect(card.getByText("Nobody can book yet. Complete the 3 steps to be able to open it.")).toBeVisible();
 
     await expect(card.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
@@ -197,7 +197,7 @@ test.describe("HU-88 · Estado de «Reservas online» con pasos", () => {
     const card = summary(page);
     await expect(card).toHaveAttribute("data-view", "ready");
     await expect(card.getByRole("heading", { name: "Everything is ready to open your page" })).toBeVisible();
-    await expect(card.getByTestId("booking-status")).toHaveText("Closed");
+    await expect(card.getByTestId("booking-accepting")).not.toBeChecked();
     await expect(card.getByRole("progressbar")).toHaveCount(0);
     await expect(page.getByTestId("booking-missing")).toHaveCount(0);
 
@@ -223,8 +223,8 @@ test.describe("HU-88 · Estado de «Reservas online» con pasos", () => {
     await setSwitch(page, "booking-accepting", true);
     const card = summary(page);
     await expect(card).toHaveAttribute("data-view", "open");
-    await expect(card.getByRole("heading", { name: "Your page is open" })).toBeVisible();
-    await expect(card.getByTestId("booking-status")).toHaveText("Open");
+    await expect(card.getByRole("heading", { name: "Accept bookings" })).toBeVisible();
+    await expect(card.getByTestId("booking-accepting")).toBeChecked();
     await expect(card.getByTestId("booking-slug")).toContainText(slug);
     await expect(card.getByTestId("booking-open")).toHaveAttribute("href", new RegExp(`/r/${slug}$`));
 
@@ -256,7 +256,7 @@ test.describe("HU-88 · Estado de «Reservas online» con pasos", () => {
     const card = summary(page);
     await expect(card).toHaveAttribute("data-view", "ready");
     await expect(card.getByRole("heading", { name: "Everything is ready to open your page" })).toBeVisible();
-    await expect(card.getByTestId("booking-status")).toHaveText("Closed");
+    await expect(card.getByTestId("booking-accepting")).not.toBeChecked();
     await expect(page.getByTestId("booking-accepting")).toBeEnabled();
   });
 
@@ -327,7 +327,7 @@ test.describe("HU-88 · Estado de «Reservas online» con pasos", () => {
         return { text, bg };
       });
 
-    for (const id of ["booking-status", "booking-missing-SERVICE", "booking-step-professionals"]) {
+    for (const id of ["booking-missing-SERVICE", "booking-step-professionals"]) {
       const c = await colors(id);
       expect(c.text, `${id}: el texto no se pierde en el fondo`).not.toBe(c.bg);
     }
