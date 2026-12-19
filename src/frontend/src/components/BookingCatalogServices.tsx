@@ -230,10 +230,11 @@ export function BookingCatalogServices({ catalog, offered, onSetServices }: Prop
             </div>
           </div>
 
-          {/* The services and the «Showing 12 of N» line sit in a block with a minimum height for a full preview (12 services in two
-              columns plus that line): switching between a short and a long category then does not make the page grow and shrink,
-              which moved the whole screen. Below `sm` the services are one column and this screen is a step of its own, so no minimum. */}
-          <div className="flex min-w-0 flex-col gap-4 sm:min-h-[28rem]" data-testid="booking-category-services">
+          {/* The services and the «Showing 12 of N» line sit in a block of FIXED height (room for 12 services in two columns plus that
+              line, scrolling inside if a long name needs more): switching between a short and a long category then does not make the
+              page grow and shrink, which moved the whole screen. Below `sm` the services are one column and this screen is a step of
+              its own, so no fixed height. */}
+          <div className="flex min-w-0 flex-col gap-4 sm:h-[36rem] sm:overflow-y-auto" data-testid="booking-category-services">
             {shown.length === 0 ? (
               <Text variant="muted" data-testid="booking-category-empty">
                 {t("femme.booking.catalog.noResults")}

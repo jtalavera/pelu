@@ -218,8 +218,9 @@ test.describe("HU-RSV-07 · Aprobar reservas online (pantallas)", () => {
     const appt = page.getByTestId(`calendar-appt-${r.id}`).first();
     // The turno is 4+ days ahead: it may be in this week or in the next one (look at each loaded week).
     await expect(page.getByTestId("calendar-range-label")).toBeVisible();
-    for (let i = 0; i < 2; i++) {
-      await page.waitForLoadState("networkidle");
+    for (let i = 0; i < 3; i++) {
+      // Give each loaded week a moment to draw its cards before deciding the turno is not in it.
+      await appt.waitFor({ state: "visible", timeout: 4_000 }).catch(() => undefined);
       if ((await appt.count()) > 0) break;
       await page.getByRole("button", { name: /Next/ }).first().click();
     }
