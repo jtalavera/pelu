@@ -153,7 +153,7 @@ test("AC3 · AC4 · Inicio separa «Ya pagado» de «Falta pagar», explica la b
   await expect(page.getByTestId("home-pending-amount")).toContainText("80.000");
   await expect(page.getByTestId("home-pending")).toContainText("2 professionals");
 
-  // The bar has a legend with the money of each state.
+  // The ring is explained by the list of states, each with the money it holds.
   await expect(page.getByTestId("home-bar")).toBeVisible();
   for (const [state, label] of [
     ["UNSETTLED", "Not settled"],
@@ -161,9 +161,9 @@ test("AC3 · AC4 · Inicio separa «Ya pagado» de «Falta pagar», explica la b
     ["APPROVED", "Approved"],
     ["PAID", "Paid"],
   ] as const) {
-    await expect(page.getByTestId(`home-legend-${state}`)).toContainText(label);
+    await expect(page.getByTestId(`home-step-${state}`)).toContainText(label);
   }
-  await expect(page.getByTestId("home-legend-PAID")).toContainText("40.000");
+  await expect(page.getByTestId("home-step-PAID")).toContainText("40.000");
 
   // «What is left to do»: people and money per step, and the next action.
   await expect(page.getByTestId("home-step-UNSETTLED").getByTestId("home-step-people")).toHaveText("1 professional");
