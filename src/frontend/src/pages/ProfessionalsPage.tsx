@@ -50,6 +50,8 @@ type Schedule = {
   endTime: string;
   active: boolean;
 };
+type ProfTab = "data" | "schedule" | "access";
+
 type Professional = {
   id: number;
   fullName: string;
@@ -176,8 +178,8 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
   // modal state
   const [modalOpen, setModalOpen] = useState(false);
   const [savedProfessional, setSavedProfessional] = useState<Professional | null>(null);
-  const [moreOptionsOpen, setMoreOptionsOpen] = useState(false);
-  const [scheduleOpen, setScheduleOpen] = useState(false);
+  // HU-99: the edit dialog has three tabs so it never grows past one screen.
+  const [tab, setTab] = useState<ProfTab>("data");
 
   // form
   const [fullName, setFullName] = useState("");
@@ -271,7 +273,7 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
 
   // Errors of fields that live under "Más opciones" must never stay hidden.
   useEffect(() => {
-    if (detailErrors?.email || detailErrors?.pin || detailErrors?.photo) setMoreOptionsOpen(true);
+    if (detailErrors?.email || detailErrors?.pin || detailErrors?.photo) setTab("access");
   }, [detailErrors]);
 
   function resetDetailForm(p: Professional | null) {
@@ -313,8 +315,7 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
 
   function openNew() {
     setSavedProfessional(null);
-    setMoreOptionsOpen(false);
-    setScheduleOpen(false);
+    setTab("data");
     resetDetailForm(null);
     resetScheduleForm(null);
     setEditSuccess(false);
@@ -324,8 +325,7 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
 
   function openEdit(p: Professional) {
     setSavedProfessional(p);
-    setMoreOptionsOpen(false);
-    setScheduleOpen(false);
+    setTab("data");
     resetDetailForm(p);
     resetScheduleForm(p);
     setEditSuccess(false);
@@ -370,7 +370,7 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
       const rawEnd = row.endTime.trim();
       const fail = (msg: string) => {
         setScheduleErrors({ schedules: msg });
-        setScheduleOpen(true);
+        setTab("schedule");
         return null;
       };
       if (!rawStart || !rawEnd) return fail(t("femme.professionals.form.scheduleDayIncomplete"));
@@ -389,7 +389,7 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
     if (!breakEnabled) return { enabled: false };
     const fail = (errs: { time?: string; days?: string; name?: string }) => {
       setBreakErrors(errs);
-      setScheduleOpen(true);
+      setTab("schedule");
       return "invalid" as const;
     };
     const start = normalizeTime(breakStart);
@@ -422,7 +422,8 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
       errs.email = t("femme.professionals.form.systemAccessNoEmail");
     }
     if (errs.fullName || errs.phone || errs.email) {
-      if (errs.email) setMoreOptionsOpen(true);
+      if (errs.fullName || errs.phone) setTab("data");
+      else if (errs.email) setTab("access");
       setDetailErrors((prev) => ({
         ...errs,
         ...(prev?.photo ? { photo: prev.photo } : {}),
@@ -431,12 +432,12 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
     }
     const pinTrim = pin.trim();
     if (pinTouched && pinTrim && !/^\d{4,7}$/.test(pinTrim)) {
-      setMoreOptionsOpen(true);
+      setTab("access");
       setDetailErrors((prev) => ({ ...(prev ?? {}), pin: t("femme.professionals.form.pinErrorFormat") }));
       return;
     }
     if (detailErrors?.photo) {
-      setMoreOptionsOpen(true);
+      setTab("access");
       return;
     }
     const scheduleBody = buildScheduleOrError();
@@ -837,6 +838,38 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
             </Alert>
           ) : null}
 
+          <div role="tablist" aria-label={t("femme.professionals.editTabs.aria")} className="flex gap-1 overflow-x-auto border-b border-line">
+            {(["data", "schedule", "access"] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                id={`prof-tab-${k}`}
+                aria-selected={tab === k}
+                aria-controls={`prof-panel-${k}`}
+                data-testid={`prof-tab-${k}`}
+                tabIndex={tab === k ? 0 : -1}
+                onClick={() => setTab(k)}
+                onKeyDown={(e) => {
+                  const order = ["data", "schedule", "access"] as const;
+                  const i = order.indexOf(k);
+                  const next = e.key === "ArrowRight" ? order[(i + 1) % 3] : e.key === "ArrowLeft" ? order[(i + 2) % 3] : null;
+                  if (!next) return;
+                  e.preventDefault();
+                  setTab(next);
+                  document.getElementById(`prof-tab-${next}`)?.focus();
+                }}
+                className={`-mb-px min-h-11 shrink-0 whitespace-nowrap border-b-[3px] px-3 text-sm font-semibold transition-colors sm:px-4 sm:text-base ${
+                  tab === k ? "border-primary font-extrabold text-primary" : "border-transparent text-ink-2 hover:text-ink"
+                }`}
+              >
+                {t(`femme.professionals.editTabs.${k}`)}
+              </button>
+            ))}
+          </div>
+
+          {tab === "data" ? (
+          <div id="prof-panel-data" role="tabpanel" aria-labelledby="prof-tab-data" className="flex flex-col gap-4">
           <div>
             <Label htmlFor="prof-name">{t("femme.professionals.form.fullName")}</Label>
             <Input
@@ -895,10 +928,10 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
             <FieldValidationError id="prof-phone-err">{detailErrors?.phone}</FieldValidationError>
           </div>
 
-          {/* ── Schedule: summary + "Cambiar" (new professionals start Monday to Saturday, 09:00 to 18:00) ── */}
+          {/* ── Schedule summary (the days and the break are edited in the «Horario y descanso» tab) ── */}
           <div data-testid="prof-schedule-block">
             <Label>{t("femme.catalog.scheduleLabel")}</Label>
-            <div className="mt-1 flex flex-col gap-2 rounded-xl border border-line p-3">
+            <div className="mt-1 flex flex-col gap-1 rounded-xl border border-line p-3">
               <div className="flex items-center justify-between gap-3">
                 <span className="min-w-0 text-sm font-semibold text-ink" data-testid="prof-schedule-summary">
                   {scheduleSummary}
@@ -908,15 +941,23 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
                   variant="ghost"
                   className="min-h-11 text-primary"
                   data-testid="prof-schedule-toggle"
-                  aria-expanded={scheduleOpen}
-                  onClick={() => setScheduleOpen((o) => !o)}
+                  onClick={() => setTab("schedule")}
                 >
-                  {scheduleOpen ? t("femme.catalog.scheduleDone") : t("femme.catalog.scheduleChange")}
+                  {t("femme.professionals.editTabs.scheduleEdit")}
                 </Button>
               </div>
-              {scheduleOpen ? (
-                <div className="flex flex-col gap-3">
-                  <Text variant="muted">{t("femme.professionals.form.scheduleLead")}</Text>
+              <FieldValidationError id="prof-sched-err-summary">{scheduleErrors?.schedules}</FieldValidationError>
+            </div>
+          </div>
+          </div>
+          ) : null}
+
+          {tab === "schedule" ? (
+          <div id="prof-panel-schedule" role="tabpanel" aria-labelledby="prof-tab-schedule" data-testid="prof-schedule-panel">
+            <div className="flex flex-col gap-3">
+                  <p className="text-sm font-semibold text-ink" data-testid="prof-schedule-summary">
+                    {scheduleSummary}
+                  </p>
                   <div className="flex flex-col gap-1.5">
                     {DAYS.map((d) => {
                       const row = schedules.find((s) => s.dayOfWeek === d.value) ?? {
@@ -1107,32 +1148,13 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
                   <FieldValidationError id="prof-sched-err">
                     {scheduleErrors?.schedules}
                   </FieldValidationError>
-                </div>
-              ) : (
-                <FieldValidationError id="prof-sched-err">
-                  {scheduleErrors?.schedules}
-                </FieldValidationError>
-              )}
             </div>
           </div>
+          ) : null}
 
-          {/* ── Más opciones: email, PIN, system access and photo ── */}
-          <div className="border-t border-line">
-            <button
-              type="button"
-              className="flex min-h-12 w-full items-center justify-between text-left font-bold text-ink"
-              aria-expanded={moreOptionsOpen}
-              aria-controls="prof-more-options"
-              data-testid="prof-more-options-toggle"
-              onClick={() => setMoreOptionsOpen((o) => !o)}
-            >
-              {t("femme.catalog.moreOptions")}
-              <span aria-hidden className={`text-ink-3 transition-transform ${moreOptionsOpen ? "rotate-180" : ""}`}>
-                ⌄
-              </span>
-            </button>
-            {moreOptionsOpen ? (
-              <div id="prof-more-options" className="flex flex-col gap-4 pb-2">
+          {/* ── «Acceso»: email, PIN, system access and photo ── */}
+          {tab === "access" ? (
+              <div id="prof-panel-access" role="tabpanel" aria-labelledby="prof-tab-access" data-testid="prof-access-panel" className="flex flex-col gap-4">
                 <div>
                   <Label htmlFor="prof-email">{t("femme.professionals.form.email")}</Label>
                   <Input
@@ -1313,8 +1335,7 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
               </div>
 
               </div>
-            ) : null}
-          </div>
+          ) : null}
 
           <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
             <Button type="button" variant="secondary" onClick={closeModal} className="min-h-11">

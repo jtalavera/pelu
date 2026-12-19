@@ -5347,6 +5347,13 @@
       }
     },
     "professionals": {
+      "editTabs": {
+        "aria": "Professional sections",
+        "data": "Details",
+        "schedule": "Schedule and break",
+        "access": "Access",
+        "scheduleEdit": "Edit"
+      },
       "title": "Professionals",
       "lead": "Manage salon professionals and their weekly schedules.",
       "loading": "Loading…",
