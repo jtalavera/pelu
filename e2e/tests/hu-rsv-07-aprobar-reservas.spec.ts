@@ -227,6 +227,14 @@ test.describe("HU-RSV-07 · Aprobar reservas online (pantallas)", () => {
     await expect(page.getByTestId(`online-badge-${r.id}`).first()).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId(`online-badge-${r.id}`).first()).toHaveText("Online");
 
+    // Nothing in the week card is cut: the «Online» word and the status icon lie inside the card's box.
+    const card = (await appt.boundingBox())!;
+    for (const id of [`online-badge-${r.id}`, `confirmed-check-${r.id}`]) {
+      const box = await appt.getByTestId(id).boundingBox();
+      expect(box, id).not.toBeNull();
+      expect(box!.x + box!.width, `${id} no se corta por la derecha`).toBeLessThanOrEqual(card.x + card.width + 0.5);
+    }
+
     await appt.click();
     await expect(page.getByRole("dialog").getByTestId(`online-badge-${r.id}`)).toBeVisible();
   });

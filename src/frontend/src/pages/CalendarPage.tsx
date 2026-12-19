@@ -1445,7 +1445,8 @@ export default function CalendarPage() {
                                   </span>
                                   {!narrow && nameEl}
                                   <span style={{ display: "flex", alignItems: "center", gap: 3, flex: "none" }}>
-                                    {appt.source === "ONLINE" && <OnlineBadge appointmentId={appt.id} />}
+                                    {/* Narrow cards only get a dot here; wide ones show the word on the second line, so no icon is ever cut. */}
+                                    {appt.source === "ONLINE" && narrow && <OnlineBadge appointmentId={appt.id} compact />}
                                     {appt.patchAlert && (
                                       <span
                                         role="img"
@@ -1504,18 +1505,25 @@ export default function CalendarPage() {
                                 </span>
                                 {narrow && <span style={{ display: "flex", marginTop: 1 }}>{nameEl}</span>}
                                 {!narrow && (
-                                  <span
-                                    style={{
-                                      display: "block",
-                                      marginTop: 2,
-                                      fontSize: 11,
-                                      color: "rgb(var(--fb-ink-3))",
-                                      whiteSpace: "nowrap",
-                                      overflow: "hidden",
-                                      textOverflow: "ellipsis",
-                                    }}
-                                  >
-                                    {highlight(appt.serviceName)}
+                                  <span style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 2, minWidth: 0 }}>
+                                    {appt.source === "ONLINE" && (
+                                      <span style={{ display: "inline-flex", flex: "none" }}>
+                                        <OnlineBadge appointmentId={appt.id} flush />
+                                      </span>
+                                    )}
+                                    <span
+                                      style={{
+                                        display: "block",
+                                        minWidth: 0,
+                                        fontSize: 11,
+                                        color: "rgb(var(--fb-ink-3))",
+                                        whiteSpace: "nowrap",
+                                        overflow: "hidden",
+                                        textOverflow: "ellipsis",
+                                      }}
+                                    >
+                                      {highlight(appt.serviceName)}
+                                    </span>
                                   </span>
                                 )}
                               </button>
