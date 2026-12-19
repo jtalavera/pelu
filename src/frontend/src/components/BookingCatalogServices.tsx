@@ -230,48 +230,53 @@ export function BookingCatalogServices({ catalog, offered, onSetServices }: Prop
             </div>
           </div>
 
-          {shown.length === 0 ? (
-            <Text variant="muted" data-testid="booking-category-empty">
-              {t("femme.booking.catalog.noResults")}
-            </Text>
-          ) : (
-            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label={picked.label}>
-              {shown.map((s) => {
-                const checked = offered.has(s.id);
-                return (
-                  <li key={s.id} className="min-w-0">
-                    <label
-                      htmlFor={`booking-service-${s.id}`}
-                      className={cn(
-                        "flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 transition-colors",
-                        checked ? "border-primary-md bg-primary-lt" : "border-line bg-surface hover:bg-primary-lt/50",
-                      )}
-                    >
-                      <Checkbox
-                        id={`booking-service-${s.id}`}
-                        checked={checked}
-                        onChange={(e) => onSetServices([s.id], e.target.checked)}
-                        data-testid={`booking-service-${s.id}`}
-                      />
-                      <span className="min-w-0 break-words text-sm leading-snug">
-                        <span className="block font-bold text-ink">{s.name}</span>
-                        <span className="text-ink-3">{t("femme.booking.catalog.minutes", { count: s.durationMinutes })}</span>
-                      </span>
-                    </label>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+          {/* The services and the «Showing 12 of N» line sit in a block with a minimum height for a full preview (12 services in two
+              columns plus that line): switching between a short and a long category then does not make the page grow and shrink,
+              which moved the whole screen. Below `sm` the services are one column and this screen is a step of its own, so no minimum. */}
+          <div className="flex min-w-0 flex-col gap-4 sm:min-h-[28rem]" data-testid="booking-category-services">
+            {shown.length === 0 ? (
+              <Text variant="muted" data-testid="booking-category-empty">
+                {t("femme.booking.catalog.noResults")}
+              </Text>
+            ) : (
+              <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label={picked.label}>
+                {shown.map((s) => {
+                  const checked = offered.has(s.id);
+                  return (
+                    <li key={s.id} className="min-w-0">
+                      <label
+                        htmlFor={`booking-service-${s.id}`}
+                        className={cn(
+                          "flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 transition-colors",
+                          checked ? "border-primary-md bg-primary-lt" : "border-line bg-surface hover:bg-primary-lt/50",
+                        )}
+                      >
+                        <Checkbox
+                          id={`booking-service-${s.id}`}
+                          checked={checked}
+                          onChange={(e) => onSetServices([s.id], e.target.checked)}
+                          data-testid={`booking-service-${s.id}`}
+                        />
+                        <span className="min-w-0 break-words text-sm leading-snug">
+                          <span className="block font-bold text-ink">{s.name}</span>
+                          <span className="text-ink-3">{t("femme.booking.catalog.minutes", { count: s.durationMinutes })}</span>
+                        </span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
 
-          {truncated ? (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-3 text-sm text-ink-3" data-testid="booking-category-truncated">
-              <span>{t("femme.booking.catalog.shownOf", { shown: shown.length, total: detailVisible.length })}</span>
-              <Button type="button" variant="ghost" className={ACTION_BUTTON} onClick={() => setExpandedKey(picked.key)} data-testid="booking-category-show-all">
-                {t("femme.booking.catalog.showAll", { total: detailVisible.length })}
-              </Button>
-            </div>
-          ) : null}
+            {truncated ? (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-3 text-sm text-ink-3" data-testid="booking-category-truncated">
+                <span>{t("femme.booking.catalog.shownOf", { shown: shown.length, total: detailVisible.length })}</span>
+                <Button type="button" variant="ghost" className={ACTION_BUTTON} onClick={() => setExpandedKey(picked.key)} data-testid="booking-category-show-all">
+                  {t("femme.booking.catalog.showAll", { total: detailVisible.length })}
+                </Button>
+              </div>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </div>
