@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { loginAsDemo } from "../fixtures/auth";
-import { professionalFormDialog } from "../fixtures/ui";
-import { goToCatalog, openProfessionalMoreOptions } from "../fixtures/catalog";
+import { professionalFormDialog, setSwitchChecked } from "../fixtures/ui";
+import { goToCatalog, openProfessionalMoreOptions, openProfessionalPin } from "../fixtures/catalog";
 
 /** Catalog redesign: one Save creates the professional and its default schedule, then closes. */
 async function clickSaveAndCloseModal(page: Page, dlg: Locator) {
@@ -23,7 +23,11 @@ test.describe("HU-22 · Asignar PIN a profesional", () => {
     await goToCatalog(page, "professionals");
     await page.getByRole("button", { name: "+ New professional" }).click();
     const dlg = professionalFormDialog(page);
+    // HU-101: the field appears when the «En el dispositivo del salón» switch is turned on.
     await openProfessionalMoreOptions(page);
+    await expect(dlg.locator("#prof-pin-enabled")).not.toBeChecked();
+    await expect(dlg.locator("#prof-pin")).toHaveCount(0);
+    await openProfessionalPin(page);
     await expect(dlg.locator("#prof-pin")).toBeVisible();
   });
 
@@ -32,7 +36,7 @@ test.describe("HU-22 · Asignar PIN a profesional", () => {
     await goToCatalog(page, "professionals");
     await page.getByRole("button", { name: "+ New professional" }).click();
     const dlg = professionalFormDialog(page);
-    await openProfessionalMoreOptions(page);
+    await openProfessionalPin(page);
     await expect(dlg.locator("#prof-pin")).toHaveAttribute("type", "password");
   });
 
@@ -41,8 +45,8 @@ test.describe("HU-22 · Asignar PIN a profesional", () => {
     await goToCatalog(page, "professionals");
     await page.getByRole("button", { name: "+ New professional" }).click();
     const dlg = professionalFormDialog(page);
-    await openProfessionalMoreOptions(page);
     await dlg.getByLabel("Full name").fill(`E2E PIN ${Date.now()}`);
+    await openProfessionalPin(page);
     await dlg.locator("#prof-pin").fill("abcd");
     await dlg.getByTestId("prof-save").click();
     await expect(dlg.getByText(/PIN must be between 4 and 7 numeric digits/)).toBeVisible();
@@ -53,8 +57,8 @@ test.describe("HU-22 · Asignar PIN a profesional", () => {
     await goToCatalog(page, "professionals");
     await page.getByRole("button", { name: "+ New professional" }).click();
     const dlg = professionalFormDialog(page);
-    await openProfessionalMoreOptions(page);
     await dlg.getByLabel("Full name").fill(`E2E PIN Short ${Date.now()}`);
+    await openProfessionalPin(page);
     await dlg.locator("#prof-pin").fill("123");
     await dlg.getByTestId("prof-save").click();
     await expect(dlg.getByText(/PIN must be between 4 and 7 numeric digits/)).toBeVisible();
@@ -65,8 +69,8 @@ test.describe("HU-22 · Asignar PIN a profesional", () => {
     await goToCatalog(page, "professionals");
     await page.getByRole("button", { name: "+ New professional" }).click();
     const dlg = professionalFormDialog(page);
-    await openProfessionalMoreOptions(page);
     await dlg.getByLabel("Full name").fill(`E2E PIN Long ${Date.now()}`);
+    await openProfessionalPin(page);
     await dlg.locator("#prof-pin").fill("12345678");
     await dlg.getByTestId("prof-save").click();
     await expect(dlg.getByText(/PIN must be between 4 and 7 numeric digits/)).toBeVisible();
@@ -80,8 +84,8 @@ test.describe("HU-22 · Asignar PIN a profesional", () => {
     const pin4 = String(suffix).slice(-4);
     await page.getByRole("button", { name: "+ New professional" }).click();
     const dlg = professionalFormDialog(page);
-    await openProfessionalMoreOptions(page);
     await dlg.getByLabel("Full name").fill(name);
+    await openProfessionalPin(page);
     await dlg.locator("#prof-pin").fill(pin4);
     await clickSaveAndCloseModal(page, dlg);
   });
@@ -94,8 +98,8 @@ test.describe("HU-22 · Asignar PIN a profesional", () => {
     const pin7 = String(suffix).slice(-7);
     await page.getByRole("button", { name: "+ New professional" }).click();
     const dlg = professionalFormDialog(page);
-    await openProfessionalMoreOptions(page);
     await dlg.getByLabel("Full name").fill(name);
+    await openProfessionalPin(page);
     await dlg.locator("#prof-pin").fill(pin7);
     await clickSaveAndCloseModal(page, dlg);
   });
@@ -109,8 +113,8 @@ test.describe("HU-22 · Asignar PIN a profesional", () => {
     const name1 = `E2E DupPin1 ${Date.now()}`;
     await page.getByRole("button", { name: "+ New professional" }).click();
     let dlg = professionalFormDialog(page);
-    await openProfessionalMoreOptions(page);
     await dlg.getByLabel("Full name").fill(name1);
+    await openProfessionalPin(page);
     await dlg.locator("#prof-pin").fill(pin);
     await clickSaveAndCloseModal(page, dlg);
 
@@ -122,8 +126,8 @@ test.describe("HU-22 · Asignar PIN a profesional", () => {
     const name2 = `E2E DupPin2 ${Date.now()}`;
     await page.getByRole("button", { name: "+ New professional" }).click();
     dlg = professionalFormDialog(page);
-    await openProfessionalMoreOptions(page);
     await dlg.getByLabel("Full name").fill(name2);
+    await openProfessionalPin(page);
     await dlg.locator("#prof-pin").fill(pin);
     await dlg.getByTestId("prof-save").click();
     await expect(dlg.getByText(/already assigned/i)).toBeVisible();
@@ -140,15 +144,15 @@ test.describe("HU-22 · Asignar PIN a profesional", () => {
     await clickSaveAndCloseModal(page, dlg);
   });
 
-  test("HU-22 · 8 PIN existente puede eliminarse dejando el campo vacío", async ({ page }) => {
+  test("HU-22 · 8 PIN existente puede eliminarse apagando el interruptor del PIN", async ({ page }) => {
     await loginAsDemo(page);
     await goToCatalog(page, "professionals");
     const name = `E2E ClearPin ${Date.now()}`;
 
     await page.getByRole("button", { name: "+ New professional" }).click();
     let dlg = professionalFormDialog(page);
-    await openProfessionalMoreOptions(page);
     await dlg.getByLabel("Full name").fill(name);
+    await openProfessionalPin(page);
     await dlg.locator("#prof-pin").fill(String(Date.now()).slice(-6));
     await clickSaveAndCloseModal(page, dlg);
 
@@ -161,10 +165,21 @@ test.describe("HU-22 · Asignar PIN a profesional", () => {
     await row.click();
     dlg = professionalFormDialog(page);
     await openProfessionalMoreOptions(page);
+    // The saved PIN is there (masked) and the switch is on.
+    await expect(dlg.locator("#prof-pin-enabled")).toBeChecked();
     await expect(dlg.locator("#prof-pin")).toHaveAttribute("type", "password");
-    // Catalog redesign: saving closes the form and a notice confirms it on the list.
+    // Turning it off warns that saving deletes it, and saving deletes it.
+    await setSwitchChecked(dlg.locator("#prof-pin-enabled"), false);
+    await expect(dlg.getByTestId("prof-pin-off-warning")).toBeVisible();
     await dlg.getByTestId("prof-save").click();
     await expect(page.getByRole("alert").filter({ hasText: "Changes saved successfully." })).toBeVisible();
     await expect(dlg).toHaveCount(0);
+
+    // Reopened: no PIN any more.
+    await row.click();
+    dlg = professionalFormDialog(page);
+    await openProfessionalMoreOptions(page);
+    await expect(dlg.locator("#prof-pin-enabled")).not.toBeChecked();
+    await expect(dlg.locator("#prof-pin")).toHaveCount(0);
   });
 });

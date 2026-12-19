@@ -70,15 +70,17 @@ test.describe("HU-99 · Editar profesional con pestañas", () => {
     await expect(dlg.getByTestId("prof-schedule-summary")).not.toContainText("13:00");
   });
 
-  test("AC3: correo, PIN y foto están en «Access» y ya no hay «More options»", async ({ page, request }) => {
+  test("AC3: correo y PIN están en «Access», la foto en «Details» y ya no hay «More options»", async ({ page, request }) => {
     const pro = await newPro(request);
     const dlg = await openEdit(page, pro.id, pro.name);
     await expect(dlg.getByText("More options")).toHaveCount(0);
     await expect(dlg.locator("#prof-email")).toHaveCount(0);
+    // HU-101: the photo is not about signing in, so it lives with the other details.
+    await expect(dlg.locator("#prof-photo-file")).toBeAttached();
     await openProfessionalMoreOptions(page);
     await expect(dlg.locator("#prof-email")).toBeVisible();
-    await expect(dlg.locator("#prof-pin")).toBeVisible();
-    await expect(dlg.locator("#prof-photo-file")).toBeAttached();
+    await expect(dlg.locator("#prof-pin-enabled")).toBeAttached();
+    await expect(dlg.locator("#prof-photo-file")).toHaveCount(0);
   });
 
   test("AC4: lo escrito se conserva al cambiar de pestaña", async ({ page, request }) => {

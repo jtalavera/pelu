@@ -21,6 +21,7 @@ import { translateApiError, parseApiErrorMessage } from "../api/parseApiErrorMes
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { unlockProfessionalPin } from "../api/sharedDevices";
 import { FieldValidationError } from "../components/FieldValidationError";
+import { AccessWayCard } from "../components/AccessWayCard";
 import {
   ProfessionalAccessSection,
   type ProfessionalAccessStatus,
@@ -189,6 +190,8 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
   const [photoDataUrl, setPhotoDataUrl] = useState("");
   const [pin, setPin] = useState("");
   const [pinTouched, setPinTouched] = useState(false);
+  /** HU-101: the «PIN» switch. Off = no PIN (a saved one is deleted on save). */
+  const [pinEnabled, setPinEnabled] = useState(false);
   const [systemAccessAllowed, setSystemAccessAllowed] = useState(false);
   const [accessGrantedMessage, setAccessGrantedMessage] = useState<string | null>(null);
   // Issue #38 (2): confirmation before saving an email change of a professional with access.
@@ -273,7 +276,8 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
 
   // Errors of fields that live under "Más opciones" must never stay hidden.
   useEffect(() => {
-    if (detailErrors?.email || detailErrors?.pin || detailErrors?.photo) setTab("access");
+    if (detailErrors?.email || detailErrors?.pin) setTab("access");
+    else if (detailErrors?.photo) setTab("data");
   }, [detailErrors]);
 
   function resetDetailForm(p: Professional | null) {
@@ -284,6 +288,7 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
     setPhotoDataUrl(p?.photoDataUrl ?? "");
     setPin("");
     setPinTouched(false);
+    setPinEnabled(p?.hasPinSet ?? false);
     setSystemAccessAllowed(p?.systemAccessAllowed ?? false);
     setAccessGrantedMessage(null);
     setPinUnlockedMessage(null);
@@ -431,13 +436,19 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
       return;
     }
     const pinTrim = pin.trim();
-    if (pinTouched && pinTrim && !/^\d{4,7}$/.test(pinTrim)) {
+    if (pinEnabled && pinTouched && pinTrim && !/^\d{4,7}$/.test(pinTrim)) {
       setTab("access");
       setDetailErrors((prev) => ({ ...(prev ?? {}), pin: t("femme.professionals.form.pinErrorFormat") }));
       return;
     }
-    if (detailErrors?.photo) {
+    // HU-101: with the switch on there must be a PIN — a saved one, or a new one typed now.
+    if (pinEnabled && !pinTrim && (!savedProfessional?.hasPinSet || pinTouched)) {
       setTab("access");
+      setDetailErrors((prev) => ({ ...(prev ?? {}), pin: t("femme.professionals.access.pinRequired") }));
+      return;
+    }
+    if (detailErrors?.photo) {
+      setTab("data");
       return;
     }
     const scheduleBody = buildScheduleOrError();
@@ -458,7 +469,8 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
         phone: phone.trim() || null,
         email: email.trim() || null,
         photoDataUrl: photoDataUrl.trim(),
-        pin: pinTouched ? (pinTrim || null) : undefined,
+        // Switch off deletes a saved PIN; switch on only sends a PIN she typed now.
+        pin: !pinEnabled ? (savedProfessional?.hasPinSet ? null : undefined) : pinTouched ? pinTrim : undefined,
         systemAccessAllowed,
       };
       const isNew = savedProfessional === null;
@@ -945,6 +957,59 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
             <FieldValidationError id="prof-phone-err">{detailErrors?.phone}</FieldValidationError>
           </div>
 
+          <div>
+            <Label htmlFor="prof-photo-file">{t("femme.professionals.form.photoDataUrl")}</Label>
+            <input
+              ref={photoFileInputRef}
+              id="prof-photo-file"
+              type="file"
+              accept={PROFESSIONAL_PHOTO_ACCEPT}
+              className="sr-only"
+              aria-invalid={detailErrors?.photo ? true : undefined}
+              aria-describedby={
+                [detailErrors?.photo && "prof-photo-err", "prof-photo-help"].filter(Boolean).join(" ") ||
+                "prof-photo-help"
+              }
+              aria-label={t("femme.professionals.form.photoChooseFile")}
+              onChange={(e) => void onPhotoFileChange(e)}
+            />
+            <div className="mt-1 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 w-full sm:w-auto"
+                onClick={() => photoFileInputRef.current?.click()}
+              >
+                {photoDataUrl
+                  ? t("femme.professionals.form.photoChangeFile")
+                  : t("femme.professionals.form.photoChooseFile")}
+              </Button>
+              {photoDataUrl ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="min-h-11 w-full sm:w-auto"
+                  onClick={clearProfessionalPhoto}
+                >
+                  {t("femme.professionals.form.photoRemove")}
+                </Button>
+              ) : null}
+            </div>
+            {photoDataUrl ? (
+              <div className="mt-3">
+                <img
+                  src={photoDataUrl}
+                  alt={t("femme.professionals.form.photoPreviewAlt")}
+                  className="h-24 w-24 max-h-32 max-w-32 rounded-md border border-line object-cover object-center"
+                />
+              </div>
+            ) : null}
+            <FieldValidationError id="prof-photo-err">{detailErrors?.photo}</FieldValidationError>
+            <Text variant="muted" className="mt-1 text-xs" id="prof-photo-help">
+              {t("femme.professionals.form.photoHelp")}
+            </Text>
+          </div>
+
           {/* ── Schedule summary (the days and the break are edited in the «Horario y descanso» tab) ── */}
           <div data-testid="prof-schedule-block">
             <Label>{t("femme.catalog.scheduleLabel")}</Label>
@@ -1169,75 +1234,65 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
           </div>
           ) : null}
 
-          {/* ── «Acceso»: email, PIN, system access and photo ── */}
+          {/* ── «Acceso» (HU-101): the two ways of signing in, each with its own switch ── */}
           {tab === "access" ? (
               <div id="prof-panel-access" role="tabpanel" aria-labelledby="prof-tab-access" data-testid="prof-access-panel" className="flex flex-col gap-4">
-                <div>
-                  <Label htmlFor="prof-email">{t("femme.professionals.form.email")}</Label>
-                  <Input
-                    id="prof-email"
-                    type="email"
-                    inputMode="email"
-                    autoComplete="email"
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      setDetailErrors((prev) => (prev ? { ...prev, email: undefined } : prev));
-                    }}
-                    onBlur={() => {
-                      const trimmed = email.trim();
-                      if (trimmed && !isValidEmail(trimmed)) {
-                        setDetailErrors((prev) => ({
-                          ...(prev ?? {}),
-                          email: t("femme.professionals.form.emailInvalid"),
-                        }));
-                      }
-                    }}
-                    placeholder={t("femme.professionals.form.emailPlaceholder")}
-                    aria-invalid={detailErrors?.email ? "true" : "false"}
-                    aria-describedby={detailErrors?.email ? "prof-email-err" : undefined}
-                  />
-                  <FieldValidationError id="prof-email-err">{detailErrors?.email}</FieldValidationError>
-                  {emailChangesAccess ? (
-                    <Alert variant="warning" className="mt-2" data-testid="prof-email-change-warning">
-                      {systemAccessAllowed
-                        ? t("femme.professionals.form.emailChangeWarningAccessOn", {
-                            oldEmail: savedProfessional?.email ?? "",
-                            newEmail: email.trim() || "—",
-                          })
-                        : t("femme.professionals.form.emailChangeWarningAccessOff", {
-                            oldEmail: savedProfessional?.email ?? "",
-                          })}
-                    </Alert>
-                  ) : null}
-                </div>
+                <Text variant="muted" className="text-sm" data-testid="prof-access-lead">
+                  {t("femme.professionals.access.lead")}
+                </Text>
 
-              {/* ── PIN (hash updated only if the user types here; leave blank to keep / omit) ── */}
-              <div>
-                <Label htmlFor="prof-pin">{t("femme.professionals.form.pin")}</Label>
-                <Input
-                  id="prof-pin"
-                  type="password"
-                  inputMode="numeric"
-                  autoComplete="new-password"
-                  value={pin}
-                  onChange={(e) => {
-                    setPin(e.target.value);
-                    setPinTouched(true);
+                {/* ── PIN: sign in on the salon's shared device (the hash is only updated if she types a new one) ── */}
+                <AccessWayCard
+                  icon="tablet"
+                  title={t("femme.professionals.access.pinTitle")}
+                  description={t("femme.professionals.access.pinDesc")}
+                  checked={pinEnabled}
+                  onCheckedChange={(on) => {
+                    setPinEnabled(on);
+                    if (!on) {
+                      setPin("");
+                      setPinTouched(false);
+                    }
                     setDetailErrors((prev) => (prev ? { ...prev, pin: undefined } : prev));
                   }}
-                  placeholder={
-                    savedProfessional?.hasPinSet && !pinTouched
-                      ? t("femme.professionals.form.pinMaskPlaceholder")
-                      : t("femme.professionals.form.pinPlaceholder")
+                  switchId="prof-pin-enabled"
+                  testId="prof-pin-card"
+                  whenOff={
+                    savedProfessional?.hasPinSet ? (
+                      <Alert variant="warning" data-testid="prof-pin-off-warning">
+                        {t("femme.professionals.access.pinOffWarning")}
+                      </Alert>
+                    ) : null
                   }
-                  aria-describedby="prof-pin-help prof-pin-err"
-                />
-                <FieldValidationError id="prof-pin-err">{detailErrors?.pin}</FieldValidationError>
-                <Text variant="muted" className="mt-1 text-xs" id="prof-pin-help">
-                  {t("femme.professionals.form.pinHelp")}
-                </Text>
-                {/* HU-66: PIN locked on shared devices → the administrator can lift it now. */}
+                >
+                  <div>
+                    <Label htmlFor="prof-pin">{t("femme.professionals.access.pinLabel")}</Label>
+                    <Input
+                      id="prof-pin"
+                      type="password"
+                      inputMode="numeric"
+                      autoComplete="new-password"
+                      value={pin}
+                      onChange={(e) => {
+                        setPin(e.target.value);
+                        setPinTouched(true);
+                        setDetailErrors((prev) => (prev ? { ...prev, pin: undefined } : prev));
+                      }}
+                      placeholder={
+                        savedProfessional?.hasPinSet && !pinTouched
+                          ? t("femme.professionals.form.pinMaskPlaceholder")
+                          : t("femme.professionals.form.pinPlaceholder")
+                      }
+                      aria-invalid={detailErrors?.pin ? "true" : "false"}
+                      aria-describedby="prof-pin-help prof-pin-err"
+                    />
+                    <FieldValidationError id="prof-pin-err">{detailErrors?.pin}</FieldValidationError>
+                    <Text variant="muted" className="mt-1 text-xs" id="prof-pin-help">
+                      {savedProfessional?.hasPinSet
+                        ? t("femme.professionals.access.pinHelpSaved")
+                        : t("femme.professionals.access.pinHelpNew")}
+                    </Text>
+                    {/* HU-66: PIN locked on shared devices → the administrator can lift it now. */}
                 {savedProfessional?.pinLocks && savedProfessional.pinLocks.length > 0 ? (
                   <Alert variant="warning" className="mt-2" data-testid="prof-pin-locked">
                     <div className="flex flex-col gap-2">
@@ -1275,82 +1330,68 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
                     {pinUnlockedMessage}
                   </Text>
                 ) : null}
-              </div>
-
-
-              {/* ── System access (HU-23 + issue #38) ── */}
-              <ProfessionalAccessSection<Professional>
-                checked={systemAccessAllowed}
-                onCheckedChange={(checked) => {
-                  setSystemAccessAllowed(checked);
-                  if (checked) {
-                    setDetailErrors((prev) => (prev ? { ...prev, email: undefined } : prev));
-                  }
-                }}
-                email={email}
-                emailValid={email.trim() !== "" && isValidEmail(email.trim())}
-                saved={savedProfessional}
-                onResent={(updated) => {
-                  setSavedProfessional(updated);
-                  setProfReloadTick((n) => n + 1);
-                }}
-                message={accessGrantedMessage}
-              />
-
-
-              <div>
-                <Label htmlFor="prof-photo-file">{t("femme.professionals.form.photoDataUrl")}</Label>
-                <input
-                  ref={photoFileInputRef}
-                  id="prof-photo-file"
-                  type="file"
-                  accept={PROFESSIONAL_PHOTO_ACCEPT}
-                  className="sr-only"
-                  aria-invalid={detailErrors?.photo ? true : undefined}
-                  aria-describedby={
-                    [detailErrors?.photo && "prof-photo-err", "prof-photo-help"].filter(Boolean).join(" ") ||
-                    "prof-photo-help"
-                  }
-                  aria-label={t("femme.professionals.form.photoChooseFile")}
-                  onChange={(e) => void onPhotoFileChange(e)}
-                />
-                <div className="mt-1 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="min-h-11 w-full sm:w-auto"
-                    onClick={() => photoFileInputRef.current?.click()}
-                  >
-                    {photoDataUrl
-                      ? t("femme.professionals.form.photoChangeFile")
-                      : t("femme.professionals.form.photoChooseFile")}
-                  </Button>
-                  {photoDataUrl ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="min-h-11 w-full sm:w-auto"
-                      onClick={clearProfessionalPhoto}
-                    >
-                      {t("femme.professionals.form.photoRemove")}
-                    </Button>
-                  ) : null}
-                </div>
-                {photoDataUrl ? (
-                  <div className="mt-3">
-                    <img
-                      src={photoDataUrl}
-                      alt={t("femme.professionals.form.photoPreviewAlt")}
-                      className="h-24 w-24 max-h-32 max-w-32 rounded-md border border-line object-cover object-center"
-                    />
                   </div>
-                ) : null}
-                <FieldValidationError id="prof-photo-err">{detailErrors?.photo}</FieldValidationError>
-                <Text variant="muted" className="mt-1 text-xs" id="prof-photo-help">
-                  {t("femme.professionals.form.photoHelp")}
-                </Text>
-              </div>
+                </AccessWayCard>
 
+                {/* ── Own email + password (HU-23 + issue #38) ── */}
+                <ProfessionalAccessSection<Professional>
+                  checked={systemAccessAllowed}
+                  onCheckedChange={(checked) => {
+                    setSystemAccessAllowed(checked);
+                    if (checked) {
+                      setDetailErrors((prev) => (prev ? { ...prev, email: undefined } : prev));
+                    }
+                  }}
+                  email={email}
+                  emailValid={email.trim() !== "" && isValidEmail(email.trim())}
+                  saved={savedProfessional}
+                  onResent={(updated) => {
+                    setSavedProfessional(updated);
+                    setProfReloadTick((n) => n + 1);
+                  }}
+                  message={accessGrantedMessage}
+                  emailField={
+                    <div>
+                      <Label htmlFor="prof-email">{t("femme.professionals.form.email")}</Label>
+                      <Input
+                        id="prof-email"
+                        type="email"
+                        inputMode="email"
+                        autoComplete="email"
+                        value={email}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          setDetailErrors((prev) => (prev ? { ...prev, email: undefined } : prev));
+                        }}
+                        onBlur={() => {
+                          const trimmed = email.trim();
+                          if (trimmed && !isValidEmail(trimmed)) {
+                            setDetailErrors((prev) => ({
+                              ...(prev ?? {}),
+                              email: t("femme.professionals.form.emailInvalid"),
+                            }));
+                          }
+                        }}
+                        placeholder={t("femme.professionals.form.emailPlaceholder")}
+                        aria-invalid={detailErrors?.email ? "true" : "false"}
+                        aria-describedby={detailErrors?.email ? "prof-email-err" : undefined}
+                      />
+                      <FieldValidationError id="prof-email-err">{detailErrors?.email}</FieldValidationError>
+                      {emailChangesAccess ? (
+                        <Alert variant="warning" className="mt-2" data-testid="prof-email-change-warning">
+                          {systemAccessAllowed
+                            ? t("femme.professionals.form.emailChangeWarningAccessOn", {
+                                oldEmail: savedProfessional?.email ?? "",
+                                newEmail: email.trim() || "—",
+                              })
+                            : t("femme.professionals.form.emailChangeWarningAccessOff", {
+                                oldEmail: savedProfessional?.email ?? "",
+                              })}
+                        </Alert>
+                      ) : null}
+                    </div>
+                  }
+                />
               </div>
           ) : null}
 

@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { DEMO_EMAIL, DEMO_PASSWORD, loginAsDemo } from "../fixtures/auth";
 import { apiBaseUrl } from "../fixtures/api";
 import { openProfessionalMoreOptions } from "../fixtures/catalog";
+import { setSwitchChecked } from "../fixtures/ui";
 
 /** Creates a professional via the API and returns their id. */
 async function createProfessional(
@@ -46,14 +47,14 @@ test.describe("HU-23 · Acceso al sistema para profesionales", () => {
     const name = `E2E NoEmail ${Date.now()}`;
     await page.getByRole("button", { name: "+ New professional" }).click();
     const dlg = page.getByRole("dialog");
-    await openProfessionalMoreOptions(page);
     await dlg.getByLabel("Full name").fill(name);
+    await openProfessionalMoreOptions(page);
     // Issue #38 (1): without a valid email the toggle can't be turned on at all...
     await expect(dlg.locator("#prof-system-access")).toBeDisabled();
     await expect(dlg.getByText(/to enable system access/i)).toBeVisible();
     // ...and ticking it with an email that is then cleared is caught on save.
     await dlg.locator("#prof-email").fill(`noemail${Date.now()}@test.com`);
-    await dlg.locator("#prof-system-access").check();
+    await setSwitchChecked(dlg.locator("#prof-system-access"), true);
     await dlg.locator("#prof-email").fill("");
     await dlg.getByTestId("prof-save").click();
     await expect(dlg.getByText(/no email configured/i)).toBeVisible();

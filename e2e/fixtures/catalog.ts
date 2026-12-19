@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { setSwitchChecked } from "./ui";
 
 /** Catalog redesign: Servicios, Productos and Profesionales are views of one screen. */
 export type CatalogView = "services" | "products" | "professionals";
@@ -31,11 +32,22 @@ export async function openItemMoreOptions(page: Page): Promise<void> {
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
 }
 
-/** Opens the «Acceso» tab of the professional form (email, PIN, access, photo); no-op when already there. */
+/** Opens the «Acceso» tab of the professional form (PIN switch, email and own sign-in switch); no-op when already there. */
 export async function openProfessionalMoreOptions(page: Page): Promise<void> {
   const tab = page.getByTestId("prof-tab-access");
   if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
   await expect(tab).toHaveAttribute("aria-selected", "true");
+}
+
+/**
+ * Opens the «Acceso» tab and turns the «En el dispositivo del salón» (PIN) switch on, so `#prof-pin`
+ * is there to type in; no-op for what is already open / on (HU-101).
+ */
+export async function openProfessionalPin(page: Page): Promise<void> {
+  await openProfessionalMoreOptions(page);
+  const pinSwitch = page.getByRole("dialog").locator("#prof-pin-enabled");
+  if (!(await pinSwitch.isChecked())) await setSwitchChecked(pinSwitch, true);
+  await expect(page.getByRole("dialog").locator("#prof-pin")).toBeVisible();
 }
 
 /** Opens the «Horario y descanso» tab of the professional form (day rows and daily break); no-op when already there. */

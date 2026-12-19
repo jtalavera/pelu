@@ -98,9 +98,10 @@ describe("ProfessionalsPage", () => {
     expect(screen.getByTestId("prof-schedule-summary").textContent).toMatch(
       /Monday to Saturday.*09:00 to 18:00/,
     );
-    // Email, PIN, system access and photo live in the «Access» tab.
+    // Email, PIN and system access live in the «Access» tab; the photo is in «Details» (HU-101).
     expect(screen.queryByLabelText(/^email/i)).toBeNull();
     expect(document.getElementById("prof-pin")).toBeNull();
+    expect(document.getElementById("prof-photo-file")).not.toBeNull();
 
     // The schedule rows and the break are in their own tab, not stacked under the fields.
     expect(screen.queryByTestId("prof-day-mon-row")).toBeNull();
@@ -122,17 +123,54 @@ describe("ProfessionalsPage", () => {
     ).toBeTruthy();
   });
 
-  it("photo file input (HU-20) is in the Access tab and accepts images", async () => {
+  it("photo file input (HU-20) is in the Details tab and accepts images", async () => {
+    listProfessionalsPaged.mockResolvedValue(makePageResponse([]));
+    renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: /new professional/i }));
+
+    const fileInput = document.getElementById("prof-photo-file") as HTMLInputElement | null;
+    expect(fileInput?.type).toBe("file");
+    expect(fileInput?.accept ?? "").toMatch(/image\/jpeg/);
+    expect(fileInput?.accept ?? "").toMatch(/image\/png/);
+  });
+
+  it("HU-101: PIN and own sign-in are two switches; the PIN field shows only while its switch is on", async () => {
     listProfessionalsPaged.mockResolvedValue(makePageResponse([]));
     renderPage();
 
     await userEvent.click(await screen.findByRole("button", { name: /new professional/i }));
     await userEvent.click(await screen.findByTestId("prof-tab-access"));
 
-    const fileInput = document.getElementById("prof-photo-file") as HTMLInputElement | null;
-    expect(fileInput?.type).toBe("file");
-    expect(fileInput?.accept ?? "").toMatch(/image\/jpeg/);
-    expect(fileInput?.accept ?? "").toMatch(/image\/png/);
+    const pinSwitch = document.getElementById("prof-pin-enabled") as HTMLInputElement;
+    const accessSwitch = document.getElementById("prof-system-access") as HTMLInputElement;
+    expect(pinSwitch.getAttribute("role")).toBe("switch");
+    expect(accessSwitch.getAttribute("role")).toBe("switch");
+    expect(pinSwitch.checked).toBe(false);
+    expect(document.getElementById("prof-pin")).toBeNull();
+    // The own sign-in needs an email first.
+    expect(accessSwitch.disabled).toBe(true);
+
+    await userEvent.click(pinSwitch);
+    expect(document.getElementById("prof-pin")).not.toBeNull();
+    expect(screen.getByTestId("prof-pin-card").getAttribute("data-on")).toBe("true");
+
+    await userEvent.click(pinSwitch);
+    expect(document.getElementById("prof-pin")).toBeNull();
+  });
+
+  it("HU-101: a PIN switch left on without a PIN is rejected on save", async () => {
+    listProfessionalsPaged.mockResolvedValue(makePageResponse([]));
+    renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: /new professional/i }));
+    await userEvent.type(await screen.findByLabelText(/full name/i), "Ana Perez");
+    await userEvent.click(screen.getByTestId("prof-tab-access"));
+    await userEvent.click(document.getElementById("prof-pin-enabled") as HTMLInputElement);
+    await userEvent.click(screen.getByTestId("prof-save"));
+
+    expect(await screen.findByText(/Enter a PIN of 4 to 7 digits/i)).toBeTruthy();
+    expect(femmePostJson).not.toHaveBeenCalled();
   });
 
   it("creates the professional and saves the default schedule in one step", async () => {

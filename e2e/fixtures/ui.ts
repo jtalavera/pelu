@@ -415,3 +415,13 @@ export async function chooseShareAction(page: Page, origin: string, itemTestId: 
   await page.getByTestId(`booking-share-more-${origin}`).click();
   await page.getByTestId(itemTestId).click();
 }
+
+/**
+ * Sets a design-system `Switch` (`<input type="checkbox" role="switch">` hidden inside a `<label>`):
+ * its track covers the input, so `check()` / `uncheck()` time out; a click on the label works.
+ */
+export async function setSwitchChecked(input: Locator, on: boolean): Promise<void> {
+  if ((await input.isChecked()) !== on) await input.locator("xpath=ancestor::label[1]").click();
+  if (on) await expect(input).toBeChecked();
+  else await expect(input).not.toBeChecked();
+}
