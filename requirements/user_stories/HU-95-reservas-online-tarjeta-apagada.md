@@ -1,5 +1,7 @@
 # HU-95 · Reservas online: la tarjeta cuando la página está apagada
 
+> **Reemplazada por [HU-97](HU-97-reservas-online-tarjeta-apagada-suave.md):** la tarjeta apagada deja de ser un panel distinto (titular, caja del interruptor a la derecha, tarjetas y barra) y pasa a tener el mismo esqueleto que la encendida.
+
 **Como** administradora del salón, **quiero** que la tarjeta de arriba de «Reservas online» destaque cómo abrir mi
 página cuando está apagada, **para** no perderme entre un interruptor chico, una lista de ✓ y botones sueltos.
 

@@ -15,11 +15,11 @@ los pasos, el progreso, la regla de cuándo se puede encender el interruptor y l
    simples (sin cajitas), con la nota de que Flowbit configura la dirección al final. El enlace sigue con
    «Copiar», «Abrir» y «Compartir».
 3. **Cerrada o lista.** Sin completar o lista para abrir, la tarjeta no lleva etiqueta «Cerrada»; el interruptor se
-   llama «Aceptar reservas» para el lector de pantalla. (El titular y la caja del interruptor de esos estados los
-   rediseña HU-95.)
+   llama «Aceptar reservas» para el lector de pantalla. (HU-97 hace que esos estados
+   tengan el mismo esqueleto que la tarjeta abierta.)
 4. **La frase cambia.** Al encender o apagar, la frase cambia («Las clientas pueden reservar desde tu enlace.» /
-   la de «lista para abrir»). Desde HU-95 el interruptor vive en su caja a la derecha mientras la página está
-   cerrada y a la izquierda, como título, cuando está abierta.
+   la de «lista para abrir»). Desde HU-97 el interruptor es siempre el título y queda a la izquierda, también
+   mientras la página está cerrada.
 5. **Celular.** Sin scroll horizontal; el interruptor y los botones miden al menos 44 px.
 6. **Tema oscuro.** El título, la frase y los ✓ se leen.
 
