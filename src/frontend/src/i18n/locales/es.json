@@ -5347,6 +5347,13 @@
       }
     },
     "professionals": {
+      "editTabs": {
+        "aria": "Secciones de la profesional",
+        "data": "Datos",
+        "schedule": "Horario y descanso",
+        "access": "Acceso",
+        "scheduleEdit": "Editar"
+      },
       "title": "Profesionales",
       "lead": "Gestioná las profesionales del salón y sus horarios de trabajo.",
       "loading": "Cargando…",

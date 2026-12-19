@@ -86,20 +86,28 @@ describe("ProfessionalsPage", () => {
     }, { timeout: 2000 });
   });
 
-  it("new professional form is one view: name, phone and a Monday-to-Saturday 9-18 schedule by default", async () => {
+  it("new professional form opens on the «Details» tab: name, phone and a Monday-to-Saturday 9-18 schedule summary", async () => {
     listProfessionalsPaged.mockResolvedValue(makePageResponse([]));
     renderPage();
     await userEvent.click(await screen.findByRole("button", { name: /new professional/i }));
 
     expect(await screen.findByLabelText(/full name/i)).toBeTruthy();
     expect(screen.getByLabelText(/phone/i)).toBeTruthy();
-    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.getAllByRole("tab").map((x) => x.textContent)).toEqual(["Details", "Schedule and break", "Access"]);
+    expect(screen.getByTestId("prof-tab-data").getAttribute("aria-selected")).toBe("true");
     expect(screen.getByTestId("prof-schedule-summary").textContent).toMatch(
       /Monday to Saturday.*09:00 to 18:00/,
     );
-    // Email, PIN, system access and photo live under "More options".
+    // Email, PIN, system access and photo live in the «Access» tab.
     expect(screen.queryByLabelText(/^email/i)).toBeNull();
     expect(document.getElementById("prof-pin")).toBeNull();
+
+    // The schedule rows and the break are in their own tab, not stacked under the fields.
+    expect(screen.queryByTestId("prof-day-mon-row")).toBeNull();
+    await userEvent.click(screen.getByTestId("prof-tab-schedule"));
+    expect(screen.getByTestId("prof-day-mon-row")).toBeTruthy();
+    expect(screen.getByTestId("prof-break-block")).toBeTruthy();
+    expect(screen.queryByLabelText(/full name/i)).toBeNull();
   });
 
   it("validates full name is required", async () => {
@@ -114,12 +122,12 @@ describe("ProfessionalsPage", () => {
     ).toBeTruthy();
   });
 
-  it("photo file input (HU-20) is under More options and accepts images", async () => {
+  it("photo file input (HU-20) is in the Access tab and accepts images", async () => {
     listProfessionalsPaged.mockResolvedValue(makePageResponse([]));
     renderPage();
 
     await userEvent.click(await screen.findByRole("button", { name: /new professional/i }));
-    await userEvent.click(await screen.findByTestId("prof-more-options-toggle"));
+    await userEvent.click(await screen.findByTestId("prof-tab-access"));
 
     const fileInput = document.getElementById("prof-photo-file") as HTMLInputElement | null;
     expect(fileInput?.type).toBe("file");
