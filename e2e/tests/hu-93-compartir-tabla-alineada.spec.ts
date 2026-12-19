@@ -32,17 +32,17 @@ import {
 import { chooseShareAction, openBookingTab } from "../fixtures/ui";
 
 // HU-93 · Compartir: la lista se ve como una tabla alineada (Opción A de los mockups): una grilla con títulos de columna,
-// el enlace en una línea, «Copiar enlace» siempre en el mismo lugar y las demás acciones en el menú «⋯» de la fila.
+// el enlace en una línea, «Copiar» siempre en el mismo lugar y las demás acciones en el menú «⋯» de la fila.
 // requirements/user_stories/HU-93-compartir-tabla-alineada.md
 //
 //  1  títulos de columna y todo cae en la misma vertical en cada fila      4  el menú «⋯» solo donde hay más acciones; abre, elige y cierra
-//  2  el enlace cabe en una línea y «Copiar enlace» mide lo mismo           5  móvil: nombre y reservas, enlace, botón y «⋯» sin scroll horizontal
+//  2  el enlace cabe en una línea y «Copiar» mide lo mismo           5  móvil: nombre y reservas, enlace, botón y «⋯» sin scroll horizontal
 //  3  «—» en lo que no tiene reservas, con su nota; número y barra en lo que sí  6  tema oscuro
 //
 //  1  una sola lista: seis filas en orden, cada una con su enlace con `?c=`; sin tarjetas sueltas ni tabla
 //  2  resultados a la vista: el total y las reservas de la primera fila se ven sin bajar
 //  3  reservas por fila: el número o «No bookings yet»; la nota de las directas solo si hay
-//  4  «Copy link» copia exactamente el enlace de la fila
+//  4  «Copy» copia exactamente el enlace de la fila
 //  5  Instagram: «Bio text» abre el texto bajo su fila, copiable; «Close» lo oculta
 //  6  WhatsApp: «WhatsApp message» abre el mensaje con copiar y wa.me; un solo texto abierto a la vez
 //  7  cartel: QR en su fila, descarga del PNG y vista para imprimir
@@ -164,8 +164,8 @@ test.describe("HU-93 · Compartir: tabla alineada", () => {
       expect(Math.max(...values) - Math.min(...values), `${what} no cae en la misma vertical: ${values.join(", ")}`).toBeLessThanOrEqual(1);
     };
     same(await xs((o) => `booking-share-link-${o}`, "left"), "el enlace");
-    same(await xs((o) => `booking-share-link-copy-${o}`, "left"), "«Copy link»");
-    same(await xs((o) => `booking-share-link-copy-${o}`, "right"), "el borde derecho de «Copy link»");
+    same(await xs((o) => `booking-share-link-copy-${o}`, "left"), "«Copy»");
+    same(await xs((o) => `booking-share-link-copy-${o}`, "right"), "el borde derecho de «Copy»");
     // The «⋯» menus of the rows that have one line up too.
     const menus: number[] = [];
     for (const o of ["instagram", "whatsapp", "local"]) menus.push(Math.round((await page.getByTestId(`booking-share-more-${o}`).boundingBox())!.x));
@@ -174,7 +174,7 @@ test.describe("HU-93 · Compartir: tabla alineada", () => {
 
   // ── 2 ───────────────────────────────────────────────────────────────────────────────────────
 
-  test("AC2: el enlace se lee en una sola línea y todos los «Copy link» miden lo mismo", async ({ page }) => {
+  test("AC2: el enlace se lee en una sola línea y todos los «Copy» miden lo mismo", async ({ page }) => {
     await page.setViewportSize({ width: 1800, height: 900 });
     await openShare(page);
 
@@ -187,7 +187,7 @@ test.describe("HU-93 · Compartir: tabla alineada", () => {
       expect(await link.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `${o}: el enlace entra completo`).toBe(true);
       widths.add(Math.round((await page.getByTestId(`booking-share-link-copy-${o}`).boundingBox())!.width));
     }
-    expect(widths.size, `«Copy link» mide lo mismo en cada fila: ${[...widths].join(", ")}`).toBe(1);
+    expect(widths.size, `«Copy» mide lo mismo en cada fila: ${[...widths].join(", ")}`).toBe(1);
     // All the rows are as tall as each other except for the open text panel (none is open): same height.
     // (the separator line the list draws between rows counts for 1 px in every row but the first).
     const heights: number[] = [];
@@ -269,7 +269,7 @@ test.describe("HU-93 · Compartir: tabla alineada", () => {
     expect(link.y, "el enlace va debajo del nombre").toBeGreaterThan(name.y + name.height - 1);
     expect(copy.y, "el botón va debajo del enlace").toBeGreaterThan(link.y + link.height - 1);
     expect(Math.abs(more.y - copy.y), "«⋯» al lado del botón").toBeLessThan(8);
-    expect(copy.width, "«Copy link» ocupa el ancho").toBeGreaterThan(200);
+    expect(copy.width, "«Copy» ocupa el ancho").toBeGreaterThan(200);
     for (const box of [copy, more]) {
       expect(box.height).toBeGreaterThanOrEqual(43.5);
       expect(box.width).toBeGreaterThanOrEqual(43.5);

@@ -127,7 +127,7 @@
         "instagramTitle": "Text for your Instagram bio",
         "whatsappTitle": "Message for WhatsApp",
         "copyText": "Copy text",
-        "copyLink": "Copy link",
+        "copyLink": "Copy",
         "copyLinkAria": "Copy the {{origin}} link",
         "listTitle": "Where to share your page",
         "listHint": "One link per place, so each row tells you how many bookings it brought.",

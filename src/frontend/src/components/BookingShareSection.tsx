@@ -132,7 +132,7 @@ export function BookingShareSection() {
   const maxCount = Math.max(1, ...share.links.map((l) => countOf(l.origin)));
   const rows = [...share.links].sort((x, y) => orderOf(x.origin) - orderOf(y.origin));
 
-  const ROW_GRID = "grid-cols-[minmax(0,1fr)_auto] min-[1600px]:grid-cols-[minmax(0,1fr)_8rem_8rem_2.75rem]";
+  const ROW_GRID = "grid-cols-[minmax(0,1fr)_auto] min-[1600px]:grid-cols-[minmax(0,1fr)_8rem_6.5rem_2.75rem]";
   const anyEmpty = rows.some((l) => countOf(l.origin) === 0);
 
   return (
@@ -263,7 +263,7 @@ export function BookingShareSection() {
                     <Button
                       type="button"
                       variant="outline"
-                      className={`${ACTION_BUTTON} w-full sm:w-auto min-[1600px]:col-start-3 min-[1600px]:row-span-2 min-[1600px]:row-start-1 min-[1600px]:w-full min-[1600px]:self-center`}
+                      className={`${ACTION_BUTTON} w-full whitespace-nowrap sm:w-auto min-[1600px]:col-start-3 min-[1600px]:row-span-2 min-[1600px]:row-start-1 min-[1600px]:w-full min-[1600px]:self-center`}
                       onClick={() => void copy(key, l.url)}
                       aria-label={t("femme.booking.share.copyLinkAria", { origin })}
                       data-testid={`booking-share-link-copy-${l.origin}`}

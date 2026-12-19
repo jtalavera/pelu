@@ -219,8 +219,8 @@ test.describe("HU-RSV-10 · Compartir, QR y origen", () => {
       await expect(page.getByTestId(`booking-share-link-copy-${origin}`)).toHaveText("Copied!");
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(api.links.find((l) => l.origin === origin)!.url);
     }
-    // Only the link just copied shows «Copied!»; the others keep «Copy link».
-    await expect(page.getByTestId("booking-share-link-copy-instagram")).toHaveText("Copy link");
+    // Only the link just copied shows «Copied!»; the others keep «Copy».
+    await expect(page.getByTestId("booking-share-link-copy-instagram")).toHaveText("Copy");
   });
 
   test("AC2 API: el QR es un PNG, solo para la administradora", async ({ request }) => {
