@@ -102,7 +102,7 @@ describe("BookingShareSection (RSV-10 / HU-90)", () => {
     await userEvent.click(screen.getByTestId("booking-share-link-copy-tiktok"));
     expect(writeText).toHaveBeenCalledWith("https://app.example.com/r/bella?c=tiktok");
     expect(screen.getByTestId("booking-share-link-copy-tiktok").textContent).toBe("¡Copiado!");
-    expect(screen.getByTestId("booking-share-link-copy-google").textContent).toBe("Copiar enlace");
+    expect(screen.getByTestId("booking-share-link-copy-google").textContent).toBe("Copiar");
     expect(screen.getByRole("button", { name: "Copiar el enlace de TikTok" })).toBeTruthy();
   });
 

@@ -37,7 +37,7 @@ import { chooseShareAction, openBookingTab } from "../fixtures/ui";
 //  1  una sola lista: seis filas en orden, cada una con su enlace con `?c=`; sin tarjetas sueltas ni tabla
 //  2  resultados a la vista: el total y las reservas de la primera fila se ven sin bajar
 //  3  reservas por fila: el número o «No bookings yet»; la nota de las directas solo si hay
-//  4  «Copy link» copia exactamente el enlace de la fila
+//  4  «Copy» copia exactamente el enlace de la fila
 //  5  Instagram: «Bio text» abre el texto bajo su fila, copiable; «Close» lo oculta
 //  6  WhatsApp: «WhatsApp message» abre el mensaje con copiar y wa.me; un solo texto abierto a la vez
 //  7  cartel: QR en su fila, descarga del PNG y vista para imprimir
@@ -218,7 +218,7 @@ test.describe("HU-90 · Compartir: una lista, un lugar por fila", () => {
 
   // ── 4 ───────────────────────────────────────────────────────────────────────────────────────
 
-  test("AC4: «Copy link» copia exactamente el enlace de la fila y solo esa fila pasa a «Copied!»", async ({ page, request }) => {
+  test("AC4: «Copy» copia exactamente el enlace de la fila y solo esa fila pasa a «Copied!»", async ({ page, request }) => {
     const api = await share(request);
     await openShare(page);
 
@@ -228,8 +228,8 @@ test.describe("HU-90 · Compartir: una lista, un lugar por fila", () => {
       await expect(button).toHaveText("Copied!");
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(api.links.find((l) => l.origin === origin)!.url);
     }
-    // Only the last copied shows «Copied!»; the first one is back to «Copy link».
-    await expect(page.getByTestId("booking-share-link-copy-instagram")).toHaveText("Copy link");
+    // Only the last copied shows «Copied!»; the first one is back to «Copy».
+    await expect(page.getByTestId("booking-share-link-copy-instagram")).toHaveText("Copy");
     await expect(page.getByRole("button", { name: "Copy the TikTok link" })).toBeVisible();
   });
 
