@@ -4,15 +4,29 @@ import { I18nextProvider } from "react-i18next";
 import * as api from "../api/whatsappNotices";
 import type { AppointmentNotice } from "../api/whatsappNotices";
 import i18n from "../i18n";
-import { AppointmentNoticeLine, NOTICE_WAIT_MS, useAppointmentNotices } from "./AppointmentNoticeLine";
+import {
+  AppointmentNoticeLine,
+  clearAppointmentNoticesCache,
+  useAppointmentNotices,
+  usePrefetchAppointmentNotices,
+} from "./AppointmentNoticeLine";
 
-/** The line as the detail dialog uses it: the hook asks, the line draws; `data-ready` is what gates the dialog. */
-function Harness({ id }: { id: number }) {
-  const { notices, ready } = useAppointmentNotices(id);
+/** The line as the detail dialog uses it: the hook asks, the line draws (HU-102: the dialog never waits for it). */
+function Harness({ id, expectNotice = false }: { id: number; expectNotice?: boolean }) {
+  const { notices, pending } = useAppointmentNotices(id);
   return (
-    <div data-testid="harness" data-ready={String(ready)}>
-      <AppointmentNoticeLine notices={notices} />
+    <div data-testid="harness" data-pending={String(pending)}>
+      <AppointmentNoticeLine notices={notices} pending={pending} expectNotice={expectNotice} />
     </div>
+  );
+}
+
+function Warm({ id }: { id: number }) {
+  const prefetch = usePrefetchAppointmentNotices();
+  return (
+    <button type="button" onClick={() => prefetch(id)}>
+      warm
+    </button>
   );
 }
 
@@ -53,6 +67,7 @@ describe("AppointmentNoticeLine (HU-WAP-07)", () => {
   afterEach(cleanup);
   beforeEach(() => {
     flagsOn = true;
+    clearAppointmentNoticesCache();
     void i18n.changeLanguage("en");
     vi.mocked(api.getAppointmentNotices).mockReset();
   });
@@ -119,56 +134,73 @@ describe("AppointmentNoticeLine (HU-WAP-07)", () => {
     expect(screen.queryByTestId("appointment-notice")).toBeNull();
   });
 
-  describe("opens the dialog in one beat (HU-100)", () => {
-    afterEach(() => vi.useRealTimers());
+  describe("opens at once and keeps the line's place (HU-102)", () => {
+    const mount = (ui: React.ReactElement) => render(<I18nextProvider i18n={i18n}>{ui}</I18nextProvider>);
 
-    it("is not ready until the answer is in, then it is, with the line", async () => {
+    it("keeps the line's place as a placeholder while the answer is on its way, then fills it", async () => {
       let resolve!: (v: { hasNotice: boolean; last: AppointmentNotice | null }) => void;
       vi.mocked(api.getAppointmentNotices).mockReturnValue(new Promise((r) => (resolve = r)));
-      render(
-        <I18nextProvider i18n={i18n}>
-          <Harness id={9} />
-        </I18nextProvider>,
-      );
-      expect(screen.getByTestId("harness").getAttribute("data-ready")).toBe("false");
+      mount(<Harness id={9} expectNotice />);
+      expect(screen.getByTestId("harness").getAttribute("data-pending")).toBe("true");
+      expect(screen.getByTestId("appointment-notice-pending").textContent).toContain("Notice to the client");
       resolve({ hasNotice: true, last: notice({ status: "DELIVERED" }) });
-      await vi.waitFor(() => expect(screen.getByTestId("harness").getAttribute("data-ready")).toBe("true"));
+      await vi.waitFor(() => expect(screen.getByTestId("harness").getAttribute("data-pending")).toBe("false"));
+      expect(screen.queryByTestId("appointment-notice-pending")).toBeNull();
       expect(screen.getByTestId("appointment-notice").textContent).toContain("delivered");
     });
 
-    it("is ready at once, and asks nothing, when the salon has no WhatsApp channel", () => {
+    it("reserves nothing when the turno shows no reminder", () => {
+      vi.mocked(api.getAppointmentNotices).mockReturnValue(new Promise(() => {}));
+      mount(<Harness id={9} />);
+      expect(screen.queryByTestId("appointment-notice-pending")).toBeNull();
+    });
+
+    it("pending ends, with no line, when the request fails", async () => {
+      vi.mocked(api.getAppointmentNotices).mockRejectedValue(new Error("x"));
+      mount(<Harness id={9} expectNotice />);
+      await vi.waitFor(() => expect(screen.getByTestId("harness").getAttribute("data-pending")).toBe("false"));
+      expect(screen.queryByTestId("appointment-notice-pending")).toBeNull();
+      expect(screen.queryByTestId("appointment-notice")).toBeNull();
+    });
+
+    it("asks nothing, and is never pending, when the salon has no WhatsApp channel", () => {
       flagsOn = false;
-      render(
-        <I18nextProvider i18n={i18n}>
-          <Harness id={9} />
-        </I18nextProvider>,
-      );
-      expect(screen.getByTestId("harness").getAttribute("data-ready")).toBe("true");
+      mount(<Harness id={9} expectNotice />);
+      expect(screen.getByTestId("harness").getAttribute("data-pending")).toBe("false");
       expect(api.getAppointmentNotices).not.toHaveBeenCalled();
     });
 
-    it("is ready when the request fails", async () => {
-      vi.mocked(api.getAppointmentNotices).mockRejectedValue(new Error("x"));
-      render(
-        <I18nextProvider i18n={i18n}>
-          <Harness id={9} />
-        </I18nextProvider>,
-      );
-      await vi.waitFor(() => expect(screen.getByTestId("harness").getAttribute("data-ready")).toBe("true"));
+    it("a prefetched answer is there on the first render, with no placeholder", async () => {
+      vi.mocked(api.getAppointmentNotices).mockResolvedValue({ hasNotice: true, last: notice({ status: "READ" }) });
+      const first = mount(<Warm id={9} />);
+      screen.getByText("warm").click();
+      await vi.waitFor(() => expect(api.getAppointmentNotices).toHaveBeenCalledTimes(1));
+      await Promise.resolve();
+      first.unmount();
+      mount(<Harness id={9} expectNotice />);
+      expect(screen.getByTestId("harness").getAttribute("data-pending")).toBe("false");
+      expect(screen.getByTestId("appointment-notice").textContent).toContain("read");
+      expect(screen.queryByTestId("appointment-notice-pending")).toBeNull();
     });
 
-    it("does not keep the dialog waiting past NOTICE_WAIT_MS on a slow answer", async () => {
-      vi.useFakeTimers();
+    it("prefetch asks nothing without a WhatsApp channel", () => {
+      flagsOn = false;
+      mount(<Warm id={9} />);
+      screen.getByText("warm").click();
+      expect(api.getAppointmentNotices).not.toHaveBeenCalled();
+    });
+
+    it("asks only once for the same turno at the same time", async () => {
       vi.mocked(api.getAppointmentNotices).mockReturnValue(new Promise(() => {}));
-      render(
-        <I18nextProvider i18n={i18n}>
-          <Harness id={9} />
-        </I18nextProvider>,
+      mount(
+        <>
+          <Warm id={9} />
+          <Harness id={9} expectNotice />
+        </>,
       );
-      expect(screen.getByTestId("harness").getAttribute("data-ready")).toBe("false");
-      await vi.advanceTimersByTimeAsync(NOTICE_WAIT_MS + 10);
-      expect(screen.getByTestId("harness").getAttribute("data-ready")).toBe("true");
-      expect(screen.queryByTestId("appointment-notice")).toBeNull();
+      screen.getByText("warm").click();
+      await vi.waitFor(() => expect(api.getAppointmentNotices).toHaveBeenCalled());
+      expect(api.getAppointmentNotices).toHaveBeenCalledTimes(1);
     });
   });
 });

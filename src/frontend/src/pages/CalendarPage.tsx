@@ -10,6 +10,7 @@ import { layoutWithOverflow } from "../calendar/calendarAppointmentLayout";
 import { femmeJson } from "../api/femmeClient";
 import { translateApiError } from "../api/parseApiErrorMessage";
 import { AppointmentDetailModal } from "../components/AppointmentDetailModal";
+import { usePrefetchAppointmentNotices } from "../components/AppointmentNoticeLine";
 import { AppointmentFormModal } from "../components/AppointmentFormModal";
 import { CalendarBlocksBanner } from "../components/CalendarBlocksBanner";
 import { TimeOffFormDialog } from "../components/TimeOffFormDialog";
@@ -492,6 +493,12 @@ export default function CalendarPage() {
   };
 
   // ── Appointment click → detail ──────────────────────────────────────────────
+  // HU-102: the «Aviso al cliente» of a turno that shows a reminder is warmed up when the pointer reaches its
+  // block (or a finger touches it), so the detail dialog usually has it by the time it opens.
+  const prefetchNotices = usePrefetchAppointmentNotices();
+  const warmUp = (appt: Appointment) => {
+    if (appt.reminderSentAt) prefetchNotices(appt.id);
+  };
   const openDetail = (appt: Appointment) => {
     setDetailAppt(appt);
   };
@@ -993,6 +1000,8 @@ export default function CalendarPage() {
                     <button
                       type="button"
                       data-testid={`calendar-appt-${appt.id}`}
+                      onPointerEnter={() => warmUp(appt)}
+                      onPointerDown={() => warmUp(appt)}
                       onClick={() => openDetail(appt)}
                       aria-label={`${clientLabel} – ${appt.serviceName}${appt.clientBirthdayOnDay ? ` – ${t("femme.calendar.clientBirthday")}` : ""}`}
                       className={`grid w-full grid-cols-[52px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-2 py-3 text-left hover:bg-bg ${
@@ -1411,9 +1420,14 @@ export default function CalendarPage() {
                                   e.stopPropagation();
                                   openDetail(appt);
                                 }}
+                                onPointerEnter={() => warmUp(appt)}
+                                onPointerDown={() => warmUp(appt)}
                                 onMouseEnter={() => setHoveredApptId(appt.id)}
                                 onMouseLeave={() => setHoveredApptId(null)}
-                                onFocus={() => setHoveredApptId(appt.id)}
+                                onFocus={() => {
+                                  setHoveredApptId(appt.id);
+                                  warmUp(appt);
+                                }}
                                 onBlur={() => setHoveredApptId(null)}
                                 style={{
                                   position: "absolute",

@@ -94,8 +94,8 @@ export function AppointmentDetailModal({
   const navigate = useNavigate();
   const { me } = useMe();
   const isProfessional = me?.role === "PROFESSIONAL";
-  // HU-100: the dialog opens once the «Aviso al cliente» answer is in (never later than NOTICE_WAIT_MS).
-  const { notices, ready: noticesReady } = useAppointmentNotices(appointment?.id ?? null);
+  // HU-102: the dialog opens at once; the «Aviso al cliente» line keeps its place while its answer arrives.
+  const { notices, pending: noticesPending } = useAppointmentNotices(appointment?.id ?? null);
 
   const isWide = useIsWide();
   const fichaRef = useRef<AppointmentFichaActionHandle>(null);
@@ -279,7 +279,7 @@ export function AppointmentDetailModal({
     <>
       {/* ── Appointment detail modal ── */}
       <Modal
-        open={appointment !== null && !editing && noticesReady}
+        open={appointment !== null && !editing}
         onClose={() => {
           if (technicalSheetClientId === null && openRecordId === null && viewInvoiceId === null && !cancelOpen) {
             onClose();
@@ -434,7 +434,11 @@ export function AppointmentDetailModal({
               requiresTest={appointment.patchAlert === "POSITIVE" || appointment.patchAlert === "NO_VALID_TEST"}
             />
 
-            <AppointmentNoticeLine notices={notices} />
+            <AppointmentNoticeLine
+              notices={notices}
+              pending={noticesPending}
+              expectNotice={appointment.reminderSentAt != null}
+            />
 
             {/* What, when and with whom. */}
             <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">

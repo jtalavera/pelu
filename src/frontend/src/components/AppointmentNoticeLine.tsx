@@ -3,16 +3,63 @@ import { useTranslation } from "react-i18next";
 import { getAppointmentNotices, type AppointmentNotices } from "../api/whatsappNotices";
 import { useFeatureFlag } from "../hooks/useFeatureFlags";
 
-/** How long the detail dialog waits for the notices before opening without them. */
-export const NOTICE_WAIT_MS = 800;
+/** An answer younger than this is not asked for again (a second open of the same turno is instant). */
+const NOTICE_FRESH_MS = 10_000;
+/** An answer younger than this is shown at once while a fresh one is asked for. */
+const NOTICE_KEEP_MS = 120_000;
+
+const answers = new Map<number, { notices: AppointmentNotices; at: number }>();
+const inflight = new Map<number, Promise<AppointmentNotices>>();
+
+function peek(id: number): AppointmentNotices | null {
+  const hit = answers.get(id);
+  return hit && Date.now() - hit.at < NOTICE_KEEP_MS ? hit.notices : null;
+}
+
+/** Asks for the notices of a turno once at a time and remembers the answer for a while. */
+function loadNotices(id: number): Promise<AppointmentNotices> {
+  const hit = answers.get(id);
+  if (hit && Date.now() - hit.at < NOTICE_FRESH_MS) return Promise.resolve(hit.notices);
+  const pending = inflight.get(id);
+  if (pending) return pending;
+  const request = getAppointmentNotices(id)
+    .then((notices) => {
+      answers.set(id, { notices, at: Date.now() });
+      return notices;
+    })
+    .finally(() => inflight.delete(id));
+  inflight.set(id, request);
+  return request;
+}
+
+/** Test hook: forgets every remembered answer. */
+export function clearAppointmentNoticesCache() {
+  answers.clear();
+  inflight.clear();
+}
 
 /**
- * Asks for the notices of a turno BEFORE its detail dialog opens, so the dialog appears complete instead of
- * opening and then growing when the «Aviso al cliente» line arrives. `ready` is true when the channel is off
- * (nothing is requested), when the answer came (or failed), or after NOTICE_WAIT_MS: a slow answer never keeps
- * the dialog from opening, it just shows up later.
+ * Returns a function that warms up the notices of a turno (the calendar calls it when the pointer reaches the
+ * block or it is touched), so the detail dialog usually has the answer by the time it opens. Does nothing when
+ * the salon has no WhatsApp channel, and never reports an error.
  */
-export function useAppointmentNotices(appointmentId: number | null): { notices: AppointmentNotices | null; ready: boolean } {
+export function usePrefetchAppointmentNotices(): (appointmentId: number) => void {
+  const whatsapp = useFeatureFlag("WHATSAPP_REMINDERS");
+  const booking = useFeatureFlag("ONLINE_BOOKING");
+  const enabled = whatsapp && booking;
+  return (appointmentId: number) => {
+    if (!enabled) return;
+    loadNotices(appointmentId).catch(() => {});
+  };
+}
+
+/**
+ * Asks for the notices of a turno WITHOUT holding the detail dialog back (HU-102): the dialog opens at once and
+ * `pending` says the answer is still on its way, so the «Aviso al cliente» line can keep its place (as a calm
+ * placeholder) instead of pushing the rest down when it arrives. A remembered or prefetched answer shows
+ * immediately. Nothing is requested when the salon has no WhatsApp channel.
+ */
+export function useAppointmentNotices(appointmentId: number | null): { notices: AppointmentNotices | null; pending: boolean } {
   const whatsapp = useFeatureFlag("WHATSAPP_REMINDERS");
   const booking = useFeatureFlag("ONLINE_BOOKING");
   const enabled = whatsapp && booking;
@@ -21,10 +68,7 @@ export function useAppointmentNotices(appointmentId: number | null): { notices: 
   useEffect(() => {
     if (!enabled || appointmentId == null) return;
     let cancelled = false;
-    const timer = window.setTimeout(() => {
-      if (!cancelled) setAnswer((prev) => (prev?.id === appointmentId ? prev : { id: appointmentId, notices: null }));
-    }, NOTICE_WAIT_MS);
-    getAppointmentNotices(appointmentId)
+    loadNotices(appointmentId)
       .then((n) => {
         if (!cancelled) setAnswer({ id: appointmentId, notices: n });
       })
@@ -34,24 +78,48 @@ export function useAppointmentNotices(appointmentId: number | null): { notices: 
       });
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
     };
   }, [appointmentId, enabled]);
 
-  if (!enabled || appointmentId == null) return { notices: null, ready: true };
+  if (!enabled || appointmentId == null) return { notices: null, pending: false };
   const mine = answer?.id === appointmentId ? answer : null;
-  return { notices: mine?.notices ?? null, ready: mine !== null };
+  const remembered = peek(appointmentId);
+  const notices = mine ? mine.notices ?? remembered : remembered;
+  return { notices, pending: mine === null && remembered === null };
 }
 
 /**
  * HU-WAP-07 criterio 7: one line with the state of the last notice sent to the client for this
  * turno — «Entregado», «Leído», «No entregado — llamarla al …». The administrator sees the state and
  * the number; the professional only learns whether a notice went out. Not shown (and nothing is
- * requested) when the salon has no WhatsApp channel. The request is made by `useAppointmentNotices`
- * (HU-100) so the dialog does not open in two beats.
+ * requested) when the salon has no WhatsApp channel. The request is made by `useAppointmentNotices`.
+ * HU-102: while the answer is on its way and the turno shows a reminder was sent (`expectNotice`), the line
+ * keeps its place as a placeholder of the same size, so the dialog opens at once and does not grow later.
  */
-export function AppointmentNoticeLine({ notices }: { notices: AppointmentNotices | null }) {
+export function AppointmentNoticeLine({
+  notices,
+  pending = false,
+  expectNotice = false,
+}: {
+  notices: AppointmentNotices | null;
+  pending?: boolean;
+  expectNotice?: boolean;
+}) {
   const { t } = useTranslation();
+  if (pending && expectNotice && !notices) {
+    return (
+      <div data-testid="appointment-notice-pending" role="status" aria-busy="true">
+        <div className="text-[11px] font-extrabold uppercase tracking-wider text-primary">
+          {t("femme.calendar.detail.notice.title")}
+        </div>
+        <p className="m-0 break-words" aria-hidden="true">
+          <span className="animate-pulse select-none rounded bg-line text-transparent">
+            {t("femme.calendar.detail.notice.delivered")}
+          </span>
+        </p>
+      </div>
+    );
+  }
   if (!notices || !notices.hasNotice) return null;
 
   const last = notices.last;
