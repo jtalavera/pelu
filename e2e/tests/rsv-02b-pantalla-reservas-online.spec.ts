@@ -170,7 +170,7 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await page.goto("/app/settings/booking");
     await setSwitch(page, "booking-accepting", false);
     await expect(page.getByTestId("booking-accepting")).not.toBeChecked();
-    await expect(page.getByText("Everything is ready to open your page")).toBeVisible();
+    await expect(page.getByText("Your page is ready to open")).toBeVisible();
     expect(((await (await getPublicBooking(request, slug)).json()) as { available: boolean }).available).toBe(false);
   });
 
@@ -197,8 +197,16 @@ test.describe("HU-RSV-02 · Pantalla «Reservas online»", () => {
     await expect(page.getByTestId("booking-slug")).toContainText(`/r/${slug}`);
     await expect(page.getByLabel("Your page address")).toHaveCount(0);
     await expect(page.getByTestId("booking-link-section").locator("input")).toHaveCount(0);
-    await expect(page.getByTestId("booking-link-section")).toContainText("Flowbit sets your page address");
+    // HU-95: while the page is closed the link is muted, with no copy / open; the address tile says who sets it.
+    await expect(page.getByTestId("booking-done-SLUG")).toContainText("Flowbit sets it up");
+    await expect(page.getByTestId("booking-copy")).toHaveCount(0);
+    await expect(page.getByTestId("booking-open")).toHaveCount(0);
 
+    // Once the page is open the link is copied and opened.
+    await chooseWhatIsBookable(page);
+    await setSwitch(page, "booking-accepting", true);
+    await expect(page.getByTestId("booking-summary")).toHaveAttribute("data-view", "open");
+    await expect(page.getByTestId("booking-summary")).toContainText("Flowbit sets your page address");
     await page.getByTestId("booking-copy").click();
     await expect(page.getByTestId("booking-copy")).toHaveText("Copied!");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`/r/${slug}$`));
