@@ -63,8 +63,8 @@ stock_api_base_url = "https://cstock-dev-api.salmonpebble-ee4220a9.eastus2.azure
 # Key Vault, created by an operator. Keep whatsapp_enabled = false until phone number id, secrets and
 # the Meta webhook are all in place.
 whatsapp_enabled = true
-# The portfolio owns ONE WABA ("Flowbit"); it holds both the production number and the Meta test
-# number, so templates are shared between environments. Verified against the Graph API.
-whatsapp_business_account_id = "891509260686359"
-# Meta TEST number (+1 555-630-6121). Never put the production number here.
-whatsapp_phone_number_id = "1402541992953476"
+# Dev has its OWN WhatsApp account (the one that owns the Meta test number); production uses a
+# different one, so dev's templates are separate (their buttons point to demo.flowbit.tech).
+whatsapp_business_account_id = "1156772363613759"
+# Meta TEST number (+1 555-645-6160). Never put the production number here.
+whatsapp_phone_number_id = "1563261156862151"

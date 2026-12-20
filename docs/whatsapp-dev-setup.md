@@ -13,6 +13,12 @@ Complementa `docs/whatsapp-channel.md` (diseño) e `infrastructure_v2/infrastruc
 > Mientras dev siga con `whatsapp_enabled = true` y sin plantillas aprobadas en su cuenta, sus envíos fallan y salen por email.
 > Para dejar de intentarlos, poner `whatsapp_enabled = false` en `environments/dev/terraform.tfvars`. Lo de abajo describe cómo
 > quedó dev hasta el 14/12/2026 y sirve de referencia para otro ambiente.
+>
+> **20/12/2026 — dev vuelve a ser ambiente de prueba, con un número y una cuenta nuevos.** Número de prueba +1 555-645-6160, Phone number ID
+> `1563261156862151`, cuenta de WhatsApp Business `1156772363613759` (tfvars de dev actualizadas). Las 7 plantillas se crearon de nuevo en esa
+> cuenta con los botones apuntando a `https://demo.flowbit.tech/r/{{1}}`. Pendiente: aprobación de Meta, token con esa cuenta asignada,
+> destinatario verificado en el número nuevo, webhook, flags y `terraform apply`. Donde más abajo se habla de compartir cuenta con el
+> número real o de botones que apuntan a producción, rige lo anterior: la cuenta de dev ya no es compartida.
 
 ### Ya hecho (al 14/12/2026)
 
@@ -34,8 +40,8 @@ El canal está **operativo en dev**. Quedan la prueba en un salón (paso 6) y la
 | Dato | Valor |
 | ---- | ----- |
 | App de Meta | `Flowbit notifications` (app id `1486081623661853`) |
-| WhatsApp Business Account (WABA) | `Flowbit` → `891509260686359` |
-| Phone number ID del número de **prueba** (+1 555-630-6121) | `1402541992953476` |
+| WhatsApp Business Account (WABA) de dev | `1156772363613759` (desde 20/12/2026; la anterior era `891509260686359`) |
+| Phone number ID del número de **prueba** (+1 555-645-6160, desde 20/12/2026; el anterior era +1 555-630-6121, `1402541992953476`) | `1563261156862151` |
 | Dominio del frontend de dev | `demo.flowbit.tech` (`frontend_primary_domain` en `environments/dev/terraform.tfvars`) |
 
 ### Cosas que hay que saber (descubiertas al configurar)
@@ -47,7 +53,7 @@ El canal está **operativo en dev**. Quedan la prueba en un salón (paso 6) y la
    no funcionará con datos de dev. No se pueden crear plantillas con el mismo nombre e idioma en la misma cuenta, y los nombres están
    fijos en `WhatsAppTemplate.java` (no hay prefijo configurable). No edites las plantillas existentes para cambiarles la URL: afectaría a producción.
 3. **El token es de un usuario de sistema con acceso también al número real.** En dev usá siempre el Phone number ID de **prueba**
-   (`1402541992953476`), para que dev no pueda enviar desde el número real.
+   (`1563261156862151`), para que dev no pueda enviar desde el número real.
 4. **El webhook de Meta se configura por app.** Hoy producción no usa WhatsApp con esa app, así que **está apuntando a dev**. El día que
    producción lo use, hay que decidir: cambiar el callback de la app, o que producción use otra app de Meta.
 5. **Todas las plantillas tienen que estar en Español (`es`).** El sistema busca cada plantilla por nombre **e idioma `es`**; Meta trata
@@ -102,8 +108,8 @@ debe listar los tres nombres.
 En `infrastructure_v2/environments/dev/terraform.tfvars` agregá (hoy no hay ninguna variable `whatsapp_*`, así que rige el valor por defecto: apagado):
 
 ```hcl
-whatsapp_phone_number_id     = "1402541992953476"
-whatsapp_business_account_id = "891509260686359"
+whatsapp_phone_number_id     = "1563261156862151"
+whatsapp_business_account_id = "1156772363613759"
 whatsapp_enabled             = true
 ```
 
