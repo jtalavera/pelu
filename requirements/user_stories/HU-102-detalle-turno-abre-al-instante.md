@@ -11,7 +11,7 @@ Solo frontend. La pregunta por los avisos (`GET /api/appointments/{id}/messages`
 ya no frena la ventana (hook `useAppointmentNotices`):
 
 - La ventana abre siempre al instante. Si el turno muestra «Recordatorio enviado» (`reminderSentAt`), la línea «Aviso al
-  cliente» ocupa su lugar con un marcador gris del mismo tamaño y se completa cuando llega la respuesta.
+  cliente» ocupa su lugar (título visible y texto vacío del mismo alto, sin barra gris ni parpadeo) y se completa cuando llega la respuesta.
 - Al pasar el mouse por el turno (o tocarlo) el calendario precarga el aviso; la respuesta se recuerda unos minutos, de modo
   que al abrir ya está y volver a abrir el mismo turno es inmediato.
 - Si el turno no tiene recordatorio no se reserva lugar. Si la respuesta falla, el marcador desaparece y no hay error.

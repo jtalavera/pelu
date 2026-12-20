@@ -113,9 +113,7 @@ export function AppointmentNoticeLine({
           {t("femme.calendar.detail.notice.title")}
         </div>
         <p className="m-0 break-words" aria-hidden="true">
-          <span className="animate-pulse select-none rounded bg-line text-transparent">
-            {t("femme.calendar.detail.notice.delivered")}
-          </span>
+          <span className="invisible select-none">{t("femme.calendar.detail.notice.delivered")}</span>
         </p>
       </div>
     );
