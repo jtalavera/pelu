@@ -86,7 +86,7 @@ bookingNotifier.notify(tenantId, appointmentId, BookingEvent.CONFIRMED,
 - **A4** (reserva online): `PENDING` o `CONFIRMED` según la aprobación configurada.
 - **A5** (gestión por enlace): `CANCELLED` y, al reprogramar, otra `CONFIRMED`/`PENDING` (el motor anula la vieja).
 - **A6** (aprobación): `CONFIRMED` al aprobar, `REJECTED` al rechazar o vencer, `PROPOSAL` al proponer otro horario.
-- Crear un turno desde la agenda **no** llama al motor (criterio 8).
+- Crear un turno desde la agenda (o confirmar la tarjeta del asistente) **sí** llama al motor: `SalonChangeNotices.afterCreate` envía el aviso `CONFIRMED` (HU-110). No envía nada si la clienta no tiene celular ni email, si el turno ya pasó o si ya está cerrado.
 
 Decisiones de C2:
 

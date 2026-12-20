@@ -67,11 +67,21 @@ test.describe("HU-106 · Avisos enviados", () => {
     await restoreWhatsAppFlags(request);
   });
 
-  /** A client with an email and a phone, named uniquely so the screen can be filtered on it. */
-  async function clientWithEmail(request: APIRequestContext, label: string, whatsappConsent = false) {
+  /**
+   * A client with an email and a phone, named uniquely so the screen can be filtered on it.
+   * `beforeContact` runs while she still has no contact: HU-110 confirms a turno the salon books, so
+   * a turno that must not carry that confirmation is booked there.
+   */
+  async function clientWithEmail(
+    request: APIRequestContext,
+    label: string,
+    whatsappConsent = false,
+    beforeContact?: (clientId: number) => Promise<void>,
+  ) {
     const to = uniqueRecipient();
     const fullName = unique(label);
-    const client = await createClientApi(request, token, fullName, to.phoneForm);
+    const client = await createClientApi(request, token, fullName, null);
+    await beforeContact?.(client.id);
     await apiPutJson(request, token, `/api/clients/${client.id}`, {
       fullName,
       phone: to.phoneForm,
@@ -186,14 +196,16 @@ test.describe("HU-106 · Avisos enviados", () => {
     page,
     request,
   }) => {
-    const c = await clientWithEmail(request, "recordatorio");
     const seed = await seedCategoryServiceProfessional(request, token);
     const start = farFutureStart(15);
-    const appt = await createAppointmentApi(request, token, {
-      clientId: c.id,
-      professionalId: seed.professionalId,
-      serviceId: seed.serviceId,
-      startAt: start.toISOString(),
+    let appt!: { id: number };
+    const c = await clientWithEmail(request, "recordatorio", false, async (clientId) => {
+      appt = await createAppointmentApi(request, token, {
+        clientId,
+        professionalId: seed.professionalId,
+        serviceId: seed.serviceId,
+        startAt: start.toISOString(),
+      });
     });
 
     // No WhatsApp consent → the reminder goes by email (the e2e backend has real delivery off).
