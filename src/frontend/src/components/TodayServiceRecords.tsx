@@ -456,7 +456,7 @@ export function TodayServiceRecords({
                 type="button"
                 data-testid="dashboard-service-records-add-row"
                 onClick={onNewRecord}
-                className="mt-1 flex min-h-11 w-full items-center gap-2 text-sm font-bold text-primary"
+                className="mt-1 flex min-h-11 w-full items-center gap-2 text-sm font-bold text-primary underline-offset-2 hover:underline"
               >
                 <span aria-hidden="true" className="text-lg leading-none">
                   +
