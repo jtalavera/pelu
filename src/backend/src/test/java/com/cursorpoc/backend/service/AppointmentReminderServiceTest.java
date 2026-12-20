@@ -82,7 +82,28 @@ class AppointmentReminderServiceTest {
 
   private static ReminderContext contextFor(long tenantId, String email) {
     return new ReminderContext(
-        tenantId, "Demo Salon", email, "Maria Lopez", "Corte", "Ana Gomez", Instant.now());
+        tenantId,
+        "Demo Salon",
+        email,
+        "Maria Lopez",
+        "Corte",
+        "Ana Gomez",
+        Instant.now(),
+        null,
+        false);
+  }
+
+  private static ReminderContext contextWithLink(long tenantId, boolean confirmable) {
+    return new ReminderContext(
+        tenantId,
+        "Demo Salon",
+        "cliente@example.com",
+        "Maria Lopez",
+        "Corte",
+        "Ana Gomez",
+        Instant.now(),
+        "https://app.example.com/r/demo/turno/abc.def",
+        confirmable);
   }
 
   @Test
@@ -122,6 +143,46 @@ class AppointmentReminderServiceTest {
 
     verify(emailService).sendPlainTextEmail(eq("cliente@example.com"), anyString(), anyString());
     verify(persistenceService).markReminded(eq(1L), any(Instant.class));
+  }
+
+  /** HU-104: which text goes out, and that the signed link travels in it. */
+  private void assertEmailBodyKey(ReminderContext context, String expectedKey) {
+    when(appointmentRepository.findDueForReminder(any(), any(), any()))
+        .thenReturn(List.of(appointmentStub(context.tenantId())));
+    when(persistenceService.resolveReminderContext(context.tenantId())).thenReturn(context);
+
+    scheduler.sendDueReminders();
+
+    ArgumentCaptor<Object[]> args = ArgumentCaptor.forClass(Object[].class);
+    verify(messageSource).getMessage(eq(expectedKey), args.capture(), any(Locale.class));
+    assertThat(args.getValue()[6]).isEqualTo(context.manageUrl());
+    verify(emailService).sendPlainTextEmail(eq("cliente@example.com"), anyString(), anyString());
+  }
+
+  @Test
+  void email_pendingTurnoWithALink_asksTheClientToConfirmWithOneClick() {
+    assertEmailBodyKey(contextWithLink(41L, true), "email.appointmentReminder.bodyConfirm");
+  }
+
+  @Test
+  void email_confirmedTurnoWithALink_offersToSeeMoveOrCancel() {
+    assertEmailBodyKey(contextWithLink(42L, false), "email.appointmentReminder.bodyManage");
+  }
+
+  @Test
+  void email_withoutALink_isThePlainReminderItAlwaysWas() {
+    when(appointmentRepository.findDueForReminder(any(), any(), any()))
+        .thenReturn(List.of(appointmentStub(43L)));
+    when(persistenceService.resolveReminderContext(43L))
+        .thenReturn(contextFor(43L, "cliente@example.com"));
+
+    scheduler.sendDueReminders();
+
+    verify(messageSource)
+        .getMessage(eq("email.appointmentReminder.body"), any(Object[].class), any(Locale.class));
+    verify(messageSource, never())
+        .getMessage(
+            eq("email.appointmentReminder.bodyConfirm"), any(Object[].class), any(Locale.class));
   }
 
   @Test

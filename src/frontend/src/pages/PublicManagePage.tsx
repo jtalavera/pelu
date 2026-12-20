@@ -5,6 +5,7 @@ import { Alert, Button, Card, Heading, Spinner, Text, Textarea, ThemeToggle } fr
 import {
   PublicBookingError,
   cancelManaged,
+  confirmManaged,
   fetchManageDay,
   fetchManageDays,
   fetchManageView,
@@ -163,6 +164,7 @@ export default function PublicManagePage() {
               onMoved={(done) => setState({ kind: "moved", done })}
               onGone={() => setState({ kind: "gone" })}
               onReload={() => setAttempt((n) => n + 1)}
+              onConfirmed={(view) => setState({ kind: "ready", view })}
             />
           ) : null}
         </Card>
@@ -208,11 +210,14 @@ type ReadyProps = {
   onMoved: (done: PublicBooked) => void;
   onGone: () => void;
   onReload: () => void;
+  onConfirmed: (view: PublicManageView) => void;
 };
 
-function ReadyView({ slug, token, view, panel, setPanel, dateLong, onCancelled, onMoved, onGone, onReload }: ReadyProps) {
+function ReadyView({ slug, token, view, panel, setPanel, dateLong, onCancelled, onMoved, onGone, onReload, onConfirmed }: ReadyProps) {
   const { t, i18n } = useTranslation();
   const pending = view.status === "PENDING";
+  // HU-104: a turno the SALON booked waits for the person's «voy» (not for the salon's approval).
+  const awaitingClient = pending && view.canConfirm === true;
   const deadline = view.deadline ? formatParaguayDateTime(view.deadline, i18n.resolvedLanguage ?? "es") : "";
 
   return (
@@ -228,7 +233,11 @@ function ReadyView({ slug, token, view, panel, setPanel, dateLong, onCancelled, 
 
       <div className="flex min-w-0 flex-col gap-1 rounded-card border border-primary bg-primary-lt p-4" data-testid="public-manage-summary">
         <Text className="font-semibold text-ink" data-testid="public-manage-status">
-          {pending ? t("femme.publicBooking.checkout.statusPending") : t("femme.publicBooking.checkout.statusConfirmed")}
+          {awaitingClient
+            ? t("femme.publicManage.statusAwaitingYou")
+            : pending
+              ? t("femme.publicBooking.checkout.statusPending")
+              : t("femme.publicBooking.checkout.statusConfirmed")}
         </Text>
         <Text className="break-words font-semibold">{view.serviceName}</Text>
         <Text data-testid="public-manage-when">
@@ -241,7 +250,15 @@ function ReadyView({ slug, token, view, panel, setPanel, dateLong, onCancelled, 
           </Text>
         ) : null}
       </div>
-      {pending ? <Text>{t("femme.publicBooking.checkout.pendingNote")}</Text> : null}
+      {pending && !awaitingClient ? <Text>{t("femme.publicBooking.checkout.pendingNote")}</Text> : null}
+
+      {awaitingClient ? (
+        <ConfirmCard slug={slug} token={token} onConfirmed={onConfirmed} onGone={onGone} />
+      ) : view.confirmedByClient ? (
+        <Alert variant="success" data-testid="public-manage-confirmed">
+          {t("femme.publicManage.confirmedNote")}
+        </Alert>
+      ) : null}
 
       {view.cancelPolicyText ? (
         <div className="flex min-w-0 flex-col gap-1 rounded-card border border-line bg-page p-3" data-testid="public-manage-policy">
@@ -300,6 +317,59 @@ function ReadyView({ slug, token, view, panel, setPanel, dateLong, onCancelled, 
         />
       ) : null}
     </div>
+  );
+}
+
+/** HU-104: the one-click «Confirmo mi turno» of the reminder email (and the WhatsApp «Ver mi turno» link). */
+function ConfirmCard({
+  slug,
+  token,
+  onConfirmed,
+  onGone,
+}: {
+  slug: string;
+  token: string;
+  onConfirmed: (view: PublicManageView) => void;
+  onGone: () => void;
+}) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function confirm() {
+    setBusy(true);
+    setError(null);
+    try {
+      const next = await confirmManaged(slug, token);
+      if (next.available) onConfirmed(next);
+      else onGone();
+    } catch (err) {
+      if (err instanceof PublicBookingError && err.status === 404) onGone();
+      else setError(translateApiError(err, t));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section
+      className="flex min-w-0 flex-col gap-3 rounded-card border border-primary p-4"
+      aria-labelledby="pm-confirm"
+      data-testid="public-manage-confirm-card"
+    >
+      <Heading as="h2" id="pm-confirm" className="text-lg">
+        {t("femme.publicManage.confirmTitle")}
+      </Heading>
+      <Text>{t("femme.publicManage.confirmAsk")}</Text>
+      {error ? (
+        <Alert variant="destructive" role="alert" data-testid="public-manage-confirm-error">
+          {error}
+        </Alert>
+      ) : null}
+      <Button type="button" className="self-start" loading={busy} onClick={() => void confirm()} data-testid="public-manage-confirm">
+        {t("femme.publicManage.confirmAction")}
+      </Button>
+    </section>
   );
 }
 

@@ -17,6 +17,7 @@ import com.cursorpoc.backend.domain.Tier;
 import com.cursorpoc.backend.domain.enums.AppointmentSource;
 import com.cursorpoc.backend.domain.enums.AppointmentStatus;
 import com.cursorpoc.backend.repository.AppointmentRepository;
+import com.cursorpoc.backend.repository.AuditLogRepository;
 import com.cursorpoc.backend.repository.BookingSettingsRepository;
 import com.cursorpoc.backend.repository.BusinessProfileRepository;
 import com.cursorpoc.backend.repository.ClientRepository;
@@ -84,6 +85,7 @@ class PublicManageIntegrationTest {
   @Autowired FakeManageLinkProvider linkProvider;
   @Autowired WhatsAppTemplateStatusService templateStatus;
   @Autowired WhatsAppMessageRepository messages;
+  @Autowired AuditLogRepository auditLogs;
 
   private Tenant tenant;
   private Tenant other;
@@ -482,5 +484,88 @@ class PublicManageIntegrationTest {
         "RESCHEDULE_NOT_AVAILABLE");
     manage.cancel(salon, token(), null);
     assertThat(reload().getStatus()).isEqualTo(AppointmentStatus.CANCELLED);
+  }
+
+  // ── HU-104: confirm from the link ──────────────────────────────────────────────────────────
+
+  /** A turno the salon booked in its own agenda: PENDING, never «awaiting approval». */
+  private Appointment staffPending(Instant startAt) {
+    Appointment a = booking(startAt);
+    a.setSource(AppointmentSource.STAFF);
+    a.setStatus(AppointmentStatus.PENDING);
+    return appointments.saveAndFlush(a);
+  }
+
+  @Test
+  void aPendingTurnoOfTheSalonOffersConfirm_andConfirmingMakesItConfirmedAndAuditsIt() {
+    Appointment staff = staffPending(slot.plus(Duration.ofDays(1)));
+    String t = links.token(staff);
+    var before = manage.view(salon, t);
+    assertThat(before.canConfirm()).isTrue();
+    assertThat(before.confirmedByClient()).isFalse();
+
+    var after = manage.confirm(salon, t);
+
+    Appointment saved = appointments.findById(staff.getId()).orElseThrow();
+    assertThat(saved.getStatus()).isEqualTo(AppointmentStatus.CONFIRMED);
+    assertThat(saved.getClientConfirmedAt()).isNotNull();
+    assertThat(after.status()).isEqualTo("CONFIRMED");
+    assertThat(after.canConfirm()).isFalse();
+    assertThat(after.confirmedByClient()).isTrue();
+    assertThat(
+            auditLogs.findFirstByTenantIdAndResourceAndOperationOrderByCreatedAtDescIdDesc(
+                tenant.getId(), "appointments", "client-confirm"))
+        .hasValueSatisfying(
+            r -> assertThat(r.getEntityId()).isEqualTo(String.valueOf(staff.getId())));
+  }
+
+  @Test
+  void confirmingTwiceChangesNothing_andTheLinkStillWorksToMoveOrCancel() {
+    Appointment staff = staffPending(slot.plus(Duration.ofDays(1)));
+    String t = links.token(staff);
+    manage.confirm(salon, t);
+    Instant first = appointments.findById(staff.getId()).orElseThrow().getClientConfirmedAt();
+
+    var again = manage.confirm(salon, t);
+
+    assertThat(appointments.findById(staff.getId()).orElseThrow().getClientConfirmedAt())
+        .isEqualTo(first);
+    assertThat(again.confirmedByClient()).isTrue();
+    // The link is not used up: she can still see, move or cancel the turno.
+    assertThat(manage.view(salon, t).canCancel()).isTrue();
+    manage.cancel(salon, t, null);
+    assertThat(appointments.findById(staff.getId()).orElseThrow().getStatus())
+        .isEqualTo(AppointmentStatus.CANCELLED);
+  }
+
+  @Test
+  void anAlreadyConfirmedTurnoDoesNotOfferConfirm_butConfirmingRecordsHerAnswer() {
+    assertThat(manage.view(salon, token()).canConfirm()).isFalse();
+    var v = manage.confirm(salon, token());
+    assertThat(reload().getStatus()).isEqualTo(AppointmentStatus.CONFIRMED);
+    assertThat(reload().getClientConfirmedAt()).isNotNull();
+    assertThat(v.confirmedByClient()).isTrue();
+  }
+
+  @Test
+  void anOnlineRequestStillAwaitingTheSalonCannotBeConfirmedByHer() {
+    appt.setStatus(AppointmentStatus.PENDING);
+    appointments.saveAndFlush(appt);
+    assertThat(manage.view(salon, token()).canConfirm()).isFalse();
+    assertRejected(
+        () -> manage.confirm(salon, token()), HttpStatus.CONFLICT, "CONFIRM_NOT_AVAILABLE");
+    assertThat(reload().getStatus()).isEqualTo(AppointmentStatus.PENDING);
+    assertThat(reload().getClientConfirmedAt()).isNull();
+  }
+
+  @Test
+  void confirmingWithABadOrForeignOrFinishedLinkIsTheSameNotFound() {
+    Appointment staff = staffPending(slot.plus(Duration.ofDays(1)));
+    String t = links.token(staff);
+    assertNotFound(() -> manage.confirm(salon, "garbage"));
+    assertNotFound(() -> manage.confirm(otherSalon, t));
+    appointmentService.updateStatus(
+        tenant.getId(), staff.getId(), new AppointmentStatusUpdateRequest("CANCELLED", null));
+    assertNotFound(() -> manage.confirm(salon, t));
   }
 }

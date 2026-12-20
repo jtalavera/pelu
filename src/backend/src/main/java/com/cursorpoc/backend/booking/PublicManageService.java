@@ -15,6 +15,7 @@ import com.cursorpoc.backend.service.AppointmentService;
 import com.cursorpoc.backend.service.AuditLogService;
 import com.cursorpoc.backend.service.AvailabilityService.RangeSlot;
 import com.cursorpoc.backend.web.dto.AppointmentStatusUpdateRequest;
+import com.cursorpoc.backend.whatsapp.AwaitingApprovalPolicy;
 import com.cursorpoc.backend.whatsapp.BookingContact;
 import com.cursorpoc.backend.whatsapp.BookingEvent;
 import com.cursorpoc.backend.whatsapp.BookingNotifier;
@@ -47,6 +48,7 @@ public class PublicManageService {
   static final String NOT_FOUND = "MANAGE_LINK_NOT_FOUND";
   static final String DEADLINE_PASSED = "MANAGE_DEADLINE_PASSED";
   static final String RESCHEDULE_NOT_AVAILABLE = "RESCHEDULE_NOT_AVAILABLE";
+  static final String CONFIRM_NOT_AVAILABLE = "CONFIRM_NOT_AVAILABLE";
   static final int REASON_MAX = 200;
   private static final int ALTERNATIVES = 3;
 
@@ -62,6 +64,7 @@ public class PublicManageService {
   private final AuditLogService audit;
   private final FemmeTimeProperties timeProperties;
   private final SalonBookingMailer salonMailer;
+  private final AwaitingApprovalPolicy approvalPolicy;
 
   public PublicManageService(
       ManageLinks links,
@@ -75,8 +78,10 @@ public class PublicManageService {
       BookingNotifier notifier,
       AuditLogService audit,
       FemmeTimeProperties timeProperties,
-      SalonBookingMailer salonMailer) {
+      SalonBookingMailer salonMailer,
+      AwaitingApprovalPolicy approvalPolicy) {
     this.salonMailer = salonMailer;
+    this.approvalPolicy = approvalPolicy;
     this.links = links;
     this.appointments = appointments;
     this.settingsRepository = settingsRepository;
@@ -129,7 +134,52 @@ public class PublicManageService {
         canMove,
         a.getStartAt().minus(Duration.ofHours(s.getCancelDeadlineHours())).toString(),
         LocalDate.now(zone).toString(),
-        s.getHorizonDays());
+        s.getHorizonDays(),
+        canConfirm(a),
+        a.getClientConfirmedAt() != null);
+  }
+
+  // ── Confirm ───────────────────────────────────────────────────────────────────────────────
+
+  /**
+   * The client says she is coming (the «Confirmar mi turno» of the reminder email or of the link of
+   * the WhatsApp notice). Same effect as the «Confirmo» button of the WhatsApp reminder: the moment
+   * is recorded, a PENDING turno of the salon becomes CONFIRMED and the action is audited. An
+   * online booking still waiting for the salon's approval cannot be confirmed by her (409). It does
+   * NOT use up the link: she can still move or cancel afterwards, and asking twice changes nothing.
+   * Answers with the turno as she sees it now.
+   */
+  @Transactional
+  public PublicBookingDtos.ManageView confirm(OpenSalon salon, String token) {
+    Appointment a = manageable(salon, token);
+    long tenantId = salon.tenantId();
+    if (approvalPolicy.isAwaitingApproval(a)) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, CONFIRM_NOT_AVAILABLE);
+    }
+    if (a.getClientConfirmedAt() == null) {
+      a.setClientConfirmedAt(Instant.now());
+      if (a.getStatus() == AppointmentStatus.PENDING) {
+        appointmentService.updateStatus(
+            tenantId, a.getId(), new AppointmentStatusUpdateRequest("CONFIRMED", null));
+      }
+      audit.recordExternalAction(
+          tenantId,
+          "client-link",
+          "appointments",
+          "client-confirm",
+          String.valueOf(a.getId()),
+          AuditLogService.SOURCE_MANAGE_LINK);
+      log.info("MANAGE client confirmed tenantId={} appointmentId={}", tenantId, a.getId());
+    }
+    return view(salon, token);
+  }
+
+  /**
+   * Whether the «Confirmar mi turno» button is offered: a PENDING turno that is not awaiting
+   * approval.
+   */
+  private boolean canConfirm(Appointment a) {
+    return a.getStatus() == AppointmentStatus.PENDING && !approvalPolicy.isAwaitingApproval(a);
   }
 
   // ── Cancel ────────────────────────────────────────────────────────────────────────────────
