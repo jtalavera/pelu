@@ -22,6 +22,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { unlockProfessionalPin } from "../api/sharedDevices";
 import { FieldValidationError } from "../components/FieldValidationError";
 import { AccessWayCard } from "../components/AccessWayCard";
+import { ProfessionalSectionCard } from "../components/ProfessionalSectionCard";
 import {
   ProfessionalAccessSection,
   type ProfessionalAccessStatus,
@@ -898,251 +899,246 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
           </div>
 
           {tab === "data" ? (
-          <div id="prof-panel-data" role="tabpanel" aria-labelledby="prof-tab-data" className="flex flex-col gap-4">
-          <div>
-            <Label htmlFor="prof-name">{t("femme.professionals.form.fullName")}</Label>
-            <Input
-              id="prof-name"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder={t("femme.professionals.form.fullNamePlaceholder")}
-              aria-invalid={detailErrors?.fullName ? "true" : "false"}
-              aria-describedby={detailErrors?.fullName ? "prof-name-err" : undefined}
-            />
-            <FieldValidationError id="prof-name-err">
-              {detailErrors?.fullName}
-            </FieldValidationError>
-          </div>
-
-
-          <div>
-            <Label htmlFor="prof-nickname">{t("femme.professionals.form.nickname")}</Label>
-            <Input
-              id="prof-nickname"
-              value={nickname}
-              maxLength={60}
-              onChange={(e) => setNickname(e.target.value)}
-              placeholder={t("femme.professionals.form.nicknamePlaceholder")}
-              aria-describedby="prof-nickname-hint"
-            />
-            <p id="prof-nickname-hint" className="mt-1 text-xs text-ink-3">
-              {t("femme.professionals.form.nicknameHint")}
-            </p>
-          </div>
-
-          <div>
-            <Label htmlFor="prof-phone">{t("femme.professionals.form.phone")}</Label>
-            <Input
-              id="prof-phone"
-              inputMode="tel"
-              autoComplete="tel"
-              value={phone}
-              onChange={(e) => {
-                setPhone(formatParaguayPhone(e.target.value));
-                setDetailErrors((prev) => (prev ? { ...prev, phone: undefined } : prev));
-              }}
-              onBlur={() => {
-                const trimmed = phone.trim();
-                if (trimmed && !isCompleteParaguayPhone(trimmed)) {
-                  setDetailErrors((prev) => ({
-                    ...(prev ?? {}),
-                    phone: t("femme.professionals.form.phoneInvalid"),
-                  }));
-                }
-              }}
-              placeholder={t("femme.professionals.form.phonePlaceholder")}
-              aria-invalid={detailErrors?.phone ? "true" : "false"}
-              aria-describedby={detailErrors?.phone ? "prof-phone-err" : undefined}
-            />
-            <FieldValidationError id="prof-phone-err">{detailErrors?.phone}</FieldValidationError>
-          </div>
-
-          <div>
-            <Label htmlFor="prof-photo-file">{t("femme.professionals.form.photoDataUrl")}</Label>
-            <input
-              ref={photoFileInputRef}
-              id="prof-photo-file"
-              type="file"
-              accept={PROFESSIONAL_PHOTO_ACCEPT}
-              className="sr-only"
-              aria-invalid={detailErrors?.photo ? true : undefined}
-              aria-describedby={
-                [detailErrors?.photo && "prof-photo-err", "prof-photo-help"].filter(Boolean).join(" ") ||
-                "prof-photo-help"
-              }
-              aria-label={t("femme.professionals.form.photoChooseFile")}
-              onChange={(e) => void onPhotoFileChange(e)}
-            />
-            <div className="mt-1 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11 w-full sm:w-auto"
-                onClick={() => photoFileInputRef.current?.click()}
-              >
-                {photoDataUrl
-                  ? t("femme.professionals.form.photoChangeFile")
-                  : t("femme.professionals.form.photoChooseFile")}
-              </Button>
-              {photoDataUrl ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="min-h-11 w-full sm:w-auto"
-                  onClick={clearProfessionalPhoto}
-                >
-                  {t("femme.professionals.form.photoRemove")}
-                </Button>
-              ) : null}
-            </div>
-            {photoDataUrl ? (
-              <div className="mt-3">
-                <img
-                  src={photoDataUrl}
-                  alt={t("femme.professionals.form.photoPreviewAlt")}
-                  className="h-24 w-24 max-h-32 max-w-32 rounded-md border border-line object-cover object-center"
-                />
-              </div>
-            ) : null}
-            <FieldValidationError id="prof-photo-err">{detailErrors?.photo}</FieldValidationError>
-            <Text variant="muted" className="mt-1 text-xs" id="prof-photo-help">
-              {t("femme.professionals.form.photoHelp")}
+          <div id="prof-panel-data" role="tabpanel" aria-labelledby="prof-tab-data" className="flex flex-col gap-3">
+            <Text variant="muted" className="text-sm" data-testid="prof-data-lead">
+              {t("femme.professionals.sections.data.lead")}
             </Text>
-          </div>
 
-          {/* ── Schedule summary (the days and the break are edited in the «Horario y descanso» tab) ── */}
-          <div data-testid="prof-schedule-block">
-            <Label>{t("femme.catalog.scheduleLabel")}</Label>
-            <div className="mt-1 flex flex-col gap-1 rounded-xl border border-line p-3">
-              <div className="flex items-center justify-between gap-3">
-                <span className="min-w-0 text-sm font-semibold text-ink" data-testid="prof-schedule-summary">
-                  {scheduleSummary}
-                </span>
+            <ProfessionalSectionCard
+              icon="user"
+              title={t("femme.professionals.sections.data.personalTitle")}
+              description={t("femme.professionals.sections.data.personalDesc")}
+              testId="prof-personal-card"
+            >
+              <div>
+                <Label htmlFor="prof-name">{t("femme.professionals.form.fullName")}</Label>
+                <Input
+                  id="prof-name"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder={t("femme.professionals.form.fullNamePlaceholder")}
+                  aria-invalid={detailErrors?.fullName ? "true" : "false"}
+                  aria-describedby={detailErrors?.fullName ? "prof-name-err" : undefined}
+                />
+                <FieldValidationError id="prof-name-err">
+                  {detailErrors?.fullName}
+                </FieldValidationError>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="prof-nickname">{t("femme.professionals.form.nickname")}</Label>
+                <Input
+                  id="prof-nickname"
+                  value={nickname}
+                  maxLength={60}
+                  onChange={(e) => setNickname(e.target.value)}
+                  placeholder={t("femme.professionals.form.nicknamePlaceholder")}
+                  aria-describedby="prof-nickname-hint"
+                />
+                <p id="prof-nickname-hint" className="mt-1 text-xs text-ink-3">
+                  {t("femme.professionals.form.nicknameHint")}
+                </p>
+              </div>
+              <div>
+                <Label htmlFor="prof-phone">{t("femme.professionals.form.phone")}</Label>
+                <Input
+                  id="prof-phone"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  value={phone}
+                  onChange={(e) => {
+                    setPhone(formatParaguayPhone(e.target.value));
+                    setDetailErrors((prev) => (prev ? { ...prev, phone: undefined } : prev));
+                  }}
+                  onBlur={() => {
+                    const trimmed = phone.trim();
+                    if (trimmed && !isCompleteParaguayPhone(trimmed)) {
+                      setDetailErrors((prev) => ({
+                        ...(prev ?? {}),
+                        phone: t("femme.professionals.form.phoneInvalid"),
+                      }));
+                    }
+                  }}
+                  placeholder={t("femme.professionals.form.phonePlaceholder")}
+                  aria-invalid={detailErrors?.phone ? "true" : "false"}
+                  aria-describedby={detailErrors?.phone ? "prof-phone-err" : undefined}
+                />
+                <FieldValidationError id="prof-phone-err">{detailErrors?.phone}</FieldValidationError>
+              </div>
+              </div>
+            </ProfessionalSectionCard>
+
+            <ProfessionalSectionCard
+              icon="camera"
+              title={t("femme.professionals.form.photoDataUrl")}
+              description={t("femme.professionals.sections.data.photoDesc")}
+              testId="prof-photo-card"
+              right={
                 <Button
                   type="button"
-                  variant="ghost"
-                  className="min-h-11 text-primary"
+                  variant="outline"
+                  className="min-h-11"
+                  onClick={() => photoFileInputRef.current?.click()}
+                >
+                  {photoDataUrl
+                    ? t("femme.professionals.form.photoChangeFile")
+                    : t("femme.professionals.form.photoChooseFile")}
+                </Button>
+              }
+            >
+              <input
+                ref={photoFileInputRef}
+                id="prof-photo-file"
+                type="file"
+                accept={PROFESSIONAL_PHOTO_ACCEPT}
+                className="sr-only"
+                aria-invalid={detailErrors?.photo ? true : undefined}
+                aria-describedby={
+                  [detailErrors?.photo && "prof-photo-err", "prof-photo-help"].filter(Boolean).join(" ") ||
+                  "prof-photo-help"
+                }
+                aria-label={t("femme.professionals.form.photoChooseFile")}
+                onChange={(e) => void onPhotoFileChange(e)}
+              />
+              {photoDataUrl ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  <img
+                    src={photoDataUrl}
+                    alt={t("femme.professionals.form.photoPreviewAlt")}
+                    className="size-16 rounded-full border border-line object-cover object-center"
+                  />
+                  <Button type="button" variant="ghost" className="min-h-11" onClick={clearProfessionalPhoto}>
+                    {t("femme.professionals.form.photoRemove")}
+                  </Button>
+                </div>
+              ) : null}
+              <FieldValidationError id="prof-photo-err">{detailErrors?.photo}</FieldValidationError>
+              <Text variant="muted" className="text-xs" id="prof-photo-help">
+                {t("femme.professionals.form.photoHelp")}
+              </Text>
+            </ProfessionalSectionCard>
+
+            {/* The days and the break are edited in the «Horario y descanso» tab. */}
+            <ProfessionalSectionCard
+              icon="clock"
+              title={t("femme.catalog.scheduleLabel")}
+              description={<span data-testid="prof-schedule-summary">{scheduleSummary}</span>}
+              testId="prof-schedule-block"
+              right={
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="min-h-11"
                   data-testid="prof-schedule-toggle"
                   onClick={() => setTab("schedule")}
                 >
                   {t("femme.professionals.editTabs.scheduleEdit")}
                 </Button>
-              </div>
-              <FieldValidationError id="prof-sched-err-summary">{scheduleErrors?.schedules}</FieldValidationError>
-            </div>
-          </div>
+              }
+            >
+              {scheduleErrors?.schedules ? (
+                <FieldValidationError id="prof-sched-err-summary">{scheduleErrors.schedules}</FieldValidationError>
+              ) : null}
+            </ProfessionalSectionCard>
           </div>
           ) : null}
 
           {tab === "schedule" ? (
-          <div id="prof-panel-schedule" role="tabpanel" aria-labelledby="prof-tab-schedule" data-testid="prof-schedule-panel">
-            <div className="flex flex-col gap-3">
-                  <p className="text-sm font-semibold text-ink" data-testid="prof-schedule-summary">
-                    {scheduleSummary}
-                  </p>
-                  <div className="flex flex-col gap-1.5">
-                    {DAYS.map((d) => {
-                      const row = schedules.find((s) => s.dayOfWeek === d.value) ?? {
-                        dayOfWeek: d.value,
-                        startTime: "",
-                        endTime: "",
-                        active: false,
-                      };
-                      const dayLabel = t(`femme.professionals.days.${daysByValue.get(d.value)}`);
-                      const checkboxId = `prof-${d.value}-active`;
-                      return (
-                        <div
-                          key={d.value}
-                          className="flex flex-wrap items-center gap-3"
-                          data-testid={`prof-day-${d.key}-row`}
-                          style={{
-                            padding: "6px 12px",
-                            border: "var(--border-default)",
-                            borderRadius: "var(--radius-md)",
-                            background: "var(--color-white)",
-                          }}
-                        >
-                          <label
-                            htmlFor={checkboxId}
-                            className="flex w-24 shrink-0 cursor-pointer items-center gap-2"
-                          >
-                            <input
-                              id={checkboxId}
-                              type="checkbox"
-                              checked={row.active}
-                              onChange={(e) => toggleScheduleDay(d.value, e.target.checked)}
-                              aria-label={`${dayLabel} — ${t("femme.professionals.form.scheduleDayActive")}`}
-                              data-testid={`prof-day-${d.key}-active`}
-                              style={{ width: 16, height: 16, cursor: "pointer" }}
-                            />
-                            <span className="text-sm font-medium">{dayLabel}</span>
-                          </label>
-                          {row.active ? (
-                            <div className="flex flex-1 min-w-[180px] items-center gap-2">
-                              <TimeCombobox
-                                id={`prof-${d.value}-start`}
-                                value={row.startTime}
-                                onChange={(next) => setScheduleTime(d.value, { startTime: next })}
-                                placeholder={t("femme.professionals.form.timePlaceholderStart")}
-                                invalid={!!scheduleErrors?.schedules}
-                                aria-invalid={!!scheduleErrors?.schedules}
-                                aria-label={`${dayLabel} — ${t("femme.professionals.form.start")}`}
-                                data-testid={`prof-day-${d.key}-start`}
-                                className="w-24 sm:w-28"
-                              />
-                              <Text
-                                variant="muted"
-                                aria-hidden="true"
-                                className="shrink-0 text-sm"
-                              >
-                                –
-                              </Text>
-                              <TimeCombobox
-                                id={`prof-${d.value}-end`}
-                                value={row.endTime}
-                                onChange={(next) => setScheduleTime(d.value, { endTime: next })}
-                                placeholder={t("femme.professionals.form.timePlaceholderEnd")}
-                                invalid={!!scheduleErrors?.schedules}
-                                aria-invalid={!!scheduleErrors?.schedules}
-                                aria-label={`${dayLabel} — ${t("femme.professionals.form.end")}`}
-                                data-testid={`prof-day-${d.key}-end`}
-                                className="w-24 sm:w-28"
-                              />
-                            </div>
-                          ) : (
-                            <Text variant="muted" className="flex-1 text-xs">
-                              {t("femme.professionals.dayOff")}
-                            </Text>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
+          <div id="prof-panel-schedule" role="tabpanel" aria-labelledby="prof-tab-schedule" data-testid="prof-schedule-panel" className="flex flex-col gap-3">
+            <Text variant="muted" className="text-sm" data-testid="prof-schedule-lead">
+              {t("femme.professionals.sections.schedule.lead")}
+            </Text>
 
-
-                  {/* HU-79: daily break inside the working hours (lunch…) */}
-                  <div
-                    className="flex flex-col gap-3 rounded-xl border border-line bg-page p-3"
-                    data-testid="prof-break-block"
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-ink">{t("femme.professionals.dailyBreak.label")}</p>
-                        <Text variant="muted" className="text-xs">
-                          {t("femme.professionals.dailyBreak.enable")}
-                        </Text>
-                      </div>
+            <ProfessionalSectionCard
+              icon="calendar"
+              title={t("femme.professionals.sections.schedule.daysTitle")}
+              description={<span data-testid="prof-schedule-summary">{scheduleSummary}</span>}
+              testId="prof-days-card"
+            >
+              <div className="flex flex-col divide-y divide-line">
+                {DAYS.map((d) => {
+                  const row = schedules.find((s) => s.dayOfWeek === d.value) ?? {
+                    dayOfWeek: d.value,
+                    startTime: "",
+                    endTime: "",
+                    active: false,
+                  };
+                  const dayLabel = t(`femme.professionals.days.${daysByValue.get(d.value)}`);
+                  const checkboxId = `prof-${d.value}-active`;
+                  return (
+                    <div
+                      key={d.value}
+                      className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1.5 py-1.5"
+                      data-testid={`prof-day-${d.key}-row`}
+                    >
                       <Switch
-                        checked={breakEnabled}
-                        onChange={(e) => {
-                          setBreakEnabled(e.target.checked);
-                          setBreakErrors(null);
-                        }}
-                        aria-label={t("femme.professionals.dailyBreak.enable")}
-                        data-testid="prof-break-switch"
+                        id={checkboxId}
+                        checked={row.active}
+                        onChange={(e) => toggleScheduleDay(d.value, e.target.checked)}
+                        aria-label={`${dayLabel} — ${t("femme.professionals.form.scheduleDayActive")}`}
+                        data-testid={`prof-day-${d.key}-active`}
                       />
+                      <span className="w-24 shrink-0 text-sm font-bold text-ink">{dayLabel}</span>
+                      {row.active ? (
+                        <div className="ml-auto flex items-center gap-2">
+                          <TimeCombobox
+                            id={`prof-${d.value}-start`}
+                            value={row.startTime}
+                            onChange={(next) => setScheduleTime(d.value, { startTime: next })}
+                            placeholder={t("femme.professionals.form.timePlaceholderStart")}
+                            invalid={!!scheduleErrors?.schedules}
+                            aria-invalid={!!scheduleErrors?.schedules}
+                            aria-label={`${dayLabel} — ${t("femme.professionals.form.start")}`}
+                            data-testid={`prof-day-${d.key}-start`}
+                            className="w-24 sm:w-28"
+                          />
+                          <Text variant="muted" aria-hidden="true" className="shrink-0 text-sm">
+                            –
+                          </Text>
+                          <TimeCombobox
+                            id={`prof-${d.value}-end`}
+                            value={row.endTime}
+                            onChange={(next) => setScheduleTime(d.value, { endTime: next })}
+                            placeholder={t("femme.professionals.form.timePlaceholderEnd")}
+                            invalid={!!scheduleErrors?.schedules}
+                            aria-invalid={!!scheduleErrors?.schedules}
+                            aria-label={`${dayLabel} — ${t("femme.professionals.form.end")}`}
+                            data-testid={`prof-day-${d.key}-end`}
+                            className="w-24 sm:w-28"
+                          />
+                        </div>
+                      ) : (
+                        <Text variant="muted" className="ml-auto text-sm">
+                          {t("femme.professionals.dayOff")}
+                        </Text>
+                      )}
                     </div>
-                    {breakEnabled ? (
+                  );
+                })}
+              </div>
+              <FieldValidationError id="prof-sched-err">{scheduleErrors?.schedules}</FieldValidationError>
+            </ProfessionalSectionCard>
+
+            {/* HU-79: daily break inside the working hours (lunch…) */}
+            <ProfessionalSectionCard
+              icon="coffee"
+              title={t("femme.professionals.dailyBreak.label")}
+              description={t("femme.professionals.dailyBreak.cardDesc")}
+              testId="prof-break-block"
+              on={breakEnabled}
+              right={
+                <Switch
+                  checked={breakEnabled}
+                  onChange={(e) => {
+                    setBreakEnabled(e.target.checked);
+                    setBreakErrors(null);
+                  }}
+                  aria-label={t("femme.professionals.dailyBreak.enable")}
+                  data-testid="prof-break-switch"
+                />
+              }
+            >
+              {breakEnabled ? (
                       <div className="flex flex-col gap-3">
                         <div className="flex flex-wrap items-end gap-3">
                           <div className="flex flex-col gap-1">
@@ -1224,19 +1220,14 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
                           {t("femme.professionals.dailyBreak.hint")}
                         </Text>
                       </div>
-                    ) : null}
-                  </div>
-
-                  <FieldValidationError id="prof-sched-err">
-                    {scheduleErrors?.schedules}
-                  </FieldValidationError>
-            </div>
+              ) : null}
+            </ProfessionalSectionCard>
           </div>
           ) : null}
 
-          {/* ── «Acceso» (HU-101): the two ways of signing in, each with its own switch ── */}
+          {/* ── «Acceso» (HU-101, HU-103): the two ways of signing in, each a card with its own switch ── */}
           {tab === "access" ? (
-              <div id="prof-panel-access" role="tabpanel" aria-labelledby="prof-tab-access" data-testid="prof-access-panel" className="flex flex-col gap-4">
+              <div id="prof-panel-access" role="tabpanel" aria-labelledby="prof-tab-access" data-testid="prof-access-panel" className="flex flex-col gap-3">
                 <Text variant="muted" className="text-sm" data-testid="prof-access-lead">
                   {t("femme.professionals.access.lead")}
                 </Text>
@@ -1265,10 +1256,12 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
                     ) : null
                   }
                 >
-                  <div>
-                    <Label htmlFor="prof-pin">{t("femme.professionals.access.pinLabel")}</Label>
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center gap-3">
+                    <Label htmlFor="prof-pin" className="w-14 shrink-0 font-bold text-ink">{t("femme.professionals.access.pinLabel")}</Label>
                     <Input
                       id="prof-pin"
+                      className="min-w-0 flex-1"
                       type="password"
                       inputMode="numeric"
                       autoComplete="new-password"
@@ -1286,12 +1279,15 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
                       aria-invalid={detailErrors?.pin ? "true" : "false"}
                       aria-describedby="prof-pin-help prof-pin-err"
                     />
+                    </div>
+                    <div className="pl-[4.25rem]">
                     <FieldValidationError id="prof-pin-err">{detailErrors?.pin}</FieldValidationError>
-                    <Text variant="muted" className="mt-1 text-xs" id="prof-pin-help">
+                    <Text variant="muted" className="text-xs" id="prof-pin-help">
                       {savedProfessional?.hasPinSet
                         ? t("femme.professionals.access.pinHelpSaved")
                         : t("femme.professionals.access.pinHelpNew")}
                     </Text>
+                    </div>
                     {/* HU-66: PIN locked on shared devices → the administrator can lift it now. */}
                 {savedProfessional?.pinLocks && savedProfessional.pinLocks.length > 0 ? (
                   <Alert variant="warning" className="mt-2" data-testid="prof-pin-locked">
@@ -1351,10 +1347,12 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
                   }}
                   message={accessGrantedMessage}
                   emailField={
-                    <div>
-                      <Label htmlFor="prof-email">{t("femme.professionals.form.email")}</Label>
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center gap-3">
+                      <Label htmlFor="prof-email" className="w-14 shrink-0 font-bold text-ink">{t("femme.professionals.form.email")}</Label>
                       <Input
                         id="prof-email"
+                        className="min-w-0 flex-1"
                         type="email"
                         inputMode="email"
                         autoComplete="email"
@@ -1376,9 +1374,12 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
                         aria-invalid={detailErrors?.email ? "true" : "false"}
                         aria-describedby={detailErrors?.email ? "prof-email-err" : undefined}
                       />
+                      </div>
+                      <div className="pl-[4.25rem]">
                       <FieldValidationError id="prof-email-err">{detailErrors?.email}</FieldValidationError>
+                      </div>
                       {emailChangesAccess ? (
-                        <Alert variant="warning" className="mt-2" data-testid="prof-email-change-warning">
+                        <Alert variant="warning" data-testid="prof-email-change-warning">
                           {systemAccessAllowed
                             ? t("femme.professionals.form.emailChangeWarningAccessOn", {
                                 oldEmail: savedProfessional?.email ?? "",

@@ -5354,23 +5354,29 @@
         "access": "Access",
         "scheduleEdit": "Edit"
       },
+      "sections": {
+        "data": {
+          "lead": "How this professional appears in the calendar and in online booking.",
+          "personalTitle": "Personal details",
+          "personalDesc": "Name, nickname and phone",
+          "photoDesc": "Shown in the calendar and in online booking"
+        },
+        "schedule": {
+          "lead": "Which days and at what time she takes appointments. The break is taken out of those hours.",
+          "daysTitle": "Working days and hours"
+        }
+      },
       "access": {
         "lead": "There are two ways to sign in. Turn on the ones this professional needs.",
-        "on": "On",
-        "off": "Off",
         "pinTitle": "On the salon's device",
-        "pinDesc": "With a PIN, on the reception tablet or computer: she picks her name, types the PIN and sees her calendar.",
-        "pinLabel": "PIN, 4 to 7 digits",
-        "pinHelpNew": "Different for each professional.",
-        "pinHelpSaved": "Different for each professional. To change it, type a new one; leave it empty to keep the current one.",
+        "pinDesc": "With a PIN, on the reception tablet or computer",
+        "pinLabel": "PIN",
+        "pinHelpNew": "4 to 7 digits, different for each professional.",
+        "pinHelpSaved": "4 to 7 digits, different for each professional. To change it, type a new one; leave it empty to keep the current one.",
         "pinRequired": "Enter a PIN of 4 to 7 digits, e.g. 4821, or turn the switch off.",
         "pinOffWarning": "Saving deletes the PIN: she will no longer be able to sign in on the salon's device.",
         "accTitle": "From her own phone or computer",
-        "accDesc": "With her email and a password of her own, from wherever she is. She sees her calendar and books appointments.",
-        "stepsAria": "Invitation status",
-        "stepNone": "No access",
-        "stepInvited": "Invitation sent",
-        "stepActive": "Can sign in"
+        "accDesc": "With her email and password, from wherever she is"
       },
       "title": "Professionals",
       "lead": "Manage salon professionals and their weekly schedules.",
@@ -5418,6 +5424,7 @@
       },
       "dailyBreak": {
         "label": "Daily break",
+        "cardDesc": "No appointments during that time",
         "enable": "This professional has a daily break",
         "hint": "No appointments are offered online or by the assistant during the break. From the calendar you can still book.",
         "start": "Break from",
@@ -5493,7 +5500,7 @@
         "systemAccessGranted": "Invitation sent to {{email}}. The professional will receive a link (valid for 48 hours) to create their password.",
         "systemAccessRevokeHint": "Disabling access will immediately block the professional from signing in.",
         "systemAccessNeedsEmail": "Enter a valid email (e.g. ana@salon.com) to enable system access.",
-        "accessStatusLabel": "System access status:",
+        "accessStatusLabel": "Status",
         "accessStatus": {"NO_ACCESS": "No access", "PENDING_SAVE": "An invitation will be sent when you save", "INVITATION_SENT": "Invitation sent, please open the link to create the password", "INVITATION_EXPIRED": "Invitation expired without a password being created — resend it", "ACTIVE": "Password created, the user is ready to sign in with {{email}} and the password they created"},
         "accessResend": "Resend invitation",
         "accessResending": "Resending…",

@@ -5354,23 +5354,29 @@
         "access": "Acceso",
         "scheduleEdit": "Editar"
       },
+      "sections": {
+        "data": {
+          "lead": "Cómo aparece esta profesional en la agenda y en la reserva online.",
+          "personalTitle": "Datos personales",
+          "personalDesc": "Nombre, apodo y teléfono",
+          "photoDesc": "Se ve en la agenda y en la reserva online"
+        },
+        "schedule": {
+          "lead": "Qué días y a qué hora recibe turnos. El descanso se descuenta de esos horarios.",
+          "daysTitle": "Días y horas de trabajo"
+        }
+      },
       "access": {
         "lead": "Hay dos formas de ingresar al sistema. Prendé las que esta profesional necesite.",
-        "on": "Activado",
-        "off": "Desactivado",
         "pinTitle": "En el dispositivo del salón",
-        "pinDesc": "Con un PIN, en la tablet o computadora de recepción: elige su nombre, escribe el PIN y ve su agenda.",
-        "pinLabel": "PIN de 4 a 7 números",
-        "pinHelpNew": "Distinto para cada profesional.",
-        "pinHelpSaved": "Distinto para cada profesional. Para cambiarlo, escribí uno nuevo; si lo dejás vacío se mantiene el actual.",
+        "pinDesc": "Con un PIN, en la tablet o computadora de recepción",
+        "pinLabel": "PIN",
+        "pinHelpNew": "4 a 7 números, distinto para cada profesional.",
+        "pinHelpSaved": "4 a 7 números, distinto para cada profesional. Para cambiarlo, escribí uno nuevo; si lo dejás vacío se mantiene el actual.",
         "pinRequired": "Escribí un PIN de 4 a 7 números, ej.: 4821, o apagá el interruptor.",
         "pinOffWarning": "Al guardar se borra el PIN: ya no podrá ingresar en el dispositivo del salón.",
         "accTitle": "Desde su celular o computadora",
-        "accDesc": "Con su email y una contraseña propia, desde donde esté. Ve su agenda y agenda turnos.",
-        "stepsAria": "Estado de la invitación",
-        "stepNone": "Sin acceso",
-        "stepInvited": "Invitación enviada",
-        "stepActive": "Ya puede ingresar"
+        "accDesc": "Con su email y contraseña, desde donde esté"
       },
       "title": "Profesionales",
       "lead": "Gestioná las profesionales del salón y sus horarios de trabajo.",
@@ -5418,6 +5424,7 @@
       },
       "dailyBreak": {
         "label": "Descanso diario",
+        "cardDesc": "Sin turnos durante ese rato",
         "enable": "Esta profesional tiene un descanso diario",
         "hint": "En el descanso no se ofrecen turnos online ni por el asistente. Desde el calendario se puede agendar igual.",
         "start": "Descanso desde",
@@ -5493,7 +5500,7 @@
         "systemAccessGranted": "Invitación enviada a {{email}}. La profesional recibirá un enlace (válido por 48 horas) para crear su contraseña.",
         "systemAccessRevokeHint": "Deshabilitar el acceso bloqueará inmediatamente a la profesional para iniciar sesión.",
         "systemAccessNeedsEmail": "Ingresá un email válido (ej. ana@salon.com) para poder habilitar el acceso al sistema.",
-        "accessStatusLabel": "Estatus del acceso al sistema:",
+        "accessStatusLabel": "Estado",
         "accessStatus": {"NO_ACCESS": "Sin acceso", "PENDING_SAVE": "Se enviará una invitación al guardar", "INVITATION_SENT": "Invitación enviada, favor ingresar al link para crear contraseña", "INVITATION_EXPIRED": "La invitación venció sin que se creara la contraseña — reenviala", "ACTIVE": "Contraseña creada, el usuario está listo para acceder al sistema con el usuario {{email}} y la contraseña creada"},
         "accessResend": "Reenviar invitación",
         "accessResending": "Reenviando…",

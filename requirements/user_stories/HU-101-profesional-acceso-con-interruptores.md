@@ -35,9 +35,9 @@ Mockup elegido: «B2 · Lista de dos filas, las dos con interruptor».
 3. **PIN guardado.** Si la profesional ya tiene PIN, al abrir el interruptor está prendido y el campo muestra «••••••»; guardar sin escribir nada lo mantiene, y escribir uno nuevo lo cambia.
 4. **Apagar el PIN lo borra.** Con un PIN guardado, apagar el interruptor muestra el aviso «Al guardar se borra el PIN…»; al guardar, la profesional queda sin PIN y al reabrir el interruptor está apagado.
 5. **PIN obligatorio mientras esté prendido.** Prender el interruptor y guardar sin escribir un PIN (y sin tener uno guardado) no guarda y muestra el error con un ejemplo («Escribí un PIN de 4 a 7 números, ej.: 4821, o apagá el interruptor»).
-6. **Acceso propio.** La tarjeta «Desde su celular o computadora» lleva dentro el email, esté prendida o apagada. El interruptor no se puede prender hasta que haya un email válido (con el texto que lo explica) y la línea «Estatus del acceso al sistema» se ve siempre. Con la invitación enviada o la contraseña creada se ve además el avance en tres pasos (Sin acceso · Invitación enviada · Ya puede ingresar) y el botón «Reenviar invitación» solo mientras la invitación está pendiente.
+6. **Acceso propio.** La tarjeta «Desde su celular o computadora» lleva dentro el email, esté prendida o apagada. El interruptor no se puede prender hasta que haya un email válido (con el texto que lo explica) y la fila «Estado» (HU-103) se ve siempre. Con la invitación enviada o la contraseña creada el botón «Reenviar invitación» aparece solo mientras la invitación está pendiente.
 7. **La foto pasa a «Datos».** La foto no tiene que ver con ingresar: se elige en la pestaña «Datos» y ya no está en «Acceso». Un error de la foto lleva a «Datos».
-8. **Celular y tema oscuro.** En 390 px no hay scroll horizontal, el interruptor queda en la misma línea que el título (sin la palabra «Activado»/«Desactivado») y la descripción ocupa todo el ancho. Los textos se leen en tema oscuro.
+8. **Celular y tema oscuro.** En 390 px no hay scroll horizontal, el interruptor queda en el encabezado, a la derecha del título (HU-103), sin la palabra «Activado»/«Desactivado». Los textos se leen en tema oscuro.
 
 ---
 

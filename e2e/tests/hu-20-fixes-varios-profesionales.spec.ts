@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { apiPostJson, loginAsDemoApi } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
-import { professionalFormDialog, setControlledInputValue } from "../fixtures/ui";
+import { professionalFormDialog, setControlledInputValue, setSwitchChecked } from "../fixtures/ui";
 import { openProfessionalMoreOptions, openProfessionalSchedule } from "../fixtures/catalog";
 
 const PROFESSIONAL_PHOTO_ACCEPT =
@@ -87,7 +87,7 @@ test.describe("HU-20 · Fixes varios profesionales", () => {
     const dlg = professionalFormDialog(page);
     await dlg.getByLabel("Full name").fill("E2E Time");
     await openProfessionalSchedule(page);
-    await dlg.getByTestId("prof-day-mon-active").check();
+    await setSwitchChecked(dlg.getByTestId("prof-day-mon-active"), true);
     await expect(dlg.locator("#prof-1-start")).toHaveAttribute("role", "combobox");
     await expect(dlg.locator("#prof-1-end")).toHaveAttribute("role", "combobox");
   });
@@ -134,7 +134,7 @@ test.describe("HU-20 · Fixes varios profesionales", () => {
     await expect(dlg.locator("#prof-sched-err")).toBeVisible();
 
     // ...and unmarking that day removes the requirement.
-    await dlg.getByTestId("prof-day-mon-active").uncheck();
+    await setSwitchChecked(dlg.getByTestId("prof-day-mon-active"), false);
     const respP = page.waitForResponse((r) => {
       const u = new URL(r.url());
       return u.pathname === "/api/professionals" && r.request().method() === "POST";

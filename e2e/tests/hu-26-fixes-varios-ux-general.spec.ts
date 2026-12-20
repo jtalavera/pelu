@@ -3,7 +3,7 @@ import { API_BASE, apiPostJson, ensureActiveFiscalStampForInvoices, ensureCashSe
 import { loginAsDemo } from "../fixtures/auth";
 import { ensureCashSessionOpen, fillPaymentAmount, goToBillingHome, goToInvoiceHistory, showPaymentAmounts } from "../fixtures/billing";
 import { clickIssueInvoiceAndExpectSuccess, pickServiceLine } from "../fixtures/invoice";
-import { bookingAppointmentDialog, professionalFormDialog } from "../fixtures/ui";
+import { bookingAppointmentDialog, professionalFormDialog, setSwitchChecked } from "../fixtures/ui";
 import { openProfessionalSchedule } from "../fixtures/catalog";
 
 test.describe("HU-26 · Fixes varios UX general", () => {
@@ -40,7 +40,7 @@ test.describe("HU-26 · Fixes varios UX general", () => {
     await openProfessionalSchedule(page);
     // A new professional already works Monday to Saturday (09:00–18:00); marking Sunday uses the
     // generic defaults.
-    await dlg.getByTestId("prof-day-sun-active").check();
+    await setSwitchChecked(dlg.getByTestId("prof-day-sun-active"), true);
     await expect(dlg.locator("#prof-7-start")).toHaveValue("09:00");
     await expect(dlg.locator("#prof-7-end")).toHaveValue("19:00");
   });

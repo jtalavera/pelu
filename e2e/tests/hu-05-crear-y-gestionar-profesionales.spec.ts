@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { apiPostJson, loginAsDemoApi } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
-import { professionalFormDialog, fillTimeComboboxField } from "../fixtures/ui";
+import { professionalFormDialog, fillTimeComboboxField, setSwitchChecked } from "../fixtures/ui";
 import { openProfessionalMoreOptions, openProfessionalSchedule, toggleRowSwitch } from "../fixtures/catalog";
 
 test.describe("HU-05 · Crear y gestionar profesionales", () => {
@@ -50,7 +50,7 @@ test.describe("HU-05 · Crear y gestionar profesionales", () => {
     const dlg = professionalFormDialog(page);
     await dlg.getByLabel("Full name").fill(name);
     await openProfessionalSchedule(page);
-    await dlg.getByTestId("prof-day-mon-active").check();
+    await setSwitchChecked(dlg.getByTestId("prof-day-mon-active"), true);
     await fillTimeComboboxField(dlg.locator("#prof-1-start"), "09:00");
     await fillTimeComboboxField(dlg.locator("#prof-1-end"), "17:00");
     await dlg.getByTestId("prof-save").click();
@@ -78,7 +78,7 @@ test.describe("HU-05 · Crear y gestionar profesionales", () => {
     const dlg = professionalFormDialog(page);
     await dlg.getByLabel("Full name").fill(name);
     await openProfessionalSchedule(page);
-    await dlg.getByTestId("prof-day-mon-active").check();
+    await setSwitchChecked(dlg.getByTestId("prof-day-mon-active"), true);
     await fillTimeComboboxField(dlg.locator("#prof-1-start"), "09:00");
     await fillTimeComboboxField(dlg.locator("#prof-1-end"), "17:00");
     await dlg.getByTestId("prof-save").click();
@@ -112,7 +112,7 @@ test.describe("HU-05 · Crear y gestionar profesionales", () => {
     const dlg = professionalFormDialog(page);
     await dlg.getByLabel("Full name").fill(name);
     await openProfessionalSchedule(page);
-    await dlg.getByTestId("prof-day-mon-active").check();
+    await setSwitchChecked(dlg.getByTestId("prof-day-mon-active"), true);
     await fillTimeComboboxField(dlg.locator("#prof-1-start"), "09:00");
     await fillTimeComboboxField(dlg.locator("#prof-1-end"), "17:00");
     await dlg.getByTestId("prof-save").click();
