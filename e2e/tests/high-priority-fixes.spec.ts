@@ -22,7 +22,7 @@ import { API_BASE, apiGetJson, apiPostJson, ensureActiveFiscalStampForInvoices, 
 import { loginAsDemo } from "../fixtures/auth";
 import { choosePaymentMethod, ensureCashSessionOpen, fillPaymentAmount, goToBillingHome, showPaymentAmounts } from "../fixtures/billing";
 import { clickIssueInvoiceAndExpectSuccess, pickServiceLine, ensurePaymentMethodChosen } from "../fixtures/invoice";
-import { professionalFormDialog } from "../fixtures/ui";
+import { professionalFormDialog, setSwitchChecked } from "../fixtures/ui";
 import { closeCategoriesDialog, openCategoriesDialog, openItemMoreOptions, openProfessionalSchedule } from "../fixtures/catalog";
 
 test.describe.configure({ mode: "serial" });
@@ -549,13 +549,13 @@ test("Issue #40 · guardar horario con cero días seleccionados no lanza error",
   const monCheckbox = dlg.getByTestId("prof-day-mon-active");
   await expect(monCheckbox).toBeVisible();
   if (await monCheckbox.isChecked()) {
-    await monCheckbox.uncheck();
+    await setSwitchChecked(monCheckbox, false);
   }
   // Uncheck all days (tue-sun)
   for (const key of ["tue", "wed", "thu", "fri", "sat", "sun"]) {
     const cb = dlg.getByTestId(`prof-day-${key}-active`);
     if (await cb.isChecked()) {
-      await cb.uncheck();
+      await setSwitchChecked(cb, false);
     }
   }
 

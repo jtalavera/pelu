@@ -327,7 +327,7 @@ test.describe("Issue #38 · Acceso al sistema para profesionales", () => {
     const email = uniqueEmail("i38status");
     await dlg.getByLabel("Full name").fill(name);
     await openProfessionalMoreOptions(page);
-    await expect(dlg.getByTestId("prof-access-status")).toContainText("System access status:");
+    await expect(dlg.getByTestId("prof-access-status")).toContainText("Status");
     await expect(statusText(page)).toHaveText("No access");
 
     await dlg.locator("#prof-email").fill(email);

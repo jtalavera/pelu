@@ -12,7 +12,7 @@ import {
 import { loginAsDemo } from "../fixtures/auth";
 import { ensureCashSessionOpen, fillPaymentAmount, goToBillingHome, goToInvoiceHistory, closeInvoicePanel, openInvoicePanel, searchInvoiceHistory } from "../fixtures/billing";
 import { pickServiceLine, ensurePaymentMethodChosen } from "../fixtures/invoice";
-import { professionalFormDialog, fillTimeComboboxField } from "../fixtures/ui";
+import { professionalFormDialog, fillTimeComboboxField, setSwitchChecked } from "../fixtures/ui";
 
 test.describe("Issue #161 · Ajustes varios", () => {
   test("AC1 · el detalle de cliente tiene Cancelar a la izquierda de Guardar y Desactivar es un interruptor, alineado a ellos", async ({
@@ -252,7 +252,7 @@ test.describe("Issue #161 · Ajustes varios", () => {
     expect(inactiveBox).not.toBeNull();
     expect(inactiveBox!.height).toBeLessThan(50);
 
-    await dlg.getByTestId("prof-day-sun-active").check();
+    await setSwitchChecked(dlg.getByTestId("prof-day-sun-active"), true);
     await fillTimeComboboxField(dlg.locator("#prof-7-start"), "09:00");
     await fillTimeComboboxField(dlg.locator("#prof-7-end"), "17:00");
 

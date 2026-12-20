@@ -49,9 +49,9 @@ function formatCountdown(ms: number): string {
 }
 
 /**
- * HU-23 + issue #38 + HU-101: the «Desde su celular o computadora» card of the professional form —
- * the switch (only enabled with a valid email), the email, the 3-step progress and the
- * «Estatus del acceso al sistema» line, and the «Reenviar invitación» button (pending
+ * HU-23 + issue #38 + HU-101 + HU-103: the «Desde su celular o computadora» card of the professional form —
+ * the switch (only enabled with a valid email), the email, one «Estado» row with the state of the access
+ * (`data-step`: -1 none, 1 invited, 2 can sign in), and the «Reenviar invitación» button (pending
  * invitations only, once every 2 minutes).
  */
 export function ProfessionalAccessSection<T extends ProfessionalAccessState>({
@@ -125,13 +125,15 @@ export function ProfessionalAccessSection<T extends ProfessionalAccessState>({
   }
 
   const canToggleOn = checked || emailValid;
-  // Where the invitation stands (only once it is saved): 0 none · 1 invited · 2 can sign in.
+  // Where the invitation stands (only once it is saved): -1 none · 1 invited · 2 can sign in.
   const step = pendingSave ? -1 : savedStatus === "ACTIVE" ? 2 : savedStatus === "NO_ACCESS" ? -1 : 1;
-  const stepLabels = [
-    t("femme.professionals.access.stepNone"),
-    t("femme.professionals.access.stepInvited"),
-    t("femme.professionals.access.stepActive"),
-  ];
+  const statusKey = !checked ? "NO_ACCESS" : pendingSave ? "PENDING_SAVE" : savedStatus;
+  const statusTone =
+    statusKey === "ACTIVE"
+      ? "bg-success-lt text-success"
+      : statusKey === "NO_ACCESS"
+        ? "bg-line text-ink-2"
+        : "bg-warning-lt text-warning";
 
   return (
     <AccessWayCard
@@ -142,61 +144,35 @@ export function ProfessionalAccessSection<T extends ProfessionalAccessState>({
       onCheckedChange={onCheckedChange}
       disabled={!canToggleOn}
       switchId="prof-system-access"
-      describedBy="prof-system-access-hint"
+      describedBy={checked ? undefined : "prof-system-access-hint"}
       testId="prof-access-card"
       always={
         <>
           {emailField}
-          <p
-            id="prof-system-access-hint"
-            className="m-0 text-xs leading-normal text-ink-3"
-          >
-            {canToggleOn
-              ? t("femme.professionals.form.systemAccessHint")
-              : t("femme.professionals.form.systemAccessNeedsEmail")}
-          </p>
+          {!checked ? (
+            <p id="prof-system-access-hint" className="m-0 pl-[4.25rem] text-xs leading-normal text-ink-3">
+              {canToggleOn
+                ? t("femme.professionals.form.systemAccessHint")
+                : t("femme.professionals.form.systemAccessNeedsEmail")}
+            </p>
+          ) : null}
           <div
             data-testid="prof-access-status"
-            data-status={!checked ? "NO_ACCESS" : pendingSave ? "PENDING_SAVE" : savedStatus}
-            className="text-sm text-ink-2"
+            data-status={statusKey}
+            data-step={step}
+            className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm"
           >
-            <span className="font-semibold text-ink">{t("femme.professionals.form.accessStatusLabel")}</span>{" "}
-            <span data-testid="prof-access-status-text">{statusText}</span>
+            <span className="w-14 shrink-0 font-bold text-ink">{t("femme.professionals.form.accessStatusLabel")}</span>
+            <span
+              data-testid="prof-access-status-text"
+              className={`inline-flex min-w-0 items-center rounded-full px-3 py-0.5 text-[13px] font-bold ${statusTone}`}
+            >
+              {statusText}
+            </span>
           </div>
         </>
       }
     >
-      {step >= 0 ? (
-        <ol
-          className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-1 p-0 text-xs"
-          aria-label={t("femme.professionals.access.stepsAria")}
-          data-testid="prof-access-steps"
-          data-step={step}
-        >
-          {stepLabels.map((label, i) => (
-            <li
-              key={label}
-              className={`flex items-center gap-2 ${i === step ? "font-bold text-ink" : "text-ink-3"}`}
-              aria-current={i === step ? "step" : undefined}
-            >
-              <span
-                className={`inline-flex size-5 items-center justify-center rounded-full border-2 text-[11px] font-bold ${
-                  i < step || (i === step && i === 2)
-                    ? "border-success bg-success text-white"
-                    : i === step
-                      ? "border-primary bg-primary text-white"
-                      : "border-line text-ink-3"
-                }`}
-              >
-                {i < step || (i === step && i === 2) ? "✓" : i + 1}
-              </span>
-              {label}
-              {i < stepLabels.length - 1 ? <span className="mx-1 h-0.5 w-4 bg-line" aria-hidden /> : null}
-            </li>
-          ))}
-        </ol>
-      ) : null}
-
       {invitationPending ? (
         <div className="flex flex-wrap items-center gap-2.5">
           <Button
