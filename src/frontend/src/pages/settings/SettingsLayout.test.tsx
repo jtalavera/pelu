@@ -76,6 +76,7 @@ describe("SettingsLayout", () => {
       "Reservas online",
       "Ausencias y cierres",
       "Dispositivos compartidos",
+      "Avisos enviados",
       "Timbrado",
       "Impuestos",
       "SIFEN",
@@ -118,7 +119,7 @@ describe("SettingsLayout", () => {
     const n = within(nav());
     expect(n.getByRole("link", { name: "Timbrado" })).toBeTruthy();
     expect(n.getByRole("link", { name: "Impuestos" })).toBeTruthy();
-    for (const name of ["Negocio", "SIFEN", "Auditoría", "Ausencias y cierres", "Dispositivos compartidos"]) {
+    for (const name of ["Negocio", "SIFEN", "Auditoría", "Ausencias y cierres", "Dispositivos compartidos", "Avisos enviados"]) {
       expect(n.queryByRole("link", { name })).toBeNull();
     }
     expect(n.queryByText("Mi salón")).toBeNull();

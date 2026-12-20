@@ -76,6 +76,14 @@ public class EmailService {
     return enabled && !connectionString.isBlank();
   }
 
+  /**
+   * HU-106: whether a send really leaves the server (false in dev / e2e, where it is only logged).
+   * The client-notices log uses it to tell «sent» from «not sent: email channel off».
+   */
+  public boolean isDeliveryEnabled() {
+    return isEffectivelyEnabled();
+  }
+
   public void sendActivationLink(
       String toEmail, String activationUrl, String tenantName, Locale locale) {
     String subject =

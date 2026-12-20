@@ -4,6 +4,8 @@ import com.cursorpoc.backend.config.FemmeTimeProperties;
 import com.cursorpoc.backend.domain.Client;
 import com.cursorpoc.backend.domain.Invoice;
 import com.cursorpoc.backend.domain.enums.SifenSubmissionStatus;
+import com.cursorpoc.backend.notice.ClientNoticeEmails;
+import com.cursorpoc.backend.notice.ClientNoticeRecorder;
 import com.cursorpoc.backend.repository.InvoiceRepository;
 import jakarta.annotation.PreDestroy;
 import java.math.BigDecimal;
@@ -63,7 +65,7 @@ public class SifenInvoiceNotificationService {
 
   private final InvoiceRepository invoiceRepository;
   private final SifenKudePdfService pdfService;
-  private final EmailService emailService;
+  private final ClientNoticeEmails clientEmails;
   private final MessageSource messageSource;
   private final FemmeTimeProperties timeProperties;
 
@@ -93,12 +95,12 @@ public class SifenInvoiceNotificationService {
   public SifenInvoiceNotificationService(
       InvoiceRepository invoiceRepository,
       SifenKudePdfService pdfService,
-      EmailService emailService,
+      ClientNoticeEmails clientEmails,
       MessageSource messageSource,
       FemmeTimeProperties timeProperties) {
     this.invoiceRepository = invoiceRepository;
     this.pdfService = pdfService;
-    this.emailService = emailService;
+    this.clientEmails = clientEmails;
     this.messageSource = messageSource;
     this.timeProperties = timeProperties;
   }
@@ -159,7 +161,13 @@ public class SifenInvoiceNotificationService {
       String body =
           messageSource.getMessage(
               "email.kude.body", new Object[] {pdf.filename()}, NOTIFICATION_LOCALE);
-      emailService.sendPdfAttachment(recipient.email(), subject, body, pdf.filename(), pdf.bytes());
+      clientEmails.sendPdf(
+          ClientNoticeRecorder.Context.invoice(tenantId, invoiceId),
+          recipient.email(),
+          subject,
+          body,
+          pdf.filename(),
+          pdf.bytes());
       self().markKudeEmailed(tenantId, invoiceId, now());
       log.info(
           "SIFEN KuDE auto-emailed after approval tenantId={} invoiceId={} to={}",
@@ -207,8 +215,13 @@ public class SifenInvoiceNotificationService {
                 orDash(notice.protocolNumber())
               },
               NOTIFICATION_LOCALE);
-      emailService.sendPdfAttachment(
-          notice.recipientEmail(), subject, body, pdf.filename(), pdf.bytes());
+      clientEmails.sendPdf(
+          ClientNoticeRecorder.Context.invoiceCancellation(tenantId, invoiceId),
+          notice.recipientEmail(),
+          subject,
+          body,
+          pdf.filename(),
+          pdf.bytes());
       self().markCancellationNotified(tenantId, invoiceId, now());
       log.info(
           "SIFEN cancellation notice emailed tenantId={} invoiceId={} to={}",

@@ -12,6 +12,8 @@ import static org.mockito.Mockito.when;
 
 import com.cursorpoc.backend.domain.Client;
 import com.cursorpoc.backend.domain.Invoice;
+import com.cursorpoc.backend.notice.ClientNoticeEmails;
+import com.cursorpoc.backend.notice.ClientNoticeRecorder;
 import com.cursorpoc.backend.repository.InvoiceRepository;
 import java.util.Locale;
 import java.util.Optional;
@@ -29,7 +31,11 @@ class NonFiscalReceiptEmailServiceTest {
   private final EmailService email = mock(EmailService.class);
   private final MessageSource messages = mock(MessageSource.class);
   private final NonFiscalReceiptEmailService service =
-      new NonFiscalReceiptEmailService(invoices, pdf, email, messages);
+      new NonFiscalReceiptEmailService(
+          invoices,
+          pdf,
+          new ClientNoticeEmails(email, org.mockito.Mockito.mock(ClientNoticeRecorder.class)),
+          messages);
 
   @BeforeEach
   void setUp() {

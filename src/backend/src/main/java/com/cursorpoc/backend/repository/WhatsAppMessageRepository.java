@@ -53,6 +53,29 @@ public interface WhatsAppMessageRepository extends JpaRepository<WhatsAppMessage
           + " AND m.status <> 'QUEUED' AND m.status <> 'SENDING' ORDER BY m.id")
   List<WhatsAppMessage> findToMask(@Param("before") Instant before, Pageable page);
 
+  /**
+   * HU-106: the salon's WhatsApp notices, newest first, for the «Avisos enviados» screen. {@code
+   * problemsOnly} keeps the FAILED ones; {@code q} matches the number or the client's name.
+   */
+  @Query(
+      """
+      SELECT m FROM WhatsAppMessage m LEFT JOIN Client c ON c.id = m.clientId
+      WHERE m.tenantId = :tenantId
+      AND m.queuedAt >= :fromDate
+      AND (:toDate IS NULL OR m.queuedAt < :toDate)
+      AND (:problemsOnly = FALSE OR m.status = 'FAILED')
+      AND (:q IS NULL OR LOWER(m.recipient) LIKE LOWER(CONCAT('%', :q, '%'))
+           OR LOWER(c.fullName) LIKE LOWER(CONCAT('%', :q, '%')))
+      ORDER BY m.queuedAt DESC, m.id DESC
+      """)
+  org.springframework.data.domain.Page<WhatsAppMessage> searchForNotices(
+      @Param("tenantId") Long tenantId,
+      @Param("fromDate") Instant fromDate,
+      @Param("toDate") Instant toDate,
+      @Param("problemsOnly") boolean problemsOnly,
+      @Param("q") String q,
+      Pageable pageable);
+
   /** Messages of one appointment in a given state (e.g. the QUEUED ones, to cancel them). */
   List<WhatsAppMessage> findByTenantIdAndAppointmentIdAndStatusAndPurposeIn(
       Long tenantId, Long appointmentId, String status, java.util.Collection<String> purposes);

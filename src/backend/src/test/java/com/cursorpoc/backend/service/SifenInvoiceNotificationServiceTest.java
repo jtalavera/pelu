@@ -16,6 +16,8 @@ import com.cursorpoc.backend.config.FemmeTimeProperties;
 import com.cursorpoc.backend.domain.Client;
 import com.cursorpoc.backend.domain.Invoice;
 import com.cursorpoc.backend.domain.enums.SifenSubmissionStatus;
+import com.cursorpoc.backend.notice.ClientNoticeEmails;
+import com.cursorpoc.backend.notice.ClientNoticeRecorder;
 import com.cursorpoc.backend.repository.InvoiceRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -49,7 +51,12 @@ class SifenInvoiceNotificationServiceTest {
   void setUp() {
     service =
         new SifenInvoiceNotificationService(
-            invoiceRepository, pdfService, emailService, messageSource, new FemmeTimeProperties());
+            invoiceRepository,
+            pdfService,
+            new ClientNoticeEmails(
+                emailService, org.mockito.Mockito.mock(ClientNoticeRecorder.class)),
+            messageSource,
+            new FemmeTimeProperties());
 
     invoice = new Invoice();
     invoice.setInvoiceNumber(7);

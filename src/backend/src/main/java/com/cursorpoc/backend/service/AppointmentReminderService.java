@@ -3,6 +3,8 @@ package com.cursorpoc.backend.service;
 import com.cursorpoc.backend.config.FemmeTimeProperties;
 import com.cursorpoc.backend.domain.Appointment;
 import com.cursorpoc.backend.domain.enums.AppointmentStatus;
+import com.cursorpoc.backend.notice.ClientNoticeEmails;
+import com.cursorpoc.backend.notice.ClientNoticeRecorder;
 import com.cursorpoc.backend.repository.AppointmentRepository;
 import com.cursorpoc.backend.service.AppointmentReminderPersistenceService.ReminderContext;
 import com.cursorpoc.backend.whatsapp.WhatsAppReminderNotifier;
@@ -82,7 +84,7 @@ public class AppointmentReminderService {
 
   private final AppointmentRepository appointmentRepository;
   private final AppointmentReminderPersistenceService persistenceService;
-  private final EmailService emailService;
+  private final ClientNoticeEmails clientEmails;
   private final MessageSource messageSource;
   private final FemmeTimeProperties timeProperties;
   private final WhatsAppReminderNotifier whatsAppNotifier;
@@ -90,13 +92,13 @@ public class AppointmentReminderService {
   public AppointmentReminderService(
       AppointmentRepository appointmentRepository,
       AppointmentReminderPersistenceService persistenceService,
-      EmailService emailService,
+      ClientNoticeEmails clientEmails,
       MessageSource messageSource,
       FemmeTimeProperties timeProperties,
       WhatsAppReminderNotifier whatsAppNotifier) {
     this.appointmentRepository = appointmentRepository;
     this.persistenceService = persistenceService;
-    this.emailService = emailService;
+    this.clientEmails = clientEmails;
     this.messageSource = messageSource;
     this.timeProperties = timeProperties;
     this.whatsAppNotifier = whatsAppNotifier;
@@ -170,7 +172,11 @@ public class AppointmentReminderService {
               },
               REMINDER_LOCALE);
 
-      emailService.sendPlainTextEmail(context.clientEmail(), subject, body);
+      clientEmails.sendPlain(
+          ClientNoticeRecorder.Context.reminder(context.tenantId(), appointmentId),
+          context.clientEmail(),
+          subject,
+          body);
       persistenceService.markReminded(appointmentId, Instant.now());
       log.info(
           "Appointment reminder sent tenantId={} appointmentId={} to={}",

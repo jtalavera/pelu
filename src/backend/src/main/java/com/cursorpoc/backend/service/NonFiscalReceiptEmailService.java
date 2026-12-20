@@ -1,6 +1,8 @@
 package com.cursorpoc.backend.service;
 
 import com.cursorpoc.backend.domain.Invoice;
+import com.cursorpoc.backend.notice.ClientNoticeEmails;
+import com.cursorpoc.backend.notice.ClientNoticeRecorder;
 import com.cursorpoc.backend.repository.InvoiceRepository;
 import com.cursorpoc.backend.util.EmailFormatValidator;
 import java.util.Locale;
@@ -26,17 +28,17 @@ public class NonFiscalReceiptEmailService {
 
   private final InvoiceRepository invoiceRepository;
   private final NonFiscalReceiptPdfService pdfService;
-  private final EmailService emailService;
+  private final ClientNoticeEmails clientEmails;
   private final MessageSource messageSource;
 
   public NonFiscalReceiptEmailService(
       InvoiceRepository invoiceRepository,
       NonFiscalReceiptPdfService pdfService,
-      EmailService emailService,
+      ClientNoticeEmails clientEmails,
       MessageSource messageSource) {
     this.invoiceRepository = invoiceRepository;
     this.pdfService = pdfService;
-    this.emailService = emailService;
+    this.clientEmails = clientEmails;
     this.messageSource = messageSource;
   }
 
@@ -60,7 +62,13 @@ public class NonFiscalReceiptEmailService {
         messageSource.getMessage("email.receipt.subject", new Object[] {pdf.filename()}, locale);
     String body =
         messageSource.getMessage("email.receipt.body", new Object[] {pdf.filename()}, locale);
-    emailService.sendPdfAttachment(toEmail, subject, body, pdf.filename(), pdf.bytes());
+    clientEmails.sendPdf(
+        ClientNoticeRecorder.Context.invoice(tenantId, invoiceId),
+        toEmail,
+        subject,
+        body,
+        pdf.filename(),
+        pdf.bytes());
     log.info("non-fiscal receipt emailed tenantId={} invoiceId={}", tenantId, invoiceId);
   }
 

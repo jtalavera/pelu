@@ -79,6 +79,12 @@ const ICONS = {
       <path d="M9 12l2.2 2.2L15.5 10" />
     </SectionIcon>
   ),
+  notices: (
+    <SectionIcon>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3.5 7l8.5 6 8.5-6" />
+    </SectionIcon>
+  ),
   audit: (
     <SectionIcon>
       <path d="M6 3h9l3 3v15H6z" />
@@ -137,6 +143,15 @@ export function useSettingsSectionsState(): { sections: SettingsSection[]; loadi
       labelKey: "femme.settings.tabSharedDevices",
       descriptionKey: "femme.settings.descDevices",
       icon: ICONS.devices,
+      visible: isTenantAdmin,
+    },
+    {
+      id: "notices",
+      group: "salon",
+      path: "/app/settings/notices",
+      labelKey: "femme.settings.tabNotices",
+      descriptionKey: "femme.settings.descNotices",
+      icon: ICONS.notices,
       visible: isTenantAdmin,
     },
     {
