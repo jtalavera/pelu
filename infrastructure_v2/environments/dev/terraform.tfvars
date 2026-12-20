@@ -24,6 +24,10 @@ backend_max_replicas = 1
 # request for ~27s (observed in test — see InvoiceHistoryReportWarmup).
 backend_report_warmup_enabled = false
 
+# Appointment reminders are looked up every 2 minutes in test (hourly elsewhere) so a client demo
+# sees the email / WhatsApp reminder arrive. Only while the backend is awake (scale-to-zero).
+backend_reminder_interval_ms = 120000
+
 # No redundancy for test — cheapest option; restore from PITR if needed.
 sql_backup_storage_redundancy = "Local"
 

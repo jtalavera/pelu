@@ -891,6 +891,12 @@ resource "azurerm_container_app" "backend" {
         value = var.whatsapp_api_version
       }
 
+      # How often due appointment reminders are looked up and sent (hourly by default).
+      env {
+        name  = "APP_FEMME_REMINDERS_INTERVAL_MS"
+        value = tostring(var.backend_reminder_interval_ms)
+      }
+
       env {
         name  = "FEMME_REPORT_WARMUP_ENABLED"
         value = tostring(var.backend_report_warmup_enabled)
