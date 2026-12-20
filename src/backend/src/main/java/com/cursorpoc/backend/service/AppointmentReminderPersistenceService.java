@@ -1,9 +1,12 @@
 package com.cursorpoc.backend.service;
 
+import com.cursorpoc.backend.booking.ManageLinks;
 import com.cursorpoc.backend.domain.Appointment;
 import com.cursorpoc.backend.domain.Client;
+import com.cursorpoc.backend.domain.enums.AppointmentStatus;
 import com.cursorpoc.backend.repository.AppointmentRepository;
 import com.cursorpoc.backend.repository.BusinessProfileRepository;
+import com.cursorpoc.backend.whatsapp.AwaitingApprovalPolicy;
 import com.cursorpoc.backend.whatsapp.SalonDisplayName;
 import java.time.Instant;
 import org.slf4j.Logger;
@@ -37,12 +40,18 @@ class AppointmentReminderPersistenceService {
 
   private final AppointmentRepository appointmentRepository;
   private final BusinessProfileRepository businessProfileRepository;
+  private final ManageLinks manageLinks;
+  private final AwaitingApprovalPolicy approvalPolicy;
 
   AppointmentReminderPersistenceService(
       AppointmentRepository appointmentRepository,
-      BusinessProfileRepository businessProfileRepository) {
+      BusinessProfileRepository businessProfileRepository,
+      ManageLinks manageLinks,
+      AwaitingApprovalPolicy approvalPolicy) {
     this.appointmentRepository = appointmentRepository;
     this.businessProfileRepository = businessProfileRepository;
+    this.manageLinks = manageLinks;
+    this.approvalPolicy = approvalPolicy;
   }
 
   /**
@@ -94,7 +103,10 @@ class AppointmentReminderPersistenceService {
         client.getFullName(),
         appointment.getSalonService().getName(),
         appointment.getProfessional().getFullName(),
-        appointment.getStartAt());
+        appointment.getStartAt(),
+        manageLinks.url(appointment).orElse(null),
+        appointment.getStatus() == AppointmentStatus.PENDING
+            && !approvalPolicy.isAwaitingApproval(appointment));
   }
 
   /**
@@ -114,5 +126,9 @@ class AppointmentReminderPersistenceService {
       String clientName,
       String serviceName,
       String professionalName,
-      Instant startAt) {}
+      Instant startAt,
+      /** The signed link of the turno (RSV-06), or null when the salon has none. */
+      String manageUrl,
+      /** The client can confirm the turno from that link (PENDING and not awaiting approval). */
+      boolean confirmable) {}
 }

@@ -87,7 +87,9 @@ public final class PublicBookingDtos {
       Boolean canReschedule,
       String deadline,
       String today,
-      Integer horizonDays) {}
+      Integer horizonDays,
+      Boolean canConfirm,
+      Boolean confirmedByClient) {}
 
   /** The one answer for every salon that is not open (RT-01). */
   @JsonInclude(JsonInclude.Include.NON_NULL)

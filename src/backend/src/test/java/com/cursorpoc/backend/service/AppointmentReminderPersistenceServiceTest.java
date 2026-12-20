@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.Mockito.when;
 
+import com.cursorpoc.backend.booking.ManageLinks;
 import com.cursorpoc.backend.domain.Appointment;
 import com.cursorpoc.backend.domain.BusinessProfile;
 import com.cursorpoc.backend.domain.Client;
@@ -14,6 +15,7 @@ import com.cursorpoc.backend.domain.enums.AppointmentStatus;
 import com.cursorpoc.backend.repository.AppointmentRepository;
 import com.cursorpoc.backend.repository.BusinessProfileRepository;
 import com.cursorpoc.backend.service.AppointmentReminderPersistenceService.ReminderContext;
+import com.cursorpoc.backend.whatsapp.AwaitingApprovalPolicy;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
@@ -34,6 +36,8 @@ class AppointmentReminderPersistenceServiceTest {
 
   @Mock private AppointmentRepository appointmentRepository;
   @Mock private BusinessProfileRepository businessProfileRepository;
+  @Mock private ManageLinks manageLinks;
+  @Mock private AwaitingApprovalPolicy approvalPolicy;
 
   private AppointmentReminderPersistenceService service;
 
@@ -44,7 +48,8 @@ class AppointmentReminderPersistenceServiceTest {
   @BeforeEach
   void setUp() {
     service =
-        new AppointmentReminderPersistenceService(appointmentRepository, businessProfileRepository);
+        new AppointmentReminderPersistenceService(
+            appointmentRepository, businessProfileRepository, manageLinks, approvalPolicy);
 
     tenant = new Tenant();
     tenant.setId(1L);
@@ -95,6 +100,51 @@ class AppointmentReminderPersistenceServiceTest {
     assertThat(context.serviceName()).isEqualTo("Corte");
     assertThat(context.professionalName()).isEqualTo("Ana Gomez");
     assertThat(context.startAt()).isEqualTo(appointment.getStartAt());
+  }
+
+  @Test
+  void resolveReminderContext_aPendingTurnoCarriesItsLinkAndCanBeConfirmed() {
+    Appointment appointment = buildAppointment(1L, clientWithEmail("cliente@example.com"));
+    appointment.setStatus(AppointmentStatus.PENDING);
+    when(appointmentRepository.findById(1L)).thenReturn(Optional.of(appointment));
+    when(manageLinks.url(appointment))
+        .thenReturn(Optional.of("https://app.example.com/r/demo/turno/abc.def"));
+
+    ReminderContext context = service.resolveReminderContext(1L);
+
+    assertThat(context.manageUrl()).isEqualTo("https://app.example.com/r/demo/turno/abc.def");
+    assertThat(context.confirmable()).isTrue();
+  }
+
+  @Test
+  void resolveReminderContext_aConfirmedTurnoHasTheLinkButNothingToConfirm() {
+    Appointment appointment = buildAppointment(1L, clientWithEmail("cliente@example.com"));
+    when(appointmentRepository.findById(1L)).thenReturn(Optional.of(appointment));
+    when(manageLinks.url(appointment))
+        .thenReturn(Optional.of("https://app.example.com/r/demo/turno/abc.def"));
+
+    ReminderContext context = service.resolveReminderContext(1L);
+
+    assertThat(context.manageUrl()).isNotNull();
+    assertThat(context.confirmable()).isFalse();
+  }
+
+  @Test
+  void resolveReminderContext_aTurnoAwaitingTheSalonsApprovalCannotBeConfirmedByTheClient() {
+    Appointment appointment = buildAppointment(1L, clientWithEmail("cliente@example.com"));
+    appointment.setStatus(AppointmentStatus.PENDING);
+    when(appointmentRepository.findById(1L)).thenReturn(Optional.of(appointment));
+    when(approvalPolicy.isAwaitingApproval(appointment)).thenReturn(true);
+
+    assertThat(service.resolveReminderContext(1L).confirmable()).isFalse();
+  }
+
+  @Test
+  void resolveReminderContext_withoutALinkTheContextHasNoManageUrl() {
+    Appointment appointment = buildAppointment(1L, clientWithEmail("cliente@example.com"));
+    when(appointmentRepository.findById(1L)).thenReturn(Optional.of(appointment));
+
+    assertThat(service.resolveReminderContext(1L).manageUrl()).isNull();
   }
 
   @Test

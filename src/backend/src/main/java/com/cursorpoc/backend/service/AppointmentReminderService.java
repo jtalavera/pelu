@@ -157,16 +157,25 @@ public class AppointmentReminderService {
               "email.appointmentReminder.subject",
               new Object[] {context.tenantName()},
               REMINDER_LOCALE);
+      // HU-104: with the signed link of the turno the email lets her confirm it (a PENDING turno)
+      // or see, move or cancel it; without a link it is the plain reminder it always was.
+      String bodyKey =
+          context.manageUrl() == null
+              ? "email.appointmentReminder.body"
+              : context.confirmable()
+                  ? "email.appointmentReminder.bodyConfirm"
+                  : "email.appointmentReminder.bodyManage";
       String body =
           messageSource.getMessage(
-              "email.appointmentReminder.body",
+              bodyKey,
               new Object[] {
                 context.clientName(),
                 context.tenantName(),
                 DATE_FORMAT.format(localStartAt),
                 TIME_FORMAT.format(localStartAt),
                 context.serviceName(),
-                context.professionalName()
+                context.professionalName(),
+                context.manageUrl()
               },
               REMINDER_LOCALE);
 

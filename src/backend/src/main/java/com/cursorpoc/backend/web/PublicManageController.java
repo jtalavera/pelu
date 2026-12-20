@@ -51,6 +51,17 @@ public class PublicManageController {
         salon -> service.view(salon, token));
   }
 
+  @PostMapping("/confirm")
+  public ResponseEntity<Object> confirm(
+      @PathVariable String slug, @PathVariable String token, HttpServletRequest request) {
+    return gate.run(
+        "POST /api/public/booking/{slug}/manage/{token}/confirm",
+        "POST",
+        slug,
+        request,
+        salon -> service.confirm(salon, token));
+  }
+
   @PostMapping("/cancel")
   public ResponseEntity<Object> cancel(
       @PathVariable String slug,
