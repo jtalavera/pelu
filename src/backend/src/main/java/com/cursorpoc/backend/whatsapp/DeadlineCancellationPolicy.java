@@ -28,11 +28,18 @@ public class DeadlineCancellationPolicy implements CancellationPolicy {
 
   @Override
   public boolean allowsClientCancellation(Appointment appointment, Instant now) {
-    Duration deadline =
-        settings
-            .findByTenantId(appointment.getTenant().getId())
-            .map(s -> Duration.ofHours(s.getCancelDeadlineHours()))
-            .orElse(platformDeadline);
-    return appointment.getStartAt().isAfter(now.plus(deadline).minusNanos(1));
+    return appointment.getStartAt().isAfter(now.plus(deadlineOf(appointment)).minusNanos(1));
+  }
+
+  @Override
+  public Instant clientCancellationDeadline(Appointment appointment) {
+    return appointment.getStartAt().minus(deadlineOf(appointment));
+  }
+
+  private Duration deadlineOf(Appointment appointment) {
+    return settings
+        .findByTenantId(appointment.getTenant().getId())
+        .map(s -> Duration.ofHours(s.getCancelDeadlineHours()))
+        .orElse(platformDeadline);
   }
 }

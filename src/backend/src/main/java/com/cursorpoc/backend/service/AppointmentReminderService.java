@@ -126,6 +126,26 @@ public class AppointmentReminderService {
     }
   }
 
+  /**
+   * The sentence of the emails that carry her link which says until when she can still cancel or
+   * move the turno from it (the salon's «Plazo para cancelar o reprogramar»), or that it has
+   * passed. Empty when the email has no link.
+   */
+  private String deadlineLine(ReminderContext context, Instant now) {
+    if (context.manageUrl() == null || context.changeDeadline() == null) {
+      return "";
+    }
+    if (context.changeDeadline().isBefore(now)) {
+      return messageSource.getMessage(
+          "email.appointmentReminder.deadlinePassed", new Object[] {}, REMINDER_LOCALE);
+    }
+    var local = context.changeDeadline().atZone(timeProperties.zoneId());
+    return messageSource.getMessage(
+        "email.appointmentReminder.deadline",
+        new Object[] {DATE_FORMAT.format(local), TIME_FORMAT.format(local)},
+        REMINDER_LOCALE);
+  }
+
   private void sendReminder(long appointmentId, Instant now) {
     // HU-WAP-05: WhatsApp first; the email below is the path for everyone else (never both).
     WhatsAppReminderNotifier.Result wa = whatsAppNotifier.tryWhatsApp(appointmentId, now);
@@ -177,7 +197,8 @@ public class AppointmentReminderService {
                 TIME_FORMAT.format(localStartAt),
                 context.serviceName(),
                 context.professionalName(),
-                context.manageUrl()
+                context.manageUrl(),
+                deadlineLine(context, now)
               },
               REMINDER_LOCALE);
 

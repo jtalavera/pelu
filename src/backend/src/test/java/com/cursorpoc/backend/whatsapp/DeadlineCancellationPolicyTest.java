@@ -65,4 +65,28 @@ class DeadlineCancellationPolicyTest {
     assertThat(policy.allowsClientCancellation(startingIn(Duration.ZERO), NOW)).isTrue();
     assertThat(policy.allowsClientCancellation(startingIn(Duration.ofMinutes(-1)), NOW)).isFalse();
   }
+
+  @Test
+  void theDeadlineInstantIsTheStartMinusTheSalonsHours() {
+    when(repo.findByTenantId(7L)).thenReturn(Optional.of(withDeadline(12)));
+    var policy = new DeadlineCancellationPolicy(repo, 0);
+    Appointment a = startingIn(Duration.ofHours(30));
+
+    assertThat(policy.clientCancellationDeadline(a)).isEqualTo(NOW.plus(Duration.ofHours(18)));
+    // the very instant it prints is still inside the deadline, one minute later is not
+    assertThat(policy.allowsClientCancellation(a, policy.clientCancellationDeadline(a))).isTrue();
+    assertThat(
+            policy.allowsClientCancellation(
+                a, policy.clientCancellationDeadline(a).plus(Duration.ofMinutes(1))))
+        .isFalse();
+  }
+
+  @Test
+  void aSalonWithoutSettingsPrintsThePlatformDeadline() {
+    when(repo.findByTenantId(anyLong())).thenReturn(Optional.empty());
+    var policy = new DeadlineCancellationPolicy(repo, 2);
+
+    assertThat(policy.clientCancellationDeadline(startingIn(Duration.ofHours(5))))
+        .isEqualTo(NOW.plus(Duration.ofHours(3)));
+  }
 }
