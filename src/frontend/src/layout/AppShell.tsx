@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { ACCESS_TOKEN_STORAGE_KEY } from "../api/baseUrl";
+import { onSessionExpired } from "../auth/sessionExpired";
 import { useSessionRefresh } from "../auth/useSessionRefresh";
 import { useIdleLogout } from "../auth/useIdleLogout";
 import { useThemeContext } from "../context/ThemeContext";
@@ -449,6 +450,9 @@ function AppShellInner() {
     // HU-66: on a shared device, signing out (or "Cambiar de profesional") returns to the picker.
     navigate(signedOutPath(), { replace: true, state: reason ? { reason } : undefined });
   }
+
+  // A call that finds the session dead (it expired while the tab slept) ends it like the refresh does.
+  useEffect(() => onSessionExpired(() => logout("expired")));
 
   /**
    * Issue #310: closes the impersonation tab (it was opened by script, so the browser allows it);

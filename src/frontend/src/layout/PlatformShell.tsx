@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { ACCESS_TOKEN_STORAGE_KEY } from "../api/baseUrl";
+import { onSessionExpired } from "../auth/sessionExpired";
 import { useSessionRefresh } from "../auth/useSessionRefresh";
 import { useIdleLogout } from "../auth/useIdleLogout";
 import { useThemeContext } from "../context/ThemeContext";
@@ -45,6 +46,8 @@ export function PlatformShell() {
     sessionStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
     navigate("/login", { replace: true, state: reason ? { reason } : undefined });
   }
+
+  useEffect(() => onSessionExpired(() => logout("expired")));
 
   function switchLang(lang: SupportedLanguage) {
     persistLanguage(lang);
