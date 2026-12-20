@@ -500,20 +500,19 @@ describe("InvoiceTipsPanel · variant «line» (HU-107)", () => {
     expect(screen.getByTestId("invoice-tips-open-form").textContent).toBe("+ Add another tip");
   });
 
-  it("(HU-111) folds the list by default, says who got the tip and unfolds / folds it on demand", async () => {
+  it("(HU-111) folds the list by default and unfolds / folds it on demand", async () => {
     getInvoiceTips.mockResolvedValue(tips([item({ amount: 10000 })]));
     renderPanel({ variant: "line" });
     const toggle = await screen.findByTestId("invoice-tips-detail-toggle");
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(toggle.textContent).toContain("Laura Benítez");
-    expect(toggle.textContent).toContain("Show details");
+    expect(toggle.textContent).toContain("Show who received the tip");
     expect(screen.queryByTestId("invoice-tips-list")).toBeNull();
     // Adding another tip does not need the list open.
     expect(screen.getByTestId("invoice-tips-open-form").textContent).toBe("+ Add another tip");
 
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(toggle.textContent).toContain("Hide");
+    expect(toggle.textContent).toContain("Hide who received the tip");
     expect(screen.getByTestId("invoice-tips-list").textContent).toContain("10.000");
     expect(screen.getByTestId("invoice-tip-void-1")).toBeTruthy();
 
@@ -521,15 +520,7 @@ describe("InvoiceTipsPanel · variant «line» (HU-107)", () => {
     expect(screen.queryByTestId("invoice-tips-list")).toBeNull();
   });
 
-  it("(HU-111) names the count instead of the person when several professionals got a tip", async () => {
-    getInvoiceTips.mockResolvedValue(
-      tips([item({ id: 1 }), item({ id: 2, professionalId: 21, professionalName: "Camila Ortiz" })]),
-    );
-    renderPanel({ variant: "line" });
-    expect((await screen.findByTestId("invoice-tips-detail-who")).textContent).toBe("2 professionals");
-  });
-
-  it("(HU-109) labels the list «Tip for» and reports the updated tips after registering", async () => {
+  it("(HU-109) reports the updated tips after registering", async () => {
     const onTipsChange = vi.fn();
     const updated = tips([item({ amount: 10000 })]);
     addInvoiceTips.mockResolvedValue(updated);
@@ -542,7 +533,7 @@ describe("InvoiceTipsPanel · variant «line» (HU-107)", () => {
     });
     fireEvent.click(within(dialog).getByTestId("invoice-tips-submit"));
     await waitFor(() => expect(onTipsChange).toHaveBeenCalledWith(updated));
-    expect(screen.getByTestId("invoice-tips-for").textContent).toContain("Tip for");
+    expect(screen.getByTestId("invoice-tips-detail-toggle")).toBeTruthy();
   });
 });
 

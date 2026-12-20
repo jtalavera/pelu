@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import { apiGetJson, apiPostJson } from "../fixtures/api";
 import { issueInvoice, loginAdminUi, provisionCommissionWorld, type CommissionWorld } from "../fixtures/commissions";
 import { goToBillingHome } from "../fixtures/billing";
+import { showTipsDetail } from "../fixtures/ui";
 
 /**
  * HU-107 · Detalle del comprobante: la propina es una línea de «Pagos» y el formulario se abre en una
@@ -89,15 +90,17 @@ test("AC2-3: «+ Register tip» abre una ventana aparte, el detalle no se agrand
   // The dialog closes and the tip is one more line (with who, how it was paid and the amount).
   await expect(page.getByRole("dialog")).toHaveCount(1);
   await expect(page.getByTestId("invoice-tips")).toHaveAttribute("data-state", "registered");
+  // HU-111: the tip is one more line (who, how it was paid, amount) once the folded list is opened.
+  await expect(page.getByTestId("invoice-tips-notice")).toContainText("Tips registered in the cash register");
+  await expect(page.getByTestId("invoice-tips-open-form")).toHaveText("+ Add another tip");
+  // Folded, it grew only by the summary strip (HU-109: «Invoice + Tip = Collected»), not by a whole form.
+  const after = (await detail(page).boundingBox())!;
+  expect(after.height - before.height).toBeLessThan(260);
+  await showTipsDetail(page);
   const list = page.getByTestId("invoice-tips-list");
   await expect(list).toContainText(w.ana.name);
   await expect(list).toContainText("Cash");
   await expect(list).toContainText("10.000");
-  await expect(page.getByTestId("invoice-tips-notice")).toContainText("Tips registered in the cash register");
-  await expect(page.getByTestId("invoice-tips-open-form")).toHaveText("+ Add another tip");
-  // It grew by a line plus the summary strip (HU-109: «Invoice + Tip = Collected»), not by a whole form.
-  const after = (await detail(page).boundingBox())!;
-  expect(after.height - before.height).toBeLessThan(260);
 
   const tips = await apiGetJson<TipsResponse>(request, w.adminToken, `/api/invoices/${inv.id}/tips`);
   expect(tips.items.filter((i) => i.source === "LATE" && !i.voided)).toHaveLength(1);
@@ -136,6 +139,7 @@ test("AC5: en el móvil y en tema oscuro la línea cabe, la ventana entra en la 
   await openDetail(page, inv.id);
 
   await expect(page.locator("html")).toHaveClass(/dark/);
+  await showTipsDetail(page);
   await expect(page.getByTestId("invoice-tips-list")).toContainText("10.000");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
