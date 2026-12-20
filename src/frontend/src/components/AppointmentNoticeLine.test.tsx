@@ -143,6 +143,8 @@ describe("AppointmentNoticeLine (HU-WAP-07)", () => {
       mount(<Harness id={9} expectNotice />);
       expect(screen.getByTestId("harness").getAttribute("data-pending")).toBe("true");
       expect(screen.getByTestId("appointment-notice-pending").textContent).toContain("Notice to the client");
+      // The held place is empty: nothing grey and nothing pulsing while the answer is on its way.
+      expect(screen.getByTestId("appointment-notice-pending").querySelector(".animate-pulse, .bg-line")).toBeNull();
       resolve({ hasNotice: true, last: notice({ status: "DELIVERED" }) });
       await vi.waitFor(() => expect(screen.getByTestId("harness").getAttribute("data-pending")).toBe("false"));
       expect(screen.queryByTestId("appointment-notice-pending")).toBeNull();

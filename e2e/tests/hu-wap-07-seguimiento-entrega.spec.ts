@@ -522,6 +522,8 @@ test.describe("HU-WAP-07 · Seguimiento de entrega, reintentos y respaldo por em
 
     const dialog = detailDialog(page);
     await expect(dialog.getByTestId("appointment-notice-pending")).toBeVisible();
+    // Mientras llega la respuesta el lugar está vacío: sin barra gris ni parpadeo.
+    await expect(dialog.getByTestId("appointment-notice-pending").locator(".animate-pulse, .bg-line")).toHaveCount(0);
     const first = (await dialog.boundingBox())!;
     await expect(dialog.getByTestId("appointment-notice")).toBeVisible();
     await page.waitForTimeout(300);
