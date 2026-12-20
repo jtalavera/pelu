@@ -38,6 +38,7 @@ import CommissionSettlementPage from "./pages/commissions/CommissionSettlementPa
 import MyCommissionsPage from "./pages/commissions/MyCommissionsPage";
 import SettingsLayout, { SettingsIndex } from "./pages/settings/SettingsLayout";
 import AuditSettingsPage from "./pages/settings/AuditSettingsPage";
+import NoticesSettingsPage from "./pages/settings/NoticesSettingsPage";
 import PlatformAuditPage from "./pages/PlatformAuditPage";
 import ActivatePage from "./pages/ActivatePage";
 import PublicBookingPage from "./pages/PublicBookingPage";
@@ -164,6 +165,7 @@ export function AppRoutes() {
             <Route path="sifen" element={<SifenCertificatesPage />} />
             <Route path="audit" element={<AuditSettingsPage />} />
             <Route path="devices" element={<SharedDevicesSettingsPage />} />
+            <Route path="notices" element={<NoticesSettingsPage />} />
             <Route path="time-off" element={<TimeOffSettingsPage />} />
             <Route path="booking" element={<BookingSettingsPage />} />
           </Route>

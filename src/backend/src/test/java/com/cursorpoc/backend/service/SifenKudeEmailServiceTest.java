@@ -9,6 +9,8 @@ import static org.mockito.Mockito.verify;
 
 import com.cursorpoc.backend.domain.Client;
 import com.cursorpoc.backend.domain.Invoice;
+import com.cursorpoc.backend.notice.ClientNoticeEmails;
+import com.cursorpoc.backend.notice.ClientNoticeRecorder;
 import com.cursorpoc.backend.repository.InvoiceRepository;
 import java.util.Locale;
 import java.util.Optional;
@@ -37,7 +39,13 @@ class SifenKudeEmailServiceTest {
 
   @BeforeEach
   void setUp() {
-    service = new SifenKudeEmailService(invoiceRepository, pdfService, emailService, messageSource);
+    service =
+        new SifenKudeEmailService(
+            invoiceRepository,
+            pdfService,
+            new ClientNoticeEmails(
+                emailService, org.mockito.Mockito.mock(ClientNoticeRecorder.class)),
+            messageSource);
     invoice = new Invoice();
 
     org.mockito.Mockito.lenient()

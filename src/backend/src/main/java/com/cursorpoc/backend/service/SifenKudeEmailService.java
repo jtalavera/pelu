@@ -1,6 +1,8 @@
 package com.cursorpoc.backend.service;
 
 import com.cursorpoc.backend.domain.Invoice;
+import com.cursorpoc.backend.notice.ClientNoticeEmails;
+import com.cursorpoc.backend.notice.ClientNoticeRecorder;
 import com.cursorpoc.backend.repository.InvoiceRepository;
 import java.util.Locale;
 import org.hibernate.Hibernate;
@@ -26,17 +28,17 @@ public class SifenKudeEmailService {
 
   private final InvoiceRepository invoiceRepository;
   private final SifenKudePdfService pdfService;
-  private final EmailService emailService;
+  private final ClientNoticeEmails clientEmails;
   private final MessageSource messageSource;
 
   public SifenKudeEmailService(
       InvoiceRepository invoiceRepository,
       SifenKudePdfService pdfService,
-      EmailService emailService,
+      ClientNoticeEmails clientEmails,
       MessageSource messageSource) {
     this.invoiceRepository = invoiceRepository;
     this.pdfService = pdfService;
-    this.emailService = emailService;
+    this.clientEmails = clientEmails;
     this.messageSource = messageSource;
   }
 
@@ -54,7 +56,13 @@ public class SifenKudeEmailService {
         messageSource.getMessage("email.kude.subject", new Object[] {invoiceLabel}, locale);
     String body = messageSource.getMessage("email.kude.body", new Object[] {invoiceLabel}, locale);
 
-    emailService.sendPdfAttachment(toEmail, subject, body, pdf.filename(), pdf.bytes());
+    clientEmails.sendPdf(
+        ClientNoticeRecorder.Context.invoice(tenantId, invoiceId),
+        toEmail,
+        subject,
+        body,
+        pdf.filename(),
+        pdf.bytes());
     log.info("SIFEN KuDE emailed tenantId={} invoiceId={} to={}", tenantId, invoiceId, toEmail);
   }
 

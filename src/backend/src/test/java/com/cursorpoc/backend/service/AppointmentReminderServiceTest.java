@@ -16,6 +16,8 @@ import static org.mockito.Mockito.when;
 import com.cursorpoc.backend.config.FemmeTimeProperties;
 import com.cursorpoc.backend.domain.Appointment;
 import com.cursorpoc.backend.domain.enums.AppointmentStatus;
+import com.cursorpoc.backend.notice.ClientNoticeEmails;
+import com.cursorpoc.backend.notice.ClientNoticeRecorder;
 import com.cursorpoc.backend.repository.AppointmentRepository;
 import com.cursorpoc.backend.service.AppointmentReminderPersistenceService.ReminderContext;
 import com.cursorpoc.backend.whatsapp.WhatsAppReminderNotifier;
@@ -68,7 +70,8 @@ class AppointmentReminderServiceTest {
         new AppointmentReminderService(
             appointmentRepository,
             persistenceService,
-            emailService,
+            new ClientNoticeEmails(
+                emailService, org.mockito.Mockito.mock(ClientNoticeRecorder.class)),
             messageSource,
             new FemmeTimeProperties(),
             whatsApp);

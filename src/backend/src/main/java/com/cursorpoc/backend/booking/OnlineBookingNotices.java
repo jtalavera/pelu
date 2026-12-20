@@ -4,7 +4,8 @@ import com.cursorpoc.backend.booking.PublicBookingResolver.OpenSalon;
 import com.cursorpoc.backend.config.FemmeTimeProperties;
 import com.cursorpoc.backend.domain.Appointment;
 import com.cursorpoc.backend.domain.enums.AppointmentStatus;
-import com.cursorpoc.backend.service.EmailService;
+import com.cursorpoc.backend.notice.ClientNoticeEmails;
+import com.cursorpoc.backend.notice.ClientNoticeRecorder;
 import com.cursorpoc.backend.whatsapp.BookingContact;
 import com.cursorpoc.backend.whatsapp.BookingEvent;
 import com.cursorpoc.backend.whatsapp.BookingNoticeFormatter;
@@ -33,13 +34,13 @@ public class OnlineBookingNotices {
 
   private final ManageLinkProvider links;
   private final BookingNotifier notifier;
-  private final EmailService email;
+  private final ClientNoticeEmails email;
   private final FemmeTimeProperties timeProperties;
 
   public OnlineBookingNotices(
       ManageLinkProvider links,
       BookingNotifier notifier,
-      EmailService email,
+      ClientNoticeEmails email,
       FemmeTimeProperties timeProperties) {
     this.links = links;
     this.notifier = notifier;
@@ -112,7 +113,11 @@ public class OnlineBookingNotices {
     Runnable send =
         () -> {
           try {
-            email.sendPlainTextEmail(to, subject, body);
+            email.sendPlain(
+                ClientNoticeRecorder.Context.booking(salon.tenantId(), appt.getId()),
+                to,
+                subject,
+                body);
           } catch (RuntimeException e) {
             log.error(
                 "BOOKING notice email failed tenantId={} error={}", salon.tenantId(), e.toString());

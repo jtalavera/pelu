@@ -20,6 +20,7 @@ const ALL_SECTIONS = [
   "Online booking",
   "Time off & closures",
   "Shared devices",
+  "Sent notices",
   "Timbrado",
   "Taxes",
   "SIFEN",
@@ -110,7 +111,7 @@ test.describe("HU-81 · Configuración: lista de secciones", () => {
     await expect(nav.getByRole("link", { name: "Taxes", exact: true })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Timbrado", exact: true })).toBeVisible();
     await expect(nav.getByText("Billing", { exact: true })).toBeVisible();
-    for (const name of ["Business", "Online booking", "Time off & closures", "Shared devices", "SIFEN", "Audit"]) {
+    for (const name of ["Business", "Online booking", "Time off & closures", "Shared devices", "Sent notices", "SIFEN", "Audit"]) {
       await expect(nav.getByRole("link", { name, exact: true })).toHaveCount(0);
     }
     // A group with nothing in it is not drawn.
