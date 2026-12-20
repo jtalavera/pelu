@@ -14,7 +14,7 @@ import { revealFichaCard } from "../fixtures/dashboard";
  * Inicio · «Fichas de servicio de hoy» como lista de filas:
  *  - nombre en una línea y de tamaño moderado (no se parte); «Cobrar» chico (30 px, área táctil de 44 px);
  *  - la ficha del cliente genérico se ve como «Occasional client» (traducido), no como el nombre guardado;
- *  - la lista termina con «+ Nueva ficha» y la cabecera trae «Nueva ficha» junto a «Nuevo turno»;
+ *  - la lista termina con «+ Nueva ficha» (se subraya al pasar el mouse, como «+ Nuevo servicio» de la ficha) y la cabecera trae «Nueva ficha» junto a «Nuevo turno»;
  *  - «Nueva ficha» permite elegir «Occasional client» sin cliente registrado.
  */
 test.describe.configure({ mode: "serial" });
@@ -74,6 +74,10 @@ test.describe("Inicio · fichas de hoy en lista", () => {
     await addRow.scrollIntoViewIfNeeded();
     // No dashed divider above the row.
     expect(await addRow.evaluate((el) => getComputedStyle(el.parentElement!).borderTopStyle)).not.toBe("dashed");
+    // Like «+ Nuevo servicio» in the ficha form: underlined only while the pointer is over it.
+    await expect(addRow).toHaveCSS("text-decoration-line", "none");
+    await addRow.hover();
+    await expect(addRow).toHaveCSS("text-decoration-line", "underline");
     await addRow.click();
     await expect(page.getByRole("dialog").getByText("New service record")).toBeVisible();
   });
