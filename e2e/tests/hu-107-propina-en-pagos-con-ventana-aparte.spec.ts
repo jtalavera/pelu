@@ -95,9 +95,9 @@ test("AC2-3: «+ Register tip» abre una ventana aparte, el detalle no se agrand
   await expect(list).toContainText("10.000");
   await expect(page.getByTestId("invoice-tips-notice")).toContainText("Tips registered in the cash register");
   await expect(page.getByTestId("invoice-tips-open-form")).toHaveText("+ Add another tip");
-  // It grew by about one line, not by a whole form.
+  // It grew by a line plus the summary strip (HU-109: «Invoice + Tip = Collected»), not by a whole form.
   const after = (await detail(page).boundingBox())!;
-  expect(after.height - before.height).toBeLessThan(150);
+  expect(after.height - before.height).toBeLessThan(260);
 
   const tips = await apiGetJson<TipsResponse>(request, w.adminToken, `/api/invoices/${inv.id}/tips`);
   expect(tips.items.filter((i) => i.source === "LATE" && !i.voided)).toHaveLength(1);

@@ -34,6 +34,7 @@ import { useMe } from "../hooks/useMe";
 import { AssignInvoiceProfessionalsDialog } from "./invoice/AssignInvoiceProfessionalsDialog";
 import { getInvoiceTips, type InvoiceTips } from "../api/invoiceTips";
 import { InvoiceTipsPanel, servedProfessionals } from "./invoice/InvoiceTipsPanel";
+import { InvoiceTipsStrip } from "./invoice/InvoiceTipsStrip";
 import { FieldValidationError } from "./FieldValidationError";
 import { MoreActionsMenu } from "./MoreActionsMenu";
 import { ACTION_BUTTON } from "./actionButtons";
@@ -1900,6 +1901,14 @@ export function InvoiceDetailModal({
         });
 
         const grossDiscount = (l: InvoiceLine) => discountMonetaryAmount(l);
+        // HU-109: the tips that count (not voided) of an issued invoice; the summary strip and the
+        // «incluye … de propina» line of «Pagos» follow them, also after registering or voiding one.
+        const liveTips =
+          initialTips?.invoiceStatus === "ISSUED" ? initialTips.items.filter((i) => !i.voided) : [];
+        const tipsTotalNow = liveTips.reduce((acc, i) => acc + Number(i.amount), 0);
+        const issuanceTipsTotal = liveTips
+          .filter((i) => i.source === "ISSUANCE")
+          .reduce((acc, i) => acc + Number(i.amount), 0);
         // An option picked from "⋯" is showing ("Share" has its own button).
         const menuPanelOpen = activePanel !== null && activePanel !== "share";
         const framed = (panel: DetailPanel, content: ReactNode) => (
@@ -1951,6 +1960,10 @@ export function InvoiceDetailModal({
                 </span>
               </div>
             </div>
+            {/* HU-109: once there is a tip, the whole charge is readable without scrolling. */}
+            {tipsTotalNow > 0 && (
+              <InvoiceTipsStrip invoiceTotal={Number(invoice.total)} tipsTotal={tipsTotalNow} />
+            )}
             {invoice.status === "VOIDED" && invoice.voidReason && (
               <Text variant="small" className="text-ink-3">
                 {t("femme.billing.history.detail.voidReason2")}: {invoice.voidReason}
@@ -2043,6 +2056,13 @@ export function InvoiceDetailModal({
                   <span className="tabular-nums">{formatAmountDecimal(p.amount)}</span>
                 </div>
               ))}
+              {issuanceTipsTotal > 0 && (
+                <div className="-mt-0.5 text-xs text-ink-3" data-testid="invoice-payments-include-tip">
+                  {t("femme.billing.invoiceTips.paymentsInclude", {
+                    amount: formatAmountDecimal(issuanceTipsTotal.toFixed(2)),
+                  })}
+                </div>
+              )}
               {/* HU-73 / HU-107: tips (also the ones left after issuing) are one more line of «Pagos»;
                   the form to register them opens in a small dialog of its own. */}
               <InvoiceTipsPanel
@@ -2052,6 +2072,7 @@ export function InvoiceDetailModal({
                 served={servedProfessionals(invoice.lines)}
                 onGoToCash={onClose}
                 onChanged={onTipsChanged}
+                onTipsChange={setInitialTips}
               />
             </section>
 
