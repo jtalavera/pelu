@@ -378,14 +378,19 @@ test.describe("HU-WAP-07 · Seguimiento de entrega, reintentos y respaldo por em
 
   async function seedAppointment(request: import("@playwright/test").APIRequestContext, hour: number) {
     const seed = await seedCategoryServiceProfessional(request, token);
-    const client = await createClientApi(request, token, unique("turno"), PHONE_FORM);
-    expect((await setConsentApi(request, token, client.id, true)).ok()).toBeTruthy();
+    // The turno is booked while the client has no contact (HU-110 confirms a turno the salon books).
+    const client = await createClientApi(request, token, unique("turno"), null);
     const appt = await createAppointmentApi(request, token, {
       clientId: client.id,
       professionalId: seed.professionalId,
       serviceId: seed.serviceId,
       startAt: calendarVisibleWeekSlotIso(hour, 0),
     });
+    await request.put(`${API_BASE}/api/clients/${client.id}`, {
+      headers: authHeaders(token),
+      data: { fullName: client.fullName, phone: PHONE_FORM, email: null, ruc: null },
+    });
+    expect((await setConsentApi(request, token, client.id, true)).ok()).toBeTruthy();
     return { seed, client, appt };
   }
 

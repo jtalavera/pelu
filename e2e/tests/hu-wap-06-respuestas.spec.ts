@@ -105,14 +105,9 @@ test.describe("HU-WAP-06 · Respuestas de la clienta", () => {
     const to = uniqueRecipient();
     const seed = await seedCategoryServiceProfessional(request, token);
     const clientName = unique("clienta");
-    const client = await createClientApi(request, token, clientName, to.phoneForm);
-    await apiPutJson(request, token, `/api/clients/${client.id}`, {
-      fullName: clientName,
-      phone: to.phoneForm,
-      email: to.email,
-      ruc: null,
-    });
-    expect((await setConsentApi(request, token, client.id, true)).ok()).toBeTruthy();
+    // The turno is booked while the client has no contact: HU-110 confirms a turno the salon books,
+    // and that confirmation must not count among the messages under test.
+    const client = await createClientApi(request, token, clientName, null);
     const startAt = start ?? farFutureStart(15);
     const appt = await createAppointmentApi(request, token, {
       clientId: client.id,
@@ -120,6 +115,13 @@ test.describe("HU-WAP-06 · Respuestas de la clienta", () => {
       serviceId: seed.serviceId,
       startAt: startAt.toISOString(),
     });
+    await apiPutJson(request, token, `/api/clients/${client.id}`, {
+      fullName: clientName,
+      phone: to.phoneForm,
+      email: to.email,
+      ruc: null,
+    });
+    expect((await setConsentApi(request, token, client.id, true)).ok()).toBeTruthy();
     return { to, clientId: client.id, clientName, appointmentId: appt.id, start: startAt };
   }
 

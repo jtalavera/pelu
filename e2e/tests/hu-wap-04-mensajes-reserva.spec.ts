@@ -49,7 +49,8 @@ import {
 //  5 reprogramación y cancelación . el horario nuevo, nueva confirmación y se anula lo viejo en cola
 //  6 respaldo ..................... email con el mismo contenido; sin canal queda registrado
 //  7 contenido mínimo ............. solo lo que lleva la plantilla
-//  8 turnos del salón ............. crear un turno desde la agenda no envía nada
+//  8 turnos del salón ............. HU-110: crear un turno desde la agenda lo confirma a la clienta
+//                                    (WhatsApp, o email sin consentimiento; sin contacto, nada)
 //  9 motivo del rechazo ........... no existe en el motor: la plantilla no lo admite
 //  Pendiente por depender de otros incrementos: «Requiere atención» en la app (A6, RSV-07).
 
@@ -94,7 +95,11 @@ test.describe("HU-WAP-04 · Mensajes de la reserva", () => {
     serviceId: number;
   };
 
-  /** A client with a phone (and email), a consent if asked, and a turno. */
+  /**
+   * A client with a phone (and email), a consent if asked, and a turno. The turno is booked while
+   * the client still has no contact: HU-110 confirms a turno the salon books, and that confirmation
+   * (covered by its own tests below) must not leak into what every other test counts.
+   */
   async function world(
     request: APIRequestContext,
     opts: { consent?: boolean; hour?: number; withEmail?: boolean } = {},
@@ -102,28 +107,22 @@ test.describe("HU-WAP-04 · Mensajes de la reserva", () => {
     const to = uniqueRecipient();
     const seed = await seedCategoryServiceProfessional(request, token);
     const clientName = unique("clienta");
-    const client = await createClientApi(request, token, clientName, to.phoneForm);
-    if (opts.consent !== false) {
-      expect((await setConsentApi(request, token, client.id, true)).ok()).toBeTruthy();
-    }
-    if (opts.withEmail !== false) {
-      await apiPutJson(request, token, `/api/clients/${client.id}`, {
-        fullName: clientName,
-        phone: to.phoneForm,
-        email: to.email,
-        ruc: null,
-      });
-      if (opts.consent !== false) {
-        // The edit above kept the same number, so the consent stays; make sure.
-        expect((await setConsentApi(request, token, client.id, true)).ok()).toBeTruthy();
-      }
-    }
+    const client = await createClientApi(request, token, clientName, null);
     const appt = await createAppointmentApi(request, token, {
       clientId: client.id,
       professionalId: seed.professionalId,
       serviceId: seed.serviceId,
       startAt: calendarVisibleWeekSlotIso(opts.hour ?? 11, 0),
     });
+    await apiPutJson(request, token, `/api/clients/${client.id}`, {
+      fullName: clientName,
+      phone: to.phoneForm,
+      email: opts.withEmail !== false ? to.email : null,
+      ruc: null,
+    });
+    if (opts.consent !== false) {
+      expect((await setConsentApi(request, token, client.id, true)).ok()).toBeTruthy();
+    }
     return {
       to,
       clientId: client.id,
@@ -536,7 +535,9 @@ test.describe("HU-WAP-04 · Mensajes de la reserva", () => {
   test("AC6: un celular que no se puede normalizar (un fijo) va por email", async ({ request }) => {
     const to = uniqueRecipient();
     const seed = await seedCategoryServiceProfessional(request, token);
-    const client = await createClientApi(request, token, unique("fijo"), "021 123 456");
+    // The turno is booked while the client has no contact (HU-110 would confirm it otherwise); the
+    // online contact below is the one under test.
+    const client = await createClientApi(request, token, unique("fijo"), null);
     const appt = await createAppointmentApi(request, token, {
       clientId: client.id,
       professionalId: seed.professionalId,
@@ -576,24 +577,79 @@ test.describe("HU-WAP-04 · Mensajes de la reserva", () => {
 
   // ── Turnos del salón (criterio 8) ──────────────────────────────────────────────────────────
 
-  test("AC8: crear un turno desde la agenda no envía confirmación", async ({ request }) => {
-    const w = await world(request);
-    const before = await rowsOf(request, w);
+  /** HU-110: the client already has her contact when the salon books the turno from the agenda. */
+  async function bookFromAgenda(
+    request: APIRequestContext,
+    opts: { phone: boolean; email: boolean; consent: boolean },
+  ) {
+    const to = uniqueRecipient();
     const seed = await seedCategoryServiceProfessional(request, token);
-
+    const clientName = unique("agendada");
+    const client = await createClientApi(request, token, clientName, opts.phone ? to.phoneForm : null);
+    if (opts.email) {
+      await apiPutJson(request, token, `/api/clients/${client.id}`, {
+        fullName: clientName,
+        phone: opts.phone ? to.phoneForm : null,
+        email: to.email,
+        ruc: null,
+      });
+    }
+    if (opts.consent) {
+      expect((await setConsentApi(request, token, client.id, true)).ok()).toBeTruthy();
+    }
     const appt = await createAppointmentApi(request, token, {
-      clientId: w.clientId,
+      clientId: client.id,
       professionalId: seed.professionalId,
       serviceId: seed.serviceId,
       startAt: calendarVisibleWeekSlotIso(16, 0),
     });
+    return { to, appt, seed, clientName };
+  }
+
+  test("AC8: un turno que el salón agenda desde la agenda le llega confirmado a la clienta por WhatsApp", async ({
+    request,
+  }) => {
+    const { to, appt, seed, clientName } = await bookFromAgenda(request, {
+      phone: true,
+      email: true,
+      consent: true,
+    });
+
+    await expect
+      .poll(async () => (await sentMessages(request, token)).filter((m) => m.to === to.phoneE164).length)
+      .toBe(1);
+    const sent = (await sentMessages(request, token)).filter((m) => m.to === to.phoneE164);
+    expect(sent[0].template).toBe("pelu_turno_confirmado");
+    expect(sent[0].bodyParameters).toHaveLength(6);
+    const firstName = clientName.split(" ")[0];
+    expect(sent[0].bodyParameters[0]).toBe(firstName.charAt(0) + firstName.slice(1).toLowerCase());
+    expect(sent[0].bodyParameters[2]).toBe(seed.serviceFullName);
+    expect(sent[0].bodyParameters[5]).toBe(seed.professionalFullName);
+    expect(sent[0].buttons).toHaveLength(1);
+    expect(sent[0].buttons[0].kind).toBe("URL");
+    // Registered once, against the turno, and not by email as well.
+    const log = (await messageLog(request, token)).filter((m) => m.appointmentId === appt.id);
+    expect(log).toHaveLength(1);
+    expect((await sentEmails(request, token)).filter((e) => e.to === to.email)).toHaveLength(0);
+  });
+
+  test("AC8: sin consentimiento de WhatsApp, la confirmación al agendar llega por email", async ({ request }) => {
+    const { to } = await bookFromAgenda(request, { phone: true, email: true, consent: false });
+
+    await expect
+      .poll(async () => (await sentEmails(request, token)).filter((e) => e.to === to.email).length)
+      .toBe(1);
+    expect((await sentMessages(request, token)).filter((m) => m.to === to.phoneE164)).toHaveLength(0);
+  });
+
+  test("AC8: una clienta sin celular ni email no recibe nada ni deja registro al agendar", async ({ request }) => {
+    const { to, appt } = await bookFromAgenda(request, { phone: false, email: false, consent: false });
     await new Promise((r) => setTimeout(r, 1500));
 
     const log = await messageLog(request, token);
     expect(log.filter((m) => m.appointmentId === appt.id)).toHaveLength(0);
-    expect((await rowsOf(request, w)).length).toBe(before.length);
-    expect(await toMe(request, w)).toHaveLength(0);
-    expect(await emailsToMe(request, w)).toHaveLength(0);
+    expect((await sentMessages(request, token)).filter((m) => m.to === to.phoneE164)).toHaveLength(0);
+    expect((await sentEmails(request, token)).filter((e) => e.to === to.email)).toHaveLength(0);
   });
 
   test("Un turno que no es del salón no admite avisos (404)", async ({ request }) => {

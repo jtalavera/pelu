@@ -88,7 +88,15 @@ test.describe("HU-WAP-04 · Cambios del salón en el turno", () => {
     const to = uniqueRecipient();
     const seed = await seedCategoryServiceProfessional(request, token);
     const name = `E2E Cambio ${Date.now()}${++n}`;
-    const client = await createClientApi(request, token, name, to.phoneForm);
+    // The turno is booked while the client has no contact: HU-110 confirms a turno the salon books,
+    // and that confirmation must not count among the notices of the changes under test.
+    const client = await createClientApi(request, token, name, null);
+    const appt = await createAppointmentApi(request, token, {
+      clientId: client.id,
+      professionalId: seed.professionalId,
+      serviceId: seed.serviceId,
+      startAt: calendarVisibleWeekSlotIso(11, 0),
+    });
     await request.put(`${API_BASE}/api/clients/${client.id}`, {
       headers: authHeaders(token),
       data: { fullName: name, phone: to.phoneForm, email: to.email, ruc: null },
@@ -96,12 +104,6 @@ test.describe("HU-WAP-04 · Cambios del salón en el turno", () => {
     if (opts.consent !== false) {
       expect((await setConsentApi(request, token, client.id, true)).ok()).toBeTruthy();
     }
-    const appt = await createAppointmentApi(request, token, {
-      clientId: client.id,
-      professionalId: seed.professionalId,
-      serviceId: seed.serviceId,
-      startAt: calendarVisibleWeekSlotIso(11, 0),
-    });
     const confirm = await request.patch(`${API_BASE}/api/appointments/${appt.id}/status`, {
       headers: authHeaders(token),
       data: { status: "CONFIRMED" },

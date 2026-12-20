@@ -101,7 +101,16 @@ test.describe("HU-WAP-05 · Recordatorio por WhatsApp", () => {
     const to = uniqueRecipient();
     const seed = await seedCategoryServiceProfessional(request, token);
     const clientName = unique("clienta");
-    const client = await createClientApi(request, token, clientName, to.phoneForm);
+    // The turno is booked while the client has no contact: HU-110 confirms a turno the salon books,
+    // and that confirmation must not count among the reminders under test.
+    const client = await createClientApi(request, token, clientName, null);
+    const start = farFutureStart(opts.hour ?? 15);
+    const appt = await createAppointmentApi(request, token, {
+      clientId: client.id,
+      professionalId: seed.professionalId,
+      serviceId: seed.serviceId,
+      startAt: start.toISOString(),
+    });
     await apiPutJson(request, token, `/api/clients/${client.id}`, {
       fullName: clientName,
       phone: to.phoneForm,
@@ -111,13 +120,6 @@ test.describe("HU-WAP-05 · Recordatorio por WhatsApp", () => {
     if (opts.consent !== false) {
       expect((await setConsentApi(request, token, client.id, true)).ok()).toBeTruthy();
     }
-    const start = farFutureStart(opts.hour ?? 15);
-    const appt = await createAppointmentApi(request, token, {
-      clientId: client.id,
-      professionalId: seed.professionalId,
-      serviceId: seed.serviceId,
-      startAt: start.toISOString(),
-    });
     return {
       to,
       clientId: client.id,

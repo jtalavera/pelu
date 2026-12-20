@@ -419,4 +419,68 @@ class SalonChangeNoticesIntegrationTest {
     assertThat(messages.findById(reminder.getId()).orElseThrow().getStatus())
         .isEqualTo(WhatsAppMessage.QUEUED);
   }
+
+  // ---- HU-110: the salon BOOKS a turno (the agenda, or the assistant's card) ----
+
+  @Test
+  void aTurnoBookedByTheSalon_sendsTheConfirmedTemplate_withTheLink() {
+    Client c = client("María José", phoneForm, email, true);
+    Appointment a = appointment(c, START);
+
+    notices.afterCreate(tenantId(), get(a));
+
+    awaitSent(1);
+    WhatsAppOutboundMessage sent = sentToMe().get(0).message();
+    assertThat(sent.templateName()).isEqualTo("pelu_turno_confirmado");
+    assertThat(sent.bodyParameters().get(0)).isEqualTo("María");
+    assertThat(sent.bodyParameters().get(2)).isEqualTo("Corte");
+    assertThat(sent.buttons()).hasSize(1);
+    assertThat(emailsToMe()).isEmpty();
+  }
+
+  @Test
+  void aTurnoBookedByTheSalon_forAClientWithoutConsent_goesByEmail() {
+    Client c = client("Ana", phoneForm, email, false);
+    Appointment a = appointment(c, START);
+
+    notices.afterCreate(tenantId(), get(a));
+
+    await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(emailsToMe()).hasSize(1));
+    assertThat(sentToMe()).isEmpty();
+  }
+
+  @Test
+  void aTurnoBookedByTheSalon_forAClientWithNeitherPhoneNorEmail_sendsAndLogsNothing() {
+    Client c = client("Ana", null, null, false);
+    Appointment a = appointment(c, START);
+
+    notices.afterCreate(tenantId(), get(a));
+
+    assertThat(sentToMe()).isEmpty();
+    assertThat(emailsToMe()).isEmpty();
+    assertThat(messages.findByTenantIdAndAppointmentIdOrderByIdDesc(tenantId(), a.getId()))
+        .isEmpty();
+  }
+
+  @Test
+  void aTurnoAlreadyInThePast_sendsNothing() {
+    Client c = client("Ana", phoneForm, email, true);
+    Appointment a = appointment(c, Instant.now().minus(2, ChronoUnit.HOURS));
+
+    notices.afterCreate(tenantId(), get(a));
+
+    assertThat(sentToMe()).isEmpty();
+    assertThat(emailsToMe()).isEmpty();
+  }
+
+  @Test
+  void aClosedTurno_sendsNothing() {
+    Client c = client("Ana", phoneForm, email, true);
+    Appointment a = appointment(c, START, AppointmentStatus.CANCELLED);
+
+    notices.afterCreate(tenantId(), get(a));
+
+    assertThat(sentToMe()).isEmpty();
+    assertThat(emailsToMe()).isEmpty();
+  }
 }
