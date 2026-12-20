@@ -15,8 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * HU-106: the email notices log keeps at most {@code retention-days} (default 90, three months);
- * older rows are DELETED, not masked. (The WhatsApp log has its own, different retention: HU-WAP-07
- * masks the number but keeps the counts for cost control.)
+ * older rows are DELETED. The WhatsApp log does the same ({@code WhatsAppRetentionJob}).
  */
 @Component
 public class ClientNoticeRetentionJob {

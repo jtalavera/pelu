@@ -6,6 +6,7 @@ import {
   calendarVisibleWeekSlotIso,
   createAppointmentApi,
   loginAsDemoApi,
+  loginPlatformAdminApi,
   seedCategoryServiceProfessional,
   setTenantFeatureFlag,
 } from "../fixtures/api";
@@ -30,6 +31,7 @@ import {
   restoreCatalog,
   restoreWhatsAppFlags,
   runRetention,
+  usageReport,
   sendCode,
   sentEmails as allSentEmails,
   sentMessages,
@@ -52,7 +54,7 @@ import {
 //  5 respaldo por email ................. uno solo; el código de verificación no cae a email solo
 //  7 vista para el salón ................ línea de estado en el turno y API (administradora)
 //  8 plantilla caída .................... directo al respaldo
-//  9 retención .......................... número enmascarado a los 90 días
+//  9 retención .......................... a los 90 días el mensaje se borra; el consumo mensual no cambia
 //  10 aislamiento ....................... caso en mt-isolation (mt-whatsapp.spec.ts)
 //  Pendiente por depender de otros incrementos: 6 y parte de 7 («Requiere atención» → A6 / RSV-07) y la
 //  vista de la profesional sin celular (cubierta en JUnit: AppointmentMessagesControllerTest).
@@ -625,28 +627,32 @@ test.describe("HU-WAP-07 · Seguimiento de entrega, reintentos y respaldo por em
 
   // ── Retención (criterio 9) ───────────────────────────────────────────────────────────────────
 
-  test("AC9: pasado el plazo de retención el celular se enmascara y quedan los conteos", async ({
+  test("AC9: pasado el plazo de retención el mensaje se borra y el consumo mensual no cambia", async ({
     request,
   }) => {
+    const platformToken = await loginPlatformAdminApi(request);
+    const mineTotal = async () => {
+      const res = await usageReport(request, platformToken);
+      expect(res.status(), await res.text()).toBe(200);
+      const report = (await res.json()) as { rows: Array<{ tenantId: number; total: number }> };
+      return report.rows.find((r) => r.tenantId === TENANT_ID)?.total ?? 0;
+    };
     const oldId = await queue(request);
     await waitForFinalStatus(request, token, oldId);
     await ageMessages(request, token, 100);
     const recentId = await queue(request);
     await waitForFinalStatus(request, token, recentId);
+    const consumptionBefore = await mineTotal();
+    expect(consumptionBefore).toBeGreaterThanOrEqual(2);
 
     await runRetention(request, token);
 
-    const old = await row(request, oldId);
-    expect(old.masked).toBe(true);
-    expect(old.recipient).toBe("+595******456");
-    expect(old.fallbackEmail).toBe("");
-    expect(old.payload).toBe("{}");
-    expect(old.status).toBe("SENT");
-    expect(old.template).toBe("pelu_turno_confirmado");
-
+    const log = await messageLog(request, token);
+    expect(log.some((m) => m.id === oldId)).toBe(false);
     const recent = await row(request, recentId);
-    expect(recent.masked).toBe(false);
     expect(recent.recipient).toBe(PHONE_E164);
     expect(recent.fallbackEmail).toBe(EMAIL);
+    // The monthly consumption report is read from the usage counters, not from the deleted rows.
+    expect(await mineTotal()).toBe(consumptionBefore);
   });
 });

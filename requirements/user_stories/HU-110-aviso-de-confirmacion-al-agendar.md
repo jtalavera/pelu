@@ -30,3 +30,15 @@ enteraba hasta el recordatorio, y no tenía el enlace para confirmarlo, moverlo 
 - Playwright: `hu-wap-04-mensajes-reserva.spec.ts` (AC8: WhatsApp, email y sin contacto desde la agenda) y
   `asistente/hu-ast-06-agendar-turno-desde-el-chat.spec.ts` (AC15: tarjeta del asistente). Los specs de WhatsApp (04b, 05,
   06, 07, 08) y `hu-106` agendan el turno antes de darle contacto a la clienta, para que esta confirmación no altere sus conteos.
+
+## Cambio incluido: retención del registro de WhatsApp (HU-WAP-07 criterio 9)
+
+A pedido, en esta misma rama: el registro `whatsapp_messages` ya no enmascara a los 90 días, **borra** (igual que el registro de
+avisos por email, HU-106). No se pierde el consumo: el reporte mensual y las cuotas se calculan desde `whatsapp_usage_daily`
+(un contador por salón, día y finalidad que se incrementa al enviar y no se borra), no desde esas filas.
+
+- Se borran solo los mensajes terminados; los que esperan envío o reintento nunca.
+- Qué se pierde pasado el plazo: el último estado del aviso en el detalle de un turno agendado con más de 90 días de
+  anticipación, y la línea del aviso en «Avisos enviados» (que ya mostraba como máximo 90 días).
+- Verificación: JUnit `WhatsAppDeliveryIntegrationTest` (se borra el viejo, el reciente queda, el que espera reintento queda) y
+  Playwright `hu-wap-07` AC9 (se borra y el reporte mensual de consumo no cambia).

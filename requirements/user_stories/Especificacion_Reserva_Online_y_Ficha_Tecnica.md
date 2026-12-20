@@ -605,7 +605,7 @@ Texto base de ejemplo (`pelu_turno_confirmado`): «Hola {{1}}, tu turno en {{2}}
 6. **Sin ningún canal** — Si no hay forma de avisar, el turno aparece en «Requiere atención» con el motivo (RSV-07, criterio 8).
 7. **Vista para el salón** — Detalle del turno: línea de estado del último aviso («Entregado», «Leído», «No entregado») para la administradora; la profesional ve solo si hubo aviso, sin celular.
 8. **Plantilla caída** — Si la plantilla de un evento está pausada o rechazada, los mensajes de ese evento van directo al respaldo y se alerta a la plataforma (HU-WAP-02).
-9. **Retención** — El número completo del destinatario se conserva por un plazo configurable (propuesta inicial: 90 días) y luego se enmascara, dejando los conteos para el control de costos.
+9. **Retención** — Los mensajes (con el número completo del destinatario) se conservan por un plazo configurable (propuesta inicial: 90 días) y luego se **borran**. El consumo no depende de esas filas: se lleva en `whatsapp_usage_daily` (HU-WAP-08), un contador por salón, día y finalidad que se conserva y del que salen el reporte mensual y las cuotas.
 10. **Aislamiento** — RT-02: un salón solo ve sus propios mensajes.
 
 ### Notas

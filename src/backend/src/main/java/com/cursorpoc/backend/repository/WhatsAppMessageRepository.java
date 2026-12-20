@@ -47,11 +47,18 @@ public interface WhatsAppMessageRepository extends JpaRepository<WhatsAppMessage
   @Query("UPDATE WhatsAppMessage m SET m.fallbackEmailSentAt = NULL WHERE m.id = :id")
   int releaseFallback(@Param("id") Long id);
 
-  /** Rows past the retention period whose recipient is still in the clear. */
+  /**
+   * Ids of the finished rows queued before {@code before} (the retention job deletes them in
+   * batches). A message still waiting to be sent or retried is never one of them.
+   */
   @Query(
-      "SELECT m FROM WhatsAppMessage m WHERE m.recipientMaskedAt IS NULL AND m.queuedAt < :before"
+      "SELECT m.id FROM WhatsAppMessage m WHERE m.queuedAt < :before"
           + " AND m.status <> 'QUEUED' AND m.status <> 'SENDING' ORDER BY m.id")
-  List<WhatsAppMessage> findToMask(@Param("before") Instant before, Pageable page);
+  List<Long> findIdsToPurge(@Param("before") Instant before, Pageable page);
+
+  @Modifying
+  @Query("DELETE FROM WhatsAppMessage m WHERE m.id IN :ids")
+  int deleteByIds(@Param("ids") List<Long> ids);
 
   /**
    * HU-106: the salon's WhatsApp notices, newest first, for the «Avisos enviados» screen. {@code

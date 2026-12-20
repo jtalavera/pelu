@@ -559,7 +559,7 @@ class WhatsAppDeliveryIntegrationTest {
   // ── Retention (criterio 9) ─────────────────────────────────────────────────────────────────
 
   @Test
-  void afterTheRetentionPeriod_theRecipientIsMasked_andTheCountsStay() {
+  void afterTheRetentionPeriod_theMessageIsDeleted_andTheRecentOneStays() {
     long old = sentMessage();
     long recent = sentMessage();
     tx.executeWithoutResult(
@@ -571,22 +571,17 @@ class WhatsAppDeliveryIntegrationTest {
 
     retention.run();
 
-    WhatsAppMessage masked = row(old);
-    assertThat(masked.getRecipient()).isEqualTo("+595******456");
-    assertThat(masked.getFallbackEmail()).isNull();
-    assertThat(masked.getPayload()).isEqualTo("{}");
-    assertThat(masked.getRecipientMaskedAt()).isNotNull();
-    assertThat(masked.getTemplate()).isEqualTo("pelu_turno_confirmado");
-    assertThat(masked.getStatus()).isEqualTo(WhatsAppMessage.SENT);
+    assertThat(messages.findById(old)).isEmpty();
     assertThat(row(recent).getRecipient()).isEqualTo(PHONE);
     assertThat(row(recent).getFallbackEmail()).isEqualTo(EMAIL);
 
     retention.run(); // idempotent
-    assertThat(row(old).getRecipient()).isEqualTo("+595******456");
+    assertThat(messages.findById(old)).isEmpty();
+    assertThat(messages.findById(recent)).isPresent();
   }
 
   @Test
-  void aWaitingRetry_isNeverMasked() {
+  void aWaitingRetry_isNeverDeleted() {
     gateway.failNext(WhatsAppErrorCode.TRANSIENT, 1);
     long id = enqueue(key("waiting"), PHONE, null, EMAIL);
     await().atMost(Duration.ofSeconds(10)).until(() -> row(id).getAttempts() == 1);
@@ -599,6 +594,7 @@ class WhatsAppDeliveryIntegrationTest {
 
     retention.run();
 
+    assertThat(messages.findById(id)).isPresent();
     assertThat(row(id).getRecipient()).isEqualTo(PHONE);
   }
 }
