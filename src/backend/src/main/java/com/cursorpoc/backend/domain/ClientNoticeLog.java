@@ -7,6 +7,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * HU-106: one attempt to email a client (a reminder, an online-booking notice, an invoice). Holds
@@ -63,6 +65,7 @@ public class ClientNoticeLog {
   private Long invoiceId;
 
   @Column(name = "created_at", nullable = false)
+  @JdbcTypeCode(SqlTypes.TIMESTAMP)
   private Instant createdAt;
 
   public Long getId() {
