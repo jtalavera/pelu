@@ -154,8 +154,7 @@ class AppointmentReminderServiceTest {
     scheduler.sendDueReminders();
 
     ArgumentCaptor<Object[]> args = ArgumentCaptor.forClass(Object[].class);
-    verify(messageSource)
-        .getMessage(eq(expectedKey), args.capture(), any(Locale.class));
+    verify(messageSource).getMessage(eq(expectedKey), args.capture(), any(Locale.class));
     assertThat(args.getValue()[6]).isEqualTo(context.manageUrl());
     verify(emailService).sendPlainTextEmail(eq("cliente@example.com"), anyString(), anyString());
   }

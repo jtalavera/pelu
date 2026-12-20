@@ -236,6 +236,10 @@ export type PublicManageView = {
   cancelPolicyText?: string;
   canCancel?: boolean;
   canReschedule?: boolean;
+  /** HU-104: the turno is waiting for the person to say she is coming (PENDING and not awaiting the salon). */
+  canConfirm?: boolean;
+  /** HU-104: she already said so (from this link or from WhatsApp). */
+  confirmedByClient?: boolean;
   /** The last instant to cancel or move (ISO). */
   deadline?: string;
   /** The salon's local date and how far ahead it takes turnos: the days to move to. */
@@ -247,6 +251,11 @@ const manage = (slug: string, token: string) => `${encodeURIComponent(slug)}/man
 
 export function fetchManageView(slug: string, token: string, signal?: AbortSignal): Promise<PublicManageView> {
   return getJson<PublicManageView>(manage(slug, token), signal);
+}
+
+/** HU-104: «Confirmo» from the link of the reminder. Idempotent: answers the turno as it stands. */
+export function confirmManaged(slug: string, token: string, signal?: AbortSignal): Promise<PublicManageView> {
+  return postJson<PublicManageView>(`${manage(slug, token)}/confirm`, {}, signal);
 }
 
 /** Cancels the turno. A reason is optional (at most 200 characters). */

@@ -463,7 +463,12 @@
       "confirmMoveTo": "Pasar al {{date}}, {{time}} h",
       "movedTitle": "Listo: cambiamos tu turno",
       "movedLinkNote": "Tu enlace anterior dejó de funcionar. Para ver o cambiar el turno de nuevo, usá el enlace nuevo.",
-      "seeTurno": "Ver mi turno"
+      "seeTurno": "Ver mi turno",
+      "statusAwaitingYou": "Esperando tu confirmación",
+      "confirmTitle": "¿Vas a venir?",
+      "confirmAsk": "Confirmá tu turno con un clic. Si no podés, cancelalo o cambiá el horario acá abajo.",
+      "confirmAction": "Confirmar mi turno",
+      "confirmedNote": "Listo, tu turno está confirmado. ¡Te esperamos!"
     },
     "commissions": {
       "moreMenu": "Más",

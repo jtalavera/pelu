@@ -142,12 +142,12 @@ public class PublicManageService {
   // ── Confirm ───────────────────────────────────────────────────────────────────────────────
 
   /**
-   * The client says she is coming (the «Confirmar mi turno» of the reminder email or of the link
-   * of the WhatsApp notice). Same effect as the «Confirmo» button of the WhatsApp reminder: the
-   * moment is recorded, a PENDING turno of the salon becomes CONFIRMED and the action is audited.
-   * An online booking still waiting for the salon's approval cannot be confirmed by her (409). It
-   * does NOT use up the link: she can still move or cancel afterwards, and asking twice changes
-   * nothing. Answers with the turno as she sees it now.
+   * The client says she is coming (the «Confirmar mi turno» of the reminder email or of the link of
+   * the WhatsApp notice). Same effect as the «Confirmo» button of the WhatsApp reminder: the moment
+   * is recorded, a PENDING turno of the salon becomes CONFIRMED and the action is audited. An
+   * online booking still waiting for the salon's approval cannot be confirmed by her (409). It does
+   * NOT use up the link: she can still move or cancel afterwards, and asking twice changes nothing.
+   * Answers with the turno as she sees it now.
    */
   @Transactional
   public PublicBookingDtos.ManageView confirm(OpenSalon salon, String token) {
@@ -174,7 +174,10 @@ public class PublicManageService {
     return view(salon, token);
   }
 
-  /** Whether the «Confirmar mi turno» button is offered: a PENDING turno that is not awaiting approval. */
+  /**
+   * Whether the «Confirmar mi turno» button is offered: a PENDING turno that is not awaiting
+   * approval.
+   */
   private boolean canConfirm(Appointment a) {
     return a.getStatus() == AppointmentStatus.PENDING && !approvalPolicy.isAwaitingApproval(a);
   }

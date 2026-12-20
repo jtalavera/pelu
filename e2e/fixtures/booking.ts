@@ -159,6 +159,11 @@ export async function getManage(request: APIRequestContext, slug: string, token:
   return request.get(manageBase(apiBase, slug, token));
 }
 
+/** HU-104: `POST …/manage/{token}/confirm`, the «Confirmar mi turno» of the reminder link. */
+export async function confirmManage(request: APIRequestContext, slug: string, token: string, apiBase: string = API_BASE) {
+  return request.post(`${manageBase(apiBase, slug, token)}/confirm`, { data: {} });
+}
+
 export async function cancelManage(
   request: APIRequestContext,
   slug: string,

@@ -463,7 +463,12 @@
       "confirmMoveTo": "Move to {{date}}, {{time}}",
       "movedTitle": "Done: we changed your appointment",
       "movedLinkNote": "Your previous link stopped working. To see or change the appointment again, use the new link.",
-      "seeTurno": "See my appointment"
+      "seeTurno": "See my appointment",
+      "statusAwaitingYou": "Waiting for your confirmation",
+      "confirmTitle": "Are you coming?",
+      "confirmAsk": "Confirm your appointment with one click. If you can't make it, cancel it or change the time below.",
+      "confirmAction": "Confirm my appointment",
+      "confirmedNote": "Done, your appointment is confirmed. See you then!"
     },
     "commissions": {
       "moreMenu": "More",
