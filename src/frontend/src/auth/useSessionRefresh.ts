@@ -22,6 +22,7 @@ export function useSessionRefresh(enabled: boolean, onExpired: () => void) {
 
     const stop = () => {
       window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisible);
       if (timerRef.current) clearInterval(timerRef.current);
       timerRef.current = null;
     };
@@ -53,8 +54,13 @@ export function useSessionRefresh(enabled: boolean, onExpired: () => void) {
     const onFocus = () => {
       void refresh();
     };
+    // A laptop that slept comes back with the tab visible but not always with a `focus` event.
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
 
     window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisible);
     timerRef.current = setInterval(() => void refresh(), IDLE_REFRESH_MS);
     void refresh();
 

@@ -1,7 +1,8 @@
 import i18n from "../i18n";
-import { apiBaseUrl } from "./baseUrl";
+import { ACCESS_TOKEN_STORAGE_KEY, apiBaseUrl } from "./baseUrl";
 import { authHeaders } from "./authHeaders";
 import { endSession, isPinSession, SHARED_DEVICE_PATH } from "../auth/sharedDevice";
+import { notifySessionExpired } from "../auth/sessionExpired";
 
 /**
  * HU-66 criterion 21: a PIN session dies when the professional is deactivated, her PIN changes or
@@ -18,6 +19,21 @@ async function endPinSessionIfInvalid(): Promise<void> {
   }
   endSession();
   window.location.assign(SHARED_DEVICE_PATH);
+}
+
+/**
+ * A 401 on a normal session: when `/api/me` says the same, the token is dead (expired, revoked) and the
+ * shell sends the person to the login. A 401 that is only about the request (`/api/me` still fine) is
+ * left as the error it is.
+ */
+async function notifyIfSessionExpired(): Promise<void> {
+  if (!sessionStorage.getItem(ACCESS_TOKEN_STORAGE_KEY)) return;
+  try {
+    const me = await fetch(`${apiBaseUrl()}/api/me`, { headers: authHeaders({ json: false }) });
+    if (me.status === 401) notifySessionExpired();
+  } catch {
+    /* offline: not an expired session */
+  }
 }
 
 export async function femmeJson<T>(
@@ -37,6 +53,8 @@ export async function femmeJson<T>(
   if (!res.ok) {
     if ((res.status === 401 || res.status === 403) && isPinSession()) {
       await endPinSessionIfInvalid();
+    } else if (res.status === 401) {
+      await notifyIfSessionExpired();
     }
     const text = await res.text();
     throw new Error(text || res.statusText);
