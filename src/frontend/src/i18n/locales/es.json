@@ -3907,7 +3907,10 @@
         "voidTitle": "Anular propina",
         "voidLead": "La propina deja de contar en la caja y en el acumulado de la profesional. Queda visible en Movimientos como «Anulada» y no se puede deshacer.",
         "voidSubmit": "Anular propina",
-        "voided": "Propina anulada."
+        "voided": "Propina anulada.",
+        "lineNone": "Propina · sin registrar",
+        "lineAdd": "+ Registrar propina",
+        "dialogTitle": "Registrar propina"
       },
       "invoice": {
         "viewDetail": "Ver detalle completo",

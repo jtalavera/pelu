@@ -108,8 +108,11 @@ async function openDetailFromToday(page: Page, invoiceId: number) {
 }
 
 async function openTipsTab(page: Page) {
+  // «Comprobante emitido» keeps the collapsible card; the invoice detail (HU-107) shows the tips as
+  // lines of «Pagos», with nothing to unfold.
+  await expect(page.getByTestId("invoice-tips")).toBeVisible({ timeout: 15_000 });
   const toggle = page.getByTestId("invoice-tips-toggle");
-  await expect(toggle).toBeVisible({ timeout: 15_000 });
+  if ((await toggle.count()) === 0) return;
   if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
   await expect(page.getByTestId("invoice-tips-body")).toBeVisible();
 }
@@ -242,7 +245,8 @@ test("AC3 · la caja se actualiza al instante con la propina registrada desde el
   await row.getByLabel(/Tip amount/).fill("10000");
   await row.getByLabel(/How was it paid/).selectOption("CASH");
   await page.getByTestId("invoice-tips-submit").click();
-  await expect(page.getByTestId("invoice-tips-badge")).toHaveText("10.000 registered");
+  await expect(page.getByTestId("invoice-tips-list")).toContainText("10.000");
+  await expect(page.getByTestId("invoice-tips-form")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
@@ -334,6 +338,7 @@ test("AC4 · sin caja abierta se avisa, el formulario queda deshabilitado y «Ir
   await page.getByTestId("invoice-tips-open-form").click();
   await expect(page.getByTestId("invoice-tips-submit")).toBeDisabled();
   await expect(page.getByTestId("invoice-tips-row").first().getByLabel(/Tip amount/)).toBeDisabled();
+  await page.getByTestId("invoice-tips-cancel").click();
 
   await page.getByTestId("invoice-tips-go-cash").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -368,16 +373,15 @@ test("AC5-7 · el detalle muestra la misma solapa (neutra), se agrega desde ahí
   // AC7 — neutral while there are no tips (never highlighted in the detail).
   const panel = page.getByTestId("invoice-tips");
   await expect(panel).toHaveAttribute("data-state", "none");
-  await expect(page.getByTestId("invoice-tips-badge")).toHaveText("No tips");
   await openTipsTab(page);
-  await expect(page.getByTestId("invoice-tips-empty")).toContainText("no tips registered");
+  await expect(page.getByTestId("invoice-tips-empty")).toContainText("Tip · not registered");
   await page.getByTestId("invoice-tips-open-form").click();
   const row = page.getByTestId("invoice-tips-row").first();
   await row.getByLabel(/Tip amount/).fill("7000");
   await row.getByLabel(/How was it paid/).selectOption("TRANSFER");
   await page.getByTestId("invoice-tips-submit").click();
   await expect(panel).toHaveAttribute("data-state", "registered");
-  await expect(page.getByTestId("invoice-tips-badge")).toHaveText("7.000 registered");
+  await expect(page.getByTestId("invoice-tips-list")).toContainText("7.000");
 
   // AC5 — read-only list with its payment method; more can be added.
   const list = page.getByTestId("invoice-tips-list");

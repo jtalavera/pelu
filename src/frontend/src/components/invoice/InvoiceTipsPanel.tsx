@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Input, Label, Select, Text } from "@design-system";
+import { Alert, Button, Input, Label, Modal, Select, Text } from "@design-system";
 import {
   addInvoiceTips,
   getInvoiceTips,
@@ -77,6 +77,7 @@ function newRow(init: Partial<FormRow> = {}): FormRow {
  * administrator sees «Anular».
  */
 export function InvoiceTipsPanel({
+  variant = "card",
   invoiceId,
   served,
   highlightPending = false,
@@ -84,6 +85,12 @@ export function InvoiceTipsPanel({
   onGoToCash,
   onChanged,
 }: {
+  /**
+   * `card` (default): a collapsible card with the form inside — the «Comprobante emitido» screen.
+   * `line` (HU-107): the invoice detail. The tips are lines of «Pagos» and the form opens in a
+   * small dialog, so the detail never grows when someone registers a tip.
+   */
+  variant?: "card" | "line";
   invoiceId: number;
   /** Professionals who served the invoice's lines: one row each in the form. */
   served: { id: number; name: string }[];
@@ -262,64 +269,7 @@ export function InvoiceTipsPanel({
     return acc + (Number.isFinite(n) && n > 0 ? n : 0);
   }, 0);
 
-  return (
-    <section data-testid="invoice-tips" data-state={state} className="flex flex-col">
-      <div className={`overflow-hidden rounded-xl ${state === "pending" ? "border-[1.5px] border-primary" : "border border-line"}`}>
-        <button
-          type="button"
-          data-testid="invoice-tips-toggle"
-          aria-expanded={open}
-          aria-controls={`invoice-tips-body-${invoiceId}`}
-          onClick={() => setOpen((o) => !o)}
-          className={`flex min-h-14 w-full items-center justify-between gap-3 px-4 py-2 text-left ${
-            state === "pending" ? "bg-primary-lt" : "bg-surface"
-          }`}
-        >
-          <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-            <span className="font-heading text-base font-extrabold text-ink">
-              {t("femme.billing.invoiceTips.title")}
-            </span>
-            {state === "pending" ? (
-              <>
-                <span
-                  data-testid="invoice-tips-badge"
-                  className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-primary-fg"
-                >
-                  {t("femme.billing.invoiceTips.pending")}
-                </span>
-                <span className="text-sm text-primary-dk">{t("femme.billing.invoiceTips.pendingAsk")}</span>
-              </>
-            ) : state === "registered" ? (
-              <span
-                data-testid="invoice-tips-badge"
-                className="rounded-full bg-success-lt px-2.5 py-0.5 text-xs font-bold text-success"
-              >
-                {t("femme.billing.invoiceTips.registeredBadge", {
-                  amount: formatAmountDecimal(Number(tips.total).toFixed(2)),
-                })}
-              </span>
-            ) : (
-              <span data-testid="invoice-tips-badge" className="text-sm text-ink-3">
-                {t("femme.billing.invoiceTips.none")}
-              </span>
-            )}
-          </span>
-          <span aria-hidden className={state === "pending" ? "text-primary" : "text-ink-3"}>
-            {open ? "⌃" : "⌄"}
-          </span>
-        </button>
-
-        {open ? (
-          <div
-            id={`invoice-tips-body-${invoiceId}`}
-            data-testid="invoice-tips-body"
-            className="flex flex-col gap-3 border-t border-line p-4"
-          >
-            {notice ? (
-              <Alert variant="success" title={notice} data-testid="invoice-tips-notice" />
-            ) : null}
-
-            {items.length > 0 ? (
+  const listBlock = (
               <ul className="flex flex-col" data-testid="invoice-tips-list">
                 {items.map((item, idx) => (
                   <li
@@ -370,36 +320,9 @@ export function InvoiceTipsPanel({
                   </li>
                 ))}
               </ul>
-            ) : !showForm ? (
-              <Text variant="muted" className="text-sm" data-testid="invoice-tips-empty">
-                {t("femme.billing.invoiceTips.emptyOpen")}
-              </Text>
-            ) : null}
+  );
 
-            {noCash ? (
-              <Alert
-                variant="warning"
-                title={t("femme.billing.invoiceTips.noCashTitle")}
-                data-testid="invoice-tips-no-cash"
-              >
-                <div className="flex flex-col items-start gap-2">
-                  <span>{t("femme.billing.invoiceTips.noCashBody")}</span>
-                  {onGoToCash ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className={ACTION_BUTTON}
-                      data-testid="invoice-tips-go-cash"
-                      onClick={onGoToCash}
-                    >
-                      {t("femme.billing.invoiceTips.goToCash")}
-                    </Button>
-                  ) : null}
-                </div>
-              </Alert>
-            ) : null}
-
-            {showForm ? (
+  const formBlock = (
               <div
                 data-testid="invoice-tips-form"
                 className={`flex flex-col gap-3 ${items.length > 0 ? "rounded-xl border border-line p-3.5" : ""} ${noCash ? "opacity-50" : ""}`}
@@ -576,6 +499,168 @@ export function InvoiceTipsPanel({
                   </Text>
                 ) : null}
               </div>
+  );
+
+  if (variant === "line") {
+    return (
+      <section data-testid="invoice-tips" data-state={state} className="flex flex-col gap-1">
+        {notice ? <Alert variant="success" title={notice} data-testid="invoice-tips-notice" /> : null}
+        {items.length > 0 ? (
+          <>
+            {listBlock}
+            <Button
+              type="button"
+              variant="ghost"
+              className={`${ACTION_BUTTON} self-start px-0 font-extrabold text-primary`}
+              data-testid="invoice-tips-open-form"
+              onClick={openForm}
+            >
+              {t("femme.billing.invoiceTips.addAnother")}
+            </Button>
+          </>
+        ) : (
+          <div className="flex min-h-11 items-center justify-between gap-3" data-testid="invoice-tips-empty">
+            <span className="text-sm text-ink-2">{t("femme.billing.invoiceTips.lineNone")}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              className={`${ACTION_BUTTON} px-0 font-extrabold text-primary`}
+              data-testid="invoice-tips-open-form"
+              onClick={openForm}
+            >
+              {t("femme.billing.invoiceTips.lineAdd")}
+            </Button>
+          </div>
+        )}
+        {noCash ? (
+          <Alert
+            variant="warning"
+            title={t("femme.billing.invoiceTips.noCashTitle")}
+            data-testid="invoice-tips-no-cash"
+          >
+            <div className="flex flex-col items-start gap-2">
+              <span>{t("femme.billing.invoiceTips.noCashBody")}</span>
+              {onGoToCash ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={ACTION_BUTTON}
+                  data-testid="invoice-tips-go-cash"
+                  onClick={onGoToCash}
+                >
+                  {t("femme.billing.invoiceTips.goToCash")}
+                </Button>
+              ) : null}
+            </div>
+          </Alert>
+        ) : null}
+        <Modal open={formOpen} onClose={closeForm} title={t("femme.billing.invoiceTips.dialogTitle")}>
+          {formBlock}
+        </Modal>
+        <VoidLateTipDialog
+          target={voidTarget}
+          onClose={() => setVoidTarget(null)}
+          onVoided={(updated) => {
+            setTips(updated);
+            setVoidTarget(null);
+            setNotice(t("femme.billing.invoiceTips.voided"));
+            onChanged?.();
+          }}
+        />
+      </section>
+    );
+  }
+
+  return (
+    <section data-testid="invoice-tips" data-state={state} className="flex flex-col">
+      <div className={`overflow-hidden rounded-xl ${state === "pending" ? "border-[1.5px] border-primary" : "border border-line"}`}>
+        <button
+          type="button"
+          data-testid="invoice-tips-toggle"
+          aria-expanded={open}
+          aria-controls={`invoice-tips-body-${invoiceId}`}
+          onClick={() => setOpen((o) => !o)}
+          className={`flex min-h-14 w-full items-center justify-between gap-3 px-4 py-2 text-left ${
+            state === "pending" ? "bg-primary-lt" : "bg-surface"
+          }`}
+        >
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className="font-heading text-base font-extrabold text-ink">
+              {t("femme.billing.invoiceTips.title")}
+            </span>
+            {state === "pending" ? (
+              <>
+                <span
+                  data-testid="invoice-tips-badge"
+                  className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-primary-fg"
+                >
+                  {t("femme.billing.invoiceTips.pending")}
+                </span>
+                <span className="text-sm text-primary-dk">{t("femme.billing.invoiceTips.pendingAsk")}</span>
+              </>
+            ) : state === "registered" ? (
+              <span
+                data-testid="invoice-tips-badge"
+                className="rounded-full bg-success-lt px-2.5 py-0.5 text-xs font-bold text-success"
+              >
+                {t("femme.billing.invoiceTips.registeredBadge", {
+                  amount: formatAmountDecimal(Number(tips.total).toFixed(2)),
+                })}
+              </span>
+            ) : (
+              <span data-testid="invoice-tips-badge" className="text-sm text-ink-3">
+                {t("femme.billing.invoiceTips.none")}
+              </span>
+            )}
+          </span>
+          <span aria-hidden className={state === "pending" ? "text-primary" : "text-ink-3"}>
+            {open ? "⌃" : "⌄"}
+          </span>
+        </button>
+
+        {open ? (
+          <div
+            id={`invoice-tips-body-${invoiceId}`}
+            data-testid="invoice-tips-body"
+            className="flex flex-col gap-3 border-t border-line p-4"
+          >
+            {notice ? (
+              <Alert variant="success" title={notice} data-testid="invoice-tips-notice" />
+            ) : null}
+
+            {items.length > 0 ? (
+              listBlock
+            ) : !showForm ? (
+              <Text variant="muted" className="text-sm" data-testid="invoice-tips-empty">
+                {t("femme.billing.invoiceTips.emptyOpen")}
+              </Text>
+            ) : null}
+
+            {noCash ? (
+              <Alert
+                variant="warning"
+                title={t("femme.billing.invoiceTips.noCashTitle")}
+                data-testid="invoice-tips-no-cash"
+              >
+                <div className="flex flex-col items-start gap-2">
+                  <span>{t("femme.billing.invoiceTips.noCashBody")}</span>
+                  {onGoToCash ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className={ACTION_BUTTON}
+                      data-testid="invoice-tips-go-cash"
+                      onClick={onGoToCash}
+                    >
+                      {t("femme.billing.invoiceTips.goToCash")}
+                    </Button>
+                  ) : null}
+                </div>
+              </Alert>
+            ) : null}
+
+            {showForm ? (
+              formBlock
             ) : (
               <Button
                 type="button"
