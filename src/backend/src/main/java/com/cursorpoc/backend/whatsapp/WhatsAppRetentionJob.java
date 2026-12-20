@@ -1,8 +1,6 @@
 package com.cursorpoc.backend.whatsapp;
 
-import com.cursorpoc.backend.domain.WhatsAppMessage;
 import com.cursorpoc.backend.repository.WhatsAppMessageRepository;
-import com.cursorpoc.backend.util.PhoneNumberNormalizer;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -16,15 +14,16 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * HU-WAP-07 (criterio 9): after the retention period (default 90 days) the full recipient number is
- * masked and the email fallback address and the stored variables are dropped, leaving the counts
- * (template, purpose, status, timestamps) for cost control.
+ * HU-WAP-07 (criterio 9, changed): after the retention period (default 90 days) a message is
+ * DELETED. What the platform needs to see about consumption does not come from these rows but from
+ * {@code whatsapp_usage_daily} (HU-WAP-08), a counter per salon, day and purpose that is kept; the
+ * monthly report and the monthly quotas add that counter up.
  */
 @Component
 public class WhatsAppRetentionJob {
 
   private static final Logger log = LoggerFactory.getLogger(WhatsAppRetentionJob.class);
-  private static final int BATCH = 200;
+  private static final int BATCH = 500;
 
   private final WhatsAppMessageRepository messages;
   private final int retentionDays;
@@ -44,34 +43,27 @@ public class WhatsAppRetentionJob {
     runBefore(Instant.now().minus(Duration.ofDays(retentionDays)));
   }
 
-  /** Masks every message queued before {@code cutoff}. Returns how many were masked. */
+  /** Deletes every finished message queued before {@code cutoff}. Returns how many were deleted. */
   public int runBefore(Instant cutoff) {
     int total = 0;
     int n;
     do {
-      n = maskBatch(cutoff);
+      n = deleteBatch(cutoff);
       total += n;
     } while (n == BATCH);
     if (total > 0) {
-      log.info("WHATSAPP retention masked {} messages", total);
+      log.info("WHATSAPP retention deleted {} messages older than {}", total, cutoff);
     }
     return total;
   }
 
   /** One short transaction per batch (a plain call to a @Transactional method would not apply). */
-  private int maskBatch(Instant cutoff) {
+  private int deleteBatch(Instant cutoff) {
     Integer n =
         tx.execute(
             status -> {
-              List<WhatsAppMessage> rows = messages.findToMask(cutoff, PageRequest.of(0, BATCH));
-              Instant now = Instant.now();
-              for (WhatsAppMessage m : rows) {
-                m.setRecipient(PhoneNumberNormalizer.mask(m.getRecipient()));
-                m.setFallbackEmail(null);
-                m.setPayload("{}");
-                m.setRecipientMaskedAt(now);
-              }
-              return rows.size();
+              List<Long> ids = messages.findIdsToPurge(cutoff, PageRequest.of(0, BATCH));
+              return ids.isEmpty() ? 0 : messages.deleteByIds(ids);
             });
     return n == null ? 0 : n;
   }

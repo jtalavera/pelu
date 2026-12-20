@@ -3,6 +3,7 @@ package com.cursorpoc.backend.assistant;
 import com.cursorpoc.backend.assistant.AssistantDraftPayloads.AppointmentDraftPayload;
 import com.cursorpoc.backend.assistant.AssistantDraftPayloads.InvoiceDraftPayload;
 import com.cursorpoc.backend.assistant.AssistantDraftPayloads.ServiceRecordDraftPayload;
+import com.cursorpoc.backend.booking.SalonChangeNotices;
 import com.cursorpoc.backend.security.FemmeUserPrincipal;
 import com.cursorpoc.backend.service.AppointmentService;
 import com.cursorpoc.backend.service.InvoiceEmissionService;
@@ -51,6 +52,7 @@ public class AssistantDraftService {
   private final AssistantRecordDrafts recordDrafts;
   private final InvoiceEmissionService emissionService;
   private final AppointmentService appointmentService;
+  private final SalonChangeNotices changeNotices;
   private final ObjectMapper objectMapper;
   private final TransactionTemplate tx;
 
@@ -61,6 +63,7 @@ public class AssistantDraftService {
       AssistantRecordDrafts recordDrafts,
       InvoiceEmissionService emissionService,
       AppointmentService appointmentService,
+      SalonChangeNotices changeNotices,
       ObjectMapper objectMapper,
       PlatformTransactionManager transactionManager) {
     this.drafts = drafts;
@@ -69,6 +72,7 @@ public class AssistantDraftService {
     this.recordDrafts = recordDrafts;
     this.emissionService = emissionService;
     this.appointmentService = appointmentService;
+    this.changeNotices = changeNotices;
     this.objectMapper = objectMapper;
     this.tx = new TransactionTemplate(transactionManager);
   }
@@ -385,6 +389,8 @@ public class AssistantDraftService {
     claimed.setResult("APPOINTMENT", appointment.id());
     claimed.setUpdatedAt(Instant.now());
     drafts.save(claimed);
+    // HU-110: the client hears of the turno the assistant booked (never throws).
+    changeNotices.afterCreate(tenantId, appointment);
     log.info(
         "assistant draft confirmed tenantId={} type=APPOINTMENT appointmentId={}",
         tenantId,

@@ -20,6 +20,6 @@ public record AppointmentMessagesResponse(boolean hasNotice, Notice last) {
       String failedAt,
       boolean fallbackEmailSent,
       boolean fallbackEmailAvailable,
-      /** The number the notice went to (administrator only; masked after the retention period). */
+      /** The number the notice went to (administrator only). */
       String recipient) {}
 }

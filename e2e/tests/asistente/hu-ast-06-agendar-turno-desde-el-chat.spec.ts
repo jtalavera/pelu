@@ -28,6 +28,14 @@ import {
   workingWeek,
 } from "../../fixtures/assistant";
 import { loginAs, loginAsDemo } from "../../fixtures/auth";
+import {
+  createClientApi,
+  enableWhatsAppFlags,
+  restoreWhatsAppFlags,
+  sentMessages,
+  setConsentApi,
+  uniqueRecipient,
+} from "../../fixtures/whatsapp";
 import { createProfessional, loginApi, PASSWORD, professionalWithAccess } from "../../fixtures/commissions";
 
 // HU-AST-06 · Agendar un turno desde el chat
@@ -36,7 +44,7 @@ import { createProfessional, loginApi, PASSWORD, professionalWithAccess } from "
 // The scripted model understands «book <client> for <service> <day> at HH:mm [with <pro>]». Every
 // test gets its own professional (09:00–17:00 every day) so appointments never collide between
 // tests. The seeded service lasts 60 minutes. AC14 (isolation) lives in
-// tests/mt-isolation/mt-asistente.spec.ts.
+// tests/mt-isolation/mt-asistente.spec.ts. AC15 (HU-110): the client is told of the turno.
 
 const SUFFIX = String(Date.now()).slice(-7);
 
@@ -362,5 +370,35 @@ test.describe("HU-AST-06 · Agendar un turno desde el chat", () => {
     await expect(lastDraftCard(page)).toHaveAttribute("data-status", "CONFIRMED");
     await expect(lastDraftCard(page).getByTestId("assistant-draft-view-agenda")).toBeVisible();
     expect((await currentConversationApi(request, token)).conversationId).toBeGreaterThan(0);
+  });
+  test("AC15 · HU-110: al confirmar el turno, la clienta con WhatsApp recibe la confirmación", async ({ request }) => {
+    await enableWhatsAppFlags(request);
+    try {
+      const to = uniqueRecipient();
+      const fullName = `Asistente Aviso ${SUFFIX} ${++n}`;
+      const client = await createClientApi(request, token, fullName, to.phoneForm);
+      expect((await setConsentApi(request, token, client.id, true)).ok()).toBeTruthy();
+      const pro = await newProfessional(request);
+      const { draft } = await proposeAppointmentViaApi(request, token, bookText(fullName, "tomorrow", "11:00", pro.name));
+
+      // Proposing a draft tells nobody; only the card's button books the turno.
+      await new Promise((r) => setTimeout(r, 1000));
+      expect((await sentMessages(request, token)).filter((m) => m.to === to.phoneE164)).toHaveLength(0);
+
+      const res = await confirmDraftApi(request, token, draft!.id);
+      expect(res.status(), await res.text()).toBe(200);
+
+      await expect
+        .poll(async () => (await sentMessages(request, token)).filter((m) => m.to === to.phoneE164).length, {
+          timeout: 15_000,
+        })
+        .toBe(1);
+      const sent = (await sentMessages(request, token)).filter((m) => m.to === to.phoneE164);
+      expect(sent[0].template).toBe("pelu_turno_confirmado");
+      expect(sent[0].bodyParameters[2]).toBe(salon.serviceFullName);
+      expect(sent[0].bodyParameters[5]).toBe(pro.name);
+    } finally {
+      await restoreWhatsAppFlags(request);
+    }
   });
 });

@@ -88,13 +88,9 @@ test.describe("HU-WAP-08 · Control de costos y monitoreo del número", () => {
   async function clientWithTurno(request: APIRequestContext) {
     const to = uniqueRecipient();
     const seed = await seedCategoryServiceProfessional(request, token);
-    const client = await createClientApi(request, token, `E2E WA08 ${Date.now()}`, to.phoneForm);
-    expect((await setConsentApi(request, token, client.id, true)).ok()).toBeTruthy();
-    await request.put(`${API_BASE}/api/clients/${client.id}`, {
-      headers: authHeaders(token),
-      data: { fullName: client.fullName, phone: to.phoneForm, email: to.email, ruc: null },
-    });
-    expect((await setConsentApi(request, token, client.id, true)).ok()).toBeTruthy();
+    // The turno is booked while the client has no contact: HU-110 confirms a turno the salon books,
+    // and that confirmation must not count among the messages under test.
+    const client = await createClientApi(request, token, `E2E WA08 ${Date.now()}`, null);
     const startAt = calendarVisibleWeekSlotIso(11, 0);
     const appt = await createAppointmentApi(request, token, {
       clientId: client.id,
@@ -102,6 +98,11 @@ test.describe("HU-WAP-08 · Control de costos y monitoreo del número", () => {
       serviceId: seed.serviceId,
       startAt,
     });
+    await request.put(`${API_BASE}/api/clients/${client.id}`, {
+      headers: authHeaders(token),
+      data: { fullName: client.fullName, phone: to.phoneForm, email: to.email, ruc: null },
+    });
+    expect((await setConsentApi(request, token, client.id, true)).ok()).toBeTruthy();
     return { to, appointmentId: appt.id, startAt };
   }
 

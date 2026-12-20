@@ -23,6 +23,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * service has committed the change:
  *
  * <ul>
+ *   <li>HU-110: a turno the salon BOOKS (the agenda, or the assistant's card) sends the client the
+ *       same confirmation, with the link to see, move or cancel it. A client with neither a phone
+ *       nor an email, a turno already in the past and a closed turno send nothing.
  *   <li>A new time, another professional or another service sends a fresh confirmation with the new
  *       data and a new management link (the old one stopped working with the change). It reuses the
  *       approved {@code pelu_turno_confirmado} template; an online turno still waiting for the
@@ -67,6 +70,28 @@ public class SalonChangeNotices {
     this.readTx.setReadOnly(true);
   }
 
+  /**
+   * HU-110: after the salon booked the turno (agenda or assistant), the client gets the
+   * confirmation. The reminder that follows ~24 h before still goes out: it is the one that lets
+   * her confirm a PENDING turno with one click (HU-104).
+   */
+  public void afterCreate(long tenantId, AppointmentResponse created) {
+    try {
+      if (!isOpen(created.status()) || !Instant.parse(created.startAt()).isAfter(Instant.now())) {
+        return;
+      }
+      send(
+          tenantId,
+          created.id(),
+          BookingEvent.CONFIRMED,
+          links.linkSuffix(tenantId, created.id()),
+          null,
+          true);
+    } catch (RuntimeException e) {
+      failed(tenantId, created.id(), e);
+    }
+  }
+
   /** After the salon edited the turno (PUT): a new time, professional or service is announced. */
   public void afterEdit(long tenantId, AppointmentResponse before, AppointmentResponse after) {
     try {
@@ -105,6 +130,16 @@ public class SalonChangeNotices {
 
   private void send(
       long tenantId, long id, BookingEvent event, Optional<String> suffix, String revision) {
+    send(tenantId, id, event, suffix, revision, false);
+  }
+
+  private void send(
+      long tenantId,
+      long id,
+      BookingEvent event,
+      Optional<String> suffix,
+      String revision,
+      boolean requireContact) {
     // Without a booking address there is no link for the template's button: the notice goes by
     // email, without a link (BookingNotifier.REASON_NO_LINK).
     BookingContact contact =
@@ -117,6 +152,10 @@ public class SalonChangeNotices {
     if (contact == null) {
       return;
     }
+    if (requireContact && isBlank(contact.phone()) && isBlank(contact.email())) {
+      // Nobody to write to (a client without phone or email): nothing to try, nothing to log.
+      return;
+    }
     BookingNotifier.Outcome outcome =
         notifier.notify(tenantId, id, event, contact, suffix.orElse(null), revision);
     log.info(
@@ -126,6 +165,10 @@ public class SalonChangeNotices {
         event,
         outcome.channel(),
         outcome.reason());
+  }
+
+  private static boolean isBlank(String v) {
+    return v == null || v.isBlank();
   }
 
   private static boolean isOpen(String status) {

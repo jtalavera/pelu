@@ -98,7 +98,10 @@ public class AppointmentController {
       @Valid @RequestBody AppointmentCreateRequest request) {
     requirePrincipal(principal);
     requireOwnProfessional(principal, request.professionalId());
-    return appointmentService.create(principal.getTenantId(), request);
+    AppointmentResponse created = appointmentService.create(principal.getTenantId(), request);
+    // HU-110: the client hears of the turno the salon booked for her.
+    changeNotices.afterCreate(principal.getTenantId(), created);
+    return created;
   }
 
   @PatchMapping("/{id}/status")

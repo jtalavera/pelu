@@ -86,7 +86,7 @@ bookingNotifier.notify(tenantId, appointmentId, BookingEvent.CONFIRMED,
 - **A4** (reserva online): `PENDING` o `CONFIRMED` según la aprobación configurada.
 - **A5** (gestión por enlace): `CANCELLED` y, al reprogramar, otra `CONFIRMED`/`PENDING` (el motor anula la vieja).
 - **A6** (aprobación): `CONFIRMED` al aprobar, `REJECTED` al rechazar o vencer, `PROPOSAL` al proponer otro horario.
-- Crear un turno desde la agenda **no** llama al motor (criterio 8).
+- Crear un turno desde la agenda (o confirmar la tarjeta del asistente) **sí** llama al motor: `SalonChangeNotices.afterCreate` envía el aviso `CONFIRMED` (HU-110). No envía nada si la clienta no tiene celular ni email, si el turno ya pasó o si ya está cerrado.
 
 Decisiones de C2:
 
@@ -109,7 +109,7 @@ Decisiones de C2:
 | `WhatsAppDispatcher` | Reintentos con esperas de 1, 5 y 15 minutos (el primer envío más 3 reintentos), cancelación si se retiró el consentimiento, respaldo por email |
 | `WhatsAppDeliveryService` | Estados de Meta (`sent` → `delivered` → `read` o `failed`): solo avanzan, cada notificación se procesa una vez, el salón se deduce del `wamid` de **nuestro** registro |
 | `WhatsAppFallbackService` + `FallbackEmailSender` | Un único email con el mismo contenido (texto de la plantilla con sus variables más el enlace); se reclama una sola vez en la base y, si el email falla, se libera y el barrido lo reintenta |
-| `WhatsAppRetentionJob` | A los 90 días enmascara el celular, quita el email de respaldo y las variables |
+| `WhatsAppRetentionJob` | A los 90 días borra los mensajes ya terminados (no los que esperan envío o reintento). El consumo mensual sale de `whatsapp_usage_daily`, que no se borra |
 | `AppointmentMessagesController` | `GET /api/appointments/{id}/messages`: la administradora ve estado y celular; la profesional solo si hubo aviso |
 | `PUT /api/clients/{id}/whatsapp-consent` | Interruptor del salón (con ambos flags; la auditoría lo registra sola) |
 

@@ -528,7 +528,7 @@ Texto base de ejemplo (`pelu_turno_confirmado`): «Hola {{1}}, tu turno en {{2}}
 5. **Reprogramación** — Genera una nueva confirmación para el nuevo horario y anula los mensajes aún en cola del horario anterior.
 6. **Respaldo** — Sin consentimiento o con WhatsApp no disponible: email de texto plano con el mismo contenido si hay email; si no hay ningún canal, el turno se muestra en «Requiere atención» (RSV-07, criterio 8) para que el salón llame.
 7. **Contenido mínimo** — Solo lo que lleva la plantilla (RT-13). Nunca montos, notas ni datos de salud.
-8. **Turnos del salón** — Crear un turno desde la agenda **no** envía confirmación en esta fase. Solo reciben recordatorio (HU-WAP-05).
+8. **Turnos del salón** — Crear un turno desde la agenda **sí** envía la confirmación a la clienta (HU-110), igual que los cambios del salón (criterio 10): WhatsApp si hay consentimiento, email si no, y nada si la clienta no tiene celular ni email. Además recibe el recordatorio (HU-WAP-05).
 9. **Mensajes del salón sobre su propio rechazo** — El motivo que escribe la administradora al rechazar **no** se incluye en el mensaje (es texto libre y la plantilla no lo admite); queda visible solo en la app.
 10. **Cambios del salón sobre un turno existente** — Cuando el salón modifica o cancela desde la agenda un turno ya creado (de cualquier origen: reserva online o agenda), la clienta se entera:
     - **Nueva hora, otro profesional u otro servicio** (aunque la hora sea la misma): se envía una confirmación nueva con la plantilla `pelu_turno_confirmado` (sin plantilla nueva en Meta) y el enlace de gestión nuevo (el anterior dejó de funcionar con el cambio). Un turno online que todavía espera aprobación recibe en su lugar el aviso de «pendiente», nunca una confirmación falsa. Dos cambios seguidos son dos avisos.
@@ -605,7 +605,7 @@ Texto base de ejemplo (`pelu_turno_confirmado`): «Hola {{1}}, tu turno en {{2}}
 6. **Sin ningún canal** — Si no hay forma de avisar, el turno aparece en «Requiere atención» con el motivo (RSV-07, criterio 8).
 7. **Vista para el salón** — Detalle del turno: línea de estado del último aviso («Entregado», «Leído», «No entregado») para la administradora; la profesional ve solo si hubo aviso, sin celular.
 8. **Plantilla caída** — Si la plantilla de un evento está pausada o rechazada, los mensajes de ese evento van directo al respaldo y se alerta a la plataforma (HU-WAP-02).
-9. **Retención** — El número completo del destinatario se conserva por un plazo configurable (propuesta inicial: 90 días) y luego se enmascara, dejando los conteos para el control de costos.
+9. **Retención** — Los mensajes (con el número completo del destinatario) se conservan por un plazo configurable (propuesta inicial: 90 días) y luego se **borran**. El consumo no depende de esas filas: se lleva en `whatsapp_usage_daily` (HU-WAP-08), un contador por salón, día y finalidad que se conserva y del que salen el reporte mensual y las cuotas.
 10. **Aislamiento** — RT-02: un salón solo ve sus propios mensajes.
 
 ### Notas
