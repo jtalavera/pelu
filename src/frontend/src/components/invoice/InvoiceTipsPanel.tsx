@@ -84,6 +84,7 @@ export function InvoiceTipsPanel({
   initialTips,
   onGoToCash,
   onChanged,
+  onTipsChange,
 }: {
   /**
    * `card` (default): a collapsible card with the form inside — the «Comprobante emitido» screen.
@@ -105,6 +106,8 @@ export function InvoiceTipsPanel({
   onGoToCash?: () => void;
   /** Called after tips were registered or voided (e.g. to refresh what depends on the cash register). */
   onChanged?: () => void;
+  /** HU-109: the invoice's tips as they are after registering or voiding (the detail's summary strip follows them). */
+  onTipsChange?: (tips: InvoiceTips) => void;
 }) {
   const { t } = useTranslation();
   const dateLocale = useDateLocale();
@@ -252,6 +255,7 @@ export function InvoiceTipsPanel({
     try {
       const updated = await addInvoiceTips(invoiceId, inputs);
       setTips(updated);
+      onTipsChange?.(updated);
       setNotice(t("femme.billing.invoiceTips.saved"));
       setFormOpen(false);
       setRows(served.map((p) => newRow({ professionalId: String(p.id), fixedName: p.name })));
@@ -507,7 +511,12 @@ export function InvoiceTipsPanel({
         {notice ? <Alert variant="success" title={notice} data-testid="invoice-tips-notice" /> : null}
         {items.length > 0 ? (
           <>
-            {listBlock}
+            <div className="mt-1 flex flex-col" data-testid="invoice-tips-for">
+              <span className="text-xs font-extrabold uppercase tracking-wide text-ink-3">
+                {t("femme.billing.invoiceTips.tipsFor")}
+              </span>
+              {listBlock}
+            </div>
             <Button
               type="button"
               variant="ghost"
@@ -562,6 +571,7 @@ export function InvoiceTipsPanel({
           onClose={() => setVoidTarget(null)}
           onVoided={(updated) => {
             setTips(updated);
+            onTipsChange?.(updated);
             setVoidTarget(null);
             setNotice(t("femme.billing.invoiceTips.voided"));
             onChanged?.();

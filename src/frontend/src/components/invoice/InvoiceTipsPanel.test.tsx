@@ -496,6 +496,22 @@ describe("InvoiceTipsPanel · variant «line» (HU-107)", () => {
     expect(screen.getByTestId("invoice-tips-list").textContent).toContain("10.000");
     expect(screen.getByTestId("invoice-tips-open-form").textContent).toBe("+ Add another tip");
   });
+
+  it("(HU-109) labels the list «Tip for» and reports the updated tips after registering", async () => {
+    const onTipsChange = vi.fn();
+    const updated = tips([item({ amount: 10000 })]);
+    addInvoiceTips.mockResolvedValue(updated);
+    renderPanel({ variant: "line", onTipsChange });
+    expect(screen.queryByTestId("invoice-tips-for")).toBeNull();
+    fireEvent.click(await screen.findByTestId("invoice-tips-open-form"));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getAllByTestId("invoice-tips-row")[0].querySelector("input")!, {
+      target: { value: "10000" },
+    });
+    fireEvent.click(within(dialog).getByTestId("invoice-tips-submit"));
+    await waitFor(() => expect(onTipsChange).toHaveBeenCalledWith(updated));
+    expect(screen.getByTestId("invoice-tips-for").textContent).toContain("Tip for");
+  });
 });
 
 describe("servedProfessionals", () => {

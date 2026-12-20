@@ -3910,7 +3910,13 @@
         "voided": "Tip voided.",
         "lineNone": "Tip · not registered",
         "lineAdd": "+ Register tip",
-        "dialogTitle": "Register tip"
+        "dialogTitle": "Register tip",
+        "stripAria": "Collection summary",
+        "stripInvoice": "Invoice",
+        "stripTip": "+ Tip",
+        "stripTotal": "= Collected",
+        "paymentsInclude": "Includes {{amount}} tip",
+        "tipsFor": "Tip for"
       },
       "invoice": {
         "viewDetail": "View full details",

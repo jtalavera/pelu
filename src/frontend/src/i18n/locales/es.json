@@ -3910,7 +3910,13 @@
         "voided": "Propina anulada.",
         "lineNone": "Propina · sin registrar",
         "lineAdd": "+ Registrar propina",
-        "dialogTitle": "Registrar propina"
+        "dialogTitle": "Registrar propina",
+        "stripAria": "Resumen del cobro",
+        "stripInvoice": "Comprobante",
+        "stripTip": "+ Propina",
+        "stripTotal": "= Cobrado",
+        "paymentsInclude": "Incluye {{amount}} de propina",
+        "tipsFor": "Propina para"
       },
       "invoice": {
         "viewDetail": "Ver detalle completo",
