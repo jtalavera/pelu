@@ -1,4 +1,4 @@
-import { femmeJson } from "./femmeClient";
+import { femmeJson, femmePostJson } from "./femmeClient";
 import type { PageResponse } from "./pagination";
 
 export type ClientListFilterParams = {
@@ -35,4 +35,60 @@ export function listClientsPaged<T>(
 export function listClientsAll<T>(params: ClientListFilterParams): Promise<T[]> {
   const qs = filterQueryString(params);
   return femmeJson<T[]>(`/api/clients?${qs.toString()}`);
+}
+
+// ── HU-112: posibles duplicados ──────────────────────────────────────────────
+
+export type DuplicateClient = {
+  id: number;
+  fullName: string;
+  phone: string | null;
+  email: string | null;
+  lastVisitAt?: string | null;
+  whatsappOptIn?: boolean;
+  acquisitionChannel?: string | null;
+};
+
+export type DuplicateMember = {
+  client: DuplicateClient;
+  appointments: number;
+  invoices: number;
+  serviceRecords: number;
+  nextAppointmentAt: string | null;
+  createdAt: string | null;
+};
+
+export type DuplicateGroup = {
+  fullName: string;
+  phone: string | null;
+  members: DuplicateMember[];
+};
+
+export type MergeClientsResult = {
+  mergedClientId: number;
+  appointments: number;
+  invoices: number;
+  serviceRecords: number;
+};
+
+export async function listClientDuplicates(): Promise<DuplicateGroup[]> {
+  const res = await femmeJson<{ groups: DuplicateGroup[] }>("/api/clients/duplicates");
+  return res.groups ?? [];
+}
+
+/** Merges {@code mergeId} into {@code keepId}; {@code email} is the one the kept ficha ends with. */
+export function mergeClients(
+  keepId: number,
+  mergeId: number,
+  email: string | null,
+): Promise<MergeClientsResult> {
+  return femmePostJson<MergeClientsResult>(`/api/clients/${keepId}/merge`, {
+    mergeClientId: mergeId,
+    email,
+  });
+}
+
+/** «No es la misma persona»: the pair is never suggested again. */
+export function dismissDuplicate(id: number, otherId: number): Promise<void> {
+  return femmePostJson<void>(`/api/clients/${id}/not-duplicate`, { otherClientId: otherId });
 }

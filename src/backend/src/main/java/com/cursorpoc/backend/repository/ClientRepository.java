@@ -97,4 +97,7 @@ public interface ClientRepository extends JpaRepository<Client, Long> {
           + " AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(c.phone, ' ', ''), '-', ''), '(', ''),"
           + " ')', ''), '+', '') LIKE CONCAT('%', :tail)")
   List<Client> findActiveByPhoneTail(@Param("tenantId") Long tenantId, @Param("tail") String tail);
+
+  /** HU-112: the real (non-generic) active clients of the salon, the pool for duplicate search. */
+  List<Client> findByTenant_IdAndActiveTrueAndGenericFalse(Long tenantId);
 }
