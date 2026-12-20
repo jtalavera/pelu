@@ -11,4 +11,10 @@ import java.time.Instant;
 public interface CancellationPolicy {
 
   boolean allowsClientCancellation(Appointment appointment, Instant now);
+
+  /**
+   * The last moment she may still cancel or move the turno by herself: the start of the turno minus
+   * the salon's deadline. The emails that carry her link print it, so she knows it before opening.
+   */
+  Instant clientCancellationDeadline(Appointment appointment);
 }

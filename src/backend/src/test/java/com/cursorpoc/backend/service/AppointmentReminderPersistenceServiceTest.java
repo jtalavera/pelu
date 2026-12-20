@@ -16,6 +16,7 @@ import com.cursorpoc.backend.repository.AppointmentRepository;
 import com.cursorpoc.backend.repository.BusinessProfileRepository;
 import com.cursorpoc.backend.service.AppointmentReminderPersistenceService.ReminderContext;
 import com.cursorpoc.backend.whatsapp.AwaitingApprovalPolicy;
+import com.cursorpoc.backend.whatsapp.CancellationPolicy;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
@@ -38,6 +39,7 @@ class AppointmentReminderPersistenceServiceTest {
   @Mock private BusinessProfileRepository businessProfileRepository;
   @Mock private ManageLinks manageLinks;
   @Mock private AwaitingApprovalPolicy approvalPolicy;
+  @Mock private CancellationPolicy cancellationPolicy;
 
   private AppointmentReminderPersistenceService service;
 
@@ -49,7 +51,11 @@ class AppointmentReminderPersistenceServiceTest {
   void setUp() {
     service =
         new AppointmentReminderPersistenceService(
-            appointmentRepository, businessProfileRepository, manageLinks, approvalPolicy);
+            appointmentRepository,
+            businessProfileRepository,
+            manageLinks,
+            approvalPolicy,
+            cancellationPolicy);
 
     tenant = new Tenant();
     tenant.setId(1L);
@@ -137,6 +143,25 @@ class AppointmentReminderPersistenceServiceTest {
     when(approvalPolicy.isAwaitingApproval(appointment)).thenReturn(true);
 
     assertThat(service.resolveReminderContext(1L).confirmable()).isFalse();
+  }
+
+  @Test
+  void resolveReminderContext_withALinkCarriesTheSalonsChangeDeadline() {
+    Appointment appointment = buildAppointment(1L, clientWithEmail("cliente@example.com"));
+    Instant deadline = appointment.getStartAt().minus(Duration.ofHours(12));
+    when(appointmentRepository.findById(1L)).thenReturn(Optional.of(appointment));
+    when(manageLinks.url(appointment)).thenReturn(Optional.of("https://app.example.com/r/x"));
+    when(cancellationPolicy.clientCancellationDeadline(appointment)).thenReturn(deadline);
+
+    assertThat(service.resolveReminderContext(1L).changeDeadline()).isEqualTo(deadline);
+  }
+
+  @Test
+  void resolveReminderContext_withoutALinkThereIsNoDeadlineToPrint() {
+    Appointment appointment = buildAppointment(1L, clientWithEmail("cliente@example.com"));
+    when(appointmentRepository.findById(1L)).thenReturn(Optional.of(appointment));
+
+    assertThat(service.resolveReminderContext(1L).changeDeadline()).isNull();
   }
 
   @Test

@@ -7,6 +7,7 @@ import com.cursorpoc.backend.domain.enums.AppointmentStatus;
 import com.cursorpoc.backend.repository.AppointmentRepository;
 import com.cursorpoc.backend.repository.BusinessProfileRepository;
 import com.cursorpoc.backend.whatsapp.AwaitingApprovalPolicy;
+import com.cursorpoc.backend.whatsapp.CancellationPolicy;
 import com.cursorpoc.backend.whatsapp.SalonDisplayName;
 import java.time.Instant;
 import org.slf4j.Logger;
@@ -42,16 +43,19 @@ class AppointmentReminderPersistenceService {
   private final BusinessProfileRepository businessProfileRepository;
   private final ManageLinks manageLinks;
   private final AwaitingApprovalPolicy approvalPolicy;
+  private final CancellationPolicy cancellationPolicy;
 
   AppointmentReminderPersistenceService(
       AppointmentRepository appointmentRepository,
       BusinessProfileRepository businessProfileRepository,
       ManageLinks manageLinks,
-      AwaitingApprovalPolicy approvalPolicy) {
+      AwaitingApprovalPolicy approvalPolicy,
+      CancellationPolicy cancellationPolicy) {
     this.appointmentRepository = appointmentRepository;
     this.businessProfileRepository = businessProfileRepository;
     this.manageLinks = manageLinks;
     this.approvalPolicy = approvalPolicy;
+    this.cancellationPolicy = cancellationPolicy;
   }
 
   /**
@@ -96,6 +100,7 @@ class AppointmentReminderPersistenceService {
             .map(p -> SalonDisplayName.pick(p, appointment.getTenant().getName()))
             .orElse(appointment.getTenant().getName());
 
+    String manageUrl = manageLinks.url(appointment).orElse(null);
     return new ReminderContext(
         tenantId,
         salonName,
@@ -104,9 +109,10 @@ class AppointmentReminderPersistenceService {
         appointment.getSalonService().getName(),
         appointment.getProfessional().getFullName(),
         appointment.getStartAt(),
-        manageLinks.url(appointment).orElse(null),
+        manageUrl,
         appointment.getStatus() == AppointmentStatus.PENDING
-            && !approvalPolicy.isAwaitingApproval(appointment));
+            && !approvalPolicy.isAwaitingApproval(appointment),
+        manageUrl == null ? null : cancellationPolicy.clientCancellationDeadline(appointment));
   }
 
   /**
@@ -130,5 +136,7 @@ class AppointmentReminderPersistenceService {
       /** The signed link of the turno (RSV-06), or null when the salon has none. */
       String manageUrl,
       /** The client can confirm the turno from that link (PENDING and not awaiting approval). */
-      boolean confirmable) {}
+      boolean confirmable,
+      /** Last moment she may cancel or move the turno from that link; null without a link. */
+      Instant changeDeadline) {}
 }

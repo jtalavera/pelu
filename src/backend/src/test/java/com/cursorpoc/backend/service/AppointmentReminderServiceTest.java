@@ -93,7 +93,8 @@ class AppointmentReminderServiceTest {
         "Ana Gomez",
         Instant.now(),
         null,
-        false);
+        false,
+        null);
   }
 
   private static ReminderContext contextWithLink(long tenantId, boolean confirmable) {
@@ -106,7 +107,8 @@ class AppointmentReminderServiceTest {
         "Ana Gomez",
         Instant.now(),
         "https://app.example.com/r/demo/turno/abc.def",
-        confirmable);
+        confirmable,
+        Instant.now().plus(Duration.ofHours(12)));
   }
 
   @Test
@@ -170,6 +172,78 @@ class AppointmentReminderServiceTest {
   @Test
   void email_confirmedTurnoWithALink_offersToSeeMoveOrCancel() {
     assertEmailBodyKey(contextWithLink(42L, false), "email.appointmentReminder.bodyManage");
+  }
+
+  private static ReminderContext contextWithDeadline(long tenantId, Instant changeDeadline) {
+    return new ReminderContext(
+        tenantId,
+        "Demo Salon",
+        "cliente@example.com",
+        "Maria Lopez",
+        "Corte",
+        "Ana Gomez",
+        Instant.now(),
+        "https://app.example.com/r/demo/turno/abc.def",
+        false,
+        changeDeadline);
+  }
+
+  /** The emails that carry the link say until when she can still change or cancel from it. */
+  @Test
+  void email_withALink_printsTheDeadlineInTheSalonsLocalTime() {
+    Instant deadline = Instant.parse("2031-03-05T15:00:00Z");
+    when(appointmentRepository.findDueForReminder(any(), any(), any()))
+        .thenReturn(List.of(appointmentStub(44L)));
+    when(persistenceService.resolveReminderContext(44L))
+        .thenReturn(contextWithDeadline(44L, deadline));
+
+    scheduler.sendDueReminders();
+
+    var local = deadline.atZone(new FemmeTimeProperties().zoneId());
+    ArgumentCaptor<Object[]> args = ArgumentCaptor.forClass(Object[].class);
+    verify(messageSource)
+        .getMessage(eq("email.appointmentReminder.deadline"), args.capture(), any(Locale.class));
+    assertThat(args.getValue())
+        .containsExactly(
+            java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy").format(local),
+            java.time.format.DateTimeFormatter.ofPattern("HH:mm").format(local));
+    verify(messageSource, never())
+        .getMessage(
+            eq("email.appointmentReminder.deadlinePassed"), any(Object[].class), any(Locale.class));
+  }
+
+  @Test
+  void email_withALinkWhoseDeadlineAlreadyPassed_saysSoInsteadOfAPastDate() {
+    when(appointmentRepository.findDueForReminder(any(), any(), any()))
+        .thenReturn(List.of(appointmentStub(45L)));
+    when(persistenceService.resolveReminderContext(45L))
+        .thenReturn(contextWithDeadline(45L, Instant.parse("2020-01-01T00:00:00Z")));
+
+    scheduler.sendDueReminders();
+
+    verify(messageSource)
+        .getMessage(
+            eq("email.appointmentReminder.deadlinePassed"), any(Object[].class), any(Locale.class));
+    verify(messageSource, never())
+        .getMessage(
+            eq("email.appointmentReminder.deadline"), any(Object[].class), any(Locale.class));
+  }
+
+  @Test
+  void email_withoutALink_hasNoDeadlineLine() {
+    when(appointmentRepository.findDueForReminder(any(), any(), any()))
+        .thenReturn(List.of(appointmentStub(46L)));
+    when(persistenceService.resolveReminderContext(46L))
+        .thenReturn(contextFor(46L, "cliente@example.com"));
+
+    scheduler.sendDueReminders();
+
+    verify(messageSource, never())
+        .getMessage(
+            eq("email.appointmentReminder.deadline"), any(Object[].class), any(Locale.class));
+    verify(messageSource, never())
+        .getMessage(
+            eq("email.appointmentReminder.deadlinePassed"), any(Object[].class), any(Locale.class));
   }
 
   @Test
