@@ -453,6 +453,51 @@ describe("InvoiceTipsPanel (HU-73)", () => {
   });
 });
 
+describe("InvoiceTipsPanel · variant «line» (HU-107)", () => {
+  beforeEach(() => {
+    void i18n.changeLanguage("en");
+    role = "ADMIN";
+    getInvoiceTips.mockReset().mockResolvedValue(tips([]));
+    addInvoiceTips.mockReset();
+    voidLateTip.mockReset();
+    femmeJson.mockReset().mockResolvedValue([]);
+  });
+  afterEach(() => cleanup());
+
+  it("is one line («Tip · not registered») with no card, no toggle and no form on view", async () => {
+    renderPanel({ variant: "line" });
+    expect((await screen.findByTestId("invoice-tips-empty")).textContent).toContain("Tip · not registered");
+    expect(screen.getByTestId("invoice-tips-open-form").textContent).toBe("+ Register tip");
+    expect(screen.queryByTestId("invoice-tips-toggle")).toBeNull();
+    expect(screen.queryByTestId("invoice-tips-form")).toBeNull();
+  });
+
+  it("opens the form in a dialog of its own and closes it with «Cancel» without registering", async () => {
+    renderPanel({ variant: "line" });
+    fireEvent.click(await screen.findByTestId("invoice-tips-open-form"));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByTestId("invoice-tips-form")).toBeTruthy();
+    expect(within(dialog).getByText("Register tip")).toBeTruthy();
+    fireEvent.click(within(dialog).getByTestId("invoice-tips-cancel"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(addInvoiceTips).not.toHaveBeenCalled();
+  });
+
+  it("registers from the dialog, closes it and lists the tip as a line", async () => {
+    addInvoiceTips.mockResolvedValue(tips([item({ amount: 10000 })]));
+    renderPanel({ variant: "line" });
+    fireEvent.click(await screen.findByTestId("invoice-tips-open-form"));
+    const dialog = await screen.findByRole("dialog");
+    const row = within(dialog).getAllByTestId("invoice-tips-row")[0];
+    fireEvent.change(within(row).getByLabelText(/Tip amount/), { target: { value: "10000" } });
+    fireEvent.click(within(dialog).getByTestId("invoice-tips-submit"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByTestId("invoice-tips").getAttribute("data-state")).toBe("registered");
+    expect(screen.getByTestId("invoice-tips-list").textContent).toContain("10.000");
+    expect(screen.getByTestId("invoice-tips-open-form").textContent).toBe("+ Add another tip");
+  });
+});
+
 describe("servedProfessionals", () => {
   it("lists each professional of the lines once, in order, skipping lines without one", () => {
     expect(

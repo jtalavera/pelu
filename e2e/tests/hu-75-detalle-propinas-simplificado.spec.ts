@@ -78,7 +78,7 @@ test("AC1 · el detalle y la solapa de Propinas aparecen juntos: mientras llegan
   await expect(dialog.getByTestId("invoice-detail-skeleton")).toHaveCount(0);
   await expect(dialog.getByText(/Cliente Comisiones E2E/i)).toBeVisible();
   await expect(dialog.getByTestId("invoice-tips")).toBeVisible();
-  await expect(dialog.getByTestId("invoice-tips-badge")).toHaveText("10.000 registered");
+  await expect(dialog.getByTestId("invoice-tips-list")).toContainText("10.000");
 });
 
 test("AC1 · si las propinas fallan el detalle se muestra igual, sin la solapa", async ({ page, request }) => {
@@ -114,15 +114,13 @@ test("AC2-3 · las propinas se ven sin texto explicativo, sin total en rojo, sin
   await page.getByTestId(`billing-today-row-${inv.id}`).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByTestId("invoice-tips")).toBeVisible({ timeout: 20_000 });
-  await dialog.getByTestId("invoice-tips-toggle").click();
-  const body = dialog.getByTestId("invoice-tips-body");
-  await expect(body).toBeVisible();
+  // HU-107: the tips are lines of «Pagos»: nothing to unfold.
+  const body = dialog.getByTestId("invoice-tips");
 
-  // No explanatory text and no red total: the total is the badge of the tab.
+  // No explanatory text and no red total.
   await expect(body).not.toContainText("One per professional");
   await expect(body).not.toContainText("not billable");
   await expect(dialog.getByTestId("invoice-tips-total")).toHaveCount(0);
-  await expect(dialog.getByTestId("invoice-tips-badge")).toHaveText("5.000 registered");
 
   // Rows: «how it was paid · time» only; nobody's e-mail.
   const live = dialog.getByTestId(`invoice-tip-${cardTip.id}`);
@@ -153,8 +151,7 @@ test("AC4 · el formulario pone monto y forma de pago en una fila, trae «Cancel
   await openToday(page, inv.id);
   await page.getByTestId(`billing-today-row-${inv.id}`).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByTestId("invoice-tips-toggle").click({ timeout: 20_000 });
-  await dialog.getByTestId("invoice-tips-open-form").click();
+  await dialog.getByTestId("invoice-tips-open-form").click({ timeout: 20_000 });
 
   const form = dialog.getByTestId("invoice-tips-form");
   await expect(form).toBeVisible();

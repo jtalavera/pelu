@@ -3905,7 +3905,10 @@
         "voidTitle": "Void tip",
         "voidLead": "The tip stops counting in the cash register and in the professional's balance. It stays visible in Movements as «Voided» and cannot be undone.",
         "voidSubmit": "Void tip",
-        "voided": "Tip voided."
+        "voided": "Tip voided.",
+        "lineNone": "Tip · not registered",
+        "lineAdd": "+ Register tip",
+        "dialogTitle": "Register tip"
       },
       "invoice": {
         "viewDetail": "View full details",

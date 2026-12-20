@@ -2043,16 +2043,17 @@ export function InvoiceDetailModal({
                   <span className="tabular-nums">{formatAmountDecimal(p.amount)}</span>
                 </div>
               ))}
+              {/* HU-73 / HU-107: tips (also the ones left after issuing) are one more line of «Pagos»;
+                  the form to register them opens in a small dialog of its own. */}
+              <InvoiceTipsPanel
+                variant="line"
+                invoiceId={invoice.id}
+                initialTips={initialTips}
+                served={servedProfessionals(invoice.lines)}
+                onGoToCash={onClose}
+                onChanged={onTipsChanged}
+              />
             </section>
-
-            {/* HU-73: tips, including the ones left after issuing; neutral while there are none. */}
-            <InvoiceTipsPanel
-              invoiceId={invoice.id}
-              initialTips={initialTips}
-              served={servedProfessionals(invoice.lines)}
-              onGoToCash={onClose}
-              onChanged={onTipsChanged}
-            />
 
             {assignProfessionalsSuccess && (
               <Alert variant="success" data-testid="invoice-assign-professionals-success">
