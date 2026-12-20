@@ -425,3 +425,16 @@ export async function setSwitchChecked(input: Locator, on: boolean): Promise<voi
   if (on) await expect(input).toBeChecked();
   else await expect(input).not.toBeChecked();
 }
+
+/**
+ * HU-111: in the invoice detail the list of who received a tip is folded until it is asked for.
+ * Unfolds it (and does nothing when it is already open).
+ */
+export async function showTipsDetail(page: Page): Promise<void> {
+  const toggle = page.getByTestId("invoice-tips-detail-toggle");
+  await toggle.waitFor({ state: "visible" });
+  if ((await toggle.getAttribute("aria-expanded")) === "false") {
+    await toggle.click();
+  }
+  await page.getByTestId("invoice-tips-list").waitFor({ state: "visible" });
+}

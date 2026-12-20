@@ -493,11 +493,34 @@ describe("InvoiceTipsPanel · variant «line» (HU-107)", () => {
     fireEvent.click(within(dialog).getByTestId("invoice-tips-submit"));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByTestId("invoice-tips").getAttribute("data-state")).toBe("registered");
+    // HU-111: the list stays folded until the person asks for it.
+    expect(screen.queryByTestId("invoice-tips-list")).toBeNull();
+    fireEvent.click(screen.getByTestId("invoice-tips-detail-toggle"));
     expect(screen.getByTestId("invoice-tips-list").textContent).toContain("10.000");
     expect(screen.getByTestId("invoice-tips-open-form").textContent).toBe("+ Add another tip");
   });
 
-  it("(HU-109) labels the list «Tip for» and reports the updated tips after registering", async () => {
+  it("(HU-111) folds the list by default and unfolds / folds it on demand", async () => {
+    getInvoiceTips.mockResolvedValue(tips([item({ amount: 10000 })]));
+    renderPanel({ variant: "line" });
+    const toggle = await screen.findByTestId("invoice-tips-detail-toggle");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle.textContent).toContain("Show who received the tip");
+    expect(screen.queryByTestId("invoice-tips-list")).toBeNull();
+    // Adding another tip does not need the list open.
+    expect(screen.getByTestId("invoice-tips-open-form").textContent).toBe("+ Add another tip");
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle.textContent).toContain("Hide who received the tip");
+    expect(screen.getByTestId("invoice-tips-list").textContent).toContain("10.000");
+    expect(screen.getByTestId("invoice-tip-void-1")).toBeTruthy();
+
+    fireEvent.click(toggle);
+    expect(screen.queryByTestId("invoice-tips-list")).toBeNull();
+  });
+
+  it("(HU-109) reports the updated tips after registering", async () => {
     const onTipsChange = vi.fn();
     const updated = tips([item({ amount: 10000 })]);
     addInvoiceTips.mockResolvedValue(updated);
@@ -510,7 +533,7 @@ describe("InvoiceTipsPanel · variant «line» (HU-107)", () => {
     });
     fireEvent.click(within(dialog).getByTestId("invoice-tips-submit"));
     await waitFor(() => expect(onTipsChange).toHaveBeenCalledWith(updated));
-    expect(screen.getByTestId("invoice-tips-for").textContent).toContain("Tip for");
+    expect(screen.getByTestId("invoice-tips-detail-toggle")).toBeTruthy();
   });
 });
 

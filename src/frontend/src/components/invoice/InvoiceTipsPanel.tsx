@@ -117,6 +117,8 @@ export function InvoiceTipsPanel({
   const [tips, setTips] = useState<InvoiceTips | null>(initialTips ?? null);
   const [open, setOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
+  // HU-111: the list of who got a tip, in the invoice detail, is folded until the person asks for it.
+  const [detailOpen, setDetailOpen] = useState(false);
   const [rows, setRows] = useState<FormRow[]>(() =>
     served.map((p) => newRow({ professionalId: String(p.id), fixedName: p.name })),
   );
@@ -512,10 +514,18 @@ export function InvoiceTipsPanel({
         {items.length > 0 ? (
           <>
             <div className="mt-1 flex flex-col" data-testid="invoice-tips-for">
-              <span className="text-xs font-extrabold uppercase tracking-wide text-ink-3">
-                {t("femme.billing.invoiceTips.tipsFor")}
-              </span>
-              {listBlock}
+              <button
+                type="button"
+                data-testid="invoice-tips-detail-toggle"
+                aria-expanded={detailOpen}
+                aria-controls={`invoice-tips-detail-${invoiceId}`}
+                onClick={() => setDetailOpen((o) => !o)}
+                className="flex min-h-11 w-full items-center gap-1.5 text-left text-sm font-extrabold text-primary"
+              >
+                {detailOpen ? t("femme.billing.invoiceTips.detailHide") : t("femme.billing.invoiceTips.detailShow")}
+                <span aria-hidden>{detailOpen ? "⌃" : "⌄"}</span>
+              </button>
+              {detailOpen ? <div id={`invoice-tips-detail-${invoiceId}`}>{listBlock}</div> : null}
             </div>
             <Button
               type="button"

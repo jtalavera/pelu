@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext } from "@playwright/test";
 import { API_BASE, apiGetJson, apiPostJson, authHeaders } from "../fixtures/api";
 import { issueInvoice, loginAdminUi, provisionCommissionWorld, type CommissionWorld } from "../fixtures/commissions";
 import { goToBillingHome } from "../fixtures/billing";
+import { showTipsDetail } from "../fixtures/ui";
 
 /**
  * HU-75 · Detalle del comprobante: propinas simplificadas y carga en un solo tiempo. El detalle y la
@@ -78,6 +79,7 @@ test("AC1 · el detalle y la solapa de Propinas aparecen juntos: mientras llegan
   await expect(dialog.getByTestId("invoice-detail-skeleton")).toHaveCount(0);
   await expect(dialog.getByText(/Cliente Comisiones E2E/i)).toBeVisible();
   await expect(dialog.getByTestId("invoice-tips")).toBeVisible();
+  await showTipsDetail(page);
   await expect(dialog.getByTestId("invoice-tips-list")).toContainText("10.000");
 });
 
@@ -123,6 +125,7 @@ test("AC2-3 · las propinas se ven sin texto explicativo, sin total en rojo, sin
   await expect(dialog.getByTestId("invoice-tips-total")).toHaveCount(0);
 
   // Rows: «how it was paid · time» only; nobody's e-mail.
+  await showTipsDetail(page);
   const live = dialog.getByTestId(`invoice-tip-${cardTip.id}`);
   await expect(live).toContainText("Debit card · Visa");
   await expect(live).not.toContainText("@");

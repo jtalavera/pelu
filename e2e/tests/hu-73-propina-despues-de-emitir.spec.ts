@@ -14,6 +14,7 @@ import {
   pickInvoiceLineProfessional,
   searchInvoiceHistory,
 } from "../fixtures/billing";
+import { showTipsDetail } from "../fixtures/ui";
 
 /**
  * HU-73 · Propina después de emitir el comprobante: solapa «Propinas» (plegada y resaltada si está
@@ -245,6 +246,7 @@ test("AC3 · la caja se actualiza al instante con la propina registrada desde el
   await row.getByLabel(/Tip amount/).fill("10000");
   await row.getByLabel(/How was it paid/).selectOption("CASH");
   await page.getByTestId("invoice-tips-submit").click();
+  await showTipsDetail(page);
   await expect(page.getByTestId("invoice-tips-list")).toContainText("10.000");
   await expect(page.getByTestId("invoice-tips-form")).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -300,6 +302,7 @@ test("AC9 · la caja también se actualiza al anular la propina desde el detalle
   // …and voiding it from the detail takes it out right away.
   await page.getByTestId(`billing-today-row-${inv.id}`).click();
   await openTipsTab(page);
+  await showTipsDetail(page);
   await page.getByTestId(`invoice-tip-void-${tipId}`).click();
   await page.getByTestId("late-tip-void-reason").fill("Monto mal cargado");
   await page.getByTestId("late-tip-void-confirm").click();
@@ -381,6 +384,7 @@ test("AC5-7 · el detalle muestra la misma solapa (neutra), se agrega desde ahí
   await row.getByLabel(/How was it paid/).selectOption("TRANSFER");
   await page.getByTestId("invoice-tips-submit").click();
   await expect(panel).toHaveAttribute("data-state", "registered");
+  await showTipsDetail(page);
   await expect(page.getByTestId("invoice-tips-list")).toContainText("7.000");
 
   // AC5 — read-only list with its payment method; more can be added.
@@ -419,6 +423,7 @@ test("AC9 · el administrador anula desde el detalle con motivo: queda «Anulada
   await loginAdminUi(page, w);
   await openDetailFromToday(page, inv.id);
   await openTipsTab(page);
+  await showTipsDetail(page);
   await page.getByTestId(`invoice-tip-void-${tipId}`).click();
   await expect(page.getByTestId("late-tip-void-dialog")).toBeVisible();
 
@@ -487,6 +492,7 @@ test("AC10 · no se puede anular si la profesional ya retiró ese dinero", async
   await loginAdminUi(page, w);
   await openDetailFromToday(page, inv.id);
   await openTipsTab(page);
+  await showTipsDetail(page);
   await page.getByTestId(`invoice-tip-void-${tipId}`).click();
   await page.getByTestId("late-tip-void-reason").fill("Error");
   await page.getByTestId("late-tip-void-confirm").click();
@@ -520,6 +526,7 @@ test("AC10 · con la caja ya cerrada no se ofrece «Anular» y el servidor tambi
   await searchInvoiceHistory(page, "Cliente Comisiones E2E");
   await page.locator('[data-testid^="invoice-history-row-"]').filter({ visible: true }).first().click();
   await openTipsTab(page);
+  await showTipsDetail(page);
   await expect(page.getByTestId(`invoice-tip-${tipId}`)).toBeVisible();
   await expect(page.getByTestId(`invoice-tip-void-${tipId}`)).toHaveCount(0);
 });

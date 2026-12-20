@@ -3916,7 +3916,8 @@
         "stripTip": "+ Tip",
         "stripTotal": "= Collected",
         "paymentsInclude": "Includes {{amount}} tip",
-        "tipsFor": "Tip for"
+        "detailShow": "Show who received the tip",
+        "detailHide": "Hide who received the tip"
       },
       "invoice": {
         "viewDetail": "View full details",

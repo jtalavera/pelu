@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import { apiGetJson, apiPostJson } from "../fixtures/api";
 import { loginAdminUi, provisionCommissionWorld, type CommissionWorld } from "../fixtures/commissions";
 import { goToBillingHome } from "../fixtures/billing";
+import { showTipsDetail } from "../fixtures/ui";
 
 /**
  * HU-109 · Detalle del comprobante: la propina se nota (franja «Comprobante + Propina = Cobrado»).
@@ -11,7 +12,7 @@ import { goToBillingHome } from "../fixtures/billing";
  *  AC1 con propina: la franja bajo el encabezado con Comprobante / + Propina / = Cobrado
  *  AC2 sin propina: no hay franja
  *  AC3 «Pagos» aclara «Includes … tip» solo si la propina se cobró al emitir
- *  AC4 las filas de propina bajo «Tip for»
+ *  AC4 las filas de propina en el detalle plegable (HU-111)
  *  AC5 la franja sigue a las propinas (registrar y anular) sin recargar
  *  AC6 móvil (360 px) y tema oscuro sin desplazamiento horizontal
  */
@@ -49,7 +50,7 @@ async function openDetail(page: Page, invoiceId: number) {
 
 const strip = (page: Page) => page.getByTestId("invoice-tips-strip");
 
-test("AC1+AC3+AC4: con una propina cobrada al emitir la franja suma 110.000 + 10.000 = 120.000, «Pagos» la aclara y la fila queda bajo «Tip for»", async ({
+test("AC1+AC3+AC4: con una propina cobrada al emitir la franja suma 110.000 + 10.000 = 120.000, «Pagos» la aclara y la fila queda en el detalle plegable", async ({
   page,
   request,
 }) => {
@@ -73,9 +74,10 @@ test("AC1+AC3+AC4: con una propina cobrada al emitir la franja suma 110.000 + 10
   // «Pagos»: the cash payment already contains the tip.
   await expect(page.getByTestId("invoice-payments-include-tip")).toHaveText("Includes 10.000 tip");
 
-  // The professional's row hangs under «Tip for».
+  // HU-111: who got the tip is folded behind «Show who received the tip» until it is asked for.
+  await expect(page.getByTestId("invoice-tips-list")).toHaveCount(0);
+  await showTipsDetail(page);
   const tipsFor = page.getByTestId("invoice-tips-for");
-  await expect(tipsFor).toContainText("Tip for");
   await expect(tipsFor).toContainText(w.ana.name);
   await expect(tipsFor).toContainText("10.000");
   await expect(page.getByTestId("invoice-tips-open-form")).toHaveText("+ Add another tip");
@@ -127,6 +129,7 @@ test("AC3+AC5: una propina posterior aparece en la franja sin recargar, no dice 
     w.adminToken,
     `/api/invoices/${inv.id}/tips`,
   );
+  await showTipsDetail(page);
   for (const tip of tips.items.filter((i) => i.source === "LATE" && !i.voided)) {
     await page.getByTestId(`invoice-tip-void-${tip.id}`).click();
     await page.getByTestId("late-tip-void-reason").fill("Monto mal cargado");
