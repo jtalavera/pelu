@@ -117,6 +117,8 @@ export function InvoiceTipsPanel({
   const [tips, setTips] = useState<InvoiceTips | null>(initialTips ?? null);
   const [open, setOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
+  // HU-111: the «Propina para» list of the invoice detail is folded until the person asks for it.
+  const [detailOpen, setDetailOpen] = useState(false);
   const [rows, setRows] = useState<FormRow[]>(() =>
     served.map((p) => newRow({ professionalId: String(p.id), fixedName: p.name })),
   );
@@ -272,6 +274,14 @@ export function InvoiceTipsPanel({
     const n = parseMaskedMoney(r.amount);
     return acc + (Number.isFinite(n) && n > 0 ? n : 0);
   }, 0);
+
+  // Who got a tip, in one line: the name when it is one person, the count when there are several.
+  const tipsWho = (() => {
+    const names = [...new Set(items.map((i) => i.professionalName))];
+    return names.length === 1
+      ? names[0]
+      : t("femme.billing.invoiceTips.detailMany", { count: names.length });
+  })();
 
   const listBlock = (
               <ul className="flex flex-col" data-testid="invoice-tips-list">
@@ -512,10 +522,28 @@ export function InvoiceTipsPanel({
         {items.length > 0 ? (
           <>
             <div className="mt-1 flex flex-col" data-testid="invoice-tips-for">
-              <span className="text-xs font-extrabold uppercase tracking-wide text-ink-3">
-                {t("femme.billing.invoiceTips.tipsFor")}
-              </span>
-              {listBlock}
+              <button
+                type="button"
+                data-testid="invoice-tips-detail-toggle"
+                aria-expanded={detailOpen}
+                aria-controls={`invoice-tips-detail-${invoiceId}`}
+                onClick={() => setDetailOpen((o) => !o)}
+                className="flex min-h-11 w-full items-center justify-between gap-3 text-left"
+              >
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-xs font-extrabold uppercase tracking-wide text-ink-3">
+                    {t("femme.billing.invoiceTips.tipsFor")}
+                  </span>
+                  <span className="truncate text-[15px] font-bold" data-testid="invoice-tips-detail-who">
+                    {tipsWho}
+                  </span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1.5 text-sm font-bold text-primary">
+                  {detailOpen ? t("femme.billing.invoiceTips.detailHide") : t("femme.billing.invoiceTips.detailShow")}
+                  <span aria-hidden>{detailOpen ? "⌃" : "⌄"}</span>
+                </span>
+              </button>
+              {detailOpen ? <div id={`invoice-tips-detail-${invoiceId}`}>{listBlock}</div> : null}
             </div>
             <Button
               type="button"

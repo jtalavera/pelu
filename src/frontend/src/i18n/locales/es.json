@@ -3916,7 +3916,10 @@
         "stripTip": "+ Propina",
         "stripTotal": "= Cobrado",
         "paymentsInclude": "Incluye {{amount}} de propina",
-        "tipsFor": "Propina para"
+        "tipsFor": "Propina para",
+        "detailShow": "Ver detalle",
+        "detailHide": "Ocultar",
+        "detailMany": "{{count}} profesionales"
       },
       "invoice": {
         "viewDetail": "Ver detalle completo",

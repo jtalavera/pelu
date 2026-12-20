@@ -3916,7 +3916,10 @@
         "stripTip": "+ Tip",
         "stripTotal": "= Collected",
         "paymentsInclude": "Includes {{amount}} tip",
-        "tipsFor": "Tip for"
+        "tipsFor": "Tip for",
+        "detailShow": "Show details",
+        "detailHide": "Hide",
+        "detailMany": "{{count}} professionals"
       },
       "invoice": {
         "viewDetail": "View full details",
