@@ -106,16 +106,6 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
   long countByTenant_IdAndStatusAndStartAtGreaterThanEqualAndStartAtLessThan(
       Long tenantId, AppointmentStatus status, Instant startInclusive, Instant endExclusive);
 
-  @Query(
-      """
-      SELECT COUNT(a) FROM Appointment a WHERE a.tenant.id = :tenantId
-      AND a.startAt >= :dayStart AND a.startAt < :dayEnd
-      """)
-  long countByTenantIdAndDay(
-      @Param("tenantId") Long tenantId,
-      @Param("dayStart") Instant dayStart,
-      @Param("dayEnd") Instant dayEnd);
-
   /**
    * Distinct registered clients with at least one non-cancelled appointment in {@code [from, to)}.
    */

@@ -3243,6 +3243,9 @@
         "pending_other": "{{count}} pendientes",
         "confirmed_one": "{{count}} confirmado",
         "confirmed_other": "{{count}} confirmados",
+        "unattended_one": "{{count}} sin atender",
+        "unattended_other": "{{count}} sin atender",
+        "unattendedHint": "Turnos de hoy cancelados o en los que la clienta no asistió. No se cuentan en el número de arriba.",
         "empty": "No hay turnos para hoy.",
         "viewAgenda": "Ver agenda →"
       },

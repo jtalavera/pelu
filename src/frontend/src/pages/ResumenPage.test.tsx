@@ -69,12 +69,12 @@ function paged<T>(content: T[], totalElements = content.length) {
   return { content, page: 0, size: 200, totalElements, totalPages: 1 };
 }
 
-function setup(over: { cash?: boolean; attention?: boolean; fiscalAlert?: boolean; failSummary?: boolean; openedAt?: string } = {}) {
+function setup(over: { cash?: boolean; attention?: boolean; fiscalAlert?: boolean; failSummary?: boolean; openedAt?: string; unattended?: number } = {}) {
   femmeJson.mockImplementation((url: string) => {
     if (url === "/api/dashboard") {
       if (over.failSummary) return Promise.reject(new Error("boom"));
       return Promise.resolve({
-        appointmentsToday: { total: 18, pending: 3, confirmed: 15 },
+        appointmentsToday: { total: 18, pending: 3, confirmed: 15, unattended: over.unattended ?? 0 },
         fiscalAlerts: over.fiscalAlert
           ? [{ severity: "warning", messageKey: "sifenVoidingPending", message: "You have document-number voidings pending submission to SIFEN." }]
           : [],
@@ -179,6 +179,19 @@ describe("ResumenPage (HU-77)", () => {
     expect(rows[0].textContent).toMatch(/Ana M\./);
     expect(rows[1].textContent).toMatch(/Laura G\./);
     expect(screen.getByTestId("resumen-view-agenda").getAttribute("href")).toBe("/app/calendar");
+  });
+
+  it("«Turnos de hoy»: the «not attended» pill (HU-118) shows only when something was cancelled or missed", async () => {
+    setup();
+    await renderPage();
+    expect(screen.queryByTestId("resumen-appointments-unattended")).toBeNull();
+  });
+
+  it("«Turnos de hoy»: says how many turnos were cancelled or missed, apart from the total", async () => {
+    setup({ unattended: 4 });
+    await renderPage();
+    expect(screen.getByTestId("resumen-appointments-total").textContent).toBe("18");
+    expect(screen.getByTestId("resumen-appointments-unattended").textContent).toBe("4 not attended");
   });
 
   it("«Caja del día»: the total and what came in by cash, card (debit + credit) and transfer", async () => {

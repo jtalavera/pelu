@@ -82,10 +82,10 @@ public class DashboardService {
    * Issue #222 — "Dashboard: gráfico de turnos por día de semana": which appointment statuses count
    * as real appointment activity for the day-of-week distribution. Same criterion as {@link
    * AppointmentRepository#countDistinctClientsWithAppointmentsBetween} (used for {@code
-   * clientsThisMonth} above) — deliberately narrower than {@code appointmentsToday.total} (see
-   * {@code countByTenantIdAndDay}, which counts every status including {@code CANCELLED}: that
-   * metric answers "how many slots were booked today", this chart answers "which days/times is the
-   * salon actually busy", so a cancelled or no-show slot shouldn't count toward either).
+   * clientsThisMonth} above) and as {@code appointmentsToday.total} (HU-118: the same turnos the
+   * Agenda shows; cancelled and no-show ones are reported apart in {@code
+   * appointmentsToday.unattended}), so a cancelled or no-show slot doesn't count toward any of
+   * them.
    */
   private static final List<AppointmentStatus> COUNTABLE_APPOINTMENT_STATUSES =
       List.of(
@@ -154,7 +154,6 @@ public class DashboardService {
         appointmentRepository.countDistinctClientsWithAppointmentsBetween(
             tenantId, periodStart, dayEnd);
 
-    long total = appointmentRepository.countByTenantIdAndDay(tenantId, dayStart, dayEnd);
     long pending =
         appointmentRepository.countByTenant_IdAndStatusAndStartAtGreaterThanEqualAndStartAtLessThan(
             tenantId, AppointmentStatus.PENDING, dayStart, dayEnd);
@@ -167,6 +166,15 @@ public class DashboardService {
     long completed =
         appointmentRepository.countByTenant_IdAndStatusAndStartAtGreaterThanEqualAndStartAtLessThan(
             tenantId, AppointmentStatus.COMPLETED, dayStart, dayEnd);
+    // HU-118: «Turnos de hoy» counts what the Agenda shows (pending, confirmed, in progress and
+    // completed). Cancelled and no-show turnos leave the total and are reported apart.
+    long total = pending + confirmed + inProgress + completed;
+    long unattended =
+        appointmentRepository.countByTenant_IdAndStatusAndStartAtGreaterThanEqualAndStartAtLessThan(
+                tenantId, AppointmentStatus.CANCELLED, dayStart, dayEnd)
+            + appointmentRepository
+                .countByTenant_IdAndStatusAndStartAtGreaterThanEqualAndStartAtLessThan(
+                    tenantId, AppointmentStatus.NO_SHOW, dayStart, dayEnd);
 
     BigDecimal invoicedDay =
         nz(
@@ -240,7 +248,8 @@ public class DashboardService {
         buildAppointmentsByDayOfWeek(tenantId, zone, today, days);
 
     return new DashboardResponse(
-        new DashboardResponse.AppointmentSummary(total, pending, confirmed, inProgress, completed),
+        new DashboardResponse.AppointmentSummary(
+            total, pending, confirmed, inProgress, completed, unattended),
         new DashboardResponse.RevenueSummary(invoicedDay, collectedDay),
         new DashboardResponse.RevenueSummary(invoicedWeek, collectedWeek),
         clientsThisMonth,
