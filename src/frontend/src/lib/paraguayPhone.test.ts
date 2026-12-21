@@ -3,6 +3,7 @@ import {
   digitsOnly,
   formatParaguayPhone,
   isCompleteParaguayPhone,
+  toLocalParaguayPhone,
 } from "./paraguayPhone";
 
 describe("digitsOnly", () => {
@@ -49,5 +50,29 @@ describe("isCompleteParaguayPhone", () => {
   it("rejects partial numbers", () => {
     expect(isCompleteParaguayPhone("(0981) 123-4")).toBe(false);
     expect(isCompleteParaguayPhone("")).toBe(false);
+  });
+});
+
+describe("toLocalParaguayPhone", () => {
+  it.each([
+    ["+595982402579", "(0982) 402-579"],
+    ["595982402579", "(0982) 402-579"],
+    ["+595 982 402 579", "(0982) 402-579"],
+  ])("turns the international %s into %s (the form accepts it)", (input, expected) => {
+    expect(toLocalParaguayPhone(input)).toBe(expected);
+    expect(isCompleteParaguayPhone(toLocalParaguayPhone(input))).toBe(true);
+  });
+
+  it("leaves a number already in local shape, foreign or partial, as it is", () => {
+    expect(toLocalParaguayPhone("0982402579")).toBe("0982402579");
+    expect(toLocalParaguayPhone("(0982) 402-579")).toBe("(0982) 402-579");
+    expect(toLocalParaguayPhone("+14155550123")).toBe("+14155550123");
+    expect(toLocalParaguayPhone("021 123")).toBe("021 123");
+  });
+
+  it("returns an empty string for null, undefined or blank", () => {
+    expect(toLocalParaguayPhone(null)).toBe("");
+    expect(toLocalParaguayPhone(undefined)).toBe("");
+    expect(toLocalParaguayPhone("  ")).toBe("");
   });
 });
