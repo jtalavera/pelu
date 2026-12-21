@@ -11,8 +11,8 @@ import {
 import { loginAsDemo } from "../fixtures/auth";
 import { closeInvoicePanel, goToInvoiceHistory, openInvoicePanel, searchInvoiceHistory } from "../fixtures/billing";
 
-// HU-120 · Comprobante: «En proceso» y «Enviando a SIFEN» en una sola tarjeta de estado, y los
-// paneles de «Compartir» / «⋯» como hoja sobre el comprobante (ya no debajo de los botones).
+// HU-120 · Comprobante: «En proceso» y «Enviando a SIFEN» en un solo lugar (desde HU-121, una línea
+// de texto suave en lugar de una tarjeta), y los paneles de «Compartir» / «⋯» como hoja sobre el comprobante (ya no debajo de los botones).
 //
 // Same test-only /api/admin/sifen-test-support fabrication the other SIFEN specs use to put an
 // invoice into a known SIFEN status (only active in the e2e profile).
@@ -58,7 +58,7 @@ test.describe("HU-120 · Comprobante: estado en un solo lugar y paneles como hoj
     await ensureCashSessionOpenApi(request, token);
   });
 
-  test("AC-01 mientras SIFEN trabaja, «En proceso» y «Enviando a SIFEN» están en una sola tarjeta (sin píldora ni recuadro aparte)", async ({
+  test("AC-01 mientras SIFEN trabaja, el estado es una sola línea suave «Sending to SIFEN…» (sin píldora, sin tarjeta, sin recuadro aparte) — HU-121", async ({
     page,
     request,
   }) => {
@@ -67,19 +67,23 @@ test.describe("HU-120 · Comprobante: estado en un solo lugar y paneles como hoj
     await loginAsDemo(page);
     const dialog = await openDetail(page, client.fullName);
 
-    const card = dialog.getByTestId("invoice-status-card");
-    await expect(card).toBeVisible();
-    await expect(card).toHaveAttribute("data-invoice-state", "processing");
-    await expect(card.getByTestId("invoice-status-card-title")).toHaveText("In progress");
-    await expect(card.getByTestId("invoice-detail-processing-note")).toContainText("Sending to SIFEN");
-    await expect(card.getByTestId("invoice-detail-processing-note")).toContainText("updates on its own");
-    // Said once: no second pill and no separate blue box.
+    const line = dialog.getByTestId("invoice-status-line");
+    await expect(line).toBeVisible();
+    await expect(line).toHaveAttribute("data-invoice-state", "processing");
+    await expect(line.getByTestId("invoice-status-line-text")).toHaveText("Sending to SIFEN…");
+    // Said once: no pill, no card, no separate blue box.
     await expect(dialog.getByTestId("invoice-status-badge")).toHaveCount(0);
-    await expect(dialog.getByTestId("invoice-detail-processing-note")).toHaveCount(1);
-    await expect(dialog.getByText("In progress", { exact: true })).toHaveCount(1);
+    await expect(dialog.getByTestId("invoice-status-card")).toHaveCount(0);
+    await expect(dialog.getByText("In progress", { exact: true })).toHaveCount(0);
+    // It is plain text, not a box: no background of its own.
+    await expect(line).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    // It sits under the date, i.e. in the header's left column, above the items.
+    const lineBox = (await line.boundingBox())!;
+    const itemsBox = (await dialog.getByRole("heading", { name: "Items" }).boundingBox())!;
+    expect(lineBox.y).toBeLessThan(itemsBox.y);
   });
 
-  test("AC-02 cuando SIFEN aprueba, la tarjeta pasa a «Approved» con la nota de validación", async ({
+  test("AC-02 cuando SIFEN aprueba, la línea pasa a «Approved by SIFEN» (verde) y ya no hay nada «en proceso» — HU-121", async ({
     page,
     request,
   }) => {
@@ -88,15 +92,14 @@ test.describe("HU-120 · Comprobante: estado en un solo lugar y paneles como hoj
     await loginAsDemo(page);
     const dialog = await openDetail(page, client.fullName);
 
-    const card = dialog.getByTestId("invoice-status-card");
-    await expect(card).toHaveAttribute("data-invoice-state", "issued");
-    await expect(card.getByTestId("invoice-status-card-title")).toHaveText("Approved");
-    await expect(card.getByTestId("invoice-status-card-note")).toHaveText("SIFEN validated the invoice");
-    await expect(dialog.getByTestId("invoice-detail-processing-note")).toHaveCount(0);
+    const line = dialog.getByTestId("invoice-status-line");
+    await expect(line).toHaveAttribute("data-invoice-state", "issued");
+    await expect(line.getByTestId("invoice-status-line-text")).toHaveText("Approved by SIFEN");
+    await expect(dialog.getByTestId("sifen-kude-pending-validation-note")).toHaveCount(0);
     await expect(dialog.getByTestId("invoice-status-badge")).toHaveCount(0);
   });
 
-  test("AC-03 un comprobante que nunca fue a SIFEN mantiene la píldora de siempre (sin tarjeta)", async ({
+  test("AC-03 un comprobante que nunca fue a SIFEN mantiene la píldora de siempre (sin línea de SIFEN)", async ({
     page,
     request,
   }) => {
@@ -105,7 +108,7 @@ test.describe("HU-120 · Comprobante: estado en un solo lugar y paneles como hoj
     await loginAsDemo(page);
     const dialog = await openDetail(page, client.fullName);
 
-    await expect(dialog.getByTestId("invoice-status-card")).toHaveCount(0);
+    await expect(dialog.getByTestId("invoice-status-line")).toHaveCount(0);
     await expect(dialog.getByTestId("invoice-status-badge")).toHaveText("Approved");
   });
 

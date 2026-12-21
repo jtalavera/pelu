@@ -427,14 +427,29 @@ export async function setSwitchChecked(input: Locator, on: boolean): Promise<voi
 }
 
 /**
- * HU-111: in the invoice detail the list of who received a tip is folded until it is asked for.
- * Unfolds it (and does nothing when it is already open).
+ * HU-121: in the invoice detail who received a tip lives in a sheet that rises from the soft chip
+ * («+ 10.000 tip ›»). Opens it (and does nothing when it is already open).
  */
 export async function showTipsDetail(page: Page): Promise<void> {
-  const toggle = page.getByTestId("invoice-tips-detail-toggle");
-  await toggle.waitFor({ state: "visible" });
-  if ((await toggle.getAttribute("aria-expanded")) === "false") {
-    await toggle.click();
+  // Registering a tip closes its form and opens the sheet in one step: let that settle first, or
+  // the chip would be clicked right before the sheet rises over it.
+  await page.getByTestId("invoice-tips-form").waitFor({ state: "detached" });
+  const sheet = page.getByTestId("invoice-panel-tips");
+  if (!(await sheet.isVisible())) {
+    await page.getByTestId("invoice-tips-chip").click();
   }
   await page.getByTestId("invoice-tips-list").waitFor({ state: "visible" });
+}
+
+/**
+ * Closes the invoice detail with Escape. A sheet that is open over it (the tips' one, which comes
+ * back after registering or voiding a tip) takes the first Escape; the detail takes the next.
+ */
+export async function closeInvoiceDetail(page: Page): Promise<void> {
+  const sheet = page.getByTestId("invoice-panel-tips");
+  if (await sheet.isVisible()) {
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+  }
+  await page.keyboard.press("Escape");
 }

@@ -34,7 +34,6 @@ import { useMe } from "../hooks/useMe";
 import { AssignInvoiceProfessionalsDialog } from "./invoice/AssignInvoiceProfessionalsDialog";
 import { getInvoiceTips, type InvoiceTips } from "../api/invoiceTips";
 import { InvoiceTipsPanel, servedProfessionals } from "./invoice/InvoiceTipsPanel";
-import { InvoiceTipsStrip } from "./invoice/InvoiceTipsStrip";
 import { FieldValidationError } from "./FieldValidationError";
 import { MoreActionsMenu } from "./MoreActionsMenu";
 import { ACTION_BUTTON } from "./actionButtons";
@@ -42,7 +41,7 @@ import { ActionIcon } from "./actionIcons";
 import { InvoiceCorrectionForm } from "./InvoiceCorrectionForm";
 import { InvoiceStatePill } from "./InvoiceStatePill";
 import { InvoicePanelSheet } from "./invoice/InvoicePanelSheet";
-import { InvoiceStatusCard, hasInvoiceStatusCard } from "./invoice/InvoiceStatusCard";
+import { InvoiceStatusLine, hasInvoiceStatusLine } from "./invoice/InvoiceStatusLine";
 import { SifenStatusBadge } from "./SifenStatusBadge";
 import { useDateLocale } from "../i18n/dateLocale";
 import { formatAmountDecimal } from "../lib/formatMoney";
@@ -1932,7 +1931,7 @@ export function InvoiceDetailModal({
 
         return (
           <div className="flex flex-col gap-4" data-testid="invoice-detail-view">
-            {/* Header: who, when, one plain-language state, the total */}
+            {/* Header: who, when, what SIFEN is doing (one soft line), the invoice amount and its tip chip */}
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="break-words font-heading text-lg font-extrabold text-ink">
@@ -1942,24 +1941,34 @@ export function InvoiceDetailModal({
                   {formatParaguayDateTime(invoice.issuedAt, dateLocale)}
                   {invoice.clientRucOverride ? ` · ${invoice.clientRucOverride}` : ""}
                 </div>
-              </div>
-              <div className="flex flex-col items-end gap-1">
-                <span className="font-heading text-2xl font-extrabold tabular-nums text-ink">
-                  {formatAmountDecimal(invoice.total)}
-                </span>
-                {!hasInvoiceStatusCard(invoice) && (
-                  <span data-testid="invoice-status-badge">
+                {/* HU-121: «Enviando a SIFEN…» / «Aprobado por SIFEN» / «Requiere atención» as one line of text. */}
+                {hasInvoiceStatusLine(invoice) ? (
+                  <InvoiceStatusLine invoice={invoice} />
+                ) : (
+                  <span className="mt-1 inline-block" data-testid="invoice-status-badge">
                     <InvoiceStatePill invoice={invoice} />
                   </span>
                 )}
               </div>
+              <div className="flex flex-col items-end">
+                <span className="text-xs font-semibold text-ink-3">
+                  {t("femme.billing.history.detail.invoiceLabel")}
+                </span>
+                <span className="font-heading text-2xl font-extrabold tabular-nums text-ink">
+                  {formatAmountDecimal(invoice.total)}
+                </span>
+                {/* HU-121: the tip is not part of the invoice: a soft chip under the amount opens who got it. */}
+                <InvoiceTipsPanel
+                  variant="line"
+                  invoiceId={invoice.id}
+                  initialTips={initialTips}
+                  served={servedProfessionals(invoice.lines)}
+                  onGoToCash={onClose}
+                  onChanged={onTipsChanged}
+                  onTipsChange={setInitialTips}
+                />
+              </div>
             </div>
-            {/* HU-120: «En proceso» + «Enviando a SIFEN» (or «Aprobada») in one card. */}
-            <InvoiceStatusCard invoice={invoice} />
-            {/* HU-109: once there is a tip, the whole charge is readable without scrolling. */}
-            {tipsTotalNow > 0 && (
-              <InvoiceTipsStrip invoiceTotal={Number(invoice.total)} tipsTotal={tipsTotalNow} />
-            )}
             {invoice.status === "VOIDED" && invoice.voidReason && (
               <Text variant="small" className="text-ink-3">
                 {t("femme.billing.history.detail.voidReason2")}: {invoice.voidReason}
@@ -2022,7 +2031,7 @@ export function InvoiceDetailModal({
                   </>
                 )}
                 <div className="flex gap-8 font-semibold">
-                  <span>{t("femme.billing.history.detail.total")}</span>
+                  <span>{t("femme.billing.history.detail.invoiceTotal")}</span>
                   <span className="tabular-nums">{formatAmountDecimal(invoice.total)}</span>
                 </div>
               </div>
@@ -2054,17 +2063,18 @@ export function InvoiceDetailModal({
                   })}
                 </div>
               )}
-              {/* HU-73 / HU-107: tips (also the ones left after issuing) are one more line of «Pagos»;
-                  the form to register them opens in a small dialog of its own. */}
-              <InvoiceTipsPanel
-                variant="line"
-                invoiceId={invoice.id}
-                initialTips={initialTips}
-                served={servedProfessionals(invoice.lines)}
-                onGoToCash={onClose}
-                onChanged={onTipsChanged}
-                onTipsChange={setInitialTips}
-              />
+              {/* HU-121: with a tip, «Cobrado con propina» says what the person actually handed over. */}
+              {tipsTotalNow > 0 && (
+                <div
+                  className="mt-1 flex items-baseline justify-between gap-3 border-t border-line pt-2"
+                  data-testid="invoice-collected-row"
+                >
+                  <span className="font-semibold">{t("femme.billing.history.detail.collectedWithTip")}</span>
+                  <span className="font-heading text-xl font-extrabold tabular-nums text-ink">
+                    {formatAmountDecimal((Number(invoice.total) + tipsTotalNow).toFixed(2))}
+                  </span>
+                </div>
+              )}
             </section>
 
             {assignProfessionalsSuccess && (
@@ -2078,7 +2088,7 @@ export function InvoiceDetailModal({
               invoice.sifenSubmissionStatus === "PENDING_VERIFICATION") && (
               <Text
                 variant="small"
-                className="text-ink-3"
+                className="text-xs text-ink-3"
                 data-testid="sifen-kude-pending-validation-note"
               >
                 {t("femme.billing.history.detail.sifen.kudePendingValidationNote")}

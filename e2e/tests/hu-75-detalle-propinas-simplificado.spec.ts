@@ -154,7 +154,10 @@ test("AC4 · el formulario pone monto y forma de pago en una fila, trae «Cancel
   await openToday(page, inv.id);
   await page.getByTestId(`billing-today-row-${inv.id}`).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByTestId("invoice-tips-open-form").click({ timeout: 20_000 });
+  await expect(dialog.getByTestId("invoice-tips")).toBeVisible({ timeout: 20_000 });
+  // HU-121: «+ Add another tip» lives in the sheet that the chip opens.
+  await showTipsDetail(page);
+  await dialog.getByTestId("invoice-tips-open-form").click();
 
   const form = dialog.getByTestId("invoice-tips-form");
   await expect(form).toBeVisible();

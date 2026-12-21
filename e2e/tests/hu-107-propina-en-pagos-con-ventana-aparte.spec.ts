@@ -40,7 +40,7 @@ async function openDetail(page: Page, invoiceId: number) {
 /** The invoice-detail dialog (the first dialog; the tip form, when open, is a second one on top). */
 const detail = (page: Page) => page.getByRole("dialog").first();
 
-test("AC1: la propina es una línea de «Pagos»: sin tarjeta, sin solapa que se despliega y sin formulario a la vista", async ({
+test("AC1: sin propina, solo queda un enlace discreto bajo el monto: sin tarjeta, sin solapa que se despliega y sin formulario a la vista (HU-121)", async ({
   page,
   request,
 }) => {
@@ -52,13 +52,17 @@ test("AC1: la propina es una línea de «Pagos»: sin tarjeta, sin solapa que se
   await expect(tips).toBeVisible();
   await expect(tips).toHaveAttribute("data-state", "none");
   await expect(page.getByTestId("invoice-tips-toggle")).toHaveCount(0);
+  await expect(page.getByTestId("invoice-tips-chip")).toHaveCount(0);
   await expect(page.getByTestId("invoice-tips-form")).toHaveCount(0);
-  await expect(page.getByTestId("invoice-tips-empty")).toContainText("Tip · not registered");
+  await expect(page.getByTestId("invoice-tips-empty")).toBeVisible();
   await expect(page.getByTestId("invoice-tips-open-form")).toHaveText("+ Register tip");
 
-  // It sits inside the «Pagos» block, right under the payment lines.
+  // HU-121: it sits in the header, under the invoice amount, not inside the «Payments» block.
+  const tipsBox = (await tips.boundingBox())!;
+  const itemsBox = (await page.getByRole("heading", { name: "Items" }).boundingBox())!;
+  expect(tipsBox.y).toBeLessThan(itemsBox.y);
   const payments = detail(page).locator("section").filter({ has: page.getByRole("heading", { name: "Payments" }) });
-  await expect(payments.getByTestId("invoice-tips")).toBeVisible();
+  await expect(payments.getByTestId("invoice-tips")).toHaveCount(0);
 });
 
 test("AC2-3: «+ Register tip» abre una ventana aparte, el detalle no se agranda y al registrar queda como una línea más", async ({
@@ -90,10 +94,10 @@ test("AC2-3: «+ Register tip» abre una ventana aparte, el detalle no se agrand
   // The dialog closes and the tip is one more line (with who, how it was paid and the amount).
   await expect(page.getByRole("dialog")).toHaveCount(1);
   await expect(page.getByTestId("invoice-tips")).toHaveAttribute("data-state", "registered");
-  // HU-111: the tip is one more line (who, how it was paid, amount) once the folded list is opened.
+  // HU-121: after registering, the sheet opens on who got the tip (who, how it was paid, amount).
   await expect(page.getByTestId("invoice-tips-notice")).toContainText("Tips registered in the cash register");
   await expect(page.getByTestId("invoice-tips-open-form")).toHaveText("+ Add another tip");
-  // Folded, it grew only by the summary strip (HU-109: «Invoice + Tip = Collected»), not by a whole form.
+  // The detail grew only by one «Collected with tip» row, not by a whole form.
   const after = (await detail(page).boundingBox())!;
   expect(after.height - before.height).toBeLessThan(260);
   await showTipsDetail(page);
