@@ -93,12 +93,15 @@ public class OnlineRequestService {
     int hours = expiryHours(tenantId);
     List<RequestItem> pending =
         online(tenantId, AppointmentStatus.PENDING, now).stream().map(a -> item(a, hours)).toList();
-    // A turno whose last notice could not be delivered is one the salon has to call.
+    // A turno whose last notice could not be delivered is one the salon has to call — unless the
+    // same notice already reached her by email (the fallback of a WhatsApp that did not arrive).
     List<RequestItem> attention = new ArrayList<>();
     for (AppointmentStatus st : List.of(AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED)) {
       for (Appointment a : online(tenantId, st, now)) {
         RequestItem it = item(a, hours);
-        if (it.lastNotice() != null && "FAILED".equals(it.lastNotice().status())) {
+        if (it.lastNotice() != null
+            && "FAILED".equals(it.lastNotice().status())
+            && !it.lastNotice().emailFallbackSent()) {
           attention.add(it);
         }
       }
