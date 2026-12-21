@@ -5044,6 +5044,7 @@
       "CLIENTS_NOT_DUPLICATES": "Those profiles no longer share name and phone: refresh the list.",
       "CLIENT_MERGE_SAME": "Pick two different profiles.",
       "CLIENT_MERGE_EMAIL_INVALID": "The chosen email belongs to neither profile.",
+      "CLIENT_MERGED": "This profile was merged into another one and is archived: it cannot be reactivated. Use the profile that was kept.",
       "CLIENT_INACTIVE": "This client is inactive: reactivate the client to edit.",
       "INVOICE_LINE_NOT_FOUND": "Invoice line not found.",
       "COMMISSION_LINE_NOT_ASSIGNABLE": "This line can't be assigned: it already has a professional, the invoice is voided or it isn't a catalog item.",

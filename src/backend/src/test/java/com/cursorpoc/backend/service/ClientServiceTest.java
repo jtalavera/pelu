@@ -538,6 +538,23 @@ class ClientServiceTest {
   }
 
   @Test
+  void activate_aFichaMergedIntoAnother_isRejectedAndStaysArchived() {
+    Client c = buildClient(5L, "Ana", null, null, null);
+    c.setActive(false);
+    c.setMergedIntoClientId(7L);
+    lenient().when(clientRepository.findByIdAndTenant_Id(5L, 1L)).thenReturn(Optional.of(c));
+
+    assertThatThrownBy(() -> clientService.activate(1L, 5L))
+        .isInstanceOf(ResponseStatusException.class)
+        .hasMessageContaining("CLIENT_MERGED")
+        .satisfies(
+            ex ->
+                assertThat(((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.CONFLICT));
+    assertThat(c.isActive()).isFalse();
+  }
+
+  @Test
   void activate_notFound_throwsNotFound() {
     lenient().when(clientRepository.findByIdAndTenant_Id(99L, 1L)).thenReturn(Optional.empty());
 

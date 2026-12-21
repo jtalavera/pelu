@@ -25,6 +25,7 @@ public interface ClientRepository extends JpaRepository<Client, Long> {
            OR (c.phone IS NOT NULL AND c.phone LIKE CONCAT('%', :q, '%'))
            OR (c.email IS NOT NULL AND LOWER(c.email) LIKE LOWER(CONCAT('%', :q, '%')))
            OR (c.ruc IS NOT NULL AND c.ruc LIKE CONCAT('%', :q, '%')))
+      AND c.mergedIntoClientId IS NULL
       AND (:active IS NULL OR c.active = :active)
       AND (:withRuc IS NULL OR c.ruc IS NOT NULL)
       AND (:createdSince IS NULL OR c.createdAt >= :createdSince)
