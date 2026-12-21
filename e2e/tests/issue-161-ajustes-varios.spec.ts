@@ -163,17 +163,17 @@ test.describe("Issue #161 · Ajustes varios", () => {
     // The open option closes with its ✕ ...
     await closeInvoicePanel(page, "identify");
     await expect(page.getByTestId("sifen-tab-identify")).toHaveCount(0);
-    // ... or by pressing "⋯" again: the option goes away and the menu is back for the next one.
+    // ... by tapping the dimmed background (HU-120: the option is a sheet over the invoice, so the
+    // buttons behind it are covered and no longer toggle it)...
     await openInvoicePanel(page, "cancel");
-    await dialog.getByTestId("invoice-more-actions-button").click();
+    await dialog.getByTestId("invoice-panel-scrim").click({ position: { x: 5, y: 5 } });
     await expect(page.getByTestId("sifen-tab-cancel")).toHaveCount(0);
-    await expect(page.getByTestId("invoice-more-actions-menu")).toBeVisible();
-    await dialog.getByTestId("invoice-more-actions-button").click();
-    await expect(page.getByTestId("invoice-more-actions-menu")).toHaveCount(0);
-    // "Share" closes with its own button, too.
+    await expect(dialog.getByTestId("invoice-detail-view")).toBeVisible();
+    // ... or with Escape, which closes only the sheet and leaves the invoice open.
     await openInvoicePanel(page, "share");
-    await dialog.getByTestId("invoice-share-button").click();
+    await page.keyboard.press("Escape");
     await expect(page.getByTestId("sifen-tab-email")).toHaveCount(0);
+    await expect(dialog.getByTestId("invoice-detail-view")).toBeVisible();
   });
 
   test("Paneles SIFEN · cada opción abre su propio bloque con su título", async ({

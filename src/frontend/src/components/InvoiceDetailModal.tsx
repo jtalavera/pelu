@@ -40,7 +40,9 @@ import { MoreActionsMenu } from "./MoreActionsMenu";
 import { ACTION_BUTTON } from "./actionButtons";
 import { ActionIcon } from "./actionIcons";
 import { InvoiceCorrectionForm } from "./InvoiceCorrectionForm";
-import { InvoiceStatePill, deriveInvoiceState } from "./InvoiceStatePill";
+import { InvoiceStatePill } from "./InvoiceStatePill";
+import { InvoicePanelSheet } from "./invoice/InvoicePanelSheet";
+import { InvoiceStatusCard, hasInvoiceStatusCard } from "./invoice/InvoiceStatusCard";
 import { SifenStatusBadge } from "./SifenStatusBadge";
 import { useDateLocale } from "../i18n/dateLocale";
 import { formatAmountDecimal } from "../lib/formatMoney";
@@ -1911,21 +1913,11 @@ export function InvoiceDetailModal({
           .reduce((acc, i) => acc + Number(i.amount), 0);
         // An option picked from "⋯" is showing ("Share" has its own button).
         const menuPanelOpen = activePanel !== null && activePanel !== "share";
+        // HU-120: panels rise as a sheet over the bottom of the dialog instead of opening below the buttons.
         const framed = (panel: DetailPanel, content: ReactNode) => (
-          <div key={panel} className="flex flex-col gap-1" data-testid={`invoice-panel-${panel}`}>
-            <div className="flex justify-end">
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label={t("femme.billing.history.detail.hidePanel")}
-                data-testid={`invoice-panel-close-${panel}`}
-                onClick={() => closePanel(panel)}
-              >
-                ✕
-              </Button>
-            </div>
+          <InvoicePanelSheet key={panel} panel={panel} onClose={() => closePanel(panel)}>
             {content}
-          </div>
+          </InvoicePanelSheet>
         );
         // SIFEN invoices keep the container the SIFEN specs already use; an invoice never sent to
         // SIFEN has no SIFEN section at all.
@@ -1955,11 +1947,15 @@ export function InvoiceDetailModal({
                 <span className="font-heading text-2xl font-extrabold tabular-nums text-ink">
                   {formatAmountDecimal(invoice.total)}
                 </span>
-                <span data-testid="invoice-status-badge">
-                  <InvoiceStatePill invoice={invoice} />
-                </span>
+                {!hasInvoiceStatusCard(invoice) && (
+                  <span data-testid="invoice-status-badge">
+                    <InvoiceStatePill invoice={invoice} />
+                  </span>
+                )}
               </div>
             </div>
+            {/* HU-120: «En proceso» + «Enviando a SIFEN» (or «Aprobada») in one card. */}
+            <InvoiceStatusCard invoice={invoice} />
             {/* HU-109: once there is a tip, the whole charge is readable without scrolling. */}
             {tipsTotalNow > 0 && (
               <InvoiceTipsStrip invoiceTotal={Number(invoice.total)} tipsTotal={tipsTotalNow} />
@@ -1968,11 +1964,6 @@ export function InvoiceDetailModal({
               <Text variant="small" className="text-ink-3">
                 {t("femme.billing.history.detail.voidReason2")}: {invoice.voidReason}
               </Text>
-            )}
-            {deriveInvoiceState(invoice) === "processing" && (
-              <Alert variant="info" data-testid="invoice-detail-processing-note">
-                {t("femme.billing.history.detail.processingNote")}
-              </Alert>
             )}
 
             {/* A rejection is the one thing that needs the user to act: it sits on top. */}

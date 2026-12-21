@@ -161,6 +161,8 @@ test.describe("SIFEN HU-07 · Verificar en SIFEN el estado de una factura pendie
       await share.click();
       await expect(page.getByTestId("receipt-share-section")).toBeVisible();
       await expect(page.getByTestId("sifen-tab-email")).toHaveCount(0);
+      // HU-120: the share panel is a sheet over the buttons; close it to reach «⋯».
+      await page.getByTestId("invoice-panel-close-share").click();
     }
     await page.getByTestId("invoice-more-actions-button").click();
     await expect(page.getByTestId("invoice-menu-revalidate")).toHaveCount(0);

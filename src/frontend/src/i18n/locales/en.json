@@ -4142,7 +4142,16 @@
           },
           "moreActions": "More actions",
           "technicalDetail": "Technical detail",
-          "processingNote": "It is being sent to SIFEN. This screen updates on its own.",
+          "processingNote": "Sending to SIFEN · this screen updates on its own",
+          "approvedNote": "SIFEN validated the invoice",
+          "panels": {
+            "share": "Share invoice",
+            "void": "Void invoice",
+            "cancel": "Cancel with SIFEN",
+            "revalidate": "Revalidate with SIFEN",
+            "identify": "Identify the client",
+            "tech": "Technical detail"
+          },
           "title": "Invoice #{{number}}",
           "loading": "Loading…",
           "loadError": "Could not load invoice.",

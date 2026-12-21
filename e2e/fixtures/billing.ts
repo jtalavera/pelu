@@ -158,6 +158,9 @@ export async function openInvoicePanel(page: Page, panel: InvoicePanel) {
   await expect(dialog.getByTestId("invoice-detail-view")).toBeVisible();
   const frame = dialog.getByTestId(`invoice-panel-${panel}`);
   if (await frame.isVisible()) return;
+  // HU-120: a panel is a sheet over the dialog; another one still open would cover the buttons.
+  const scrim = dialog.getByTestId("invoice-panel-scrim");
+  if (await scrim.isVisible()) await scrim.click({ position: { x: 5, y: 5 } });
   if (panel === "share") {
     await dialog.getByTestId("invoice-share-button").click();
   } else {
@@ -182,9 +185,17 @@ export async function openInvoiceSifenTab(page: Page) {
   await expect(dialog.getByTestId("sifen-tab-status")).toBeVisible();
 }
 
-/** The invoice detail has a single view now: this only checks it is the one showing. */
+/**
+ * The invoice detail has a single view: this checks it is the one showing and, HU-120, closes the
+ * panel sheet that may still be over it (the sheet's scrim would block the detail's own buttons).
+ */
 export async function openInvoiceMainTab(page: Page) {
   await expect(page.getByTestId("invoice-detail-view")).toBeVisible();
+  const scrim = page.getByRole("dialog").last().getByTestId("invoice-panel-scrim");
+  if (await scrim.isVisible()) {
+    await scrim.click({ position: { x: 5, y: 5 } });
+    await expect(scrim).toHaveCount(0);
+  }
 }
 
 /** Opens the per-service «Item discount» section of a line of the new invoice (the professional is always visible). */
