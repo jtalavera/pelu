@@ -12,7 +12,7 @@ import {
   setTenantFeatureFlag,
 } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
-import { goToInvoiceHistory, openInvoiceSifenTab, searchInvoiceHistory, showPaymentAmounts } from "../fixtures/billing";
+import { goToInvoiceHistory, openInvoiceMainTab, openInvoiceSifenTab, searchInvoiceHistory, showPaymentAmounts } from "../fixtures/billing";
 import { selectVoidingTab, unfoldSifen } from "../fixtures/ui";
 
 const DEMO_TENANT_ID = 1;
@@ -306,6 +306,9 @@ test.describe("Issue #175 · SIFEN — corregir y reenviar una factura rechazada
 
     const dialog = page.getByRole("dialog");
     await openInvoiceSifenTab(page);
+    // HU-120: the technical detail is a sheet over the invoice; the «corregir y reenviar» section
+    // is on the invoice itself, so the sheet is closed before using it.
+    await openInvoiceMainTab(page);
     const resolve = dialog.getByTestId("sifen-tab-correct-resend");
     await expect(resolve.getByTestId("sifen-correct-resend-button")).toBeVisible();
     await expect(resolve.getByTestId("sifen-nullify-number-button")).toBeVisible();

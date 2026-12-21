@@ -4142,7 +4142,16 @@
           },
           "moreActions": "Más acciones",
           "technicalDetail": "Detalle técnico",
-          "processingNote": "Se está enviando a SIFEN. Esta pantalla se actualiza sola.",
+          "processingNote": "Enviando a SIFEN · esta pantalla se actualiza sola",
+          "approvedNote": "SIFEN validó el comprobante",
+          "panels": {
+            "share": "Compartir comprobante",
+            "void": "Anular comprobante",
+            "cancel": "Cancelar ante SIFEN",
+            "revalidate": "Revalidar con SIFEN",
+            "identify": "Identificar al cliente",
+            "tech": "Detalle técnico"
+          },
           "title": "Comprobante #{{number}}",
           "loading": "Cargando…",
           "loadError": "No se pudo cargar el comprobante.",

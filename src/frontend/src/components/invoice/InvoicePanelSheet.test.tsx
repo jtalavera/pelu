@@ -1,0 +1,47 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "../../test/renderWithTour";
+import { I18nextProvider } from "react-i18next";
+import { ThemeProvider } from "@design-system";
+import i18n from "../../i18n";
+import { InvoicePanelSheet } from "./InvoicePanelSheet";
+
+function renderSheet(onClose: () => void, onOuterKey?: (e: KeyboardEvent) => void) {
+  if (onOuterKey) document.addEventListener("keydown", onOuterKey);
+  return render(
+    <I18nextProvider i18n={i18n}>
+      <ThemeProvider>
+        <div className="relative">
+          <InvoicePanelSheet panel="share" onClose={onClose}>
+            <input aria-label="correo" />
+          </InvoicePanelSheet>
+        </div>
+      </ThemeProvider>
+    </I18nextProvider>,
+  );
+}
+
+describe("InvoicePanelSheet (HU-120)", () => {
+  beforeEach(() => {
+    void i18n.changeLanguage("es");
+  });
+  afterEach(() => cleanup());
+
+  it("renders the panel in a labelled sheet and closes from ✕ and from the scrim", () => {
+    const onClose = vi.fn();
+    renderSheet(onClose);
+    expect(screen.getByTestId("invoice-panel-share").getAttribute("aria-label")).toBe("Compartir comprobante");
+    fireEvent.click(screen.getByTestId("invoice-panel-close-share"));
+    fireEvent.click(screen.getByTestId("invoice-panel-scrim"));
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("Escape closes only the sheet (the dialog behind never hears it)", () => {
+    const onClose = vi.fn();
+    const outer = vi.fn();
+    renderSheet(onClose, outer);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(outer).not.toHaveBeenCalled();
+    document.removeEventListener("keydown", outer);
+  });
+});
