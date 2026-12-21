@@ -175,6 +175,11 @@ class AppointmentReminderServiceTest {
   }
 
   private static ReminderContext contextWithDeadline(long tenantId, Instant changeDeadline) {
+    return contextWithDeadline(tenantId, Instant.now(), changeDeadline);
+  }
+
+  private static ReminderContext contextWithDeadline(
+      long tenantId, Instant startAt, Instant changeDeadline) {
     return new ReminderContext(
         tenantId,
         "Demo Salon",
@@ -182,7 +187,7 @@ class AppointmentReminderServiceTest {
         "Maria Lopez",
         "Corte",
         "Ana Gomez",
-        Instant.now(),
+        startAt,
         "https://app.example.com/r/demo/turno/abc.def",
         false,
         changeDeadline);
@@ -190,12 +195,17 @@ class AppointmentReminderServiceTest {
 
   /** The emails that carry the link say until when she can still change or cancel from it. */
   @Test
-  void email_withALink_printsTheDeadlineInTheSalonsLocalTime() {
+  void email_withALink_printsTheDeadlineInTheSalonsLocalTimeWithWeekdayDayPartAndHoursBefore() {
     Instant deadline = Instant.parse("2031-03-05T15:00:00Z");
     when(appointmentRepository.findDueForReminder(any(), any(), any()))
         .thenReturn(List.of(appointmentStub(44L)));
     when(persistenceService.resolveReminderContext(44L))
-        .thenReturn(contextWithDeadline(44L, deadline));
+        .thenReturn(contextWithDeadline(44L, deadline.plus(Duration.ofHours(12)), deadline));
+    when(messageSource.getMessage(
+            eq("email.appointmentReminder.dayPart.afternoon"),
+            any(Object[].class),
+            any(Locale.class)))
+        .thenReturn("de la tarde");
 
     scheduler.sendDueReminders();
 
@@ -205,11 +215,51 @@ class AppointmentReminderServiceTest {
         .getMessage(eq("email.appointmentReminder.deadline"), args.capture(), any(Locale.class));
     assertThat(args.getValue())
         .containsExactly(
-            java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy").format(local),
-            java.time.format.DateTimeFormatter.ofPattern("HH:mm").format(local));
+            local
+                    .getDayOfWeek()
+                    .getDisplayName(java.time.format.TextStyle.FULL, Locale.forLanguageTag("es-PY"))
+                + " "
+                + java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy").format(local),
+            java.time.format.DateTimeFormatter.ofPattern("HH:mm").format(local),
+            "de la tarde",
+            12L);
     verify(messageSource, never())
         .getMessage(
             eq("email.appointmentReminder.deadlinePassed"), any(Object[].class), any(Locale.class));
+  }
+
+  /** A plazo of 0 hours means «until the turno starts»: no «0 horas antes» sentence. */
+  @Test
+  void email_withADeadlineAtTheStartOfTheTurno_usesTheAtStartSentence() {
+    Instant start = Instant.parse("2031-03-05T15:00:00Z");
+    when(appointmentRepository.findDueForReminder(any(), any(), any()))
+        .thenReturn(List.of(appointmentStub(47L)));
+    when(persistenceService.resolveReminderContext(47L))
+        .thenReturn(contextWithDeadline(47L, start, start));
+
+    scheduler.sendDueReminders();
+
+    verify(messageSource)
+        .getMessage(
+            eq("email.appointmentReminder.deadlineAtStart"),
+            any(Object[].class),
+            any(Locale.class));
+    verify(messageSource, never())
+        .getMessage(
+            eq("email.appointmentReminder.deadline"), any(Object[].class), any(Locale.class));
+  }
+
+  @Test
+  void dayPartKey_splitsTheClockIntoDawnMorningAfternoonAndNight() {
+    assertThat(AppointmentReminderService.dayPartKey(0)).isEqualTo("dawn");
+    assertThat(AppointmentReminderService.dayPartKey(2)).isEqualTo("dawn");
+    assertThat(AppointmentReminderService.dayPartKey(5)).isEqualTo("dawn");
+    assertThat(AppointmentReminderService.dayPartKey(6)).isEqualTo("morning");
+    assertThat(AppointmentReminderService.dayPartKey(11)).isEqualTo("morning");
+    assertThat(AppointmentReminderService.dayPartKey(12)).isEqualTo("afternoon");
+    assertThat(AppointmentReminderService.dayPartKey(18)).isEqualTo("afternoon");
+    assertThat(AppointmentReminderService.dayPartKey(19)).isEqualTo("night");
+    assertThat(AppointmentReminderService.dayPartKey(23)).isEqualTo("night");
   }
 
   @Test

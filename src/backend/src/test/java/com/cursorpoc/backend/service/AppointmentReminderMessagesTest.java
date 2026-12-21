@@ -44,25 +44,78 @@ class AppointmentReminderMessagesTest {
         deadlineLine);
   }
 
+  private static final Locale ES = Locale.forLanguageTag("es-PY");
+
+  private String dayPart(String key, Locale locale) {
+    return render("email.appointmentReminder.dayPart." + key, locale);
+  }
+
   @Test
-  void spanish_deadlineSentence_namesTheDateAndTheTime() {
+  void spanish_deadlineSentence_namesTheWeekdayTheTwentyFourHourClockTheDayPartAndTheHoursBefore() {
     String line =
         render(
             "email.appointmentReminder.deadline",
-            Locale.forLanguageTag("es-PY"),
-            "20/12/2026",
-            "02:00");
+            ES,
+            "domingo 21/12/2026",
+            "02:00",
+            dayPart("dawn", ES),
+            12L);
 
     assertThat(line)
-        .contains("hasta el 20/12/2026 a las 02:00")
+        .contains(
+            "hasta el domingo 21/12/2026 a las 02:00 hs de la madrugada (12 horas antes de tu turno)")
         .contains("reprogramar o cancelar")
         .contains("contactá al salón");
   }
 
   @Test
+  void spanish_oneHourBeforeIsSingular() {
+    String line =
+        render(
+            "email.appointmentReminder.deadline",
+            ES,
+            "lunes 22/12/2026",
+            "13:00",
+            dayPart("afternoon", ES),
+            1L);
+
+    assertThat(line).contains("a las 13:00 hs de la tarde (1 hora antes de tu turno)");
+  }
+
+  @Test
+  void spanish_aDeadlineAtTheStartOfTheTurnoSaysSo() {
+    String line =
+        render(
+            "email.appointmentReminder.deadlineAtStart",
+            ES,
+            "lunes 22/12/2026",
+            "14:00",
+            dayPart("afternoon", ES));
+
+    assertThat(line)
+        .contains("a las 14:00 hs de la tarde, cuando empieza tu turno")
+        .doesNotContain("horas antes");
+  }
+
+  @Test
+  void spanish_everyPartOfTheDayHasItsWords() {
+    assertThat(dayPart("dawn", ES)).isEqualTo("de la madrugada");
+    assertThat(dayPart("morning", ES)).isEqualTo("de la mañana");
+    assertThat(dayPart("afternoon", ES)).isEqualTo("de la tarde");
+    assertThat(dayPart("night", ES)).isEqualTo("de la noche");
+  }
+
+  @Test
   void spanish_bothBodiesShowTheLinkAndTheDeadlineLine() {
-    Locale es = Locale.forLanguageTag("es-PY");
-    String line = render("email.appointmentReminder.deadline", es, "20/12/2026", "02:00");
+    Locale es = ES;
+    String line =
+        render(
+            "email.appointmentReminder.deadline",
+            es,
+            "domingo 21/12/2026",
+            "02:00",
+            dayPart("dawn", es),
+            12L);
 
     for (String key :
         new String[] {
@@ -83,9 +136,17 @@ class AppointmentReminderMessagesTest {
   @Test
   void english_bodiesAndSentencesAreTranslated() {
     String line =
-        render("email.appointmentReminder.deadline", Locale.ENGLISH, "20/12/2026", "02:00");
+        render(
+            "email.appointmentReminder.deadline",
+            Locale.ENGLISH,
+            "Sunday 21/12/2026",
+            "02:00",
+            dayPart("dawn", Locale.ENGLISH),
+            12L);
 
-    assertThat(line).contains("until 20/12/2026 at 02:00").contains("contact the salon");
+    assertThat(line)
+        .contains("until Sunday 21/12/2026 at 02:00 in the early morning (12 hours before")
+        .contains("contact the salon");
     assertThat(body("email.appointmentReminder.bodyConfirm", Locale.ENGLISH, line))
         .contains(LINK)
         .contains(line);

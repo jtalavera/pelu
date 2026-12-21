@@ -11,6 +11,7 @@ import com.cursorpoc.backend.whatsapp.WhatsAppReminderNotifier;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
+import java.time.format.TextStyle;
 import java.util.List;
 import java.util.Locale;
 import org.slf4j.Logger;
@@ -139,11 +140,43 @@ public class AppointmentReminderService {
       return messageSource.getMessage(
           "email.appointmentReminder.deadlinePassed", new Object[] {}, REMINDER_LOCALE);
     }
+    // HU-116: «02:00» alone reads like a typo for a turno in the afternoon, so the sentence also
+    // names the weekday, the part of the day and how long before the turno the deadline falls.
     var local = context.changeDeadline().atZone(timeProperties.zoneId());
+    String day =
+        local.getDayOfWeek().getDisplayName(TextStyle.FULL, REMINDER_LOCALE)
+            + " "
+            + DATE_FORMAT.format(local);
+    String dayPart =
+        messageSource.getMessage(
+            "email.appointmentReminder.dayPart." + dayPartKey(local.getHour()),
+            new Object[] {},
+            REMINDER_LOCALE);
+    long hoursBefore =
+        Math.max(0, Duration.between(context.changeDeadline(), context.startAt()).toHours());
+    if (hoursBefore == 0) {
+      return messageSource.getMessage(
+          "email.appointmentReminder.deadlineAtStart",
+          new Object[] {day, TIME_FORMAT.format(local), dayPart},
+          REMINDER_LOCALE);
+    }
     return messageSource.getMessage(
         "email.appointmentReminder.deadline",
-        new Object[] {DATE_FORMAT.format(local), TIME_FORMAT.format(local)},
+        new Object[] {day, TIME_FORMAT.format(local), dayPart, hoursBefore},
         REMINDER_LOCALE);
+  }
+
+  /**
+   * The part of the day a 24-hour clock hour belongs to (so «02:00» is read as the small hours).
+   */
+  static String dayPartKey(int hour) {
+    if (hour < 6) {
+      return "dawn";
+    }
+    if (hour < 12) {
+      return "morning";
+    }
+    return hour < 19 ? "afternoon" : "night";
   }
 
   private void sendReminder(long appointmentId, Instant now) {
