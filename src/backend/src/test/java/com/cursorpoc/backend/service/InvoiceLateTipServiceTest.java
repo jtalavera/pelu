@@ -14,6 +14,8 @@ import com.cursorpoc.backend.domain.Invoice;
 import com.cursorpoc.backend.domain.InvoiceLateTip;
 import com.cursorpoc.backend.domain.InvoiceTip;
 import com.cursorpoc.backend.domain.Professional;
+import com.cursorpoc.backend.domain.ServiceRecord;
+import com.cursorpoc.backend.domain.ServiceRecordTip;
 import com.cursorpoc.backend.domain.Tenant;
 import com.cursorpoc.backend.domain.enums.CardBrand;
 import com.cursorpoc.backend.domain.enums.InvoiceStatus;
@@ -277,6 +279,24 @@ class InvoiceLateTipServiceTest {
     assertThat(late.cashSessionOpen()).isTrue();
     assertThat(response.items().get(2).voided()).isTrue();
     assertThat(response.items().get(0).paymentMethod()).isNull();
+  }
+
+  @Test
+  void list_includesTheTipsKeptOnTheFichaOfAnInvoiceGeneratedFromIt() {
+    ServiceRecord record = new ServiceRecord();
+    ServiceRecordTip fichaTip = new ServiceRecordTip();
+    fichaTip.setServiceRecord(record);
+    fichaTip.setProfessional(laura);
+    fichaTip.setAmount(new BigDecimal("8000.00"));
+    record.getTips().add(fichaTip);
+    invoice.setServiceRecord(record);
+
+    InvoiceTipsResponse response = service.list(1L, 30L);
+
+    assertThat(response.total()).isEqualByComparingTo("8000.00");
+    assertThat(response.items()).hasSize(1);
+    assertThat(response.items().get(0).source()).isEqualTo("ISSUANCE");
+    assertThat(response.items().get(0).professionalId()).isEqualTo(20L);
   }
 
   @Test

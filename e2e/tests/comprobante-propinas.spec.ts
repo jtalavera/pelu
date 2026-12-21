@@ -137,7 +137,21 @@ test("desde una ficha: las propinas se precargan, se pueden corregir y reemplaza
   await showPaymentAmounts(page);
   // Issue #384: the payment covers the 110.000 invoiced plus the (corrected) 6.000 tip.
   await expect(page.locator("#pay-amount-0")).toHaveValue("116.000");
-  await clickIssueInvoiceAndExpectSuccess(page);
+  const issued = await clickIssueInvoiceAndExpectSuccess(page);
+
+  // «Comprobante emitido»: the tip kept on the ficha counts as registered, not «Pendiente».
+  const panel = page.getByTestId("invoice-tips");
+  await expect(panel).toBeVisible({ timeout: 15_000 });
+  await expect(panel).toHaveAttribute("data-state", "registered");
+  const tips = await apiGetJson<{ total: number; items: { source: string; professionalId: number; amount: number }[] }>(
+    request,
+    w.adminToken,
+    `/api/invoices/${issued.id}/tips`,
+  );
+  expect(Number(tips.total)).toBe(6000);
+  expect(tips.items).toHaveLength(1);
+  expect(tips.items[0].source).toBe("ISSUANCE");
+  expect(tips.items[0].professionalId).toBe(w.ana.id);
 
   const closed = await apiGetJson<{ status: string; tips: { professionalId: number; amount: number }[] }>(
     request,

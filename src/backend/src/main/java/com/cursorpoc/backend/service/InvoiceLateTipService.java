@@ -6,6 +6,7 @@ import com.cursorpoc.backend.domain.Invoice;
 import com.cursorpoc.backend.domain.InvoiceLateTip;
 import com.cursorpoc.backend.domain.InvoiceTip;
 import com.cursorpoc.backend.domain.Professional;
+import com.cursorpoc.backend.domain.ServiceRecordTip;
 import com.cursorpoc.backend.domain.enums.CardBrand;
 import com.cursorpoc.backend.domain.enums.InvoiceStatus;
 import com.cursorpoc.backend.domain.enums.PaymentMethod;
@@ -208,23 +209,17 @@ public class InvoiceLateTipService {
     List<InvoiceTipItemResponse> items = new ArrayList<>();
     BigDecimal total = BigDecimal.ZERO;
     for (InvoiceTip t : invoice.getTips()) {
-      items.add(
-          new InvoiceTipItemResponse(
-              "ISSUANCE",
-              null,
-              t.getProfessional().getId(),
-              t.getProfessional().getDisplayName(),
-              t.getAmount(),
-              null,
-              null,
-              null,
-              null,
-              null,
-              false,
-              null,
-              null,
-              false));
+      items.add(issuanceItem(t.getProfessional(), t.getAmount()));
       total = total.add(t.getAmount());
+    }
+    // An invoice generated from a ficha keeps the tips typed on the comprobante on the ficha
+    // itself (InvoiceService.applyTips), never on the invoice: list them too, or the panel shows
+    // «Pendiente» for an invoice whose tip is already registered.
+    if (invoice.getServiceRecord() != null) {
+      for (ServiceRecordTip t : invoice.getServiceRecord().getTips()) {
+        items.add(issuanceItem(t.getProfessional(), t.getAmount()));
+        total = total.add(t.getAmount());
+      }
     }
     for (InvoiceLateTip t : invoiceLateTipRepository.findByInvoice(invoice.getId(), tenantId)) {
       items.add(
@@ -256,6 +251,24 @@ public class InvoiceLateTipService {
         total,
         open.map(CashSession::getId).orElse(null),
         open.map(CashSession::getOpenedAt).orElse(null));
+  }
+
+  private static InvoiceTipItemResponse issuanceItem(Professional professional, BigDecimal amount) {
+    return new InvoiceTipItemResponse(
+        "ISSUANCE",
+        null,
+        professional.getId(),
+        professional.getDisplayName(),
+        amount,
+        null,
+        null,
+        null,
+        null,
+        null,
+        false,
+        null,
+        null,
+        false);
   }
 
   private static PaymentMethod parseMethod(String value) {
