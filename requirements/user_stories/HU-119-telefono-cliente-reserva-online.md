@@ -15,8 +15,8 @@ La reserva online guardaba el celular en formato internacional (`+595982402579`)
    número de WhatsApp del consentimiento y el contacto del turno siguen en formato internacional.
 2. Al abrir una ficha que ya quedó con `+595…`, el formulario la muestra como `(0982) 402-579` y se puede guardar sin error de
    teléfono.
-3. Una migración (V137) reescribe al formato local las fichas existentes con la forma exacta `+5959XXXXXXXX`; cualquier otro valor
-   queda igual (números de otros países, fijos, ya formateados).
+3. No se modifican los datos ya guardados: las fichas antiguas con `+595…` quedan como están en la base y solo se convierten al
+   abrirlas en el formulario (criterio 2).
 4. Las búsquedas por teléfono y el consentimiento de WhatsApp siguen funcionando: comparan el número normalizado, no el texto.
 
 ## Verificación
