@@ -179,14 +179,16 @@ test.describe("Issue #155 · Cambios varios", () => {
     });
 
     await loginAsDemo(page);
+    // The day's appointments live in «Today» (Hoy), next to the Overview.
+    await page.goto("/app/hoy");
     const row = page.getByRole("button", { name: new RegExp(client.fullName) });
     await expect(row).toBeVisible({ timeout: 20_000 });
     await row.click();
-    // Since the Inicio redesign the detail opens right there, without going to the Calendar.
+    // The detail opens right there, without going to the Calendar.
     await expect(page.getByRole("dialog", { name: "Appointment detail" })).toBeVisible({
       timeout: 15_000,
     });
-    await expect(page).toHaveURL(/\/app\/?$/);
+    await expect(page).toHaveURL(/\/app\/hoy$/);
   });
 
   // Redesign: the "Unnamed invoice" checkbox is gone — an invoice with no client is "No name" by

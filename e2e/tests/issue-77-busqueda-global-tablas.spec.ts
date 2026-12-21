@@ -346,21 +346,19 @@ test.describe("Issue #77 · Services and billing history searches are global", (
     await page.goto("/app/billing");
     await goToInvoiceHistory(page);
     await page.waitForTimeout(600);
-    await expect(page.getByText(target.invoiceNumberFormatted, { exact: true })).toHaveCount(0);
+    // The history row shows the number as «No. 0000100» (label + number in one element).
+    const targetNumber = page.getByText(new RegExp(`\\b${target.invoiceNumberFormatted}$`));
+    await expect(targetNumber).toHaveCount(0);
 
     // Full zero-padded number (as displayed) must find the invoice via exact match.
     await searchInvoiceHistory(page, target.invoiceNumberFormatted);
     await page.waitForTimeout(600);
-    await expect(
-      page.getByText(target.invoiceNumberFormatted, { exact: true }).first(),
-    ).toBeVisible({ timeout: 10_000 });
+    await expect(targetNumber.first()).toBeVisible({ timeout: 10_000 });
 
     // Unpadded digits (as a user would naturally type them) must also match.
     const unpadded = String(Number(target.invoiceNumberFormatted));
     await searchInvoiceHistory(page, unpadded);
     await page.waitForTimeout(600);
-    await expect(
-      page.getByText(target.invoiceNumberFormatted, { exact: true }).first(),
-    ).toBeVisible({ timeout: 10_000 });
+    await expect(targetNumber.first()).toBeVisible({ timeout: 10_000 });
   });
 });

@@ -905,7 +905,7 @@ test("Issue #63 · cambiar método de pago de Efectivo a Transferencia no borra 
 
 // ─── Issue #66 ────────────────────────────────────────────────────────────────
 
-test("Issue #66 · botón Emitir se habilita al completar cliente e ítem (sin ingresar monto manualmente)", async ({
+test("Issue #66 · botón Emitir lleva a lo que falta y queda sin errores al completar cliente e ítem (sin ingresar monto manualmente)", async ({
   page,
   request,
 }) => {
@@ -920,19 +920,27 @@ test("Issue #66 · botón Emitir se habilita al completar cliente e ítem (sin i
   await page.getByRole("button", { name: "New Invoice" }).click();
 
   const issueBtn = page.getByRole("button", { name: "Issue invoice" });
-  await expect(issueBtn).toBeDisabled({ timeout: 10_000 });
+  // «Emitir» is always clickable: with nothing loaded it takes you to the items search.
+  await expect(issueBtn).toBeEnabled({ timeout: 10_000 });
+  await issueBtn.click();
+  await expect(page.locator("#billing-line-svc-0")).toBeFocused();
 
   // Select client
   await page.getByLabel("Search or select client").fill(client.fullName.slice(0, 8));
   await page.getByRole("button", { name: client.fullName, exact: false }).click();
-  await expect(issueBtn).toBeDisabled();
+  await issueBtn.click();
+  await expect(page.locator("#billing-line-svc-0")).toBeFocused();
 
-  // Select service — the amount auto-fills; the payment method starts empty (issue #284), so the
-  // button stays disabled until it is chosen, and then enables.
+  // Select service — the amount auto-fills; the payment method starts empty (issue #284), so
+  // «Emitir» takes you to the payment methods until one is chosen.
   await pickServiceLine(page, seed.serviceFullName, 0);
   await showPaymentAmounts(page);
   await expect(page.locator("#pay-amount-0")).not.toHaveValue("", { timeout: 5_000 });
-  await expect(issueBtn).toBeDisabled();
+  await issueBtn.click();
+  // With the amounts shown, the payment method is the select of the row.
+  await expect(page.locator("#pay-method-0")).toBeFocused();
+  await expect(page.locator("#pay-method-err-0")).toBeVisible();
   await choosePaymentMethod(page, "CASH");
+  await expect(page.locator("#pay-method-err-0")).toHaveCount(0);
   await expect(issueBtn).toBeEnabled({ timeout: 5_000 });
 });

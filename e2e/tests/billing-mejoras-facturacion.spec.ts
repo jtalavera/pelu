@@ -462,9 +462,14 @@ test.describe("8 · Ítems: cantidad, precio, profesional y total alineados", ()
     expect(Math.abs(qty.y - pro.y)).toBeLessThan(1);
     expect(Math.abs(qty.height - pro.height)).toBeLessThan(1);
 
-    // The row total is vertically centred on the fields.
-    const total = (await page.getByTestId("line-total-0").boundingBox())!;
+    // The row total is vertically centred on the fields. The total carries a top padding that
+    // lowers its text, so the centre of its text (not of its padded box) is what is compared.
+    const totalTextCentre = await page.getByTestId("line-total-0").evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const padTop = parseFloat(getComputedStyle(el).paddingTop) || 0;
+      return box.top + padTop + (box.height - padTop) / 2;
+    });
     const fieldsCentre = qty.y + qty.height / 2;
-    expect(Math.abs(total.y + total.height / 2 - fieldsCentre)).toBeLessThan(3);
+    expect(Math.abs(totalTextCentre - fieldsCentre)).toBeLessThan(3);
   });
 });

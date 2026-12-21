@@ -108,12 +108,15 @@ test("AC1 · AC2 · AC3 · «Para revisar» es un solo panel con una fila por av
   await expect(page.getByTestId("home-review-noPercent-action")).not.toHaveClass(FILLED);
   await expect(page.getByTestId("home-review-drafts-action")).not.toHaveClass(FILLED);
 
-  // The rows fill the panel (no gap on the right) and the button is at the far end of each row.
+  // The rows fill the panel (no gap on the right) and each button stays inside its row (HU-96: the
+  // panel is a side column, so on a normal screen the button sits under the text of the row).
   const panel = await page.getByTestId("home-review").locator("ul").boundingBox();
   const first = await rows.nth(0).boundingBox();
   const button = await page.getByTestId("home-review-lines-action").boundingBox();
   expect(Math.abs(first!.width - panel!.width)).toBeLessThanOrEqual(2);
-  expect(button!.x + button!.width).toBeGreaterThan(panel!.x + panel!.width - 40);
+  expect(button!.x).toBeGreaterThanOrEqual(first!.x);
+  expect(button!.x + button!.width).toBeLessThanOrEqual(first!.x + first!.width);
+  expect(button!.y + button!.height).toBeLessThanOrEqual(first!.y + first!.height);
   expect(button!.height).toBeGreaterThanOrEqual(44);
 
   // Every button still leads where it did.

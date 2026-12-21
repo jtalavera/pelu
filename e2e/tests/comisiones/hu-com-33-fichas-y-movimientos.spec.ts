@@ -263,7 +263,7 @@ test("AC9 · Equipo: la tarjeta empieza por el nombre (sin iniciales) y solo dic
   await expect(page.getByTestId("commission-professional")).toBeVisible();
 });
 
-test("AC9 · tampoco hay iniciales en Liquidar, Inicio ni en el encabezado de la ficha", async ({ page, request }) => {
+test("AC9 · tampoco hay iniciales en Liquidar ni en el encabezado de la ficha, e Inicio muestra el nombre completo", async ({ page, request }) => {
   await recalculatedNoRetention(request); // with a group set up, Inicio shows the team list
   await loginAdminUi(page, w);
   const initials = w.ana.name.slice(0, 2).toUpperCase();
@@ -275,9 +275,11 @@ test("AC9 · tampoco hay iniciales en Liquidar, Inicio ni en el encabezado de la
   expect(await lines(row)).not.toContain(initials);
 
   await page.getByTestId("commissions-nav-home").click();
+  // Inicio (HU-96): each card has a decorative avatar (aria-hidden) with the initials, but the
+  // professional is always identified by her full name, as a link to her ficha.
   const home = page.getByTestId("home-team-row").filter({ hasText: w.ana.name });
   await expect(home).toBeVisible();
-  expect((await lines(home))[0].toUpperCase()).toBe(w.ana.name.toUpperCase());
+  await expect(home.getByRole("link", { name: w.ana.name, exact: true })).toBeVisible();
 
   await openCommissions(page);
   await openProfessional(page, w.ana.name, "summary");
