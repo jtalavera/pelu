@@ -3105,6 +3105,8 @@
         "allAttended": "No quedan turnos por atender o cobrar.",
         "chargedTitle": "Cobrados",
         "chargedHint": "Ya tienen comprobante",
+        "unattendedTitle": "Sin atender",
+        "unattendedHint": "Cancelados o no asistió",
         "nowTag": "ahora",
         "moreRecords": "Fichas de hoy",
         "moreOccupancy": "Ocupación por profesional",

@@ -183,9 +183,51 @@ describe("DashboardPage · Turnos de hoy (por atender o cobrar, cobrados plegado
     // The completed one without a comprobante stays visible, marked as not charged.
     const pedro = screen.getAllByTestId("dashboard-appointment-row").find((r) => r.textContent?.includes("PEDRO"));
     expect(pedro?.querySelector('[data-testid="dashboard-appointment-uncharged-tag"]')?.textContent).toContain("not charged");
-    // The title counts what is on view; the fold counts the charged ones.
-    expect(screen.getByTestId("dashboard-appointments-count").textContent).toBe("3");
+    // HU-122: the title counts the same turnos as «N turnos hoy» (to attend + charged); the fold counts the charged ones.
+    expect(screen.getByTestId("dashboard-appointments-count").textContent).toBe("4");
     expect(screen.getByTestId("dashboard-appointments-charged-count").textContent).toBe("1");
+    expect(screen.queryByTestId("dashboard-appointments-unattended")).toBeNull();
+  });
+
+  it("(HU-122) cancelled and no-show turnos leave the title count and the main group: they wait folded in «Not attended»", async () => {
+    listAppointmentsMock.mockResolvedValue([
+      appt(1, 8, "ANA DUARTE", "COMPLETED", 501), // charged
+      appt(2, 9, "PEDRO LÓPEZ", "COMPLETED", null), // completed, not charged yet
+      appt(3, 10, "TANIA NUÑEZ Z", "NO_SHOW", null),
+      appt(4, 12, "LUCÍA GÓMEZ", "CANCELLED", null),
+      appt(5, 13, "MARTA ROJAS", "CANCELLED", null),
+    ]);
+    renderPage();
+    await screen.findAllByTestId("dashboard-appointment-row");
+    // On view: only what is still to attend or charge.
+    const rows = screen.getAllByTestId("dashboard-appointment-row").map((r) => r.textContent ?? "");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toContain("PEDRO");
+    // 1 to charge + 1 charged = 2 turnos that count; 3 are not attended.
+    expect(screen.getByTestId("dashboard-appointments-count").textContent).toBe("2");
+    expect(screen.getByTestId("dashboard-appointments-unattended-count").textContent).toBe("3");
+    expect(screen.getByTestId("dashboard-appointments-unattended-toggle").getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByTestId("dashboard-appointments-unattended-list")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("dashboard-appointments-unattended-toggle"));
+    const list = await screen.findByTestId("dashboard-appointments-unattended-list");
+    expect(list.textContent).toContain("TANIA");
+    expect(list.textContent).toContain("LUCÍA");
+    expect(list.textContent).toContain("MARTA");
+  });
+
+  it("(HU-122) the search opens «Not attended» by itself when the match is a cancelled turno", async () => {
+    listAppointmentsMock.mockResolvedValue([
+      appt(2, 9, "PEDRO LÓPEZ", "COMPLETED", null),
+      appt(4, 12, "LUCÍA GÓMEZ", "CANCELLED", null),
+    ]);
+    renderPage();
+    await screen.findAllByTestId("dashboard-appointment-row");
+    fireEvent.change(screen.getByLabelText(/filter list/i), { target: { value: "lucía" } });
+    const list = await screen.findByTestId("dashboard-appointments-unattended-list");
+    expect(list.textContent).toContain("LUCÍA");
+    // The title keeps counting the real turnos, not the search result.
+    expect(screen.getByTestId("dashboard-appointments-count").textContent).toBe("1");
   });
 
   it("the «Charged» fold opens to show the charged turnos with their mark", async () => {

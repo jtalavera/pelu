@@ -3105,6 +3105,8 @@
         "allAttended": "No appointments left to attend or charge.",
         "chargedTitle": "Charged",
         "chargedHint": "Already have a comprobante",
+        "unattendedTitle": "Not attended",
+        "unattendedHint": "Cancelled or no-show",
         "nowTag": "now",
         "moreRecords": "Today's service records",
         "moreOccupancy": "Occupancy by professional",
