@@ -453,7 +453,7 @@ describe("InvoiceTipsPanel (HU-73)", () => {
   });
 });
 
-describe("InvoiceTipsPanel · variant «line» (HU-107)", () => {
+describe("InvoiceTipsPanel · variant «line» (HU-107, HU-121)", () => {
   beforeEach(() => {
     void i18n.changeLanguage("en");
     role = "ADMIN";
@@ -464,10 +464,11 @@ describe("InvoiceTipsPanel · variant «line» (HU-107)", () => {
   });
   afterEach(() => cleanup());
 
-  it("is one line («Tip · not registered») with no card, no toggle and no form on view", async () => {
+  it("is one link («+ Register tip») with no chip, no sheet and no form on view while there is no tip", async () => {
     renderPanel({ variant: "line" });
-    expect((await screen.findByTestId("invoice-tips-empty")).textContent).toContain("Tip · not registered");
+    expect(await screen.findByTestId("invoice-tips-empty")).toBeTruthy();
     expect(screen.getByTestId("invoice-tips-open-form").textContent).toBe("+ Register tip");
+    expect(screen.queryByTestId("invoice-tips-chip")).toBeNull();
     expect(screen.queryByTestId("invoice-tips-toggle")).toBeNull();
     expect(screen.queryByTestId("invoice-tips-form")).toBeNull();
   });
@@ -483,7 +484,7 @@ describe("InvoiceTipsPanel · variant «line» (HU-107)", () => {
     expect(addInvoiceTips).not.toHaveBeenCalled();
   });
 
-  it("registers from the dialog, closes it and lists the tip as a line", async () => {
+  it("registers from the dialog, closes it and shows the soft chip with the tip, with the sheet open on who got it", async () => {
     addInvoiceTips.mockResolvedValue(tips([item({ amount: 10000 })]));
     renderPanel({ variant: "line" });
     fireEvent.click(await screen.findByTestId("invoice-tips-open-form"));
@@ -493,31 +494,45 @@ describe("InvoiceTipsPanel · variant «line» (HU-107)", () => {
     fireEvent.click(within(dialog).getByTestId("invoice-tips-submit"));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByTestId("invoice-tips").getAttribute("data-state")).toBe("registered");
-    // HU-111: the list stays folded until the person asks for it.
-    expect(screen.queryByTestId("invoice-tips-list")).toBeNull();
-    fireEvent.click(screen.getByTestId("invoice-tips-detail-toggle"));
+    expect(screen.getByTestId("invoice-tips-chip").textContent).toContain("+ 10.000 tip");
     expect(screen.getByTestId("invoice-tips-list").textContent).toContain("10.000");
     expect(screen.getByTestId("invoice-tips-open-form").textContent).toBe("+ Add another tip");
   });
 
-  it("(HU-111) folds the list by default and unfolds / folds it on demand", async () => {
+  it("(HU-121) shows only the chip until it is clicked, then the sheet with who got the tip, and closes it", async () => {
     getInvoiceTips.mockResolvedValue(tips([item({ amount: 10000 })]));
     renderPanel({ variant: "line" });
-    const toggle = await screen.findByTestId("invoice-tips-detail-toggle");
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(toggle.textContent).toContain("Show who received the tip");
+    const chip = await screen.findByTestId("invoice-tips-chip");
+    expect(chip.textContent).toContain("+ 10.000 tip");
     expect(screen.queryByTestId("invoice-tips-list")).toBeNull();
-    // Adding another tip does not need the list open.
-    expect(screen.getByTestId("invoice-tips-open-form").textContent).toBe("+ Add another tip");
+    expect(screen.queryByTestId("invoice-tips-open-form")).toBeNull();
 
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(toggle.textContent).toContain("Hide who received the tip");
-    expect(screen.getByTestId("invoice-tips-list").textContent).toContain("10.000");
-    expect(screen.getByTestId("invoice-tip-void-1")).toBeTruthy();
+    fireEvent.click(chip);
+    const sheet = await screen.findByTestId("invoice-panel-tips");
+    expect(within(sheet).getByTestId("invoice-tips-list").textContent).toContain("10.000");
+    expect(within(sheet).getByTestId("invoice-tips-open-form").textContent).toBe("+ Add another tip");
+    expect(within(sheet).getByTestId("invoice-tip-void-1")).toBeTruthy();
+    expect(sheet.textContent).toContain("not part of the invoice");
 
-    fireEvent.click(toggle);
+    fireEvent.click(screen.getByTestId("invoice-panel-close-tips"));
     expect(screen.queryByTestId("invoice-tips-list")).toBeNull();
+  });
+
+  it("(HU-121) says «Tip voided» on the chip when every tip was voided", async () => {
+    getInvoiceTips.mockResolvedValue(tips([item({ amount: 10000, voided: true })]));
+    renderPanel({ variant: "line" });
+    expect((await screen.findByTestId("invoice-tips-chip")).textContent).toContain("Tip voided");
+  });
+
+  it("(HU-121) the cash notice is one gray line with the link to the register, not an alert", async () => {
+    getInvoiceTips.mockResolvedValue(tips([item({ amount: 10000 })], { openCashSessionId: null, openCashSessionOpenedAt: null }));
+    const onGoToCash = vi.fn();
+    renderPanel({ variant: "line", onGoToCash });
+    fireEvent.click(await screen.findByTestId("invoice-tips-chip"));
+    const line = await screen.findByTestId("invoice-tips-no-cash");
+    expect(line.textContent).toContain("No cash register is open");
+    fireEvent.click(screen.getByTestId("invoice-tips-go-cash"));
+    expect(onGoToCash).toHaveBeenCalled();
   });
 
   it("(HU-109) reports the updated tips after registering", async () => {
@@ -525,7 +540,6 @@ describe("InvoiceTipsPanel · variant «line» (HU-107)", () => {
     const updated = tips([item({ amount: 10000 })]);
     addInvoiceTips.mockResolvedValue(updated);
     renderPanel({ variant: "line", onTipsChange });
-    expect(screen.queryByTestId("invoice-tips-for")).toBeNull();
     fireEvent.click(await screen.findByTestId("invoice-tips-open-form"));
     const dialog = await screen.findByRole("dialog");
     fireEvent.change(within(dialog).getAllByTestId("invoice-tips-row")[0].querySelector("input")!, {
@@ -533,7 +547,7 @@ describe("InvoiceTipsPanel · variant «line» (HU-107)", () => {
     });
     fireEvent.click(within(dialog).getByTestId("invoice-tips-submit"));
     await waitFor(() => expect(onTipsChange).toHaveBeenCalledWith(updated));
-    expect(screen.getByTestId("invoice-tips-detail-toggle")).toBeTruthy();
+    expect(screen.getByTestId("invoice-tips-chip")).toBeTruthy();
   });
 });
 

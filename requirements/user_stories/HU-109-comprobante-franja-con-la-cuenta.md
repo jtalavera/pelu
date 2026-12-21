@@ -1,5 +1,7 @@
 # HU-109 · Detalle del comprobante: la propina se nota (franja con la cuenta)
 
+> **Reemplazada por [HU-121](HU-121-comprobante-suave-propina-en-pildora.md):** la franja «Comprobante + Propina = Cobrado» se sustituyó por la pastilla de propina y su hoja. Sus pruebas Playwright se retiraron y los criterios vigentes están en HU-121.
+
 **Como** persona que abre el detalle de un comprobante que tiene propina,
 **quiero** ver de entrada cuánto fue el comprobante, cuánto la propina y cuánto se cobró en total,
 **para** no tener que deducir de una fila suelta al final de «Pagos» que había propina (opción D de los mockups).

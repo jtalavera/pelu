@@ -3914,13 +3914,12 @@
         "lineNone": "Propina · sin registrar",
         "lineAdd": "+ Registrar propina",
         "dialogTitle": "Registrar propina",
-        "stripAria": "Resumen del cobro",
-        "stripInvoice": "Comprobante",
-        "stripTip": "+ Propina",
-        "stripTotal": "= Cobrado",
         "paymentsInclude": "Incluye {{amount}} de propina",
-        "detailShow": "Ver quién recibió la propina",
-        "detailHide": "Ocultar quién recibió la propina"
+        "chip": "+ {{amount}} propina",
+        "chipVoided": "Propina anulada",
+        "sheetTitle": "Propina",
+        "sheetWho": "Quién la recibió",
+        "sheetNote": "La propina no forma parte de la factura ni del total fiscal."
       },
       "invoice": {
         "viewDetail": "Ver detalle completo",
@@ -4142,9 +4141,16 @@
           },
           "moreActions": "Más acciones",
           "technicalDetail": "Detalle técnico",
-          "processingNote": "Enviando a SIFEN · esta pantalla se actualiza sola",
-          "approvedNote": "SIFEN validó el comprobante",
+          "statusLine": {
+            "processing": "Enviando a SIFEN…",
+            "issued": "Aprobado por SIFEN",
+            "attention": "Requiere atención"
+          },
+          "invoiceLabel": "Factura",
+          "invoiceTotal": "Total de la factura",
+          "collectedWithTip": "Cobrado con propina",
           "panels": {
+            "tips": "Propina",
             "share": "Compartir comprobante",
             "void": "Anular comprobante",
             "cancel": "Cancelar ante SIFEN",

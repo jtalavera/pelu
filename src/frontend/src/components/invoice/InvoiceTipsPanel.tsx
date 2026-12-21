@@ -24,6 +24,7 @@ import {
 } from "../../pages/billing/billingShared";
 import { ACTION_BUTTON } from "../actionButtons";
 import { FieldValidationError } from "../FieldValidationError";
+import { InvoicePanelSheet } from "./InvoicePanelSheet";
 import { VoidLateTipDialog, type VoidLateTipTarget } from "./VoidLateTipDialog";
 
 type FormRow = {
@@ -88,8 +89,9 @@ export function InvoiceTipsPanel({
 }: {
   /**
    * `card` (default): a collapsible card with the form inside — the «Comprobante emitido» screen.
-   * `line` (HU-107): the invoice detail. The tips are lines of «Pagos» and the form opens in a
-   * small dialog, so the detail never grows when someone registers a tip.
+   * `line` (HU-107, HU-121): the invoice detail. Only a soft chip «+ 5.000 propina ›» sits next to
+   * the invoice amount (or «+ Registrar propina» while there is none); who received it opens in a
+   * sheet and the form in a small dialog, so the detail never grows when someone registers a tip.
    */
   variant?: "card" | "line";
   invoiceId: number;
@@ -117,8 +119,10 @@ export function InvoiceTipsPanel({
   const [tips, setTips] = useState<InvoiceTips | null>(initialTips ?? null);
   const [open, setOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
-  // HU-111: the list of who got a tip, in the invoice detail, is folded until the person asks for it.
-  const [detailOpen, setDetailOpen] = useState(false);
+  // HU-121: in the invoice detail, who got a tip lives in a sheet that rises from the chip.
+  const [sheetOpen, setSheetOpen] = useState(false);
+  // The form and the «Anular» dialog replace the sheet while they are open; closing them brings it back.
+  const [returnToSheet, setReturnToSheet] = useState(false);
   const [rows, setRows] = useState<FormRow[]>(() =>
     served.map((p) => newRow({ professionalId: String(p.id), fixedName: p.name })),
   );
@@ -206,12 +210,15 @@ export function InvoiceTipsPanel({
 
   function openForm() {
     setNotice(null);
+    setReturnToSheet(sheetOpen);
+    setSheetOpen(false);
     setFormOpen(true);
     if (rows.length === 0) loadProfessionals();
   }
 
   function closeForm() {
     setFormOpen(false);
+    setSheetOpen(returnToSheet);
     setSubmitError(null);
     setFormError(null);
     setRowErrors({});
@@ -262,6 +269,7 @@ export function InvoiceTipsPanel({
       setFormOpen(false);
       setRows(served.map((p) => newRow({ professionalId: String(p.id), fixedName: p.name })));
       setOpen(true);
+      setSheetOpen(true);
       onChanged?.();
     } catch (err) {
       setSubmitError(translateApiError(err, t, "femme.apiErrors.GENERIC"));
@@ -310,14 +318,15 @@ export function InvoiceTipsPanel({
                           variant="ghost"
                           className={`${ACTION_BUTTON} px-2 font-bold text-danger`}
                           data-testid={`invoice-tip-void-${item.id}`}
-                          onClick={() =>
+                          onClick={() => {
+                            setSheetOpen(false);
                             setVoidTarget({
                               id: item.id as number,
                               professionalName: item.professionalName,
                               amount: item.amount,
                               paymentLabel: paymentLabel(item),
-                            })
-                          }
+                            });
+                          }}
                         >
                           {t("femme.billing.invoiceTips.void")}
                         </Button>
@@ -508,38 +517,53 @@ export function InvoiceTipsPanel({
   );
 
   if (variant === "line") {
-    return (
-      <section data-testid="invoice-tips" data-state={state} className="flex flex-col gap-1">
-        {notice ? <Alert variant="success" title={notice} data-testid="invoice-tips-notice" /> : null}
-        {items.length > 0 ? (
+    const liveTotal = items.filter((i) => !i.voided).reduce((acc, i) => acc + Number(i.amount), 0);
+    const money = (n: number) => formatAmountDecimal(n.toFixed(2));
+    // One quiet gray line instead of an orange alert: «No hay caja abierta · Ir a Caja».
+    const noCashLine = noCash ? (
+      <div
+        data-testid="invoice-tips-no-cash"
+        className="flex flex-wrap items-center gap-x-2 text-sm text-ink-3"
+      >
+        <span>{t("femme.billing.invoiceTips.noCashTitle")}</span>
+        {onGoToCash ? (
           <>
-            <div className="mt-1 flex flex-col" data-testid="invoice-tips-for">
-              <button
-                type="button"
-                data-testid="invoice-tips-detail-toggle"
-                aria-expanded={detailOpen}
-                aria-controls={`invoice-tips-detail-${invoiceId}`}
-                onClick={() => setDetailOpen((o) => !o)}
-                className="flex min-h-11 w-full items-center gap-1.5 text-left text-sm font-extrabold text-primary"
-              >
-                {detailOpen ? t("femme.billing.invoiceTips.detailHide") : t("femme.billing.invoiceTips.detailShow")}
-                <span aria-hidden>{detailOpen ? "⌃" : "⌄"}</span>
-              </button>
-              {detailOpen ? <div id={`invoice-tips-detail-${invoiceId}`}>{listBlock}</div> : null}
-            </div>
-            <Button
+            <span aria-hidden>·</span>
+            <button
               type="button"
-              variant="ghost"
-              className={`${ACTION_BUTTON} self-start px-0 font-extrabold text-primary`}
-              data-testid="invoice-tips-open-form"
-              onClick={openForm}
+              data-testid="invoice-tips-go-cash"
+              className="min-h-11 font-extrabold text-primary hover:underline"
+              onClick={onGoToCash}
             >
-              {t("femme.billing.invoiceTips.addAnother")}
-            </Button>
+              {t("femme.billing.invoiceTips.goToCash")}
+            </button>
           </>
+        ) : null}
+      </div>
+    ) : null;
+    return (
+      <section data-testid="invoice-tips" data-state={state} className="flex flex-col items-end">
+        {items.length > 0 ? (
+          <button
+            type="button"
+            data-testid="invoice-tips-chip"
+            aria-haspopup="dialog"
+            aria-expanded={sheetOpen}
+            onClick={() => {
+              setNotice(null);
+              setSheetOpen(true);
+            }}
+            className={`inline-flex min-h-11 items-center gap-1 rounded-full px-3.5 text-sm font-extrabold ${
+              hasLive ? "bg-primary-lt text-primary-dk" : "bg-line text-ink-2"
+            }`}
+          >
+            {hasLive
+              ? t("femme.billing.invoiceTips.chip", { amount: money(liveTotal) })
+              : t("femme.billing.invoiceTips.chipVoided")}
+            <span aria-hidden>›</span>
+          </button>
         ) : (
-          <div className="flex min-h-11 items-center justify-between gap-3" data-testid="invoice-tips-empty">
-            <span className="text-sm text-ink-2">{t("femme.billing.invoiceTips.lineNone")}</span>
+          <div className="flex min-h-11 items-center" data-testid="invoice-tips-empty">
             <Button
               type="button"
               variant="ghost"
@@ -551,39 +575,52 @@ export function InvoiceTipsPanel({
             </Button>
           </div>
         )}
-        {noCash ? (
-          <Alert
-            variant="warning"
-            title={t("femme.billing.invoiceTips.noCashTitle")}
-            data-testid="invoice-tips-no-cash"
-          >
-            <div className="flex flex-col items-start gap-2">
-              <span>{t("femme.billing.invoiceTips.noCashBody")}</span>
-              {onGoToCash ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={ACTION_BUTTON}
-                  data-testid="invoice-tips-go-cash"
-                  onClick={onGoToCash}
-                >
-                  {t("femme.billing.invoiceTips.goToCash")}
-                </Button>
-              ) : null}
+        {sheetOpen && items.length > 0 ? (
+          <InvoicePanelSheet panel="tips" onClose={() => setSheetOpen(false)}>
+            <div className="flex flex-col gap-3" data-testid="invoice-tips-sheet">
+              <div className="flex items-baseline justify-between gap-3">
+                <h3 className="font-heading text-lg font-extrabold text-ink">
+                  {t("femme.billing.invoiceTips.sheetTitle")}
+                </h3>
+                <span className="font-heading text-lg font-extrabold tabular-nums text-ink">{money(liveTotal)}</span>
+              </div>
+              {notice ? <Alert variant="success" title={notice} data-testid="invoice-tips-notice" /> : null}
+              <div className="text-xs font-extrabold uppercase tracking-wide text-ink-3">
+                {t("femme.billing.invoiceTips.sheetWho")}
+              </div>
+              {listBlock}
+              <Button
+                type="button"
+                variant="outline"
+                className={`${ACTION_BUTTON} self-start`}
+                data-testid="invoice-tips-open-form"
+                onClick={openForm}
+              >
+                {t("femme.billing.invoiceTips.addAnother")}
+              </Button>
+              {noCashLine}
+              <Text variant="small" className="text-ink-3">
+                {t("femme.billing.invoiceTips.sheetNote")}
+              </Text>
             </div>
-          </Alert>
+          </InvoicePanelSheet>
         ) : null}
         <Modal open={formOpen} onClose={closeForm} title={t("femme.billing.invoiceTips.dialogTitle")}>
+          {noCashLine}
           {formBlock}
         </Modal>
         <VoidLateTipDialog
           target={voidTarget}
-          onClose={() => setVoidTarget(null)}
+          onClose={() => {
+            setVoidTarget(null);
+            setSheetOpen(true);
+          }}
           onVoided={(updated) => {
             setTips(updated);
             onTipsChange?.(updated);
             setVoidTarget(null);
             setNotice(t("femme.billing.invoiceTips.voided"));
+            setSheetOpen(true);
             onChanged?.();
           }}
         />

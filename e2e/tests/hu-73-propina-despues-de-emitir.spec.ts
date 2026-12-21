@@ -14,7 +14,7 @@ import {
   pickInvoiceLineProfessional,
   searchInvoiceHistory,
 } from "../fixtures/billing";
-import { showTipsDetail } from "../fixtures/ui";
+import { closeInvoiceDetail, showTipsDetail } from "../fixtures/ui";
 
 /**
  * HU-73 · Propina después de emitir el comprobante: solapa «Propinas» (plegada y resaltada si está
@@ -249,7 +249,7 @@ test("AC3 · la caja se actualiza al instante con la propina registrada desde el
   await showTipsDetail(page);
   await expect(page.getByTestId("invoice-tips-list")).toContainText("10.000");
   await expect(page.getByTestId("invoice-tips-form")).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  await closeInvoiceDetail(page);
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // The register shows it right away, without reloading the page or doing anything else.
@@ -307,7 +307,7 @@ test("AC9 · la caja también se actualiza al anular la propina desde el detalle
   await page.getByTestId("late-tip-void-reason").fill("Monto mal cargado");
   await page.getByTestId("late-tip-void-confirm").click();
   await expect(page.getByTestId(`invoice-tip-${tipId}`)).toContainText("Voided");
-  await page.keyboard.press("Escape");
+  await closeInvoiceDetail(page);
 
   const expected = Number((await cashDetail(request)).expectedCashAmount);
   panel = await openCashPanel(page);
@@ -337,11 +337,13 @@ test("AC4 · sin caja abierta se avisa, el formulario queda deshabilitado y «Ir
   await expect(page.getByRole("dialog")).toBeVisible();
 
   await openTipsTab(page);
-  await expect(page.getByTestId("invoice-tips-no-cash")).toContainText("No cash register is open");
   await page.getByTestId("invoice-tips-open-form").click();
+  // HU-121: one quiet gray line («No cash register is open · Go to Cash») in the form's dialog, not an alert.
+  const noCash = page.getByTestId("invoice-tips-no-cash");
+  await expect(noCash).toContainText("No cash register is open");
+  await expect(noCash.getByRole("alert")).toHaveCount(0);
   await expect(page.getByTestId("invoice-tips-submit")).toBeDisabled();
   await expect(page.getByTestId("invoice-tips-row").first().getByLabel(/Tip amount/)).toBeDisabled();
-  await page.getByTestId("invoice-tips-cancel").click();
 
   await page.getByTestId("invoice-tips-go-cash").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -377,7 +379,8 @@ test("AC5-7 · el detalle muestra la misma solapa (neutra), se agrega desde ahí
   const panel = page.getByTestId("invoice-tips");
   await expect(panel).toHaveAttribute("data-state", "none");
   await openTipsTab(page);
-  await expect(page.getByTestId("invoice-tips-empty")).toContainText("Tip · not registered");
+  await expect(page.getByTestId("invoice-tips-empty")).toBeVisible();
+  await expect(page.getByTestId("invoice-tips-open-form")).toHaveText("+ Register tip");
   await page.getByTestId("invoice-tips-open-form").click();
   const row = page.getByTestId("invoice-tips-row").first();
   await row.getByLabel(/Tip amount/).fill("7000");

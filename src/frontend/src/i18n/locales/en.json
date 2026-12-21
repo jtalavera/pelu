@@ -3914,13 +3914,12 @@
         "lineNone": "Tip · not registered",
         "lineAdd": "+ Register tip",
         "dialogTitle": "Register tip",
-        "stripAria": "Collection summary",
-        "stripInvoice": "Invoice",
-        "stripTip": "+ Tip",
-        "stripTotal": "= Collected",
         "paymentsInclude": "Includes {{amount}} tip",
-        "detailShow": "Show who received the tip",
-        "detailHide": "Hide who received the tip"
+        "chip": "+ {{amount}} tip",
+        "chipVoided": "Tip voided",
+        "sheetTitle": "Tip",
+        "sheetWho": "Who received it",
+        "sheetNote": "The tip is not part of the invoice or of the fiscal total."
       },
       "invoice": {
         "viewDetail": "View full details",
@@ -4142,9 +4141,16 @@
           },
           "moreActions": "More actions",
           "technicalDetail": "Technical detail",
-          "processingNote": "Sending to SIFEN · this screen updates on its own",
-          "approvedNote": "SIFEN validated the invoice",
+          "statusLine": {
+            "processing": "Sending to SIFEN…",
+            "issued": "Approved by SIFEN",
+            "attention": "Needs attention"
+          },
+          "invoiceLabel": "Invoice",
+          "invoiceTotal": "Invoice total",
+          "collectedWithTip": "Collected with tip",
           "panels": {
+            "tips": "Tip",
             "share": "Share invoice",
             "void": "Void invoice",
             "cancel": "Cancel with SIFEN",

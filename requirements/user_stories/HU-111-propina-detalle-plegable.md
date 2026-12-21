@@ -1,5 +1,7 @@
 # HU-111 · Detalle del comprobante: quién recibió la propina va plegado
 
+> **Reemplazada por [HU-121](HU-121-comprobante-suave-propina-en-pildora.md):** la lista plegable de quién recibió la propina se sustituyó por la pastilla de propina y su hoja. Sus pruebas Playwright se retiraron y los criterios vigentes están en HU-121.
+
 **Como** persona que abre el detalle de un comprobante,
 **quiero** que la lista de quién recibió la propina esté plegada y se abra solo si la pido,
 **para** que la pantalla sea más corta y ligera: el monto de la propina ya está en la franja de arriba
