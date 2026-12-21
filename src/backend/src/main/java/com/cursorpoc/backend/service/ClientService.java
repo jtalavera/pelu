@@ -469,6 +469,12 @@ public class ClientService {
     return visits;
   }
 
+  /** HU-112: the list view of these clients (visit count and last visit included). */
+  @Transactional(readOnly = true)
+  public List<ClientResponse> responsesFor(long tenantId, List<Client> clients) {
+    return withVisits(tenantId, clients);
+  }
+
   private List<ClientResponse> withVisits(long tenantId, List<Client> clients) {
     if (clients.isEmpty()) return List.of();
     Map<Long, Visits> visits =

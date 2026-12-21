@@ -26,7 +26,19 @@ import {
   validateProfileExtras,
   type ClientProfileExtras,
 } from "../components/ClientProfileExtrasFields";
-import { listClientsAll, listClientsPaged, type ClientListFilterParams } from "../api/clients";
+import {
+  dismissDuplicate,
+  listClientDuplicates,
+  listClientsAll,
+  listClientsPaged,
+  type ClientListFilterParams,
+  type DuplicateGroup,
+} from "../api/clients";
+import {
+  DuplicateChip,
+  DuplicateGroupCard,
+  DuplicateReviewDialog,
+} from "../components/ClientDuplicates";
 import type { PageResponse } from "../api/pagination";
 import { translateApiError } from "../api/parseApiErrorMessage";
 import { focusMessageBox } from "../util/focusMessageBox";
@@ -77,7 +89,7 @@ const IDENTITY_DOCUMENT_TYPE_OPTIONS = [
   { value: "INNOMINADO", labelKey: "femme.clients.identityDocumentTypeInnominado" },
 ] as const;
 
-type FilterKey = "all" | "active" | "new";
+type FilterKey = "all" | "active" | "new" | "duplicates";
 
 function pillFilterParams(filter: FilterKey): ClientListFilterParams {
   if (filter === "active") return { active: true };
@@ -147,6 +159,12 @@ export default function ClientsPage() {
   const [notice, setNotice] = useState<"created" | "updated" | "activated" | "deactivated" | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
 
+  // HU-112: possible duplicates (same name + same phone), the review dialog and its result toast
+  const [dupGroups, setDupGroups] = useState<DuplicateGroup[]>([]);
+  const [reviewGroup, setReviewGroup] = useState<DuplicateGroup | null>(null);
+  const [dupBusy, setDupBusy] = useState(false);
+  const [dupToast, setDupToast] = useState<string | null>(null);
+
   // Modal state
   const [modalOpen, setModalOpen]   = useState(false);
   const [fullName, setFullName]     = useState("");
@@ -205,6 +223,30 @@ export default function ClientsPage() {
   }, [filter, listQuery, page, pageSize, reloadTick, loadPage]);
 
   const reload = useCallback(() => setReloadTick((n) => n + 1), []);
+
+  // The duplicates radar is a side call: if it fails the list still works (no chip, no pill).
+  useEffect(() => {
+    let cancelled = false;
+    listClientDuplicates()
+      .then((g) => {
+        if (!cancelled) setDupGroups(g);
+      })
+      .catch(() => {
+        if (!cancelled) setDupGroups([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadTick]);
+  // Nothing left to review: leave the view instead of showing an empty one.
+  useEffect(() => {
+    if (filter === "duplicates" && dupGroups.length === 0) setFilter("all");
+  }, [filter, dupGroups]);
+  const dupIds = new Set(dupGroups.flatMap((g) => g.members.map((m) => m.client.id)));
+  const dupNeedle = listQuery.trim().toLowerCase();
+  const visibleDupGroups = dupNeedle
+    ? dupGroups.filter((g) => g.fullName.toLowerCase().includes(dupNeedle))
+    : dupGroups;
 
   // Open "new client" from other flows (e.g. billing → create client)
   const [returnAfterCreate, setReturnAfterCreate] = useState<{
@@ -354,6 +396,32 @@ export default function ClientsPage() {
     if (saveError) focusMessageBox(modalErrorRef.current);
   }, [saveError]);
 
+  // ── HU-112: duplicates ───────────────────────────────────────────────────────
+  async function dismissGroup(group: DuplicateGroup) {
+    setDupBusy(true);
+    try {
+      const first = group.members[0].client.id;
+      for (const m of group.members.slice(1)) await dismissDuplicate(first, m.client.id);
+      for (let i = 1; i < group.members.length; i++) {
+        for (let j = i + 1; j < group.members.length; j++) {
+          await dismissDuplicate(group.members[i].client.id, group.members[j].client.id);
+        }
+      }
+      afterDuplicates(t("femme.clients.duplicates.notSameDone"));
+    } catch (e) {
+      setError(translateApiError(e, t, "femme.clients.duplicates.mergeError"));
+    } finally {
+      setDupBusy(false);
+    }
+  }
+
+  function afterDuplicates(message: string) {
+    setReviewGroup(null);
+    setDupToast(message);
+    setNotice(null);
+    reload();
+  }
+
   // ── Deactivate / activate ───────────────────────────────────────────────────
   async function confirmDeactivateFromList() {
     if (!deactivateTarget) return;
@@ -415,7 +483,12 @@ export default function ClientsPage() {
     { key: "all",    label: t("femme.clients.filterAll")     },
     { key: "active", label: t("femme.clients.filterActive")  },
     { key: "new",    label: t("femme.clients.filterNew")     },
+    // Only offered while there is something to review (or while it is the open view).
+    ...(dupGroups.length > 0 || filter === "duplicates"
+      ? [{ key: "duplicates" as const, label: t("femme.clients.duplicates.filter") }]
+      : []),
   ];
+  const inDuplicates = filter === "duplicates";
 
   // ── Loading state ───────────────────────────────────────────────────────────
   if (loading) {
@@ -466,8 +539,8 @@ export default function ClientsPage() {
           value={listQuery}
           onChange={handleSearchChange}
           placeholder={t("femme.clients.searchInlinePlaceholder")}
-          resultCount={totalElements}
-          totalCount={totalElements}
+          resultCount={inDuplicates ? visibleDupGroups.length : totalElements}
+          totalCount={inDuplicates ? dupGroups.length : totalElements}
         />
       </div>
       <div
@@ -492,13 +565,43 @@ export default function ClientsPage() {
               }`}
             >
               {label}
+              {key === "duplicates" && dupGroups.length > 0 ? (
+                <span
+                  data-testid="clients-duplicates-count"
+                  className="ml-2 inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-warning-lt px-1.5 text-[13px] font-extrabold text-warning"
+                >
+                  {dupGroups.length}
+                </span>
+              ) : null}
             </button>
           );
         })}
       </div>
 
+      {/* ── Possible duplicates view (HU-112) ── */}
+      {inDuplicates ? (
+        <div data-testid="clients-duplicates-view" className="flex flex-col gap-4">
+          {visibleDupGroups.length === 0 ? (
+            <div className="rounded-card border border-line bg-surface px-4 py-8 text-center text-sm text-ink-3">
+              {t("femme.clients.emptySearch")}
+            </div>
+          ) : (
+            visibleDupGroups.map((g) => (
+              <DuplicateGroupCard
+                key={g.members.map((m) => m.client.id).join("-")}
+                group={g}
+                busy={dupBusy}
+                onReview={() => setReviewGroup(g)}
+                onDismiss={() => void dismissGroup(g)}
+              />
+            ))
+          )}
+        </div>
+      ) : null}
+
       {/* ── List ── */}
       <div
+        hidden={inDuplicates}
         data-tour="clients-list"
         data-testid="clients-list"
         className="overflow-hidden rounded-card border border-line bg-surface"
@@ -541,7 +644,10 @@ export default function ClientsPage() {
                   {getInitials(client.fullName)}
                 </span>
                 <div className={`min-w-0 flex-1 ${client.active ? "" : "opacity-60"}`}>
-                  <div className="break-words font-semibold text-ink">{client.fullName}</div>
+                  <div className="flex flex-wrap items-center gap-2 break-words font-semibold text-ink">
+                    {client.fullName}
+                    {dupIds.has(client.id) ? <DuplicateChip /> : null}
+                  </div>
                   <div className="break-words text-sm text-ink-3">
                     {[
                       client.phone || t("femme.clients.noPhone"),
@@ -851,6 +957,35 @@ export default function ClientsPage() {
           onConfirm={() => void confirmDeactivateFromList()}
         />
       ) : null}
+
+      {reviewGroup ? (
+        <DuplicateReviewDialog
+          group={reviewGroup}
+          onClose={() => setReviewGroup(null)}
+          onMerged={(sum) =>
+            afterDuplicates(
+              t("femme.clients.duplicates.mergedToast", {
+                appointments: sum.appointments,
+                invoices: sum.invoices,
+                records: sum.serviceRecords,
+              }),
+            )
+          }
+          onDismissed={() => afterDuplicates(t("femme.clients.duplicates.notSameDone"))}
+        />
+      ) : null}
+
+      <Toast
+        open={dupToast !== null}
+        onOpenChange={(o) => {
+          if (!o) setDupToast(null);
+        }}
+        variant="success"
+        duration={6000}
+        data-testid="clients-duplicates-toast"
+      >
+        {dupToast}
+      </Toast>
 
       <Toast
         open={notice !== null}

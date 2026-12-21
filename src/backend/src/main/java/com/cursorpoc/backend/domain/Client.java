@@ -161,6 +161,33 @@ public class Client {
   @Column(name = "whatsapp_opt_out_at")
   private Instant whatsappOptOutAt;
 
+  /**
+   * HU-112: set when this ficha was merged into another one. A merged ficha is archived ({@code
+   * active = false}), never deleted; this points to the ficha that was kept.
+   */
+  @Column(name = "merged_into_client_id")
+  private Long mergedIntoClientId;
+
+  @JdbcTypeCode(SqlTypes.TIMESTAMP)
+  @Column(name = "merged_at")
+  private Instant mergedAt;
+
+  public Long getMergedIntoClientId() {
+    return mergedIntoClientId;
+  }
+
+  public void setMergedIntoClientId(Long mergedIntoClientId) {
+    this.mergedIntoClientId = mergedIntoClientId;
+  }
+
+  public Instant getMergedAt() {
+    return mergedAt;
+  }
+
+  public void setMergedAt(Instant mergedAt) {
+    this.mergedAt = mergedAt;
+  }
+
   @Column(length = 2000)
   private String notes;
 

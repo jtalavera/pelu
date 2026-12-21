@@ -2,9 +2,11 @@ package com.cursorpoc.backend.web;
 
 import com.cursorpoc.backend.domain.enums.UserRole;
 import com.cursorpoc.backend.security.FemmeUserPrincipal;
+import com.cursorpoc.backend.service.ClientDuplicateService;
 import com.cursorpoc.backend.service.ClientService;
 import com.cursorpoc.backend.service.ClientSummaryService;
 import com.cursorpoc.backend.service.ClientTechnicalSheetService;
+import com.cursorpoc.backend.web.dto.ClientDuplicateDtos;
 import com.cursorpoc.backend.web.dto.ClientRequest;
 import com.cursorpoc.backend.web.dto.ClientResponse;
 import com.cursorpoc.backend.web.dto.ClientSummaryResponse;
@@ -26,6 +28,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -39,12 +42,15 @@ public class ClientController {
   private final ClientSummaryService clientSummaryService;
   private final ClientTechnicalSheetService clientTechnicalSheetService;
   private final WhatsAppAccess whatsAppAccess;
+  private final ClientDuplicateService duplicates;
 
   public ClientController(
       ClientService clientService,
       ClientSummaryService clientSummaryService,
       ClientTechnicalSheetService clientTechnicalSheetService,
-      WhatsAppAccess whatsAppAccess) {
+      WhatsAppAccess whatsAppAccess,
+      ClientDuplicateService duplicates) {
+    this.duplicates = duplicates;
     this.whatsAppAccess = whatsAppAccess;
     this.clientService = clientService;
     this.clientSummaryService = clientSummaryService;
@@ -99,6 +105,89 @@ public class ClientController {
           "GET /api/clients/page tenantId={} status={}",
           principal.getTenantId(),
           ex.getStatusCode().value());
+      throw ex;
+    }
+  }
+
+  /**
+   * HU-112: fichas that look like the same person (same name and same phone). Admin only: the
+   * professional's allow-list never reaches it.
+   */
+  @GetMapping("/duplicates")
+  public ClientDuplicateDtos.Groups listDuplicates(
+      @AuthenticationPrincipal FemmeUserPrincipal principal) {
+    if (principal == null) {
+      throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED");
+    }
+    log.info("GET /api/clients/duplicates tenantId={}", principal.getTenantId());
+    ClientDuplicateDtos.Groups result = duplicates.list(principal.getTenantId());
+    log.info(
+        "GET /api/clients/duplicates tenantId={} status=200 groups={}",
+        principal.getTenantId(),
+        result.groups().size());
+    return result;
+  }
+
+  /** HU-112: merges {@code mergeClientId} into the client of the path (kept). */
+  @PostMapping("/{id}/merge")
+  public ClientDuplicateDtos.MergeResponse mergeDuplicate(
+      @AuthenticationPrincipal FemmeUserPrincipal principal,
+      @PathVariable("id") long id,
+      @Valid @RequestBody ClientDuplicateDtos.MergeRequest request) {
+    if (principal == null) {
+      throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED");
+    }
+    log.info(
+        "POST /api/clients/{}/merge tenantId={} merge={}",
+        id,
+        principal.getTenantId(),
+        request.mergeClientId());
+    try {
+      ClientDuplicateService.Merged merged =
+          duplicates.merge(principal.getTenantId(), id, request.mergeClientId(), request.email());
+      log.info("POST /api/clients/{}/merge tenantId={} status=200", id, principal.getTenantId());
+      return new ClientDuplicateDtos.MergeResponse(
+          merged.client(),
+          merged.mergedClientId(),
+          merged.moved().appointments(),
+          merged.moved().invoices(),
+          merged.moved().serviceRecords());
+    } catch (ResponseStatusException ex) {
+      log.error(
+          "POST /api/clients/{}/merge tenantId={} status={}",
+          id,
+          principal.getTenantId(),
+          ex.getStatusCode());
+      throw ex;
+    }
+  }
+
+  /** HU-112: «No es la misma persona» — the pair is never suggested again. */
+  @PostMapping("/{id}/not-duplicate")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void notDuplicate(
+      @AuthenticationPrincipal FemmeUserPrincipal principal,
+      @PathVariable("id") long id,
+      @Valid @RequestBody ClientDuplicateDtos.NotDuplicateRequest request) {
+    if (principal == null) {
+      throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED");
+    }
+    log.info(
+        "POST /api/clients/{}/not-duplicate tenantId={} other={}",
+        id,
+        principal.getTenantId(),
+        request.otherClientId());
+    try {
+      duplicates.dismiss(
+          principal.getTenantId(), id, request.otherClientId(), principal.getUsername());
+      log.info(
+          "POST /api/clients/{}/not-duplicate tenantId={} status=200", id, principal.getTenantId());
+    } catch (ResponseStatusException ex) {
+      log.error(
+          "POST /api/clients/{}/not-duplicate tenantId={} status={}",
+          id,
+          principal.getTenantId(),
+          ex.getStatusCode());
       throw ex;
     }
   }
