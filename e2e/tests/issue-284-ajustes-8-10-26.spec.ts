@@ -130,15 +130,16 @@ test.describe("Issue #284 · ajuste 3 · método de pago vacío", () => {
     await page.locator("#line-price-0").fill("10000");
     await expect(page.locator("#line-price-0")).toHaveValue("10.000");
 
-    // Redesign: the methods are buttons and none is pressed by default. The rule is shown and the
-    // submit button stays disabled.
+    // Redesign: the methods are buttons and none is pressed by default. The rule is shown and
+    // «Emitir» (always clickable) takes you to the methods instead of issuing.
     const methods = ["CASH", "DEBIT_CARD", "CREDIT_CARD", "TRANSFER", "OTHER"];
     for (const m of methods) {
       await expect(page.locator(`#pay-method-${m}`)).toHaveAttribute("aria-pressed", "false");
     }
     await expect(page.locator("#pay-method-err-0")).toHaveText("Select a payment method.");
     await expect(page.locator("#pay-method-CASH")).toHaveAttribute("aria-invalid", "true");
-    await expect(page.getByRole("button", { name: "Issue invoice" })).toBeDisabled();
+    await page.getByRole("button", { name: "Issue invoice" }).click();
+    await expect(page.locator("#pay-method-CASH")).toBeFocused();
 
     // Choosing one clears the error and enables the button.
     await page.locator("#pay-method-CASH").click();

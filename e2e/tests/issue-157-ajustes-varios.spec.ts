@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { loginAsDemoApi, seedCategoryServiceProfessional, seedClient } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
 import { goToCatalog } from "../fixtures/catalog";
-import { ensureCashSessionOpen, goToBillingHome } from "../fixtures/billing";
+import { ensureCashSessionOpen, goToBillingHome, withThousands } from "../fixtures/billing";
 
 test.describe("Issue #157 · Ajustes varios", () => {
   test("AC1 · el mensaje de éxito de edición se muestra una sola vez en la lista tras cerrar el formulario", async ({
@@ -63,7 +63,7 @@ test.describe("Issue #157 · Ajustes varios", () => {
     const typeSelect = page.locator("#client-identity-document-type");
 
     await expect(nameInput).toHaveValue(client.fullName);
-    await expect(numberInput).toHaveValue(ruc);
+    await expect(numberInput).toHaveValue(withThousands(ruc));
     await expect(typeSelect).toHaveValue("RUC");
 
     // Redesign: instead of the "Unnamed invoice" checkbox, clearing the client search goes back to
@@ -77,7 +77,7 @@ test.describe("Issue #157 · Ajustes varios", () => {
     await page.locator("#billing-client-search").fill(client.fullName.slice(0, 12));
     await page.getByRole("button", { name: client.fullName }).click();
     await expect(nameInput).toHaveValue(client.fullName);
-    await expect(numberInput).toHaveValue(ruc);
+    await expect(numberInput).toHaveValue(withThousands(ruc));
     await expect(typeSelect).toHaveValue("RUC");
   });
 });

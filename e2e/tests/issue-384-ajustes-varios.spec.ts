@@ -40,7 +40,8 @@ test.describe("Issue #384 · Ajustes varios", () => {
     const sidebar = page.locator('[data-tour="nav-sidebar"]');
     await expect(sidebar.getByRole("link", { name: "Agenda", exact: true })).toBeVisible();
     await expect(sidebar.getByRole("link", { name: "Calendar", exact: true })).toHaveCount(0);
-    // The main panel (Inicio) points to the same screen with the same word.
+    // The «Today» panel (Hoy) points to the same screen with the same word.
+    await page.goto("/app/hoy");
     await expect(page.getByRole("link", { name: "View agenda →" })).toBeVisible();
     await sidebar.getByRole("link", { name: "Agenda", exact: true }).click();
     await expect(page).toHaveURL(/\/app\/calendar/);

@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import { API_BASE, setTenantFeatureFlag } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
 import { openTenantSifenAsRoot } from "../fixtures/sifenRoot";
+import { unfoldSifen } from "../fixtures/ui";
 
 const DEMO_TENANT_ID = 1;
 const SIFEN_FLAG_KEY = "SIFEN_ELECTRONIC_INVOICING";
@@ -56,6 +57,8 @@ test.describe("SIFEN HU-19 · Ver el listado de certificados cargados de un tena
     await page.goto("/app/settings");
     await page.getByRole("link", { name: "SIFEN" }).click();
     await expect(page).toHaveURL(/\/app\/settings\/sifen/);
+    // «Certificate» is folded by default since HU-82 («Voided numbering» comes first).
+    await unfoldSifen(page, "certificate");
 
     await expect(page.getByTestId("sifen-certificate-list-section")).toBeVisible();
     await expect(page.getByTestId("sifen-certificate-readonly-note")).toBeVisible();

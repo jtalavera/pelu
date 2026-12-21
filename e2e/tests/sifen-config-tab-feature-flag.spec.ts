@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { apiBaseUrl, authHeaders, loginPlatformAdminApi } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
+import { unfoldSifen } from "../fixtures/ui";
 
 // The SIFEN section of Configuración (Configuración → SIFEN) must only be reachable when the
 // `SIFEN_ELECTRONIC_INVOICING` feature flag resolves ON for the current tenant (HU-47 conjunctive
@@ -62,6 +63,8 @@ test.describe("Configuración → SIFEN · visible solo si el feature flag está
     await sifenTab.click();
 
     await expect(page).toHaveURL(/\/app\/settings\/sifen$/);
+    // «Certificate» is folded by default since HU-82 («Voided numbering» comes first).
+    await unfoldSifen(page, "certificate");
     await expect(page.getByTestId("sifen-certificate-list-section")).toBeVisible();
     await expect(page.getByText(FEATURE_DISABLED_MSG)).toHaveCount(0);
   });

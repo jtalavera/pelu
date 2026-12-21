@@ -366,7 +366,7 @@ test.describe("HU-14 · Emitir comprobante", () => {
     await expect(amountField).toHaveValue("9.999.999");
   });
 
-  test("HU-14 · 13 botón Emitir comprobante deshabilitado hasta cliente, ítem y pago", async ({
+  test("HU-14 · 13 botón Emitir comprobante siempre se puede pulsar y lleva al campo que falta (ítem, pago)", async ({
     page,
     request,
   }) => {
@@ -387,23 +387,30 @@ test.describe("HU-14 · Emitir comprobante", () => {
     await page.getByRole("button", { name: "New Invoice" }).click();
 
     const issueBtn = page.getByRole("button", { name: "Issue invoice" });
-    // No client / no item / no payment yet → disabled
-    await expect(issueBtn).toBeDisabled();
+    // No client / no item / no payment yet → the button works and takes you to the items search
+    await expect(issueBtn).toBeEnabled();
+    await issueBtn.click();
+    await expect(page.locator("#billing-line-svc-0")).toBeFocused();
 
-    // Client selected, no item / payment → still disabled
+    // Client selected, no item / payment → still takes you to the items search
     await page.getByLabel("Search or select client").fill(client.fullName.slice(0, 6));
     await page.getByRole("button", { name: client.fullName }).click();
-    await expect(issueBtn).toBeDisabled();
+    await issueBtn.click();
+    await expect(page.locator("#billing-line-svc-0")).toBeFocused();
 
     // Add item with valid price → the amount auto-fills, but the payment method starts empty
-    // (issue #284) → still disabled until a method is chosen → then enabled
+    // (issue #284) → «Emitir» takes you to the payment methods until one is chosen
     await pickServiceLine(page, seed.serviceFullName, 0);
     await page.locator("#line-price-0").fill("5000");
     await expect(page.locator("#line-price-0")).toHaveValue("5.000");
     await showPaymentAmounts(page);
     await expect(page.locator("#pay-amount-0")).toHaveValue("5.000");
-    await expect(issueBtn).toBeDisabled();
+    await issueBtn.click();
+    // With the amounts shown, the payment method is the select of the row.
+    await expect(page.locator("#pay-method-0")).toBeFocused();
+    await expect(page.locator("#pay-method-err-0")).toBeVisible();
     await choosePaymentMethod(page, "CASH");
+    await expect(page.locator("#pay-method-err-0")).toHaveCount(0);
     await expect(issueBtn).toBeEnabled();
   });
 

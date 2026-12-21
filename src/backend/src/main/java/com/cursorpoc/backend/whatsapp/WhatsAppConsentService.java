@@ -63,11 +63,14 @@ public class WhatsAppConsentService {
     }
     if (clientId != null) {
       Client c = clients.findByIdAndTenant_Id(clientId, tenantId).orElse(null);
+      // The generic «Occasional client» can never consent (CLIENT_GENERIC_READ_ONLY), so it is
+      // checked first: otherwise its notices would always report NO_CONSENT and never
+      // GENERIC_CLIENT.
+      if (c != null && c.isGeneric()) {
+        return Optional.of(Block.GENERIC_CLIENT);
+      }
       if (c == null || !c.isWhatsappOptIn() || !phone.equals(c.getWhatsappOptInPhone())) {
         return Optional.of(Block.NO_CONSENT);
-      }
-      if (c.isGeneric()) {
-        return Optional.of(Block.GENERIC_CLIENT);
       }
     }
     return Optional.empty();
