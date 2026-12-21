@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { Alert, Button, Card, Spinner, Text } from "@design-system";
 import { femmeJson } from "../api/femmeClient";
 import { AppointmentFichaAction } from "../components/AppointmentFichaAction";
+import { StatusPill, type StatusTone } from "../components/StatusPill";
 import { SectionTitle } from "../components/SectionTitle";
 import { ServiceRecordDetailModal } from "../components/ServiceRecordDetailModal";
 import { listAppointments, type Appointment } from "../api/appointments";
@@ -102,13 +103,6 @@ function fmtTime(iso: string, locale: string): string {
 }
 
 const POLL_MS = 60_000;
-
-const APPT_STATUS_TEXT: Record<string, string> = {
-  PENDING: "text-warning",
-  CONFIRMED: "text-success",
-  IN_PROGRESS: "text-primary",
-  COMPLETED: "text-primary",
-};
 
 // ─── Shared card style ────────────────────────────────────────────────────────
 // `cardStyle` itself now lives in `components/charts/chartTheme.ts` (single source of truth,
@@ -238,49 +232,62 @@ export default function DashboardPage() {
   function renderApptRow(appt: Appointment, muted: boolean) {
     const charged = isChargedAppt(appt);
     const goToApptDetail = () => setDetailAppt(appt);
+    const clientLabel = appt.clientName ?? t("femme.calendar.detail.occasionalClient");
+    const what = `${appt.serviceName} · ${appt.professionalName}`;
+    // HU-124: the state is ONE pill in its own column (it used to be said twice: a tag glued to the
+    // name and again as the first words of the second line).
+    const statusLabel = t(`femme.status.${appt.status}`, { defaultValue: appt.status });
+    let pill: { tone: StatusTone; label: string; testId?: string };
+    if (appt.status === "COMPLETED") {
+      pill = charged
+        ? { tone: "success", label: t("femme.calendar.badge.charged"), testId: "dashboard-appointment-charged-tag" }
+        : {
+            tone: "warning",
+            label: `${t("femme.calendar.badge.completed")} · ${t("femme.dashboard.home.unchargedTag")}`,
+            testId: "dashboard-appointment-uncharged-tag",
+          };
+    } else if (appt.status === "IN_PROGRESS") {
+      pill = { tone: "info", label: `${statusLabel} · ${t("femme.dashboard.home.nowTag")}` };
+    } else if (appt.status === "CONFIRMED") {
+      pill = { tone: "info", label: statusLabel };
+    } else {
+      pill = { tone: "neutral", label: statusLabel };
+    }
     return (
       <li
         key={appt.id}
         data-testid="dashboard-appointment-row"
-        className={`grid grid-cols-[44px_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 border-t border-line px-1 py-3 first:border-t-0 sm:grid-cols-[52px_minmax(0,1fr)_auto] sm:gap-x-3 sm:px-3 ${muted ? "opacity-80" : ""}`}
+        className={`grid grid-cols-[44px_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1 border-t border-line px-1 py-3 first:border-t-0 sm:grid-cols-[52px_minmax(0,1fr)_188px_184px] sm:gap-x-3 sm:gap-y-0.5 sm:px-3 ${muted ? "opacity-80" : ""}`}
       >
-        <span className="col-start-1 row-span-2 row-start-1 font-heading text-[17px] font-extrabold tabular-nums text-ink">
+        <span className="col-start-1 row-span-4 row-start-1 self-start pt-px font-heading text-[17px] font-extrabold tabular-nums text-ink sm:row-span-2 sm:self-center sm:pt-0">
           {fmtTime(appt.startAt, locale)}
         </span>
         <button
           type="button"
-          aria-label={t("femme.dashboard.openAppointmentDetail", {
-            client: appt.clientName ?? t("femme.calendar.detail.occasionalClient"),
-          })}
+          aria-label={t("femme.dashboard.openAppointmentDetail", { client: clientLabel })}
           onClick={goToApptDetail}
-          className="col-start-2 row-start-1 min-w-0 self-end break-words text-left font-semibold text-ink"
+          className="col-start-2 row-start-1 min-w-0 break-words text-left font-semibold text-ink sm:self-end"
         >
-          {appt.clientName ?? t("femme.calendar.detail.occasionalClient")}
-          {appt.status === "IN_PROGRESS" && (
-            <span className="ml-1.5 whitespace-nowrap text-[11px] font-extrabold uppercase tracking-wider text-primary">
-              · {t("femme.dashboard.home.nowTag")}
-            </span>
-          )}
-          {appt.status === "COMPLETED" ? (
-            <span
-              data-testid={charged ? "dashboard-appointment-charged-tag" : "dashboard-appointment-uncharged-tag"}
-              className={`ml-1.5 whitespace-nowrap rounded-full px-2 py-px text-[11px] font-extrabold ${
-                charged ? "bg-success-lt text-success" : "bg-warning-lt text-warning"
-              }`}
-            >
-              {charged
-                ? `✓ ${t("femme.calendar.badge.charged")}`
-                : `✓ ${t("femme.calendar.badge.completed")} · ${t("femme.dashboard.home.unchargedTag")}`}
-            </span>
-          ) : null}
+          {clientLabel}
         </button>
-        <div className="col-start-2 row-start-2 min-w-0 self-start break-words text-sm text-ink-3">
-          <span className={`font-semibold ${APPT_STATUS_TEXT[appt.status] ?? "text-ink-3"}`}>
-            {t(`femme.status.${appt.status}`, { defaultValue: appt.status })}
-          </span>{" "}
-          · {appt.serviceName} · {appt.professionalName}
+        <div
+          data-testid="dashboard-appointment-status"
+          className="col-start-2 row-start-2 flex min-w-0 sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:self-center"
+        >
+          <StatusPill tone={pill.tone} data-testid={pill.testId}>
+            {pill.label}
+          </StatusPill>
         </div>
-        <div className="col-start-2 row-start-3 mt-2 sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:mt-0">
+        <div
+          title={what}
+          className="col-start-2 row-start-3 min-w-0 break-words text-sm text-ink-3 sm:row-start-2 sm:self-start sm:truncate"
+        >
+          {what}
+        </div>
+        <div
+          data-testid="dashboard-appointment-action"
+          className="col-start-2 row-start-4 mt-1.5 sm:col-start-4 sm:row-span-2 sm:row-start-1 sm:mt-0"
+        >
           {!appt.serviceRecordId && appt.invoiceId != null ? (
             // Charged with no ficha (e.g. occasional client): the comprobante is the only link.
             <Button
@@ -456,12 +463,21 @@ export default function DashboardPage() {
                   <span className="text-xs font-semibold text-ink-3">
                     {t("femme.dashboard.home.chargedHint")}
                   </span>
-                  <span
+                  <svg
                     aria-hidden="true"
-                    className={`ml-auto text-ink-3 transition-transform ${chargedShown ? "rotate-180" : ""}`}
+                    viewBox="0 0 24 24"
+                    width="16"
+                    height="16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    data-testid="dashboard-appointments-charged-chevron"
+                    className={`ml-auto shrink-0 text-ink-3 transition-transform ${chargedShown ? "rotate-180" : ""}`}
                   >
-                    ⌄
-                  </span>
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
                 </button>
                 {chargedShown ? (
                   <ul className="flex flex-col" data-testid="dashboard-appointments-charged-list">
@@ -490,12 +506,21 @@ export default function DashboardPage() {
                   <span className="text-xs font-semibold text-ink-3">
                     {t("femme.dashboard.home.unattendedHint")}
                   </span>
-                  <span
+                  <svg
                     aria-hidden="true"
-                    className={`ml-auto text-ink-3 transition-transform ${unattendedShown ? "rotate-180" : ""}`}
+                    viewBox="0 0 24 24"
+                    width="16"
+                    height="16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    data-testid="dashboard-appointments-unattended-chevron"
+                    className={`ml-auto shrink-0 text-ink-3 transition-transform ${unattendedShown ? "rotate-180" : ""}`}
                   >
-                    ⌄
-                  </span>
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
                 </button>
                 {unattendedShown ? (
                   <ul className="flex flex-col" data-testid="dashboard-appointments-unattended-list">

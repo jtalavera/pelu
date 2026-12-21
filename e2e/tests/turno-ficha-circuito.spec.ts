@@ -338,7 +338,8 @@ test.describe("Turno y ficha de servicio", () => {
     await page.goto("/app/hoy");
     // Charged: the turno waits in the folded «Cobrados».
     const row = await revealAppointmentRow(page, (rows) => rows.filter({ hasText: clientName }));
-    await expect(row).toContainText("Completed");
+    // HU-124: the state is one pill — a charged turno says «Charged» (it no longer repeats «Completed»).
+    await expect(row.getByTestId("dashboard-appointment-charged-tag")).toContainText("Charged");
     await expect(row.getByTestId("dashboard-appointment-ficha-go")).toBeVisible();
   });
 
