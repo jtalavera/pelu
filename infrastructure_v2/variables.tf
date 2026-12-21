@@ -108,6 +108,17 @@ variable "backend_report_warmup_enabled" {
   default     = true
 }
 
+variable "backend_reminder_interval_ms" {
+  description = "How often (ms) the backend looks for appointment reminders due and sends them (APP_FEMME_REMINDERS_INTERVAL_MS). Hourly by default; test uses 2 minutes so a client demo sees the reminder arrive. A shorter interval never re-sends a reminder."
+  type        = number
+  default     = 3600000
+
+  validation {
+    condition     = var.backend_reminder_interval_ms >= 60000
+    error_message = "backend_reminder_interval_ms must be at least 60000 (1 minute)."
+  }
+}
+
 variable "backend_wake_schedule_timezone" {
   description = "IANA timezone for the wake schedule cron expressions (e.g. 'America/Asuncion')."
   type        = string
