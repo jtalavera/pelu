@@ -1,13 +1,17 @@
 import { useTranslation } from "react-i18next";
+import { StatusPill, type StatusTone } from "../StatusPill";
 import { deriveInvoiceState } from "../InvoiceStatePill";
 
 type InvoiceLike = { status: string; sifenSubmissionStatus?: string | null };
 
 /**
- * HU-121: what SIFEN is doing with the invoice, said once and softly — one line of text under the
- * date, no box. While SIFEN works it is a gray «Enviando a SIFEN…» with a small spinner; once SIFEN
- * answers it turns into a green «Aprobado por SIFEN» or a red «Requiere atención». It only exists
- * for invoices that went to SIFEN (voided ones and the ones that never went keep the plain pill).
+ * HU-121 / HU-123: what SIFEN is doing with the invoice, said once and softly, on ONE line under the
+ * date: a short text («qué pasó») followed by a soft pill («cómo está»). The text says whether the
+ * invoice already left — «En cola» (signed, not transmitted yet) or «Enviado a SIFEN» — and the pill
+ * says how it stands: «Pendiente» while SIFEN has not answered, «Aprobado» or «Rechazado» once it
+ * did. Nothing spins: «Enviando…» with a turning icon was wrong for an invoice that had already left.
+ * It only exists for invoices that went to SIFEN (voided ones and the ones that never went keep the
+ * plain pill).
  */
 export function hasInvoiceStatusLine(invoice: InvoiceLike): boolean {
   const state = deriveInvoiceState(invoice);
@@ -16,65 +20,32 @@ export function hasInvoiceStatusLine(invoice: InvoiceLike): boolean {
   return !!invoice.sifenSubmissionStatus;
 }
 
-const TEXT_TONE = { processing: "text-ink-2", issued: "text-success", attention: "text-danger" } as const;
+const PILL = {
+  processing: { tone: "warning", key: "pending" },
+  issued: { tone: "success", key: "approved" },
+  attention: { tone: "danger", key: "rejected" },
+} as const satisfies Record<string, { tone: StatusTone; key: string }>;
 
 export function InvoiceStatusLine({ invoice }: { invoice: InvoiceLike }) {
   const { t } = useTranslation();
   if (!hasInvoiceStatusLine(invoice)) return null;
-  const state = deriveInvoiceState(invoice) as "processing" | "issued" | "attention";
+  const state = deriveInvoiceState(invoice) as keyof typeof PILL;
+  const queued = invoice.sifenSubmissionStatus === "QUEUED";
+  const pill = PILL[state];
   return (
     <div
       role="status"
       data-testid="invoice-status-line"
       data-invoice-state={state}
-      className={`mt-1 flex items-center gap-1.5 text-sm font-semibold ${TEXT_TONE[state]}`}
+      data-sifen-stage={queued ? "queued" : "sent"}
+      className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-2"
     >
-      <span aria-hidden className="flex h-4 w-4 shrink-0 items-center justify-center">
-        {state === "processing" ? (
-          <svg
-            viewBox="0 0 24 24"
-            width="14"
-            height="14"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="motion-safe:animate-spin"
-          >
-            <path d="M21 12a9 9 0 11-6.2-8.55" />
-            <path d="M21 4v5h-5" />
-          </svg>
-        ) : state === "issued" ? (
-          <svg
-            viewBox="0 0 24 24"
-            width="14"
-            height="14"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M5 13l4 4L19 7" />
-          </svg>
-        ) : (
-          <svg
-            viewBox="0 0 24 24"
-            width="14"
-            height="14"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 8v5M12 16.5v.01" />
-          </svg>
-        )}
+      <span data-testid="invoice-status-line-text">
+        {t(`femme.billing.history.detail.statusLine.${queued ? "queued" : "sent"}`)}
       </span>
-      <span data-testid="invoice-status-line-text">{t(`femme.billing.history.detail.statusLine.${state}`)}</span>
+      <StatusPill tone={pill.tone} data-testid="invoice-status-line-pill">
+        {t(`femme.billing.history.detail.statusLine.${pill.key}`)}
+      </StatusPill>
     </div>
   );
 }

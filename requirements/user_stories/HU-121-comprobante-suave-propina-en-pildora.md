@@ -30,6 +30,8 @@
 8. Textos en español e inglés; tema claro y oscuro; en el celular (360 px) la pastilla mide al menos 44 px de alto y no hay
    desplazamiento horizontal.
 
+> **Actualización HU-123:** el criterio 1 cambió: la línea ahora es «En cola» / «Enviado a SIFEN» + pastilla «Pendiente · Aprobado · Rechazado», sin ruedita.
+
 ## Reemplaza
 
 - HU-120 criterios 1–3 (tarjeta de estado → línea de texto), HU-109 (franja) y HU-111 (lista plegable → hoja).

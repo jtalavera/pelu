@@ -102,9 +102,9 @@ test.describe("Issue #175 · SIFEN — corregir y reenviar una factura rechazada
     await rejectedRow.click();
     // Redesign: an unresolved rejection puts the "resolve" section on top of the detail, no menu needed.
     await expect(page.getByRole("dialog").getByTestId("sifen-tab-correct-resend")).toBeVisible();
-    // HU-121: the status is one soft red line («Needs attention»), not a card.
+    // HU-123: the status is one soft line («Sent to SIFEN» + a red «Rejected» pill), not a card.
     await expect(page.getByRole("dialog").getByTestId("invoice-status-line")).toHaveAttribute("data-invoice-state", "attention");
-    await expect(page.getByRole("dialog").getByTestId("invoice-status-line-text")).toHaveText("Needs attention");
+    await expect(page.getByRole("dialog").getByTestId("invoice-status-line-pill")).toHaveText("Rejected");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
 

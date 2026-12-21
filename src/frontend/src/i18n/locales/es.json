@@ -4144,9 +4144,11 @@
           "moreActions": "Más acciones",
           "technicalDetail": "Detalle técnico",
           "statusLine": {
-            "processing": "Enviando a SIFEN…",
-            "issued": "Aprobado por SIFEN",
-            "attention": "Requiere atención"
+            "queued": "En cola",
+            "sent": "Enviado a SIFEN",
+            "pending": "Pendiente",
+            "approved": "Aprobado",
+            "rejected": "Rechazado"
           },
           "invoiceLabel": "Factura",
           "invoiceTotal": "Total de la factura",
