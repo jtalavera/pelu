@@ -148,9 +148,10 @@ public class SifenDocumentReceptionClient {
           parseResponse(response.body(), LocalDateTime.now(timeProperties.zoneId()));
       if (result.isEmpty()) {
         log.error(
-            "SIFEN submission response could not be parsed {} httpStatus={}",
+            "SIFEN submission response could not be parsed {} {}",
             logContext,
-            response.statusCode());
+            SifenUnparsedResponse.describe(
+                response.statusCode(), response.headers(), response.body()));
       } else {
         SifenSubmissionResult r = result.get();
         log.info(

@@ -165,9 +165,10 @@ public class SifenBatchReceptionClient {
       Optional<SifenBatchSubmissionResult> result = parseResponse(response.body());
       if (result.isEmpty()) {
         log.error(
-            "SIFEN batch submission response could not be parsed {} httpStatus={}",
+            "SIFEN batch submission response could not be parsed {} {}",
             logContext,
-            response.statusCode());
+            SifenUnparsedResponse.describe(
+                response.statusCode(), response.headers(), response.body()));
       } else {
         SifenBatchSubmissionResult r = result.get();
         log.info(
