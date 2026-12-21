@@ -7,6 +7,8 @@
 El plazo es el del salón (Reservas online → Reglas → «Plazo para cancelar o reprogramar», 12 h por defecto) y es el mismo
 que aplica la página «Tu turno» (`MANAGE_DEADLINE_PASSED`).
 
+> La redacción de la frase (día de la semana, «hs», parte del día y horas antes del turno) se aclaró en HU-116.
+
 ## Criterios de aceptación
 
 1. El recordatorio por email que trae el enlace del turno (pide confirmar o permite ver/mover/cancelar) incluye una frase con la
