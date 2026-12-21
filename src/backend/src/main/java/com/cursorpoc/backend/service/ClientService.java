@@ -335,6 +335,11 @@ public class ClientService {
             .orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "CLIENT_NOT_FOUND"));
     rejectGeneric(client);
+    // HU-117: a ficha merged into another (HU-112) stays archived; bringing it back would recreate
+    // the duplicate the salon just got rid of.
+    if (client.getMergedIntoClientId() != null) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "CLIENT_MERGED");
+    }
     client.setActive(true);
     clientRepository.save(client);
     return toResponse(client, visits(tenantId, client));

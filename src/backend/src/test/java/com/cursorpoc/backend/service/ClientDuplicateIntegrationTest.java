@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -33,6 +34,7 @@ class ClientDuplicateIntegrationTest {
   private static final AtomicLong SEQ = new AtomicLong();
 
   @Autowired ClientDuplicateService service;
+  @Autowired ClientService clientService;
   @Autowired ClientRepository clients;
   @Autowired ClientNoticeLogRepository noticeLog;
   @Autowired TenantRepository tenants;
@@ -151,6 +153,39 @@ class ClientDuplicateIntegrationTest {
     assertThat(goneNow.getMergedIntoClientId()).isEqualTo(keep.getId());
     assertThat(goneNow.getMergedAt()).isNotNull();
     assertThat(service.list(tenant.getId()).groups()).isEmpty();
+  }
+
+  /** HU-117: the archived ficha is out of the client list and search, and cannot be reactivated. */
+  @Test
+  void aMergedFichaLeavesTheListAndTheSearchAndCannotBeReactivated() {
+    Client keep = client(tenant, "JUAN TALAVERA", "+595971890091", "juan@ejemplo.com");
+    Client gone = client(tenant, "JUAN TALAVERA", "+595971890091", "j.talavera@ejemplo.com");
+    assertThat(
+            clients
+                .findByTenantFilteredPaged(
+                    tenant.getId(), "talavera", null, null, null, PageRequest.of(0, 20))
+                .getContent())
+        .hasSize(2);
+
+    service.merge(tenant.getId(), keep.getId(), gone.getId(), null);
+
+    for (Boolean active : new Boolean[] {null, true, false}) {
+      var page =
+          clients.findByTenantFilteredPaged(
+              tenant.getId(), "talavera", active, null, null, PageRequest.of(0, 20));
+      assertThat(page.getContent()).extracting(Client::getId).doesNotContain(gone.getId());
+    }
+    assertThat(
+            clients
+                .findByTenantFilteredPaged(
+                    tenant.getId(), "talavera", null, null, null, PageRequest.of(0, 20))
+                .getContent())
+        .extracting(Client::getId)
+        .containsExactly(keep.getId());
+    assertThatThrownBy(() -> clientService.activate(tenant.getId(), gone.getId()))
+        .isInstanceOf(ResponseStatusException.class)
+        .hasMessageContaining("CLIENT_MERGED");
+    assertThat(clients.findById(gone.getId()).orElseThrow().isActive()).isFalse();
   }
 
   @Test

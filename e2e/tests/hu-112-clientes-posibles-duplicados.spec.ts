@@ -23,7 +23,8 @@ import {
  *  AC1 filtro «Possible duplicates» con contador y etiqueta solo en las fichas con mismo nombre y mismo teléfono
  *  AC2 el filtro muestra el grupo con sus fichas y los dos botones
  *  AC3 «Review and merge» abre el diálogo lado a lado (más historial elegida, email resaltado y elegible)
- *  AC4 fusionar pide confirmación, mueve los turnos, archiva la otra ficha y avisa
+ *  AC4 fusionar pide confirmación, mueve los turnos, archiva la otra ficha (que sale de la lista y la búsqueda, HU-117) y avisa
+ *  HU-117 una ficha fusionada no se puede reactivar (409 CLIENT_MERGED)
  *  AC5 la ficha conservada termina con el email elegido y completa lo que solo tenía la otra
  *  AC6 «Not the same person» descarta el par para siempre
  *  AC7 el servidor rechaza lo que no es un duplicado, la misma ficha, una archivada y un email ajeno
@@ -156,13 +157,43 @@ test("AC4 · merging asks to confirm, moves the turnos, archives the other and t
   // Only the merged ficha's turno moved (the kept one already had its two). Nothing left to review: back to the list.
   await expect(page.getByTestId("clients-filter-duplicates")).toHaveCount(0);
   await expect(page.getByTestId(`client-row-${keep.id}`).getByTestId("client-duplicate-chip")).toHaveCount(0);
-  await expect(page.getByTestId(`client-switch-${gone.id}`)).not.toBeChecked();
+  // HU-117: the archived ficha is no longer in the list nor in the search — only the kept one shows.
+  await expect(page.getByTestId(`client-row-${keep.id}`)).toBeVisible();
+  await expect(page.getByTestId(`client-row-${gone.id}`)).toHaveCount(0);
+  await page.getByPlaceholder(/Search/i).first().fill("talavera");
+  await expect(page.getByTestId(`client-row-${keep.id}`)).toBeVisible();
+  await expect(page.getByTestId(`client-row-${gone.id}`)).toHaveCount(0);
+  const found = await apiGetJson<{ id: number }[]>(request, w.adminToken, "/api/clients?q=talavera");
+  expect(found.map((c) => c.id)).toEqual([keep.id]);
+  const paged = await apiGetJson<{ content: { id: number }[] }>(request, w.adminToken, "/api/clients/page?q=talavera");
+  expect(paged.content.map((c) => c.id)).toEqual([keep.id]);
 
   expect((await getClient(request, gone.id)).active).toBe(false);
   for (const id of appts) {
     const a = await apiGetJson<{ clientId: number }>(request, w.adminToken, `/api/appointments/${id}`);
     expect(a.clientId).toBe(keep.id);
   }
+});
+
+test("HU-117 · a merged ficha cannot be reactivated: the server answers CLIENT_MERGED and it stays archived", async ({ page, request }) => {
+  const { keep, gone } = await twins(request);
+  await openClients(page);
+  await page.getByTestId("clients-filter-duplicates").click();
+  await page.getByTestId("client-duplicate-review").click();
+  await page.getByTestId("client-duplicate-merge").click();
+  await page.getByRole("button", { name: "Yes, merge" }).click();
+  await expect(page.getByTestId("clients-duplicates-toast")).toContainText("Profiles merged");
+
+  const res = await apiPostJsonStatus(request, w.adminToken, `/api/clients/${gone.id}/activate`, {});
+  expect(res.status).toBe(409);
+  expect(res.text).toContain("CLIENT_MERGED");
+  expect((await getClient(request, gone.id)).active).toBe(false);
+  expect((await getClient(request, keep.id)).active).toBe(true);
+  // A fresh load of the list still shows only the kept ficha.
+  await page.reload();
+  await expect(page.getByTestId("clients-list")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId(`client-row-${keep.id}`)).toBeVisible();
+  await expect(page.getByTestId(`client-row-${gone.id}`)).toHaveCount(0);
 });
 
 test("AC5 · the kept ficha ends with the chosen email and completes what only the other had", async ({ page, request }) => {

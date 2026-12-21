@@ -4995,6 +4995,7 @@
       "CLIENTS_NOT_DUPLICATES": "Esas fichas ya no coinciden en nombre y teléfono: actualizá la lista.",
       "CLIENT_MERGE_SAME": "Elegí dos fichas distintas.",
       "CLIENT_MERGE_EMAIL_INVALID": "El email elegido no es de ninguna de las dos fichas.",
+      "CLIENT_MERGED": "Esta ficha se fusionó con otra y quedó archivada: no se puede reactivar. Usá la ficha que se conservó.",
       "CLIENT_INACTIVE": "La cliente está inactiva: reactivala para poder editarla.",
       "INVOICE_LINE_NOT_FOUND": "No se encontró la línea del comprobante.",
       "COMMISSION_LINE_NOT_ASSIGNABLE": "Esta línea no se puede asignar: ya tiene profesional, el comprobante está anulado o no es un ítem del catálogo.",
