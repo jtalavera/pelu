@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Card, Text } from "@design-system";
 import type { CashSession, CashSessionDetail } from "../../api/cashSessions";
+import { CashSessionInvoicesButton } from "../../components/CashSessionInvoicesModal";
 import { CashSessionSummaryCard } from "../../components/CashSessionSummaryCard";
 import { Disclosure, Row } from "../../components/CashDisclosure";
 import {
@@ -61,6 +62,8 @@ export function CashPanelSummary({
           </span>
         </div>
       )}
+
+      {detail && <CashSessionInvoicesButton detail={detail} />}
 
       <div>
         <Disclosure

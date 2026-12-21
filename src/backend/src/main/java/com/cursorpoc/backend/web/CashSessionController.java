@@ -6,6 +6,7 @@ import com.cursorpoc.backend.web.dto.CashMovementCreateRequest;
 import com.cursorpoc.backend.web.dto.CashMovementResponse;
 import com.cursorpoc.backend.web.dto.CashSessionCloseRequest;
 import com.cursorpoc.backend.web.dto.CashSessionDetailResponse;
+import com.cursorpoc.backend.web.dto.CashSessionInvoicesResponse;
 import com.cursorpoc.backend.web.dto.CashSessionOpenRequest;
 import com.cursorpoc.backend.web.dto.CashSessionResponse;
 import com.cursorpoc.backend.web.dto.PagedCashSessionsResponse;
@@ -195,6 +196,27 @@ public class CashSessionController {
     } catch (ResponseStatusException ex) {
       log.error(
           "GET /api/cash-sessions/{} tenantId={} status={}",
+          id,
+          principal.getTenantId(),
+          ex.getStatusCode().value());
+      throw ex;
+    }
+  }
+
+  @GetMapping("/{id}/invoices")
+  public CashSessionInvoicesResponse listInvoices(
+      @AuthenticationPrincipal FemmeUserPrincipal principal, @PathVariable Long id) {
+    requirePrincipal(principal);
+    log.info("GET /api/cash-sessions/{}/invoices tenantId={}", id, principal.getTenantId());
+    try {
+      CashSessionInvoicesResponse response =
+          cashSessionService.listSessionInvoices(principal.getTenantId(), id);
+      log.info(
+          "GET /api/cash-sessions/{}/invoices tenantId={} status=200", id, principal.getTenantId());
+      return response;
+    } catch (ResponseStatusException ex) {
+      log.error(
+          "GET /api/cash-sessions/{}/invoices tenantId={} status={}",
           id,
           principal.getTenantId(),
           ex.getStatusCode().value());

@@ -62,6 +62,33 @@ export type CashSessionDetail = {
   lateTips?: CashLateTip[];
 };
 
+/**
+ * One invoice of a register (HU-115). `payments` merges the invoice's own payments with the tips
+ * left after issuing it that entered this register, so it adds up to `collected`. A `tipOnly` row is
+ * an invoice issued in another register whose late tip entered this one.
+ */
+export type CashSessionInvoiceRow = {
+  invoiceId: number;
+  invoiceNumberFormatted: string;
+  issuedAt: string | null;
+  clientDisplayName: string | null;
+  total: string | number;
+  issuanceTip: string | number;
+  lateTip: string | number;
+  collected: string | number;
+  payments: Array<{ method: string; total: string | number }>;
+  tipOnly: boolean;
+};
+
+export type CashSessionInvoices = {
+  rows: CashSessionInvoiceRow[];
+  invoiceCount: number;
+  totalInvoiced: string | number;
+  totalIssuanceTips: string | number;
+  totalLateTips: string | number;
+  totalCollected: string | number;
+};
+
 export type CashSessionListItem = {
   id: number;
   openedAt: string;
@@ -103,6 +130,10 @@ export function listMovements(sessionId: number): Promise<CashMovement[]> {
 
 export function getSessionDetail(sessionId: number): Promise<CashSessionDetail> {
   return femmeJson<CashSessionDetail>(`/api/cash-sessions/${sessionId}`);
+}
+
+export function getSessionInvoices(sessionId: number): Promise<CashSessionInvoices> {
+  return femmeJson<CashSessionInvoices>(`/api/cash-sessions/${sessionId}/invoices`);
 }
 
 export type ListCashSessionsParams = {

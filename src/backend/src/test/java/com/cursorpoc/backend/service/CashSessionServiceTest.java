@@ -14,6 +14,7 @@ import com.cursorpoc.backend.domain.CashMovement;
 import com.cursorpoc.backend.domain.CashSession;
 import com.cursorpoc.backend.domain.Invoice;
 import com.cursorpoc.backend.domain.InvoiceLateTip;
+import com.cursorpoc.backend.domain.InvoicePaymentAllocation;
 import com.cursorpoc.backend.domain.Professional;
 import com.cursorpoc.backend.domain.Tenant;
 import com.cursorpoc.backend.domain.enums.CardBrand;
@@ -31,6 +32,7 @@ import com.cursorpoc.backend.web.dto.CashMovementCreateRequest;
 import com.cursorpoc.backend.web.dto.CashMovementResponse;
 import com.cursorpoc.backend.web.dto.CashSessionCloseRequest;
 import com.cursorpoc.backend.web.dto.CashSessionDetailResponse;
+import com.cursorpoc.backend.web.dto.CashSessionInvoicesResponse;
 import com.cursorpoc.backend.web.dto.CashSessionOpenRequest;
 import com.cursorpoc.backend.web.dto.CashSessionResponse;
 import java.math.BigDecimal;
@@ -516,6 +518,106 @@ class CashSessionServiceTest {
     List<Object[]> rows = new ArrayList<>();
     rows.add(new Object[] {label, amount});
     return rows;
+  }
+
+  // ── HU-115: detalle de la caja ───────────────────────────────────────────────────────────────
+
+  private Invoice issuedInvoice(long id, int number, String total, Instant issuedAt) {
+    Invoice invoice = new Invoice();
+    invoice.setId(id);
+    invoice.setInvoiceNumber(number);
+    invoice.setClientDisplayName("Cliente " + number);
+    invoice.setStatus(InvoiceStatus.ISSUED);
+    invoice.setTotal(new BigDecimal(total));
+    invoice.setIssuedAt(issuedAt);
+    return invoice;
+  }
+
+  private static void pay(Invoice invoice, PaymentMethod method, String amount) {
+    InvoicePaymentAllocation p = new InvoicePaymentAllocation();
+    p.setInvoice(invoice);
+    p.setMethod(method);
+    p.setAmount(new BigDecimal(amount));
+    invoice.getPaymentAllocations().add(p);
+  }
+
+  private InvoiceLateTip lateTip(Invoice invoice, PaymentMethod method, String amount) {
+    InvoiceLateTip tip = new InvoiceLateTip();
+    tip.setInvoice(invoice);
+    tip.setAmount(new BigDecimal(amount));
+    tip.setPaymentMethod(method);
+    return tip;
+  }
+
+  @Test
+  void listSessionInvoices_showsEachInvoiceWithItsTipsAndMethodsAndTotalsMatchTheRegister() {
+    CashSession session = buildSession(7L, new BigDecimal("100000.00"));
+    when(cashSessionRepository.findByIdAndTenant_Id(7L, 1L)).thenReturn(Optional.of(session));
+
+    Instant t0 = Instant.parse("2026-12-20T15:00:00Z");
+    // 170.000 billed + 10.000 tip given with the invoice, all in cash
+    Invoice withTip = issuedInvoice(1L, 14, "170000.00", t0.plusSeconds(3600));
+    pay(withTip, PaymentMethod.CASH, "180000.00");
+    // 220.000 billed by card, no tip, and a 10.000 cash tip left afterwards
+    Invoice card = issuedInvoice(2L, 13, "220000.00", t0);
+    pay(card, PaymentMethod.DEBIT_CARD, "220000.00");
+    Invoice voided = issuedInvoice(3L, 12, "999000.00", t0);
+    voided.setStatus(InvoiceStatus.VOIDED);
+    pay(voided, PaymentMethod.CASH, "999000.00");
+    when(invoiceRepository.findByCashSession_IdAndTenant_Id(7L, 1L))
+        .thenReturn(List.of(card, voided, withTip));
+
+    // Issued in another register: only its late tip entered this one.
+    Invoice elsewhere = issuedInvoice(9L, 1, "50000.00", t0.minusSeconds(86400));
+    InvoiceLateTip voidedTip = lateTip(card, PaymentMethod.CASH, "7000.00");
+    voidedTip.setVoidedAt(Instant.parse("2026-12-20T16:00:00Z"));
+    when(invoiceLateTipRepository.findByCashSession(7L, 1L))
+        .thenReturn(
+            List.of(
+                lateTip(card, PaymentMethod.CASH, "10000.00"),
+                voidedTip,
+                lateTip(elsewhere, PaymentMethod.CASH, "20000.00")));
+
+    CashSessionInvoicesResponse result = service.listSessionInvoices(1L, 7L);
+
+    assertThat(result.invoiceCount()).isEqualTo(2);
+    assertThat(result.totalInvoiced()).isEqualByComparingTo("390000.00");
+    assertThat(result.totalIssuanceTips()).isEqualByComparingTo("10000.00");
+    assertThat(result.totalLateTips()).isEqualByComparingTo("30000.00");
+    assertThat(result.totalCollected()).isEqualByComparingTo("430000.00");
+    // newest first; the voided invoice and the voided tip are left out
+    assertThat(result.rows())
+        .extracting(CashSessionInvoicesResponse.Row::invoiceNumberFormatted)
+        .containsExactly("0000014", "0000013", "0000001");
+
+    CashSessionInvoicesResponse.Row first = result.rows().get(0);
+    assertThat(first.total()).isEqualByComparingTo("170000.00");
+    assertThat(first.issuanceTip()).isEqualByComparingTo("10000.00");
+    assertThat(first.lateTip()).isEqualByComparingTo("0");
+    assertThat(first.collected()).isEqualByComparingTo("180000.00");
+    assertThat(first.tipOnly()).isFalse();
+
+    CashSessionInvoicesResponse.Row second = result.rows().get(1);
+    assertThat(second.issuanceTip()).isEqualByComparingTo("0");
+    assertThat(second.lateTip()).isEqualByComparingTo("10000.00");
+    assertThat(second.collected()).isEqualByComparingTo("230000.00");
+    assertThat(second.payments())
+        .extracting(CashSessionDetailResponse.PaymentMethodSummary::method)
+        .containsExactly("DEBIT_CARD", "CASH");
+
+    CashSessionInvoicesResponse.Row foreign = result.rows().get(2);
+    assertThat(foreign.tipOnly()).isTrue();
+    assertThat(foreign.total()).isEqualByComparingTo("0");
+    assertThat(foreign.collected()).isEqualByComparingTo("20000.00");
+  }
+
+  @Test
+  void listSessionInvoices_unknownSession_is404() {
+    when(cashSessionRepository.findByIdAndTenant_Id(99L, 1L)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.listSessionInvoices(1L, 99L))
+        .isInstanceOf(ResponseStatusException.class)
+        .hasMessageContaining("CASH_SESSION_NOT_FOUND");
   }
 
   private CashSession buildSession(long id, BigDecimal amount) {

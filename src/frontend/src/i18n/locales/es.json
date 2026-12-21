@@ -4354,6 +4354,55 @@
         "closedAt": "Cerrada el",
         "closedBy": "Cerrada por"
       },
+      "cashDetail": {
+        "openButton": "Ver detalle de la caja",
+        "title": "Comprobantes de la caja",
+        "subtitle_one": "Desde {{date}} · {{count}} comprobante",
+        "subtitle_other": "Desde {{date}} · {{count}} comprobantes",
+        "loading": "Cargando los comprobantes de la caja…",
+        "loadError": "No se pudo cargar el detalle de la caja.",
+        "empty": "Esta caja todavía no tiene comprobantes.",
+        "emptyFiltered": "Ningún comprobante coincide con el filtro.",
+        "cards": {
+          "expectedCash": "Efectivo esperado en caja",
+          "expectedCashHint": "Apertura {{opening}} + cobros en efectivo ± movimientos",
+          "collectedCash": "Cobrado en efectivo",
+          "collectedCashHint": "Incluye las propinas cobradas en efectivo",
+          "collectedOther": "Cobrado con otros medios",
+          "collectedOtherHint": "Tarjeta, transferencia y otros",
+          "tips": "Propinas de esta caja",
+          "tipsHint": "{{issuance}} con la factura · {{late}} después de emitir"
+        },
+        "filters": {
+          "all": "Todos",
+          "cash": "Efectivo",
+          "card": "Tarjeta",
+          "other": "Otros medios",
+          "withTip": "Con propina",
+          "label": "Filtrar comprobantes"
+        },
+        "search": {
+          "placeholder": "Buscar por número o cliente",
+          "label": "Buscar comprobantes de la caja"
+        },
+        "columns": {
+          "number": "N.º",
+          "date": "Fecha y hora",
+          "client": "Cliente",
+          "method": "Medio de pago",
+          "billed": "Facturado",
+          "tip": "Propina",
+          "collected": "Cobrado"
+        },
+        "tipWithInvoice": "{{amount}} con la factura",
+        "tipLate": "+{{amount}} después",
+        "noTip": "Sin propina",
+        "tipOnlyBadge": "Propina de otra caja",
+        "showMore": "Mostrar los {{count}} comprobantes restantes",
+        "total_one": "Total · {{count}} comprobante",
+        "total_other": "Total · {{count}} comprobantes",
+        "footnote": "Cada fila es un comprobante de esta caja. «Cobrado» = facturado + propina cobrada con la factura + propinas cobradas después de emitir."
+      },
       "cashHistory": {
         "title": "Historial de cajas",
         "loading": "Cargando…",

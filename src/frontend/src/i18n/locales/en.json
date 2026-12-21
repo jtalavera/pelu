@@ -4354,6 +4354,55 @@
         "closedAt": "Closed at",
         "closedBy": "Closed by"
       },
+      "cashDetail": {
+        "openButton": "View register detail",
+        "title": "Register invoices",
+        "subtitle_one": "Since {{date}} · {{count}} invoice",
+        "subtitle_other": "Since {{date}} · {{count}} invoices",
+        "loading": "Loading the register's invoices…",
+        "loadError": "The register detail could not be loaded.",
+        "empty": "This register has no invoices yet.",
+        "emptyFiltered": "No invoice matches the filter.",
+        "cards": {
+          "expectedCash": "Expected cash in register",
+          "expectedCashHint": "Opening {{opening}} + cash collected ± movements",
+          "collectedCash": "Collected in cash",
+          "collectedCashHint": "Includes tips collected in cash",
+          "collectedOther": "Collected by other methods",
+          "collectedOtherHint": "Card, transfer and others",
+          "tips": "Tips in this register",
+          "tipsHint": "{{issuance}} with the invoice · {{late}} after issuing"
+        },
+        "filters": {
+          "all": "All",
+          "cash": "Cash",
+          "card": "Card",
+          "other": "Other methods",
+          "withTip": "With tip",
+          "label": "Filter invoices"
+        },
+        "search": {
+          "placeholder": "Search by number or client",
+          "label": "Search the register's invoices"
+        },
+        "columns": {
+          "number": "No.",
+          "date": "Date and time",
+          "client": "Client",
+          "method": "Payment method",
+          "billed": "Billed",
+          "tip": "Tip",
+          "collected": "Collected"
+        },
+        "tipWithInvoice": "{{amount}} with the invoice",
+        "tipLate": "+{{amount}} afterwards",
+        "noTip": "No tip",
+        "tipOnlyBadge": "Tip from another register",
+        "showMore": "Show the remaining {{count}} invoices",
+        "total_one": "Total · {{count}} invoice",
+        "total_other": "Total · {{count}} invoices",
+        "footnote": "Each row is an invoice of this register. “Collected” = billed + tip collected with the invoice + tips collected after issuing."
+      },
       "cashHistory": {
         "title": "Cash register history",
         "loading": "Loading…",
