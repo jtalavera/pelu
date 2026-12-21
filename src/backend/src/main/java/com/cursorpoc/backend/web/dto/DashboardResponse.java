@@ -22,8 +22,12 @@ public record DashboardResponse(
      */
     long clientsInPeriod) {
 
+  /**
+   * {@code total} = pending + confirmed + in progress + completed (what the Agenda shows). {@code
+   * unattended} = cancelled + no-show turnos of the day, which are not in {@code total}.
+   */
   public record AppointmentSummary(
-      long total, long pending, long confirmed, long inProgress, long completed) {}
+      long total, long pending, long confirmed, long inProgress, long completed, long unattended) {}
 
   public record RevenueSummary(BigDecimal invoiced, BigDecimal collected) {}
 

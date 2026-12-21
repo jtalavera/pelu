@@ -36,7 +36,8 @@ const APPOINTMENTS_SHOWN = 4;
 const INVOICES_SHOWN = 4;
 
 type SummaryResponse = {
-  appointmentsToday: { total: number; pending: number; confirmed: number };
+  /** `total` = what the Agenda shows; cancelled and no-show turnos come apart in `unattended` (HU-118). */
+  appointmentsToday: { total: number; pending: number; confirmed: number; unattended?: number };
   fiscalAlerts: Array<{ severity: string; messageKey: string; message: string }>;
 };
 
@@ -274,7 +275,7 @@ export default function ResumenPage() {
     );
   }
 
-  const apptsToday = summary?.appointmentsToday ?? { total: 0, pending: 0, confirmed: 0 };
+  const apptsToday = summary?.appointmentsToday ?? { total: 0, pending: 0, confirmed: 0, unattended: 0 };
   const fichasTotal = openFichas.length + (fichas?.closedCount ?? 0) + (fichas?.voidedCount ?? 0);
 
   return (
@@ -338,6 +339,15 @@ export default function ResumenPage() {
                 <div data-testid="resumen-appointments-confirmed">
                   {t("femme.resumen.appointments.confirmed", { count: apptsToday.confirmed })}
                 </div>
+                {(apptsToday.unattended ?? 0) > 0 ? (
+                  <span
+                    className="mt-2.5 inline-flex min-h-7 max-w-full items-center rounded-full bg-line px-2.5 text-[12.5px] font-extrabold text-ink-2"
+                    title={t("femme.resumen.appointments.unattendedHint")}
+                    data-testid="resumen-appointments-unattended"
+                  >
+                    {t("femme.resumen.appointments.unattended", { count: apptsToday.unattended })}
+                  </span>
+                ) : null}
               </div>
             </div>
             {nextAppointments.length === 0 ? (

@@ -85,11 +85,47 @@ test("AC3 · «Turnos de hoy» cuenta los turnos y lista los próximos", async (
   await expect(page.getByTestId("resumen-appointments-total")).toHaveText("1", { timeout: 20_000 });
   await expect(page.getByTestId("resumen-appointments-pending")).toHaveText("1 pending");
   await expect(page.getByTestId("resumen-appointments-confirmed")).toHaveText("0 confirmed");
+  // HU-118: with nothing cancelled or missed today there is no «not attended» pill.
+  await expect(page.getByTestId("resumen-appointments-unattended")).toHaveCount(0);
   const row = page.getByTestId("resumen-appointment").filter({ hasText: new RegExp(clientName, "i") });
   await expect(row).toBeVisible();
   await expect(row).toContainText(w.service.name, { ignoreCase: true });
   await page.getByTestId("resumen-view-agenda").click();
   await expect(page).toHaveURL(/\/app\/calendar/);
+});
+
+test("HU-118 · el total cuenta lo que muestra la Agenda; los cancelados salen aparte como «not attended»", async ({ page, request }) => {
+  test.setTimeout(90_000);
+  const startAt = (minutes: number) => {
+    const d = new Date(Date.now() + minutes * 60_000);
+    d.setSeconds(0, 0);
+    return d.toISOString();
+  };
+  const makeAppointment = async (label: string, minutes: number) => {
+    const client = await seedClient(request, w.adminToken, `Resumen ${label} ${Date.now()}`);
+    return createAppointmentApi(request, w.adminToken, {
+      clientId: client.id,
+      professionalId: w.ana.id,
+      serviceId: w.service.id,
+      startAt: startAt(minutes),
+    });
+  };
+  await makeAppointment("Activo", 5);
+  const cancelledA = await makeAppointment("CancelA", 90);
+  const cancelledB = await makeAppointment("CancelB", 180);
+  for (const a of [cancelledA, cancelledB]) {
+    const res = await request.patch(`${API_BASE}/api/appointments/${a.id}/status`, {
+      headers: authHeaders(w.adminToken),
+      data: { status: "CANCELLED", cancelReason: null },
+    });
+    expect(res.ok(), await res.text()).toBeTruthy();
+  }
+  await loginAdminUi(page, w);
+  // Same turnos the Agenda lists: only the active one counts; the two cancelled go apart.
+  await expect(page.getByTestId("resumen-appointments-total")).toHaveText("1", { timeout: 20_000 });
+  await expect(page.getByTestId("resumen-appointments-pending")).toHaveText("1 pending");
+  await expect(page.getByTestId("resumen-appointments-unattended")).toHaveText("2 not attended");
+  await expect(page.getByTestId("resumen-appointment")).toHaveCount(1);
 });
 
 test("AC4 · «Caja del día» suma lo cobrado por forma de pago; cerrada, lo dice y lleva a Caja", async ({ page, request }) => {
