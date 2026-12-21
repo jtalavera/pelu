@@ -70,4 +70,22 @@ class PhoneNumberNormalizerTest {
     assertThat(PhoneNumberNormalizer.mask("123")).isEqualTo("***");
     assertThat(PhoneNumberNormalizer.mask(null)).isEmpty();
   }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {"+595982402579", "595982402579", "0982402579", "0982 402 579", "(0982) 402-579"})
+  void toLocalDisplay_writesAParaguayanMobileAsTheClientsFormExpectsIt(String raw) {
+    assertThat(PhoneNumberNormalizer.toLocalDisplay(raw)).isEqualTo("(0982) 402-579");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"+14155550123", "021123456", "abc"})
+  void toLocalDisplay_leavesAnythingElseUnchanged(String raw) {
+    assertThat(PhoneNumberNormalizer.toLocalDisplay(raw)).isEqualTo(raw);
+  }
+
+  @Test
+  void toLocalDisplay_keepsNull() {
+    assertThat(PhoneNumberNormalizer.toLocalDisplay(null)).isNull();
+  }
 }

@@ -437,6 +437,10 @@ class PublicBookingConfirmIntegrationTest {
     assertThat(c.isWhatsappOptIn()).isTrue();
     assertThat(c.getWhatsappOptInSource()).isEqualTo("ONLINE_BOOKING");
     assertThat(c.getWhatsappOptInPhone()).isEqualTo(e164(phone));
+    // The ficha keeps the phone in the shape the Clientes form accepts, or it could not be edited.
+    assertThat(c.getPhone()).matches("\\(09\\d{2}\\) \\d{3}-\\d{3}");
+    assertThat(com.cursorpoc.backend.util.PhoneNumberNormalizer.normalize(c.getPhone()))
+        .contains(e164(phone));
   }
 
   @Test

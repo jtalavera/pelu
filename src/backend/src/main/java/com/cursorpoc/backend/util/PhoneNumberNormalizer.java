@@ -68,6 +68,31 @@ public final class PhoneNumberNormalizer {
   }
 
   /**
+   * The way the Clientes form writes and validates a Paraguayan mobile: {@code (0981) 123-456}. A
+   * client created from an international number ({@code +595981123456}, as the online booking
+   * receives it) is stored in this shape so the form can open and save it. Anything that is not a
+   * Paraguayan mobile (another country, a landline, garbage) comes back unchanged.
+   */
+  public static String toLocalDisplay(String raw) {
+    if (raw == null) {
+      return null;
+    }
+    return normalize(raw)
+        .filter(e164 -> e164.startsWith("+595"))
+        .map(
+            e164 -> {
+              String national = e164.substring(4); // 9XXXXXXXX
+              return "(0"
+                  + national.substring(0, 3)
+                  + ") "
+                  + national.substring(3, 6)
+                  + "-"
+                  + national.substring(6);
+            })
+        .orElse(raw);
+  }
+
+  /**
    * Masks a phone number for logs and retained records (RT-13): keeps the country prefix and the
    * last three digits, e.g. {@code +595*****456}.
    */

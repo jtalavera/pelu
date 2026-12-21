@@ -61,6 +61,20 @@ export function isCompleteParaguayPhone(raw: string): boolean {
 const COUNTRY_CODE = "595";
 
 /**
+ * A stored number written the way the form edits it: `(0981) 123-456`. The online booking used to
+ * leave the client's phone in the international shape (`+595981123456`), which the form rejects
+ * ("10 digits expected"), so those are converted when the ficha opens. Any other value comes back
+ * unchanged (trimmed), and empty/null comes back as "".
+ */
+export function toLocalParaguayPhone(raw: string | null | undefined): string {
+  const value = (raw ?? "").trim();
+  if (!value) return "";
+  const d = digitsOnly(value);
+  if (d.length === 12 && d.startsWith(COUNTRY_CODE)) return formatParaguayPhone(`0${d.slice(3)}`);
+  return value;
+}
+
+/**
  * Converts a complete local Paraguay number to the digits-only `<countrycode><number>` shape
  * WhatsApp's `wa.me/<phone>` links require (e.g. "(0981) 123-456" -> "595981123456"). Returns
  * null when the input isn't a complete local number, so callers can fall back to the generic

@@ -239,7 +239,10 @@ public class OnlineBookingBooker {
             tenantId,
             new ClientRequest(
                 person.fullName(),
-                person.phone(),
+                // The Clientes form only accepts «(0981) 123-456»: store the booking's
+                // international
+                // number in that shape, or the ficha cannot be edited afterwards.
+                com.cursorpoc.backend.util.PhoneNumberNormalizer.toLocalDisplay(person.phone()),
                 person.email(),
                 null,
                 null,

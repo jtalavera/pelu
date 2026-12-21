@@ -48,7 +48,7 @@ import { useDateLocale } from "../i18n/dateLocale";
 import { useLocalitySearch } from "../hooks/useLocalitySearch";
 import { isBirthdayOn } from "../lib/clientBirthday";
 import { formatAmountDecimal } from "../lib/formatMoney";
-import { formatParaguayPhone, isCompleteParaguayPhone, toWhatsAppPhone } from "../lib/paraguayPhone";
+import { formatParaguayPhone, isCompleteParaguayPhone, toLocalParaguayPhone, toWhatsAppPhone } from "../lib/paraguayPhone";
 import { buildWhatsAppUrl, isMobileDevice, WHATSAPP_WINDOW_NAME } from "../lib/whatsappShare";
 import { isValidEmail } from "../lib/validateEmail";
 import { validateRuc } from "../lib/validateRuc";
@@ -438,7 +438,7 @@ export default function ClientDetailPage() {
       const data = await femmeJson<Client>(`/api/clients/${id ?? ""}`);
       setClient(data);
       setFullName(data.fullName);
-      setPhone(data.phone ?? "");
+      setPhone(toLocalParaguayPhone(data.phone));
       setEmail(data.email ?? "");
       const resolved = resolveIdentityDocumentTypeAndNumber(data);
       setIdentityDocumentType(resolved.type);
@@ -1044,7 +1044,7 @@ export default function ClientDetailPage() {
                   <WhatsAppConsentSwitch
                     clientId={client.id}
                     savedPhone={client.phone}
-                    phoneDirty={phone.trim() !== (client.phone ?? "").trim()}
+                    phoneDirty={phone.trim() !== toLocalParaguayPhone(client.phone)}
                     active={client.active}
                     optIn={client.whatsappOptIn ?? false}
                     optInAt={client.whatsappOptInAt}
