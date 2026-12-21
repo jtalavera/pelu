@@ -15,29 +15,49 @@ function renderLine(invoice: { status: string; sifenSubmissionStatus?: string | 
   );
 }
 
-describe("InvoiceStatusLine (HU-121)", () => {
+describe("InvoiceStatusLine (HU-123)", () => {
   beforeEach(() => {
     void i18n.changeLanguage("es");
   });
   afterEach(() => cleanup());
 
-  it("says «Enviando a SIFEN…» in one soft line while SIFEN works", () => {
+  it("says «En cola» + «Pendiente» while the invoice is signed but has not left yet", () => {
     renderLine({ status: "ISSUED", sifenSubmissionStatus: "QUEUED" });
     const line = screen.getByTestId("invoice-status-line");
     expect(line.getAttribute("data-invoice-state")).toBe("processing");
-    expect(screen.getByTestId("invoice-status-line-text").textContent).toBe("Enviando a SIFEN…");
+    expect(line.getAttribute("data-sifen-stage")).toBe("queued");
+    expect(screen.getByTestId("invoice-status-line-text").textContent).toBe("En cola");
+    expect(screen.getByTestId("invoice-status-line-pill").textContent).toBe("Pendiente");
   });
 
-  it("turns into «Aprobado por SIFEN» once SIFEN answers", () => {
+  it("says «Enviado a SIFEN» + «Pendiente» once it left and SIFEN has not answered", () => {
+    renderLine({ status: "ISSUED", sifenSubmissionStatus: "PENDING_VERIFICATION" });
+    const line = screen.getByTestId("invoice-status-line");
+    expect(line.getAttribute("data-invoice-state")).toBe("processing");
+    expect(line.getAttribute("data-sifen-stage")).toBe("sent");
+    expect(screen.getByTestId("invoice-status-line-text").textContent).toBe("Enviado a SIFEN");
+    expect(screen.getByTestId("invoice-status-line-pill").textContent).toBe("Pendiente");
+    expect(screen.getByTestId("invoice-status-line-pill").getAttribute("data-status-tone")).toBe("warning");
+  });
+
+  it("never draws a spinner: nothing is being sent any more", () => {
+    renderLine({ status: "ISSUED", sifenSubmissionStatus: "PENDING_VERIFICATION" });
+    expect(screen.getByTestId("invoice-status-line").querySelector(".animate-spin, svg")).toBeNull();
+  });
+
+  it("turns the pill into «Aprobado» (green) once SIFEN answers", () => {
     renderLine({ status: "ISSUED", sifenSubmissionStatus: "APPROVED" });
     expect(screen.getByTestId("invoice-status-line").getAttribute("data-invoice-state")).toBe("issued");
-    expect(screen.getByTestId("invoice-status-line-text").textContent).toBe("Aprobado por SIFEN");
+    expect(screen.getByTestId("invoice-status-line-text").textContent).toBe("Enviado a SIFEN");
+    expect(screen.getByTestId("invoice-status-line-pill").textContent).toBe("Aprobado");
+    expect(screen.getByTestId("invoice-status-line-pill").getAttribute("data-status-tone")).toBe("success");
   });
 
-  it("says «Requiere atención» when SIFEN rejected the invoice", () => {
+  it("turns the pill into «Rechazado» (red) when SIFEN rejected the invoice", () => {
     renderLine({ status: "ISSUED", sifenSubmissionStatus: "REJECTED" });
     expect(screen.getByTestId("invoice-status-line").getAttribute("data-invoice-state")).toBe("attention");
-    expect(screen.getByTestId("invoice-status-line-text").textContent).toBe("Requiere atención");
+    expect(screen.getByTestId("invoice-status-line-pill").textContent).toBe("Rechazado");
+    expect(screen.getByTestId("invoice-status-line-pill").getAttribute("data-status-tone")).toBe("danger");
   });
 
   it("is not drawn for voided or never-sent invoices (they keep the plain pill)", () => {

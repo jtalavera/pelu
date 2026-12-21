@@ -58,7 +58,7 @@ test.describe("HU-120 · Comprobante: estado en un solo lugar y paneles como hoj
     await ensureCashSessionOpenApi(request, token);
   });
 
-  test("AC-01 mientras SIFEN trabaja, el estado es una sola línea suave «Sending to SIFEN…» (sin píldora, sin tarjeta, sin recuadro aparte) — HU-121", async ({
+  test("AC-01 mientras SIFEN trabaja, el estado es una sola línea suave «In queue» + «Pending» (sin píldora, sin tarjeta, sin recuadro aparte) — HU-121", async ({
     page,
     request,
   }) => {
@@ -70,7 +70,8 @@ test.describe("HU-120 · Comprobante: estado en un solo lugar y paneles como hoj
     const line = dialog.getByTestId("invoice-status-line");
     await expect(line).toBeVisible();
     await expect(line).toHaveAttribute("data-invoice-state", "processing");
-    await expect(line.getByTestId("invoice-status-line-text")).toHaveText("Sending to SIFEN…");
+    await expect(line.getByTestId("invoice-status-line-text")).toHaveText("In queue");
+    await expect(line.getByTestId("invoice-status-line-pill")).toHaveText("Pending");
     // Said once: no pill, no card, no separate blue box.
     await expect(dialog.getByTestId("invoice-status-badge")).toHaveCount(0);
     await expect(dialog.getByTestId("invoice-status-card")).toHaveCount(0);
@@ -83,7 +84,7 @@ test.describe("HU-120 · Comprobante: estado en un solo lugar y paneles como hoj
     expect(lineBox.y).toBeLessThan(itemsBox.y);
   });
 
-  test("AC-02 cuando SIFEN aprueba, la línea pasa a «Approved by SIFEN» (verde) y ya no hay nada «en proceso» — HU-121", async ({
+  test("AC-02 cuando SIFEN aprueba, la línea pasa a «Sent to SIFEN» + «Approved» (verde) y ya no hay nada «en proceso» — HU-121", async ({
     page,
     request,
   }) => {
@@ -94,7 +95,8 @@ test.describe("HU-120 · Comprobante: estado en un solo lugar y paneles como hoj
 
     const line = dialog.getByTestId("invoice-status-line");
     await expect(line).toHaveAttribute("data-invoice-state", "issued");
-    await expect(line.getByTestId("invoice-status-line-text")).toHaveText("Approved by SIFEN");
+    await expect(line.getByTestId("invoice-status-line-text")).toHaveText("Sent to SIFEN");
+    await expect(line.getByTestId("invoice-status-line-pill")).toHaveText("Approved");
     await expect(dialog.getByTestId("sifen-kude-pending-validation-note")).toHaveCount(0);
     await expect(dialog.getByTestId("invoice-status-badge")).toHaveCount(0);
   });

@@ -1941,7 +1941,7 @@ export function InvoiceDetailModal({
                   {formatParaguayDateTime(invoice.issuedAt, dateLocale)}
                   {invoice.clientRucOverride ? ` · ${invoice.clientRucOverride}` : ""}
                 </div>
-                {/* HU-121: «Enviando a SIFEN…» / «Aprobado por SIFEN» / «Requiere atención» as one line of text. */}
+                {/* HU-123: «En cola» / «Enviado a SIFEN» + a soft pill (Pendiente · Aprobado · Rechazado), all on one line. */}
                 {hasInvoiceStatusLine(invoice) ? (
                   <InvoiceStatusLine invoice={invoice} />
                 ) : (
