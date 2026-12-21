@@ -16,9 +16,11 @@ Complementa `docs/whatsapp-channel.md` (diseño) e `infrastructure_v2/infrastruc
 >
 > **20/12/2026 — dev vuelve a ser ambiente de prueba, con un número y una cuenta nuevos.** Número de prueba +1 555-645-6160, Phone number ID
 > `1563261156862151`, cuenta de WhatsApp Business `1156772363613759` (tfvars de dev actualizadas). Las 7 plantillas se crearon de nuevo en esa
-> cuenta con los botones apuntando a `https://demo.flowbit.tech/r/{{1}}`. Pendiente: aprobación de Meta, token con esa cuenta asignada,
-> destinatario verificado en el número nuevo, webhook, flags y `terraform apply`. Donde más abajo se habla de compartir cuenta con el
-> número real o de botones que apuntan a producción, rige lo anterior: la cuenta de dev ya no es compartida.
+> cuenta, aprobadas en `es`. El token del Key Vault (11/12) ya tenía acceso a la cuenta nueva: no hizo falta otro. `terraform apply` hecho el
+> 20/12 (revisión `femme-backend--0000464`). El webhook de dev se separó del de producción con un override por cuenta (ver «Webhook de dev»).
+> Pendiente: destinatario verificado en el número nuevo, flags y la corrección de la URL de los botones (ver «Cosas que hay que saber», punto 2).
+> Donde más abajo se habla de compartir cuenta con el número real o de botones que apuntan a producción, rige lo anterior: la cuenta de dev
+> ya no es compartida.
 
 ### Ya hecho (al 14/12/2026)
 
@@ -44,18 +46,40 @@ El canal está **operativo en dev**. Quedan la prueba en un salón (paso 6) y la
 | Phone number ID del número de **prueba** (+1 555-645-6160, desde 20/12/2026; el anterior era +1 555-630-6121, `1402541992953476`) | `1563261156862151` |
 | Dominio del frontend de dev | `demo.flowbit.tech` (`frontend_primary_domain` en `environments/dev/terraform.tfvars`) |
 
+### Webhook de dev (override por cuenta)
+
+El callback de la app queda apuntando a producción (`https://femme-backend.happymushroom-249ea3da.centralus.azurecontainerapps.io/api/whatsapp/webhook`).
+La WABA de dev manda sus eventos al backend de dev con un override. Se pone con el token del Key Vault de dev (sin imprimir secretos) y con el
+backend de dev despierto (`/health`), porque Meta verifica la URL en el momento:
+
+```bash
+curl -X POST "https://graph.facebook.com/v21.0/1156772363613759/subscribed_apps" \
+  -H "Authorization: Bearer $TOKEN" \
+  --data-urlencode "override_callback_uri=https://<api-de-dev>/api/whatsapp/webhook" \
+  --data-urlencode "verify_token=$VERIFY"
+```
+
+`$VERIFY` es `app-femme-whatsapp-webhook-verify-token` del Key Vault de dev. Para comprobarlo:
+`GET /1156772363613759/subscribed_apps?fields=override_callback_uri`. Hecho el 20/12/2026. Si cambia la URL del backend de dev, hay que repetirlo.
+
 ### Cosas que hay que saber (descubiertas al configurar)
 
-1. **El número de prueba comparte WABA con un número real de Flowbit** (+595 972 754419). Las plantillas pertenecen a la cuenta, no al
-   número: las plantillas ya aprobadas están disponibles para el número de prueba. **No hay que crear las 7 plantillas de nuevo.**
-2. **Los botones de enlace de las plantillas aprobadas apuntan al dominio de producción** (`https://<dominio-prod>/r/{{1}}`). En dev el
-   mensaje llega bien (texto, variables, botones de respuesta, estado de entrega), pero el botón «Ver o cambiar turno» abre producción y
-   no funcionará con datos de dev. No se pueden crear plantillas con el mismo nombre e idioma en la misma cuenta, y los nombres están
-   fijos en `WhatsAppTemplate.java` (no hay prefijo configurable). No edites las plantillas existentes para cambiarles la URL: afectaría a producción.
+1. **Desde el 20/12/2026 dev tiene su propia WABA** (`1156772363613759`), distinta de la de producción: las plantillas de dev son propias y
+   se pueden editar sin afectar a producción. (Hasta el 14/12 el número de prueba compartía WABA con el número real; ya no.)
+2. **La URL del botón de enlace de cada plantilla tiene que ser exactamente `https://demo.flowbit.tech/r/{{1}}`.** Al crearlas en el panel de
+   Meta quedaron mal: seis con `https://demo.flowbit.tech/r/%7B%7B1%7D%7D{{1}}` y `pelu_recordatorio_turno` con `…/r/%7B%7B1%7D{{1}}`
+   (el `{{1}}` pegado como texto quedó codificado y se sumó la variable). El mensaje sale igual, pero el botón abre una ruta inexistente.
+   Para verificarlo: `GET /{waba-id}/message_templates?fields=name,components` y mirar el `url` del botón. Al crear una plantilla,
+   escribí la URL base y agregá la variable con el botón «Agregar variable»; no pegues el `{{1}}`.
+   **Se puede corregir por API sin recrear la plantilla**: `POST /{template-id}` con los `components` completos (el edit los reemplaza, hay
+   que reenviar cuerpo, pie y todos los botones tal cual) y la URL corregida. Límites de Meta para una plantilla aprobada: 1 edición cada
+   24 horas y 10 cada 30 días; cada edición la manda de nuevo a revisión (queda `PENDING`) y puede que no se pueda enviar hasta que se apruebe.
+   Nombre e idioma no se editan.
 3. **El token es de un usuario de sistema con acceso también al número real.** En dev usá siempre el Phone number ID de **prueba**
    (`1563261156862151`), para que dev no pueda enviar desde el número real.
-4. **El webhook de Meta se configura por app.** Hoy producción no usa WhatsApp con esa app, así que **está apuntando a dev**. El día que
-   producción lo use, hay que decidir: cambiar el callback de la app, o que producción use otra app de Meta.
+4. **El webhook de Meta se configura por app, pero se puede sobrescribir por cuenta (WABA).** Producción usa la app `Flowbit notifications`:
+   el callback de la app apunta a **producción** y es el que usan las cuentas sin override. Dev lo sobrescribe en su WABA (ver «Webhook de dev»),
+   así no hace falta una segunda app y la firma sigue calculándose con el mismo app secret.
 5. **Todas las plantillas tienen que estar en Español (`es`).** El sistema busca cada plantilla por nombre **e idioma `es`**; Meta trata
    cada idioma como una versión aparte. `pelu_codigo_verificacion` estaba aprobada solo en inglés (`en`): figuraba «No presentada» y el
    envío daba «La plantilla no está aprobada por Meta». Se arregló agregándole el idioma Español en Meta. No sirven «Español (ARG)»,
@@ -161,9 +185,8 @@ Los flags `ONLINE_BOOKING` y `WHATSAPP_REMINDERS` nacen **apagados** globalmente
 
 ## Decisiones pendientes
 
-- **Enlaces de dev.** Para que los botones de enlace funcionen en dev hacen falta plantillas con otro nombre y la URL de dev. Eso exige un
-  cambio de código (prefijo de nombres configurable) y presentar plantillas nuevas a Meta (ver `requirements/user_stories/Plantillas_WhatsApp_para_Meta.md`,
-  con `DOMINIO` = `demo.flowbit.tech`). Mientras tanto se prueba sin los enlaces.
+- **Enlaces de dev.** Resuelto el 20/12/2026 con una WABA propia para dev: no hace falta prefijo de nombres. Solo hay que dejar la URL de
+  los botones como en «Cosas que hay que saber», punto 2.
 - **Token.** Al terminar las pruebas, revocá el token y generá uno nuevo para el Key Vault (Configuración del negocio → Usuarios del sistema).
   No lo muestres en capturas ni en el chat.
 - **Producción.** Antes de usar WhatsApp en prod: decidir el webhook (ver «Cosas que hay que saber», punto 4) y revisar que las plantillas
