@@ -30,9 +30,9 @@ export async function revealFichaCard(page: Page, clientName: string | RegExp): 
 }
 
 /**
- * The Inicio's «Turnos de hoy»: what is still to attend or charge is on view and the CHARGED turnos
- * (completed, with a comprobante) wait in the folded «Cobrados». Opens that fold if the row is not on
- * view yet. `narrow` picks the row out of all the rows (e.g. `(rows) => rows.filter({ hasText: name })`).
+ * The Inicio's «Turnos de hoy»: what is still to attend or charge is on view; the CHARGED turnos
+ * (completed, with a comprobante) wait in the folded «Cobrados» and the cancelled / no-show ones in the
+ * folded «Sin atender» (HU-122). Opens those folds if the row is not on view yet. `narrow` picks the row out of all the rows (e.g. `(rows) => rows.filter({ hasText: name })`).
  */
 export async function revealAppointmentRow(
   page: Page,
@@ -40,8 +40,12 @@ export async function revealAppointmentRow(
 ): Promise<Locator> {
   const row = narrow(page.getByTestId("dashboard-appointment-row")).first();
   const toggle = page.getByTestId("dashboard-appointments-charged-toggle");
+  // HU-122: cancelled and no-show turnos wait folded in «Sin atender».
+  const unattendedToggle = page.getByTestId("dashboard-appointments-unattended-toggle");
   for (let i = 0; i < 40 && !(await row.isVisible()); i++) {
     if ((await toggle.isVisible()) && (await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+    else if ((await unattendedToggle.isVisible()) && (await unattendedToggle.getAttribute("aria-expanded")) !== "true")
+      await unattendedToggle.click();
     else await page.waitForTimeout(500);
   }
   await expect(row).toBeVisible({ timeout: 20_000 });

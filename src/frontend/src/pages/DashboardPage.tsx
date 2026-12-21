@@ -140,6 +140,7 @@ export default function DashboardPage() {
   const [now, setNow]                 = useState(() => new Date());
   const [apptListQuery, setApptListQuery] = useState("");
   const [chargedOpen, setChargedOpen] = useState(false);
+  const [unattendedOpen, setUnattendedOpen] = useState(false);
   // First-load gates. Every block of the page (summary, agenda, fichas, birthdays, the user's name)
   // is fetched on its own and in parallel; the page is shown once, when all of them have answered,
   // instead of the blocks popping in one after the other ("0 turnos hoy" first, the agenda later).
@@ -222,18 +223,26 @@ export default function DashboardPage() {
   // «Cobrado» = completed with an issued comprobante. Those wait folded; everything else (still to
   // attend, or completed but not charged yet) stays on view.
   const isChargedAppt = (a: Appointment) => a.status === "COMPLETED" && a.invoiceId != null;
-  const pendingAppts = visibleTodayAppts.filter((a) => !isChargedAppt(a));
+  // HU-122: a cancelled or no-show turno is neither to attend nor to charge, and it does not count in
+  // «N turnos hoy» (HU-118): it waits folded in «Sin atender», apart from the rest.
+  const isUnattendedAppt = (a: Appointment) => a.status === "CANCELLED" || a.status === "NO_SHOW";
+  const pendingAppts = visibleTodayAppts.filter((a) => !isChargedAppt(a) && !isUnattendedAppt(a));
   const chargedAppts = visibleTodayAppts.filter(isChargedAppt);
+  const unattendedAppts = visibleTodayAppts.filter(isUnattendedAppt);
+  // The title counts the same turnos as the summary line («4 turnos hoy»), whatever the search says.
+  const countedTodayAppts = todayAppts.filter((a) => !isUnattendedAppt(a)).length;
   const searchingAppts = apptListQuery.trim() !== "";
   const chargedShown = chargedOpen || (searchingAppts && chargedAppts.length > 0);
+  const unattendedShown = unattendedOpen || (searchingAppts && unattendedAppts.length > 0);
 
-  function renderApptRow(appt: Appointment, charged: boolean) {
+  function renderApptRow(appt: Appointment, muted: boolean) {
+    const charged = isChargedAppt(appt);
     const goToApptDetail = () => setDetailAppt(appt);
     return (
       <li
         key={appt.id}
         data-testid="dashboard-appointment-row"
-        className={`grid grid-cols-[44px_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 border-t border-line px-1 py-3 first:border-t-0 sm:grid-cols-[52px_minmax(0,1fr)_auto] sm:gap-x-3 sm:px-3 ${charged ? "opacity-80" : ""}`}
+        className={`grid grid-cols-[44px_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 border-t border-line px-1 py-3 first:border-t-0 sm:grid-cols-[52px_minmax(0,1fr)_auto] sm:gap-x-3 sm:px-3 ${muted ? "opacity-80" : ""}`}
       >
         <span className="col-start-1 row-span-2 row-start-1 font-heading text-[17px] font-extrabold tabular-nums text-ink">
           {fmtTime(appt.startAt, locale)}
@@ -372,7 +381,7 @@ export default function DashboardPage() {
       <section data-tour="dashboard-appt-list" className="flex flex-col gap-2.5">
       <SectionTitle
         title={t("femme.dashboard.todayAppointments")}
-        badge={pendingAppts.length > 0 ? pendingAppts.length : undefined}
+        badge={countedTodayAppts > 0 ? countedTodayAppts : undefined}
         badgeTestId="dashboard-appointments-count"
         action={
           <Link
@@ -457,6 +466,40 @@ export default function DashboardPage() {
                 {chargedShown ? (
                   <ul className="flex flex-col" data-testid="dashboard-appointments-charged-list">
                     {chargedAppts.map((appt) => renderApptRow(appt, true))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : null}
+
+            {unattendedAppts.length > 0 ? (
+              <div className="border-t border-line" data-testid="dashboard-appointments-unattended">
+                <button
+                  type="button"
+                  data-testid="dashboard-appointments-unattended-toggle"
+                  aria-expanded={unattendedShown}
+                  onClick={() => setUnattendedOpen((v) => !v)}
+                  className="flex min-h-12 w-full items-center gap-2.5 px-1 text-left text-sm font-bold text-ink sm:px-3"
+                >
+                  <span>{t("femme.dashboard.home.unattendedTitle")}</span>
+                  <span
+                    data-testid="dashboard-appointments-unattended-count"
+                    className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-line px-2 text-xs font-extrabold tabular-nums text-ink-2"
+                  >
+                    {unattendedAppts.length}
+                  </span>
+                  <span className="text-xs font-semibold text-ink-3">
+                    {t("femme.dashboard.home.unattendedHint")}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`ml-auto text-ink-3 transition-transform ${unattendedShown ? "rotate-180" : ""}`}
+                  >
+                    ⌄
+                  </span>
+                </button>
+                {unattendedShown ? (
+                  <ul className="flex flex-col" data-testid="dashboard-appointments-unattended-list">
+                    {unattendedAppts.map((appt) => renderApptRow(appt, true))}
                   </ul>
                 ) : null}
               </div>
