@@ -160,9 +160,10 @@ public class SifenEventClient {
           parseResponse(response.body(), LocalDateTime.now(timeProperties.zoneId()));
       if (result.isEmpty()) {
         log.error(
-            "SIFEN cancellation event response could not be parsed {} httpStatus={}",
+            "SIFEN cancellation event response could not be parsed {} {}",
             logContext,
-            response.statusCode());
+            SifenUnparsedResponse.describe(
+                response.statusCode(), response.headers(), response.body()));
       } else {
         SifenSubmissionResult r = result.get();
         log.info(

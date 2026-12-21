@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpHeaders;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -139,7 +140,8 @@ public class SifenDocumentQueryClient {
       log.info("[SIFEN req] operation={} {} cdc={}", OPERATION, logContext, cdc);
       HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
-      return handleResponse(logContext, cdc, response.body(), response.statusCode());
+      return handleResponse(
+          logContext, cdc, response.body(), response.statusCode(), response.headers());
     } catch (IOException | InterruptedException e) {
       if (Thread.currentThread().isInterrupted()) {
         Thread.currentThread().interrupt();
@@ -150,13 +152,13 @@ public class SifenDocumentQueryClient {
   }
 
   private Optional<SifenQueryResult> handleResponse(
-      String logContext, String cdc, String body, int httpStatus) {
+      String logContext, String cdc, String body, int httpStatus, HttpHeaders headers) {
     ParsedQueryResponse parsed = parseResponse(body);
     if (parsed == null) {
       log.error(
-          "SIFEN status query response could not be parsed {} httpStatus={}",
+          "SIFEN status query response could not be parsed {} {}",
           logContext,
-          httpStatus);
+          SifenUnparsedResponse.describe(httpStatus, headers, body));
       return Optional.empty();
     }
     log.info(

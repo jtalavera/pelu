@@ -208,6 +208,25 @@ class SifenBatchReceptionClientTest {
   }
 
   @Test
+  void send_logsHttpStatusBodyMetadataAndSnippet_whenResponseBodyIsUnparseable() throws Exception {
+    SifenActiveCertificateMaterial material = loadMaterial("sifen/ruc-fixture.p12", "TestPass123!");
+    mockServer = startMockServer(material, 200, req -> "not xml at all");
+    var client = newClient(material, mockServer.getAddress().getPort());
+
+    try (LogCapture logs = new LogCapture(SifenBatchReceptionClient.class)) {
+      client.send(1L, List.of("<rDE/>"), trustManagersFor(material));
+
+      assertThat(logs.messages())
+          .anyMatch(
+              m ->
+                  m.startsWith("SIFEN batch submission response could not be parsed")
+                      && m.contains("httpStatus=200")
+                      && m.contains("bodyChars=14")
+                      && m.contains("bodySnippet=\"not xml at all\""));
+    }
+  }
+
+  @Test
   void send_wrapsTheCompressedBatchInASoapEnvelopeWithRequiredElements() throws Exception {
     String responseBody =
         """

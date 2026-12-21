@@ -103,9 +103,10 @@ public class SifenBatchResultQueryClient {
       Optional<SifenBatchQueryResult> result = parseResponse(response.body());
       if (result.isEmpty()) {
         log.error(
-            "SIFEN batch query response could not be parsed {} httpStatus={}",
+            "SIFEN batch query response could not be parsed {} {}",
             logContext,
-            response.statusCode());
+            SifenUnparsedResponse.describe(
+                response.statusCode(), response.headers(), response.body()));
       } else {
         SifenBatchQueryResult r = result.get();
         log.info(
