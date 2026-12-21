@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text } from "@design-system";
+import { CashSessionInvoicesButton } from "./CashSessionInvoicesModal";
 import type { CashSessionDetail } from "../api/cashSessions";
 import { useDateLocale } from "../i18n/dateLocale";
 import { formatGuaraniesGs, formatSignedGs } from "../lib/formatMoney";
@@ -90,6 +91,8 @@ export function CashSessionSummaryCard({
             {hideHero ? null : <span className="text-sm text-ink-3">{dayLine}</span>}
           </div>
         ))}
+
+      <CashSessionInvoicesButton detail={detail} />
 
       <div>
         <Disclosure
