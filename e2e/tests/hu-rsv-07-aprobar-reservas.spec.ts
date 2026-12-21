@@ -63,7 +63,7 @@ test.describe("HU-RSV-07 · Aprobar reservas online (pantallas)", () => {
   }
 
   /** The person asks for a turno on the public page; the salon has to approve it. */
-  async function ask(request: APIRequestContext, opts: { failNotice?: boolean } = {}) {
+  async function ask(request: APIRequestContext, opts: { failNotice?: boolean; email?: string } = {}) {
     const n = spot++;
     const date = addDays(salonToday(), 4 + Math.floor(n / TIMES.length));
     const at = (await slotsOf(request, date)).find((s) => s.time === TIMES[n % TIMES.length])!;
@@ -79,7 +79,7 @@ test.describe("HU-RSV-07 · Aprobar reservas online (pantallas)", () => {
       startAt: at.startAt,
       fullName: name,
       phone,
-      email: null,
+      email: opts.email ?? null,
       whatsappOptIn: true,
       code: (await lastOtp(request, token, phone)).code,
     });
@@ -248,6 +248,25 @@ test.describe("HU-RSV-07 · Aprobar reservas online (pantallas)", () => {
     await expect(panel).toBeVisible({ timeout: 20_000 });
     await expect(panel).toContainText(r.name);
     await expect(panel).toContainText("call her at");
+  });
+
+  test("HU-114: un aviso que no llegó por WhatsApp pero sí por email no entra en «Requieren atención»", async ({ page, request }) => {
+    await resetFake(request, token);
+    const r = await ask(request, { failNotice: true, email: `clienta-${Date.now()}@example.com` });
+    // The email fallback goes out right after the WhatsApp failure: the turno leaves the attention list.
+    await expect
+      .poll(async () => {
+        const list = (await (await listRequestsApi(request, token)).json()) as { requests: RequestItemApi[]; attention: RequestItemApi[] };
+        return {
+          pending: list.requests.some((x) => x.id === r.id),
+          attention: list.attention.some((x) => x.id === r.id),
+        };
+      }, { timeout: 20_000 })
+      .toEqual({ pending: true, attention: false });
+    await loginAsDemo(page);
+    await expect(page.getByTestId("resumen-online-requests")).toContainText(r.name, { timeout: 20_000 });
+    // Other turnos of the salon may still be in that list (a notice that reached her by no channel).
+    await expect(page.getByTestId("resumen-online-requests-attention")).not.toContainText(r.name);
   });
 
   test("AC6: la profesional no ve las solicitudes ni el contador", async ({ page, request }) => {
