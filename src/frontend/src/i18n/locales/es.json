@@ -5845,6 +5845,20 @@
         "readOnlyOtherProfessional": "Este turno pertenece a otra profesional. Podés verlo, pero solo podés editar o cambiar el estado de los turnos asignados a vos."
       },
       "form": {
+        "quickClient": {
+          "createNamed": "Crear cliente «{{name}}»",
+          "title": "Nuevo cliente",
+          "namePlaceholder": "Nombre y apellido",
+          "optional": "opcional",
+          "note": "Solo lo necesario para agendar. El RUC y el resto de los datos los completás después en Clientes.",
+          "saveAndUse": "Guardar y usar",
+          "duplicateTitle": "Ya hay un cliente con ese teléfono:",
+          "duplicateWho": "{{name}} · {{phone}}.",
+          "useExisting": "Usar este cliente",
+          "createAnyway": "Es otra persona, crear igual",
+          "newBadge": "Nuevo",
+          "completeLater": "Podés completar RUC y más datos en Clientes."
+        },
         "sectionWho": "Quién y qué",
         "sectionWhen": "Cuándo",
         "duration": "Duración",

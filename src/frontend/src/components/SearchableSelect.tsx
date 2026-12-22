@@ -21,6 +21,17 @@ type Props<T extends string | number> = {
   invalid?: boolean;
   disabled?: boolean;
   describedBy?: string;
+  /**
+   * A fixed last row of the list that creates a new record instead of picking one (HU-125:
+   * «+ Nuevo cliente»). It stays at the bottom whatever the filter says; when something is typed it
+   * reads `labelForQuery(typed)` («Crear cliente «Juana»») and `onSelect` receives that text.
+   */
+  createOption?: {
+    label: string;
+    labelForQuery: (query: string) => string;
+    onSelect: (query: string) => void;
+    testId?: string;
+  };
 };
 
 function normalize(s: string): string {
@@ -41,6 +52,7 @@ export function SearchableSelect<T extends string | number>({
   invalid,
   disabled,
   describedBy,
+  createOption,
 }: Props<T>) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -130,6 +142,13 @@ export function SearchableSelect<T extends string | number>({
           setQuery("");
           setOpen(true);
         }}
+        onClick={() => {
+          // A closed field that already has focus (e.g. after a dialog opened from the list closed)
+          // gets no focus event: open the list on click as well.
+          if (disabled || open) return;
+          setQuery("");
+          setOpen(true);
+        }}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.preventDefault();
@@ -200,6 +219,30 @@ export function SearchableSelect<T extends string | number>({
               );
             })
           )}
+          {createOption ? (
+            <li
+              id={`${id}-create`}
+              role="option"
+              aria-selected={false}
+              className="sticky bottom-0 border-t border-line bg-surface"
+            >
+              <Button
+                type="button"
+                variant="ghost"
+                data-testid={createOption.testId}
+                className="h-auto min-h-11 w-full justify-start whitespace-normal rounded-none px-3 py-2 text-left text-sm font-bold text-primary sm:h-auto sm:min-h-11"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  const typed = query.trim();
+                  setOpen(false);
+                  setQuery(selectedLabel);
+                  createOption.onSelect(typed);
+                }}
+              >
+                {query.trim() ? createOption.labelForQuery(query.trim()) : createOption.label}
+              </Button>
+            </li>
+          ) : null}
         </ul>
       </FloatingDropdown>
     </div>

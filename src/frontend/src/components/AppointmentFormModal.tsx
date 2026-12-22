@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Input, Label, Modal, Spinner, TimeCombobox } from "@design-system";
+import { Alert, Badge, Button, Input, Label, Modal, Spinner, TimeCombobox } from "@design-system";
 import {
   Appointment,
   AppointmentCreateRequest,
@@ -19,6 +19,7 @@ import { FieldValidationError } from "./FieldValidationError";
 import { LocalizedDateInput } from "./LocalizedDateInput";
 import { SearchableSelect } from "./SearchableSelect";
 import { ClientTechnicalSheetModal } from "./ClientTechnicalSheetModal";
+import { QuickClientDialog, type QuickClient } from "./QuickClientDialog";
 import { breakOnDay, overlapsBreak, type DailyBreak } from "../lib/professionalBreak";
 
 const MIN_DURATION = 5;
@@ -61,6 +62,8 @@ type Professional = {
 };
 type SalonService = { id: number; name: string; durationMinutes: number; active: boolean };
 type Client = { id: number; fullName: string };
+/** The client created from this dialog, to show «Nuevo» and where to complete the rest (HU-125). */
+type JustCreatedClient = { id: number; phone: string | null };
 
 type FormErrors = {
   date?: string;
@@ -103,6 +106,9 @@ export function AppointmentFormModal({
   const [services, setServices] = useState<SalonService[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [technicalSheetClientId, setTechnicalSheetClientId] = useState<number | null>(null);
+  // HU-125: «+ Nuevo cliente» inside the client list opens a quick-create dialog.
+  const [quickClientName, setQuickClientName] = useState<string | null>(null);
+  const [justCreated, setJustCreated] = useState<JustCreatedClient | null>(null);
 
   const [formDate, setFormDate] = useState("");
   const [formTime, setFormTime] = useState("");
@@ -121,6 +127,9 @@ export function AppointmentFormModal({
   // Reset the fields every time the dialog opens.
   useEffect(() => {
     if (!open) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setQuickClientName(null);
+    setJustCreated(null);
     if (editAppointment) {
       const d = new Date(editAppointment.startAt);
       setFormDate(formatDateIso(d));
@@ -313,7 +322,7 @@ export function AppointmentFormModal({
       <Modal
         open={open}
         onClose={() => {
-          if (technicalSheetClientId === null) onClose();
+          if (technicalSheetClientId === null && quickClientName === null) onClose();
         }}
         title={editAppointment ? t("femme.calendar.form.editTitle") : t("femme.calendar.form.title")}
         footer={
@@ -350,12 +359,38 @@ export function AppointmentFormModal({
               id="form-client"
               label={t("femme.calendar.form.client")}
               value={formClientId}
-              onChange={(v) => setFormClientId(v)}
+              onChange={(v) => {
+                setFormClientId(v);
+                setJustCreated(null);
+              }}
               emptyOption={{ value: "", label: t("femme.calendar.form.occasionalClient") }}
               options={clients.map((c) => ({ value: c.id, label: c.fullName }))}
               filterPlaceholder={t("femme.calendar.searchable.filterPlaceholder")}
               noResultsText={t("femme.calendar.searchable.noResults")}
+              createOption={
+                // A professional never creates clients (HU-68): the row is only for the salon's staff.
+                isProfessional
+                  ? undefined
+                  : {
+                      label: t("femme.clients.newClient"),
+                      labelForQuery: (q) => t("femme.calendar.form.quickClient.createNamed", { name: q }),
+                      onSelect: (q) => setQuickClientName(q),
+                      testId: "form-client-create",
+                    }
+              }
             />
+            {justCreated && justCreated.id === formClientId ? (
+              <p
+                data-testid="form-client-created-hint"
+                className="flex flex-wrap items-center gap-2 text-sm text-ink-3"
+              >
+                <Badge variant="success">{t("femme.calendar.form.quickClient.newBadge")}</Badge>
+                <span>
+                  {justCreated.phone ? `${justCreated.phone} · ` : ""}
+                  {t("femme.calendar.form.quickClient.completeLater")}
+                </span>
+              </p>
+            ) : null}
             {formClientId !== "" && (
               <Button
                 type="button"
@@ -587,6 +622,18 @@ export function AppointmentFormModal({
         onConfirm={() => {
           setBlockWarning(null);
           void saveForm(true);
+        }}
+      />
+
+      <QuickClientDialog
+        open={quickClientName !== null}
+        initialName={quickClientName ?? ""}
+        onClose={() => setQuickClientName(null)}
+        onDone={(c: QuickClient, existing: boolean) => {
+          setClients((prev) => (prev.some((x) => x.id === c.id) ? prev : [...prev, { id: c.id, fullName: c.fullName }]));
+          setFormClientId(c.id);
+          setJustCreated(existing ? null : { id: c.id, phone: c.phone });
+          setQuickClientName(null);
         }}
       />
 
