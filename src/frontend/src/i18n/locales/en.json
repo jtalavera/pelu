@@ -5845,6 +5845,20 @@
         "readOnlyOtherProfessional": "This appointment belongs to another professional. You can view it, but only the appointments assigned to you can be edited or have their status changed."
       },
       "form": {
+        "quickClient": {
+          "createNamed": "Create client “{{name}}”",
+          "title": "New client",
+          "namePlaceholder": "First and last name",
+          "optional": "optional",
+          "note": "Only what is needed to book. You can add the RUC and the rest later in Clients.",
+          "saveAndUse": "Save and use",
+          "duplicateTitle": "A client with that phone already exists:",
+          "duplicateWho": "{{name}} · {{phone}}.",
+          "useExisting": "Use this client",
+          "createAnyway": "It's someone else, create anyway",
+          "newBadge": "New",
+          "completeLater": "You can add the RUC and more details in Clients."
+        },
         "sectionWho": "Who and what",
         "sectionWhen": "When",
         "duration": "Duration",
