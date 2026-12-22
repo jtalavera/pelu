@@ -138,7 +138,9 @@ test.describe("Issue #161 · Ajustes varios", () => {
     ]) {
       await expect(page.getByTestId(id)).toBeVisible();
     }
-    await dialog.getByTestId("invoice-more-actions-button").click(); // close the menu
+    // HU-126: «Más acciones» is a sheet over the dialog; its ✕ closes it (the «⋯» is behind the scrim).
+    await dialog.getByTestId("invoice-panel-close-menu").click();
+    await expect(dialog.getByTestId("invoice-panel-menu")).toHaveCount(0);
 
     // One panel at a time: each option opens its own section and shows its controls...
     const controls = [
