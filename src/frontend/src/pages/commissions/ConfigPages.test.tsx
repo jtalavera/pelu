@@ -6,7 +6,7 @@ import { I18nextProvider } from "react-i18next";
 import { ThemeProvider } from "@design-system";
 import i18n from "../../i18n";
 import { OverviewContext } from "./overview";
-import type { Overview } from "../../api/commissions";
+import type { Overview, RateItem, RatesView } from "../../api/commissions";
 import { ConfigPage, GroupsPage } from "./ConfigPages";
 
 const api = vi.hoisted(() => ({
@@ -14,6 +14,8 @@ const api = vi.hoisted(() => ({
   getGroups: vi.fn(),
   getGroupServices: vi.fn(),
   getRulesView: vi.fn(),
+  getRates: vi.fn(),
+  getProfessionalsSummary: vi.fn(),
 }));
 vi.mock("../../api/commissions", async (orig) => ({ ...(await orig<typeof import("../../api/commissions")>()), ...api }));
 vi.mock("../../api/femmeClient", () => ({ femmeJson: vi.fn(async () => []), femmePostJson: vi.fn(), femmePutJson: vi.fn() }));
@@ -61,6 +63,48 @@ const svc = (serviceId: number, groupId: number | null) => ({
   suggestion: null,
 });
 
+const rateItem = (serviceId: number, name: string, over: Partial<RateItem> = {}): RateItem => ({
+  serviceId,
+  name,
+  kind: "SERVICE",
+  ownPercent: null,
+  ownFixedAmount: null,
+  ownFixedDestination: null,
+  normalPercent: 0,
+  normalFixedAmount: 0,
+  normalFixedDestination: "PROFESSIONAL",
+  source: "GENERAL",
+  scheduled: false,
+  exceptions: [],
+  ...over,
+});
+const ratesView: RatesView = {
+  date: "2026-11-15",
+  baseType: "TAX_INCLUDED",
+  generalServicePercent: 10,
+  generalProductPercent: 5,
+  defaultFixedDestination: "PROFESSIONAL",
+  groups: [
+    {
+      id: 1,
+      name: "Color",
+      percent: 40,
+      fixedAmount: null,
+      fixedDestination: null,
+      scheduled: false,
+      items: [
+        rateItem(1, "Color raíz"),
+        rateItem(2, "Color global", {
+          ownPercent: 30,
+          exceptions: [{ professionalId: 7, professionalName: "Gaby", percent: 50, fixedAmount: 0, fixedDestination: null, scheduled: false }],
+        }),
+      ],
+    },
+    { id: 2, name: "Manos", percent: null, fixedAmount: null, fixedDestination: null, scheduled: false, items: [rateItem(3, "Manicura")] },
+  ],
+  ungrouped: [rateItem(4, "Baño de crema")],
+};
+
 describe("HU-COM-16 · Configurar", () => {
   beforeEach(async () => {
     await i18n.changeLanguage("es");
@@ -85,6 +129,14 @@ describe("HU-COM-16 · Configurar", () => {
       kind === "PRODUCT" ? [] : [svc(1, 1), svc(2, 1), svc(3, 1), svc(4, 2), svc(5, null)],
     );
     api.getRulesView.mockResolvedValue({ kind: "SERVICE", date: "2026-11-15", baseType: "TAX_INCLUDED", generalPercent: 10, itemCount: 0, itemsWithExceptions: 0, professionals: [], categories: [] });
+    api.getRates.mockResolvedValue(ratesView);
+    api.getProfessionalsSummary.mockResolvedValue({
+      aguinaldoEnabled: false,
+      professionals: [
+        { professionalId: 7, name: "Gaby", ruleCount: 1, retentionPercent: null },
+        { professionalId: 8, name: "Migue", ruleCount: 0, retentionPercent: null },
+      ],
+    });
   });
   afterEach(() => {
     cleanup();
@@ -206,5 +258,49 @@ describe("HU-COM-16 · Configurar", () => {
     await userEvent.click(screen.getByTestId("workspace-tab-exceptions"));
     expect(await screen.findByTestId("commissions-exceptions")).toBeTruthy();
     expect(within(screen.getByTestId("commissions-groups-page")).getByTestId("workspace-tab-exceptions").getAttribute("aria-current")).toBe("page");
+  });
+
+  it("HU-COM-34 · el paso 2 muestra las tres capas con cuántas reglas tiene cada una", async () => {
+    mount("/app/commissions/configurar");
+    await screen.findAllByTestId("config-group-chip");
+    expect((await screen.findByTestId("config-ladder-group-count")).textContent).toBe("2 grupos");
+    expect((await screen.findByTestId("config-ladder-service-count")).textContent).toBe("1 servicio");
+    expect(screen.getByTestId("config-ladder-service-row").textContent).toContain("Color global");
+    expect(screen.getByTestId("config-ladder-service-row").textContent).toContain("30 %");
+    expect(screen.getByTestId("config-ladder-pro-count").textContent).toBe("1 caso");
+    expect(screen.getByTestId("config-ladder-pro-row").textContent).toContain("Gaby · Color global");
+    expect(screen.getByTestId("config-ladder-cost-hint").textContent).toContain("Más opciones");
+  });
+
+  it("HU-COM-34 · «Probá un caso» arranca con un caso que ya dice algo y cambia al elegir otro", async () => {
+    mount("/app/commissions/configurar");
+    const result = await screen.findByTestId("config-tester-result");
+    // Starts on the service where somebody is paid differently: Gaby wins with her 50 %.
+    expect(result.dataset.layer).toBe("PROFESSIONAL");
+    expect(result.dataset.percent).toBe("50");
+    expect(screen.getByTestId("config-tester-pays").textContent).toBe("Cobra 50 %");
+    expect(screen.getByTestId("config-tester-why").textContent).toBe("Gaby cobra distinto en este servicio.");
+    expect(screen.getByTestId("config-tester-step-PROFESSIONAL").dataset.winner).toBe("true");
+
+    // The same service for somebody with no rule of her own: the service's % wins.
+    await userEvent.selectOptions(screen.getByTestId("config-tester-pro"), "");
+    expect(screen.getByTestId("config-tester-result").dataset.layer).toBe("SERVICE");
+    expect(screen.getByTestId("config-tester-why").textContent).toBe("Tiene un % propio que pisa al del grupo.");
+
+    // A service of the group: the group's %. A group without % pays the general one.
+    await userEvent.selectOptions(screen.getByTestId("config-tester-service"), "1");
+    expect(screen.getByTestId("config-tester-pays").textContent).toBe("Cobra 40 %");
+    expect(screen.getByTestId("config-tester-why").textContent).toBe("Paga el % del grupo Color.");
+    await userEvent.selectOptions(screen.getByTestId("config-tester-service"), "3");
+    expect(screen.getByTestId("config-tester-result").dataset.layer).toBe("GENERAL");
+    expect(screen.getByTestId("config-tester-pays").textContent).toBe("Cobra 10 %");
+  });
+
+  it("HU-COM-34 · si no llegan las reglas, los grupos siguen funcionando y no hay probador", async () => {
+    api.getRates.mockRejectedValue(new Error("boom"));
+    mount("/app/commissions/configurar");
+    expect((await screen.findAllByTestId("config-group-chip")).length).toBe(2);
+    expect(screen.queryByTestId("config-tester")).toBeNull();
+    expect(screen.getByTestId("config-exceptions-link")).toBeTruthy();
   });
 });

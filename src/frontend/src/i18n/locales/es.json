@@ -1661,7 +1661,7 @@
           "summaryShort": "{{base}} · {{periodicity}}"
         },
         "step2": {
-          "title": "Comisión de cada servicio",
+          "title": "Cuánto paga cada cosa",
           "help": "Poné cuánto paga cada grupo de servicios.",
           "open": "Poner los %",
           "tileGroups_one": "grupo",
@@ -1709,12 +1709,54 @@
         "searchLabel": "Buscar un grupo o un servicio",
         "searchPlaceholder": "Buscar un grupo o un servicio…",
         "exceptions": {
-          "title": "Excepciones por servicio o producto",
-          "help": "Cuando un servicio puntual comisiona distinto del resto de su grupo.",
-          "see": "Ver excepciones",
+          "help": "Programá cambios desde el próximo período y mirá el historial.",
           "scheduled": "Cambios programados e historial",
           "scheduledCount_one": "{{count}} cambio programado",
           "scheduledCount_other": "{{count}} cambios programados"
+        },
+        "ladder": {
+          "intro": "Se decide de lo más general a lo más específico: gana la última regla que aplica.",
+          "none": "Ninguno todavía",
+          "more": "y {{count}} más",
+          "seeAdd": "Ver y agregar",
+          "costHint": "El costo de producto (un monto fijo que se descuenta antes de calcular el %) se pone en «Más opciones» al cambiar un %.",
+          "group": {
+            "title": "Por grupo",
+            "help": "El % que paga cada grupo de servicios.",
+            "count_one": "{{count}} grupo",
+            "count_other": "{{count}} grupos"
+          },
+          "service": {
+            "title": "Un servicio que cobra distinto",
+            "help": "Pisa el % de su grupo.",
+            "count_one": "{{count}} servicio",
+            "count_other": "{{count}} servicios"
+          },
+          "pro": {
+            "title": "Una profesional que cobra distinto",
+            "help": "Pisa el del servicio, solo para ella.",
+            "count_one": "{{count}} caso",
+            "count_other": "{{count}} casos"
+          },
+          "layer": {
+            "GENERAL": "General",
+            "GROUP": "Grupo",
+            "SERVICE": "Servicio",
+            "PROFESSIONAL": "Profesional"
+          },
+          "tester": {
+            "title": "Probá un caso: ¿cuánto cobra…?",
+            "service": "Servicio o producto",
+            "pro": "Profesional",
+            "anyone": "Cualquiera (sin regla propia)",
+            "pays": "Cobra {{percent}}",
+            "why": {
+              "GENERAL": "No tiene otra regla: paga el % general.",
+              "GROUP": "Paga el % del grupo {{name}}.",
+              "SERVICE": "Tiene un % propio que pisa al del grupo.",
+              "PROFESSIONAL": "{{name}} cobra distinto en este servicio."
+            }
+          }
         },
         "stepDone": "Al día",
         "stepOptional": "Opcional"

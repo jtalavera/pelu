@@ -211,7 +211,7 @@ test("AC5 · paso 3: gris si el aguinaldo está apagado, ámbar (y cuenta en el 
 
 // ── AC6 · excepciones y cambios programados siempre a mano ─────────────────────────────────────
 
-test("AC6 · al final siempre están las excepciones y los cambios programados, con cuántos cambios hay programados", async ({
+test("AC6 · al final siempre están los cambios programados y el historial, con cuántos cambios hay programados", async ({
   page,
   request,
 }) => {
@@ -219,9 +219,11 @@ test("AC6 · al final siempre están las excepciones y los cambios programados, 
   await loginAdminUi(page, w);
   await openCommissions(page, "setup");
   await expect(page.getByTestId("config-exceptions")).toBeVisible();
-  await expect(page.getByTestId("config-exceptions-link")).toBeVisible();
   await expect(page.getByTestId("config-advanced-link")).toBeVisible();
-  await expect(page.getByTestId("config-exceptions-summary")).toContainText("different");
+  await expect(page.getByTestId("config-exceptions-summary")).toContainText("history");
+  // HU-COM-27: the exceptions by service are the second layer of step 2, one tap from there.
+  await openSetupStep(page, 2);
+  await expect(page.getByTestId("config-exceptions-link")).toBeVisible();
 
   await applyChanges(
     request,
