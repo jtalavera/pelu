@@ -1661,7 +1661,7 @@
           "summaryShort": "{{base}} · {{periodicity}}"
         },
         "step2": {
-          "title": "Commission of each service",
+          "title": "What each thing pays",
           "help": "Set how much each group of services pays.",
           "open": "Set the %",
           "tileGroups_one": "group",
@@ -1709,12 +1709,54 @@
         "searchLabel": "Search a group or a service",
         "searchPlaceholder": "Search a group or a service…",
         "exceptions": {
-          "title": "Exceptions by service or product",
-          "help": "When a specific service commissions differently from the rest of its group.",
-          "see": "See exceptions",
+          "help": "Schedule changes from the next period and see the history.",
           "scheduled": "Scheduled changes and history",
           "scheduledCount_one": "{{count}} scheduled change",
           "scheduledCount_other": "{{count}} scheduled changes"
+        },
+        "ladder": {
+          "intro": "It is decided from the most general to the most specific: the last rule that applies wins.",
+          "none": "None yet",
+          "more": "and {{count}} more",
+          "seeAdd": "See and add",
+          "costHint": "The product cost (a fixed amount deducted before the % is calculated) is set under «More options» when you change a %.",
+          "group": {
+            "title": "By group",
+            "help": "The % each group of services pays.",
+            "count_one": "{{count}} group",
+            "count_other": "{{count}} groups"
+          },
+          "service": {
+            "title": "A service paid differently",
+            "help": "Overrides the % of its group.",
+            "count_one": "{{count}} service",
+            "count_other": "{{count}} services"
+          },
+          "pro": {
+            "title": "A professional paid differently",
+            "help": "Overrides the service's %, only for her.",
+            "count_one": "{{count}} case",
+            "count_other": "{{count}} cases"
+          },
+          "layer": {
+            "GENERAL": "General",
+            "GROUP": "Group",
+            "SERVICE": "Service",
+            "PROFESSIONAL": "Professional"
+          },
+          "tester": {
+            "title": "Try a case: how much does she earn…?",
+            "service": "Service or product",
+            "pro": "Professional",
+            "anyone": "Anyone (no rule of her own)",
+            "pays": "Earns {{percent}}",
+            "why": {
+              "GENERAL": "There is no other rule: it pays the general %.",
+              "GROUP": "It pays the % of the group {{name}}.",
+              "SERVICE": "It has its own % that overrides the group's.",
+              "PROFESSIONAL": "{{name}} is paid differently on this service."
+            }
+          }
         },
         "stepDone": "Up to date",
         "stepOptional": "Optional"

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { calcLine, parseFixedInput, ruleValue, sameRule } from "./ruleMath";
+import { allRateItems, calcLine, parseFixedInput, resolveRate, ruleValue, sameRule } from "./ruleMath";
+import type { RateItem, RatesView } from "../../api/commissions";
 
 const rule = (paid: number, retention: number, fixed: number, destination: "PROFESSIONAL" | "SALON") => ({
   paid,
@@ -68,5 +69,85 @@ describe("helpers", () => {
     expect(sameRule("45|5|0|", "45|5|0|S")).toBe(false);
     expect(sameRule(null, null)).toBe(true);
     expect(sameRule(null, "45")).toBe(false);
+  });
+});
+
+const item = (serviceId: number, name: string, over: Partial<RateItem> = {}): RateItem => ({
+  serviceId,
+  name,
+  kind: "SERVICE",
+  ownPercent: null,
+  ownFixedAmount: null,
+  ownFixedDestination: null,
+  normalPercent: 0,
+  normalFixedAmount: 0,
+  normalFixedDestination: "PROFESSIONAL",
+  source: "GENERAL",
+  scheduled: false,
+  exceptions: [],
+  ...over,
+});
+const rates: RatesView = {
+  date: "2026-12-22",
+  baseType: "TAX_INCLUDED",
+  generalServicePercent: 10,
+  generalProductPercent: 5,
+  defaultFixedDestination: "PROFESSIONAL",
+  groups: [
+    {
+      id: 1,
+      name: "Alisado",
+      percent: 40,
+      fixedAmount: null,
+      fixedDestination: null,
+      scheduled: false,
+      items: [
+        item(1, "Alisado mediano"),
+        item(2, "Alisado largo", { ownPercent: 30, exceptions: [{ professionalId: 7, professionalName: "Gaby", percent: 50, fixedAmount: 0, fixedDestination: null, scheduled: false }] }),
+      ],
+    },
+    { id: 2, name: "Color", percent: null, fixedAmount: null, fixedDestination: null, scheduled: false, items: [item(3, "Color raíz")] },
+  ],
+  ungrouped: [item(4, "Baño de crema"), item(5, "Shampoo", { kind: "PRODUCT" })],
+};
+
+describe("resolveRate (HU-COM-34 · probá un caso)", () => {
+  it("lista todos los ítems, con y sin grupo", () => {
+    expect(allRateItems(rates).map((i) => i.serviceId)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it("un servicio del grupo paga el % del grupo", () => {
+    const r = resolveRate(rates, 1, null)!;
+    expect(r.steps.map((s) => s.layer)).toEqual(["GENERAL", "GROUP"]);
+    expect(r.winner).toMatchObject({ layer: "GROUP", percent: 40, name: "Alisado" });
+  });
+
+  it("el % propio del servicio pisa al del grupo", () => {
+    expect(resolveRate(rates, 2, null)!.winner).toMatchObject({ layer: "SERVICE", percent: 30 });
+  });
+
+  it("la profesional con regla propia gana sobre todas", () => {
+    const r = resolveRate(rates, 2, 7)!;
+    expect(r.steps.map((s) => s.layer)).toEqual(["GENERAL", "GROUP", "SERVICE", "PROFESSIONAL"]);
+    expect(r.winner).toMatchObject({ layer: "PROFESSIONAL", percent: 50, name: "Gaby" });
+  });
+
+  it("una profesional sin regla en ese servicio cobra lo de siempre", () => {
+    expect(resolveRate(rates, 2, 99)!.winner.layer).toBe("SERVICE");
+  });
+
+  it("un grupo sin % no cuenta: paga el general", () => {
+    const r = resolveRate(rates, 3, null)!;
+    expect(r.steps.map((s) => s.layer)).toEqual(["GENERAL"]);
+    expect(r.winner.percent).toBe(10);
+  });
+
+  it("sin grupo paga el general, y un producto el general de productos", () => {
+    expect(resolveRate(rates, 4, null)!.winner).toMatchObject({ layer: "GENERAL", percent: 10 });
+    expect(resolveRate(rates, 5, null)!.winner).toMatchObject({ layer: "GENERAL", percent: 5 });
+  });
+
+  it("un ítem que no existe no tiene resultado", () => {
+    expect(resolveRate(rates, 404, null)).toBeNull();
   });
 });

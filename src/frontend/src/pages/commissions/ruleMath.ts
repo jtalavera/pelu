@@ -1,4 +1,4 @@
-import type { BaseType, FixedDestination } from "../../api/commissions";
+import type { BaseType, FixedDestination, RateItem, RatesView } from "../../api/commissions";
 
 /** HU-COM-14: one rule of a professional for a commission group. */
 export type RuleFields = {
@@ -77,4 +77,30 @@ export function sameRule(a: string | null, b: string | null): boolean {
     return `${Number(p)}|${Number(r)}|${Number(f)}|${d}`;
   };
   return norm(a) === norm(b);
+}
+
+/** The four layers of a commission, from the most general to the most specific: the last one that applies wins. */
+export type RateLayer = "GENERAL" | "GROUP" | "SERVICE" | "PROFESSIONAL";
+export type RateStep = { layer: RateLayer; percent: number; name?: string };
+export type RateResolution = { item: RateItem; steps: RateStep[]; winner: RateStep };
+
+/** Every service and product of the rates view, with and without a group. */
+export function allRateItems(rates: RatesView): RateItem[] {
+  return [...rates.groups.flatMap((g) => g.items), ...rates.ungrouped];
+}
+
+/**
+ * «Probá un caso» (HU-COM-34): which % a service pays to a professional and which rule decides it. Mirror of
+ * the order of HU-COM-20: general % → group % → the service's own % → the professional's % for that service.
+ */
+export function resolveRate(rates: RatesView, serviceId: number, professionalId: number | null): RateResolution | null {
+  const group = rates.groups.find((g) => g.items.some((i) => i.serviceId === serviceId)) ?? null;
+  const item = group ? group.items.find((i) => i.serviceId === serviceId) : rates.ungrouped.find((i) => i.serviceId === serviceId);
+  if (!item) return null;
+  const steps: RateStep[] = [{ layer: "GENERAL", percent: item.kind === "PRODUCT" ? rates.generalProductPercent : rates.generalServicePercent }];
+  if (group && group.percent !== null) steps.push({ layer: "GROUP", percent: group.percent, name: group.name });
+  if (item.ownPercent !== null) steps.push({ layer: "SERVICE", percent: item.ownPercent, name: item.name });
+  const exception = professionalId === null ? undefined : item.exceptions.find((e) => e.professionalId === professionalId);
+  if (exception) steps.push({ layer: "PROFESSIONAL", percent: exception.percent, name: exception.professionalName });
+  return { item, steps, winner: steps[steps.length - 1] };
 }
