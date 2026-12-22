@@ -35,12 +35,12 @@ import { AssignInvoiceProfessionalsDialog } from "./invoice/AssignInvoiceProfess
 import { getInvoiceTips, type InvoiceTips } from "../api/invoiceTips";
 import { InvoiceTipsPanel, servedProfessionals } from "./invoice/InvoiceTipsPanel";
 import { FieldValidationError } from "./FieldValidationError";
-import { MoreActionsMenu } from "./MoreActionsMenu";
+import { InvoiceActionsList, type InvoiceActionItem } from "./invoice/InvoiceActionsList";
 import { ACTION_BUTTON } from "./actionButtons";
 import { ActionIcon } from "./actionIcons";
 import { InvoiceCorrectionForm } from "./InvoiceCorrectionForm";
 import { InvoiceStatePill } from "./InvoiceStatePill";
-import { InvoicePanelSheet } from "./invoice/InvoicePanelSheet";
+import { InvoicePanelSheet, InvoiceSheetBareProvider, useInvoiceSheetBare } from "./invoice/InvoicePanelSheet";
 import { InvoiceStatusLine, hasInvoiceStatusLine } from "./invoice/InvoiceStatusLine";
 import { SifenStatusBadge } from "./SifenStatusBadge";
 import { useDateLocale } from "../i18n/dateLocale";
@@ -282,7 +282,7 @@ function discountLabel(type: string, value: string | null): string {
   return formatAmountDecimal(value, "0");
 }
 
-type DetailPanel = "share" | "void" | "cancel" | "revalidate" | "identify" | "tech";
+type DetailPanel = "share" | "void" | "cancel" | "revalidate" | "identify" | "tech" | "menu";
 
 /** A titled block of the invoice detail's SIFEN tab — stacked bordered sections, no accordion. */
 function SifenSection({
@@ -299,6 +299,18 @@ function SifenSection({
   /** "attention" tints the section for something the user has to act on (a rejection). */
   tone?: "default" | "attention";
 }) {
+  // HU-126: inside the bottom sheet the title is in the sheet's header: no box, no visible heading.
+  const bare = useInvoiceSheetBare();
+  if (bare) {
+    return (
+      <section className={cn("flex flex-col gap-3", className)} {...props}>
+        <Heading as="h3" className="sr-only">
+          {title}
+        </Heading>
+        {children}
+      </section>
+    );
+  }
   return (
     <section
       className={cn(
@@ -362,7 +374,6 @@ export function InvoiceDetailModal({
   // "panels" that open under the actions (the secondary ones from the "⋯" menu). One panel is open
   // at a time: picking another replaces it, picking the same one (or its ✕, or "⋯" again) closes it.
   const [activePanel, setActivePanel] = useState<DetailPanel | null>(initialPanel ?? null);
-  const [menuOpen, setMenuOpen] = useState(false);
   const togglePanel = (panel: DetailPanel) =>
     setActivePanel((current) => (current === panel ? null : panel));
   const closePanel = (panel: DetailPanel) =>
@@ -1717,11 +1728,8 @@ export function InvoiceDetailModal({
           invoice.status === "ISSUED" && !sifenEnabled && receiptEnabled && !sifenSections;
         const shareAvailable = !!sifenSections?.kudeEligible || receiptShareAvailable;
         const receiptSharePanel = (
-          <section
-            className="flex flex-col gap-3 rounded-lg border border-line p-4"
-            data-testid="receipt-share-section"
-          >
-            <Heading as="h3" className="text-base">
+          <section className="flex flex-col gap-3" data-testid="receipt-share-section">
+            <Heading as="h3" className="sr-only">
               {t("femme.billing.history.detail.receiptShare.title")}
             </Heading>
             <form
@@ -1813,27 +1821,23 @@ export function InvoiceDetailModal({
           (!!invoice.sifenClientIdentificationEligible || sifenSections.identifyHistoryVisible);
         const sampleAvailable = sifenEnvironment === "TEST" && kudeRowShown;
 
-        type MenuItem = {
-          key: string;
-          label: string;
-          icon?: ReactNode;
-          destructive?: boolean;
-          testId: string;
-          hint?: string;
-          active?: boolean;
-          disabled?: boolean;
-          onSelect: () => void;
+        // HU-126: picking an option swaps the «Más acciones» sheet for that option's own sheet; the
+        // ones that open another dialog or download a file close the sheet first.
+        const pickPanel = (panel: DetailPanel) => () => setActivePanel(panel);
+        const runAndClose = (action: () => void) => () => {
+          setActivePanel(null);
+          action();
         };
-        const menuItems: MenuItem[] = [];
+        const menuItems: InvoiceActionItem[] = [];
         if (voidAvailable) {
           menuItems.push({
             key: "void",
             icon: <ActionIcon name="ban" />,
             destructive: true,
             label: t("femme.billing.history.detail.voidButton"),
+            hint: t("femme.billing.history.detail.actions.voidHint"),
             testId: "invoice-menu-void",
-            active: activePanel === "void",
-            onSelect: () => togglePanel("void"),
+            onSelect: pickPanel("void"),
           });
         }
         if (cancelAvailable) {
@@ -1842,9 +1846,9 @@ export function InvoiceDetailModal({
             icon: <ActionIcon name="ban" />,
             destructive: true,
             label: t("femme.billing.history.detail.sifen.cancelButton"),
+            hint: t("femme.billing.history.detail.actions.cancelHint"),
             testId: "invoice-menu-cancel-sifen",
-            active: activePanel === "cancel",
-            onSelect: () => togglePanel("cancel"),
+            onSelect: pickPanel("cancel"),
           });
         }
         if (revalidateAvailable) {
@@ -1852,9 +1856,9 @@ export function InvoiceDetailModal({
             key: "revalidate",
             icon: <ActionIcon name="refresh" />,
             label: t("femme.billing.history.detail.sifen.revalidateButton"),
+            hint: t("femme.billing.history.detail.actions.revalidateHint"),
             testId: "invoice-menu-revalidate",
-            active: activePanel === "revalidate",
-            onSelect: () => togglePanel("revalidate"),
+            onSelect: pickPanel("revalidate"),
           });
         }
         if (identifyAvailable) {
@@ -1862,9 +1866,9 @@ export function InvoiceDetailModal({
             key: "identify",
             icon: <ActionIcon name="user" />,
             label: t("femme.billing.history.detail.sifen.identifyClientButton"),
+            hint: t("femme.billing.history.detail.actions.identifyHint"),
             testId: "invoice-menu-identify",
-            active: activePanel === "identify",
-            onSelect: () => togglePanel("identify"),
+            onSelect: pickPanel("identify"),
           });
         }
         if (canAssignProfessionals) {
@@ -1872,11 +1876,12 @@ export function InvoiceDetailModal({
             key: "assign",
             icon: <ActionIcon name="user" />,
             label: t("femme.billing.history.detail.assignProfessionals.button"),
+            hint: t("femme.billing.history.detail.actions.assignHint"),
             testId: "invoice-assign-professionals-button",
-            onSelect: () => {
+            onSelect: runAndClose(() => {
               setAssignProfessionalsSuccess(false);
               setShowAssignProfessionals(true);
-            },
+            }),
           });
         }
         if (sampleAvailable) {
@@ -1887,18 +1892,19 @@ export function InvoiceDetailModal({
               ? t("femme.billing.history.detail.sifen.kudeSampleDownloading")
               : t("femme.billing.history.detail.sifen.kudeSampleDownloadButton"),
             testId: "sifen-kude-sample-download-button",
-            hint: t("femme.billing.history.detail.sifen.kudeSampleHint"),
+            hint: t("femme.billing.history.detail.actions.sampleHint"),
+            hintTestId: "sifen-kude-sample-hint",
             disabled: sampleKudeDownloading,
-            onSelect: () => void handleDownloadSampleKude(),
+            onSelect: runAndClose(() => void handleDownloadSampleKude()),
           });
         }
         menuItems.push({
           key: "tech",
           icon: <ActionIcon name="code" />,
           label: t("femme.billing.history.detail.technicalDetail"),
+          hint: t("femme.billing.history.detail.actions.techHint"),
           testId: "invoice-menu-technical-detail",
-          active: activePanel === "tech",
-          onSelect: () => togglePanel("tech"),
+          onSelect: pickPanel("tech"),
         });
 
         const grossDiscount = (l: InvoiceLine) => discountMonetaryAmount(l);
@@ -1910,12 +1916,19 @@ export function InvoiceDetailModal({
         const issuanceTipsTotal = liveTips
           .filter((i) => i.source === "ISSUANCE")
           .reduce((acc, i) => acc + Number(i.amount), 0);
-        // An option picked from "⋯" is showing ("Share" has its own button).
-        const menuPanelOpen = activePanel !== null && activePanel !== "share";
         // HU-120: panels rise as a sheet over the bottom of the dialog instead of opening below the buttons.
+        // HU-126: the header holds the title; an option picked from «Más acciones» also gets «‹ Más acciones».
         const framed = (panel: DetailPanel, content: ReactNode) => (
-          <InvoicePanelSheet key={panel} panel={panel} onClose={() => closePanel(panel)}>
-            {content}
+          <InvoicePanelSheet
+            key={panel}
+            panel={panel}
+            title={t(`femme.billing.history.detail.panels.${panel}`)}
+            onBack={panel === "share" ? undefined : () => setActivePanel("menu")}
+            backLabel={t("femme.billing.history.detail.moreActions")}
+            tall={panel !== "share"}
+            onClose={() => closePanel(panel)}
+          >
+            <InvoiceSheetBareProvider value={panel !== "tech"}>{content}</InvoiceSheetBareProvider>
           </InvoicePanelSheet>
         );
         // SIFEN invoices keep the container the SIFEN specs already use; an invoice never sent to
@@ -2148,42 +2161,39 @@ export function InvoiceDetailModal({
                   </Button>
                 )}
                 <span className="flex-1" aria-hidden="true" />
-                <MoreActionsMenu
-                  compact
-                  label={t("femme.billing.history.detail.moreActions")}
-                  open={menuOpen}
-                  onOpenChange={setMenuOpen}
-                  triggerTestId="invoice-more-actions-button"
-                  menuTestId="invoice-more-actions-menu"
-                  // Pressing it again dismisses what it opened: the menu, or the option picked from it
-                  // (and then the menu is back, ready to pick another option).
-                  onTriggerClick={() => {
-                    if (menuOpen) {
-                      setMenuOpen(false);
-                    } else {
-                      if (menuPanelOpen) setActivePanel(null);
-                      setMenuOpen(true);
-                    }
-                  }}
-                  items={menuItems.map((item) => ({
-                    id: item.key,
-                    label: item.label,
-                    icon: item.icon,
-                    testId: item.testId,
-                    hint: item.hint,
-                    hintTestId: item.hint ? "sifen-kude-sample-hint" : undefined,
-                    active: item.active,
-                    disabled: item.disabled,
-                    destructive: item.destructive,
-                    onSelect: item.onSelect,
-                  }))}
-                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="md"
+                  aria-haspopup="dialog"
+                  aria-expanded={activePanel === "menu"}
+                  aria-label={t("femme.billing.history.detail.moreActions")}
+                  data-testid="invoice-more-actions-button"
+                  className={cn(ACTION_BUTTON, "w-11 px-0", activePanel === "menu" && "bg-primary-lt")}
+                  onClick={() => setActivePanel((current) => (current === "menu" ? null : "menu"))}
+                >
+                  <span aria-hidden className="text-xl leading-none">
+                    ⋯
+                  </span>
+                </Button>
               </div>
             </div>
 
             {/* Panels (the container keeps the testid the SIFEN specs already use) */}
             {wrapPanels(
               <>
+            {activePanel === "menu" && (
+              <InvoicePanelSheet
+                key="menu"
+                panel="menu"
+                tall
+                title={t("femme.billing.history.detail.moreActions")}
+                onClose={() => closePanel("menu")}
+              >
+                <InvoiceActionsList items={menuItems} testId="invoice-more-actions-menu" />
+              </InvoicePanelSheet>
+            )}
+
             {activePanel === "share" &&
               shareAvailable &&
               framed("share", sifenSections?.kudeEligible ? sifenSections.email : receiptSharePanel)}
@@ -2192,12 +2202,8 @@ export function InvoiceDetailModal({
               voidAvailable &&
               framed(
                 "void",
-              <form
-                className="flex flex-col gap-3 rounded-lg border border-line p-4"
-                onSubmit={(e) => void handleVoid(e)}
-                noValidate
-              >
-                <Heading as="h3" className="text-base">
+              <form className="flex flex-col gap-3" onSubmit={(e) => void handleVoid(e)} noValidate>
+                <Heading as="h3" className="sr-only">
                   {t("femme.billing.history.detail.voidTitle")}
                 </Heading>
                 <div>
