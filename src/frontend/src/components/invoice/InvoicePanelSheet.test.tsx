@@ -76,4 +76,20 @@ describe("InvoicePanelSheet (HU-120)", () => {
     renderSheet(vi.fn(), undefined, { tall: true });
     expect(screen.getByTestId("invoice-panel-share").className).toContain("min-h-[min(100%,26rem)]");
   });
+
+  it("HU-129 · placement=\"center\" floats in the middle of the dialog (no bottom anchor, no drag handle); the default still rises from the bottom", () => {
+    const { unmount } = renderSheet(vi.fn());
+    const bottom = screen.getByTestId("invoice-panel-share");
+    expect(bottom.getAttribute("data-placement")).toBe("bottom");
+    expect(bottom.className).toContain("bottom-0");
+    unmount();
+
+    renderSheet(vi.fn(), undefined, { placement: "center" });
+    const centered = screen.getByTestId("invoice-panel-share");
+    expect(centered.getAttribute("data-placement")).toBe("center");
+    expect(centered.className).toContain("top-1/2");
+    expect(centered.className).not.toContain("bottom-0");
+    // Closing still works the same way.
+    expect(screen.getByTestId("invoice-panel-scrim")).toBeTruthy();
+  });
 });

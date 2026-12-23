@@ -576,7 +576,7 @@ export function InvoiceTipsPanel({
           </div>
         )}
         {sheetOpen && items.length > 0 ? (
-          <InvoicePanelSheet panel="tips" onClose={() => setSheetOpen(false)}>
+          <InvoicePanelSheet panel="tips" placement="center" onClose={() => setSheetOpen(false)}>
             <div className="flex flex-col gap-3" data-testid="invoice-tips-sheet">
               <div className="flex items-baseline justify-between gap-3">
                 <h3 className="font-heading text-lg font-extrabold text-ink">
