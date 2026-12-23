@@ -8,6 +8,7 @@ import { RulesLadder, type LadderProfessional } from "./RulesLadder";
 import { RulesTab } from "./RulesTab";
 import { SettingsTab, type StepSlot } from "./SettingsTab";
 import { setupProgress, useOverview } from "./overview";
+import { formatPercent } from "./common";
 
 const back = "inline-flex min-h-11 items-center text-sm font-bold text-primary";
 const GROUPS = "/app/commissions/configurar/grupos";
@@ -50,6 +51,27 @@ export function ConfigPage() {
     summary: groups ? t("femme.commissions.config.step2.summary", { count: groups.length, withPercent }) : t("femme.commissions.config.step2.help"),
     pill: groupCount === 0 ? t("femme.commissions.config.step2.noGroups") : t("femme.commissions.config.step2.missing", { count: missing }),
     body: (primary) => <RulesLadder groups={groups} rates={rates} professionals={professionals} primary={primary} missing={missing} />,
+    // HU-COM-37: the % of every group, visible without opening the step.
+    values:
+      groups && groups.length > 0 ? (
+        <ul className="m-0 flex list-none flex-wrap gap-2 p-0" data-testid="config-step-2-chips" aria-label={t("femme.commissions.config.step2.valuesLabel")}>
+          {groups.map((g) => (
+            <li
+              key={g.id}
+              data-testid="config-step-2-chip"
+              data-missing={g.percent === null}
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 py-1 text-[15px] ${
+                g.percent === null ? "border-warning bg-warning-lt text-warning" : "border-line bg-surface text-ink"
+              }`}
+            >
+              <b>{g.name}</b>
+              <span className={g.percent === null ? "" : "text-ink-2"}>
+                {g.percent === null ? t("femme.commissions.config.step2.chipNoPercent") : formatPercent(g.percent)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : undefined,
   };
 
   const after = ({ scheduledCount }: { scheduledCount: number }) => (

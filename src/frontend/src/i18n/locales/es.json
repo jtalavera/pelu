@@ -1686,6 +1686,8 @@
           "intro_other": "Poné cuánto paga cada grupo de servicios. Los {{count}} grupos sin % pagan el % general. Si una profesional cobra distinto, se anota en su ficha.",
           "missing_one": "{{count}} grupo sin %",
           "missing_other": "{{count}} grupos sin %",
+          "chipNoPercent": "Sin %",
+          "valuesLabel": "El % de cada grupo",
           "noGroups": "Sin grupos todavía",
           "seeUngrouped_one": "Ver el servicio sin grupo",
           "seeUngrouped_other": "Ver los {{count}} sin grupo",
@@ -1767,6 +1769,16 @@
             }
           }
         },
+        "stepEyebrow": "Paso {{n}} de {{total}}",
+        "stepEyebrowOptional": "Paso {{n}} de {{total}} · opcional",
+        "stepEdit": "Editar",
+        "stepEditing": "Editando",
+        "stepClose": "Cerrar",
+        "stepNext": "Seguir al paso {{n}}",
+        "readyTitle": "Todo listo: ya podés liquidar",
+        "readyBody": "Todos los pasos están completos. Si algo cambia, tocá Editar en cualquier paso.",
+        "readyBodyOptional": "Los pasos obligatorios están completos. El que queda es opcional.",
+        "readyCta": "Ir a Liquidar",
         "stepDone": "Al día",
         "stepOptional": "Opcional"
       },

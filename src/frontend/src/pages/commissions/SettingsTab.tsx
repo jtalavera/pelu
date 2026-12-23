@@ -8,7 +8,7 @@ import { FieldValidationError } from "../../components/FieldValidationError";
 import { useDateLocale } from "../../i18n/dateLocale";
 import { formatParaguayDateTime } from "../../lib/paraguayDateTime";
 import { ApplyChangeDialog } from "./ApplyChangeDialog";
-import { ConfigStep, type StepTone } from "./ConfigStep";
+import { ConfigStep, StepValues, type StepTone } from "./ConfigStep";
 import { useOverview } from "./overview";
 import { ScheduledChangesList, describeVersionValue } from "./ScheduledChangesList";
 import { TableWrap, formatPercent, parsePercentInput, tdClass, thClass } from "./common";
@@ -31,6 +31,8 @@ export type StepSlot = {
   pill?: string;
   /** `primary` is true for the step that should carry the one filled button. */
   body?: (primary: boolean) => ReactNode;
+  /** HU-COM-37: what the step holds now, shown while it is folded. */
+  values?: ReactNode;
 };
 
 const FOLD =
@@ -327,20 +329,36 @@ export function SettingsTab({
   const isOpen = (n: number) => toggled[n] ?? n === initialOpen.current;
   const toggle = (n: number) => setToggled((cur) => ({ ...cur, [n]: !(cur[n] ?? n === initialOpen.current) }));
 
+  /** HU-COM-37: a done step opened by hand is being edited; the others step back (unless something is still pending). */
+  const editingStep = steps.find((x) => x.tone !== "pending" && isOpen(x.n))?.n ?? null;
+  const dimOthers = editingStep !== null && firstPending === null;
+  /** «Seguir al paso n+1»: fold this step and open the next one. */
+  const goNext = (n: number) => setToggled((cur) => ({ ...cur, [n]: false, [n + 1]: true }));
+  const ready = steps.every((x) => x.tone !== "pending");
+  const optionalLeft = steps.some((x) => x.tone === "optional");
+
   /** `key` picks the texts of the step (the aguinaldo step keeps the block «step4»). */
-  const step = (n: number, key: number, tone: StepTone, summary: ReactNode, pill: string | undefined, body: ReactNode) => (
+  const step = (n: number, key: number, tone: StepTone, summary: ReactNode, pill: string | undefined, body: ReactNode, values?: ReactNode) => (
     <ConfigStep
       key={n}
       n={n}
+      total={steps.length}
       title={t(`femme.commissions.config.step${key}.title`)}
       summary={summary}
       tone={tone}
       pill={pill}
       open={isOpen(n)}
       onToggle={() => toggle(n)}
+      values={values}
+      dimmed={dimOthers && editingStep !== n}
+      isLast={n === steps.length}
+      onNext={n < steps.length ? () => goNext(n) : undefined}
     >
       {body}
     </ConfigStep>
+  );
+  const valuesOf = (scopes: Exclude<Editing, null>[]) => (
+    <StepValues items={rows.filter((r) => scopes.includes(r.scope)).map((r) => ({ label: r.label, value: r.current }))} testId="config-step-values-list" />
   );
 
   return (
@@ -353,7 +371,28 @@ export function SettingsTab({
       {part === "setup" && (
         <>
           <p className="px-0.5 text-sm text-ink-3">{t("femme.commissions.settings.intro")}</p>
-          <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+          {ready && (
+            <section
+              className="flex flex-wrap items-center gap-3 rounded-card border border-success/40 bg-success-lt px-4 py-3"
+              data-testid="config-ready"
+            >
+              <span aria-hidden className="inline-flex size-9 flex-none items-center justify-center rounded-full bg-success text-[15px] font-extrabold text-white">
+                ✓
+              </span>
+              <div className="min-w-0 flex-1 basis-56">
+                <b className="block font-heading text-[17px] font-extrabold text-success">{t("femme.commissions.config.readyTitle")}</b>
+                <span className="text-[13px] text-ink-2">{t(optionalLeft ? "femme.commissions.config.readyBodyOptional" : "femme.commissions.config.readyBody")}</span>
+              </div>
+              <Link
+                to="/app/commissions/liquidar"
+                data-testid="config-ready-cta"
+                className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-extrabold text-white"
+              >
+                {t("femme.commissions.config.readyCta")} ›
+              </Link>
+            </section>
+          )}
+          <ul className="m-0 flex list-none flex-col p-0">
             {step(
               1,
               1,
@@ -364,8 +403,10 @@ export function SettingsTab({
               }),
               undefined,
               settingRows(["BASE", "PERIODICITY"]),
+              valuesOf(["BASE", "PERIODICITY"]),
             )}
-            {slots?.step2 && step(2, 2, slots.step2.tone, slots.step2.summary, slots.step2.pill, slots.step2.body?.(firstPending === 2))}
+            {slots?.step2 &&
+              step(2, 2, slots.step2.tone, slots.step2.summary, slots.step2.pill, slots.step2.body?.(firstPending === 2), slots.step2.values)}
             {step(
               3,
               4,
@@ -376,6 +417,7 @@ export function SettingsTab({
                 {settingRows(["AGUINALDO_ENABLED", "AGUINALDO_DEFAULT", "FIXED_DESTINATION"])}
                 {settings.aguinaldoEnabled && retentionBlock()}
               </>,
+              valuesOf(["AGUINALDO_ENABLED", "AGUINALDO_DEFAULT", "FIXED_DESTINATION"]),
             )}
           </ul>
           {slots?.after?.({ scheduledCount: settings.scheduledChanges.length }) ?? (

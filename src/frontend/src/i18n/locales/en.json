@@ -1686,6 +1686,8 @@
           "intro_other": "Set how much each group of services pays. The {{count}} groups without a % pay the general %. If a professional is paid differently, it is noted on her page.",
           "missing_one": "{{count}} group without a %",
           "missing_other": "{{count}} groups without a %",
+          "chipNoPercent": "No %",
+          "valuesLabel": "Each group's %",
           "noGroups": "No groups yet",
           "seeUngrouped_one": "See the service without a group",
           "seeUngrouped_other": "See the {{count}} without a group",
@@ -1767,6 +1769,16 @@
             }
           }
         },
+        "stepEyebrow": "Step {{n}} of {{total}}",
+        "stepEyebrowOptional": "Step {{n}} of {{total}} · optional",
+        "stepEdit": "Edit",
+        "stepEditing": "Editing",
+        "stepClose": "Close",
+        "stepNext": "Continue to step {{n}}",
+        "readyTitle": "All set: you can settle now",
+        "readyBody": "Every step is complete. If something changes, tap Edit on any step.",
+        "readyBodyOptional": "The required steps are complete. The one left is optional.",
+        "readyCta": "Go to Settle",
         "stepDone": "Up to date",
         "stepOptional": "Optional"
       },
