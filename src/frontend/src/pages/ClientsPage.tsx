@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useKeepScrollOnChange } from "../hooks/useKeepScrollOnChange";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -154,6 +155,8 @@ export default function ClientsPage() {
   const [pageSize, setPageSize] = useState(10);
   const [reloadTick, setReloadTick] = useState(0);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // A filter, the search or the page changes the height of the list: keep the control just used where it is.
+  const keepScroll = useKeepScrollOnChange([filter, listQuery, page, pageSize, pageData]);
 
   const [deactivateTarget, setDeactivateTarget] = useState<Client | null>(null);
   const [notice, setNotice] = useState<"created" | "updated" | "activated" | "deactivated" | null>(null);
@@ -501,7 +504,7 @@ export default function ClientsPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl">
+    <div ref={keepScroll} className="mx-auto w-full max-w-3xl">
       {/* ── Page header ── */}
       <div data-tour="clients-header" className="mb-4 flex items-center justify-between gap-3">
         <h1 className="font-heading text-2xl font-extrabold text-ink">{t("femme.clients.title")}</h1>

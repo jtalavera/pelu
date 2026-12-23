@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useKeepScrollOnChange } from "../../hooks/useKeepScrollOnChange";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -430,9 +431,11 @@ function InvoiceListView({
   const showingTo = Math.min((pageNum + 1) * pageSize, totalElements);
 
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // A filter, a search or the page changes the height of the list: keep the control just used where it is.
+  const keepScroll = useKeepScrollOnChange([filterFrom, filterTo, filterStatus, listTextQuery, pageNum, pageSize, invoicePage, filtersOpen]);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={keepScroll} className="flex flex-col gap-4">
       <div data-tour="billing-search" className="flex flex-wrap items-center gap-2">
         <HistorySearch
           id="invoice-history-text-filter"
@@ -797,9 +800,10 @@ function CashListView({ refreshTrigger }: { refreshTrigger: number }) {
   const showingTo = Math.min((pageNum + 1) * pageSize, totalElements);
 
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const keepScroll = useKeepScrollOnChange([filterFrom, filterTo, filterStatus, listTextQuery, pageNum, pageSize, sessionPage, filtersOpen]);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={keepScroll} className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <HistorySearch
           id="cash-history-text-filter"

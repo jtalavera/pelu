@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useKeepScrollOnChange } from "../../hooks/useKeepScrollOnChange";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -222,6 +223,8 @@ export function BillingHome({
   const [todayPageSize, setTodayPageSize] = useState(10);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<number | null>(null);
   const [correctionInvoiceId, setCorrectionInvoiceId] = useState<number | null>(null);
+  // The list of today's invoices changes height with the page and its size: keep the control just used where it is.
+  const keepScroll = useKeepScrollOnChange([todayOpen, todayPage, todayPageNum, todayPageSize]);
   const dateLocale = useDateLocale();
   // Manual «Actualizar»: the list stays on screen while it re-reads (no spinner swap).
   const [todayRefreshing, setTodayRefreshing] = useState(false);
@@ -403,7 +406,7 @@ export function BillingHome({
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+    <div ref={keepScroll} className="mx-auto flex w-full max-w-3xl flex-col gap-4">
       <div data-tour="billing-header" className="flex flex-wrap items-center justify-between gap-3">
         <Heading as="h1" className="text-2xl">
           {t("femme.billing.title")}

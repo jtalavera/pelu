@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useKeepScrollOnChange } from "../hooks/useKeepScrollOnChange";
 import { createPortal } from "react-dom";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -224,6 +225,7 @@ export default function CatalogItemsPage({
   const [svcReloadTick, setSvcReloadTick] = useState(0);
   const svcDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [serviceSearchQuery, setServiceSearchQuery] = useState("");
+  const keepScroll = useKeepScrollOnChange([categoryFilterId, serviceSearchQuery, svcPage, svcPageSize, svcPageData]);
   // ─────────────────────────────────────────────────────────────────────────
 
   const activeCategories = useMemo(() => categories.filter((c) => c.active), [categories]);
@@ -704,7 +706,7 @@ export default function CatalogItemsPage({
   );
 
   return (
-    <div className="flex min-w-0 flex-col">
+    <div ref={keepScroll} className="flex min-w-0 flex-col">
       {/* ── Actions: "+ New" and "⋯" (rendered into the Catalog header) ── */}
       {actionsSlot === undefined ? (
         <div className="mb-3 flex justify-end">{actionsNode}</div>

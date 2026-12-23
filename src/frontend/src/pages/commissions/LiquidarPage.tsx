@@ -26,6 +26,7 @@ import { formatGuaraniesGs } from "../../lib/formatMoney";
 import { formatParaguayDate } from "../../lib/paraguayDateTime";
 import { STATUS_META, periodLabel, useOverview } from "./overview";
 import { todayYmd } from "./common";
+import { useKeepScrollOnChange } from "../../hooks/useKeepScrollOnChange";
 import { FuturePeriodNote } from "./FuturePeriodNote";
 import { SettlementPanel } from "./SettlementPanel";
 
@@ -107,6 +108,8 @@ export default function LiquidarPage() {
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Every tab, period and selection changes the height of the list: keep the control just used where it is.
+  const keepScroll = useKeepScrollOnChange([tab, offset, data, showNone, selected]);
 
   /** HU-COM-35: the settlement open in the side panel lives in the address (?settlement=ID): it survives a reload and «back» closes it. */
   const openId = Number(params.get("settlement")) || null;
@@ -346,7 +349,7 @@ export default function LiquidarPage() {
   const names = (list: OverviewRow[]) => list.map((r) => r.professionalName).join(", ");
 
   return (
-    <div className="flex flex-col gap-4" data-testid="liquidar">
+    <div ref={keepScroll} className="flex flex-col gap-4" data-testid="liquidar">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <button

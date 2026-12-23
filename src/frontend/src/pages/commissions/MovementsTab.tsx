@@ -8,6 +8,7 @@ import { useDateLocale } from "../../i18n/dateLocale";
 import { formatGuaraniesGs } from "../../lib/formatMoney";
 import { formatParaguayDateTime } from "../../lib/paraguayDateTime";
 import { StatusPill } from "../../components/StatusPill";
+import { useKeepScrollOnChange } from "../../hooks/useKeepScrollOnChange";
 import { ReassignDialog } from "./ReassignDialog";
 import { SettlementStatusBadge, oneMonthAgoYmd, formatPercent, todayYmd, useProfessionals } from "./common";
 import { MovementChangeSteps } from "./MovementChangeSteps";
@@ -45,6 +46,8 @@ export function MovementsTab({ fixedProfessionalId }: { fixedProfessionalId?: nu
   /** HU-COM-29: «Mostrar también las líneas revertidas» opens the history of every sale; each one also opens on its own. */
   const [showReversed, setShowReversed] = useState(false);
   const [openKeys, setOpenKeys] = useState<Set<string>>(new Set());
+  // The list changes height with every filter: keep the control that was just used where it is.
+  const keepScroll = useKeepScrollOnChange([pay, appliedQuery, page, size, order, showReversed, filtersOpen, entries]);
 
   const load = useCallback(
     async (filters?: EntryFilters) => {
@@ -138,7 +141,7 @@ export function MovementsTab({ fixedProfessionalId }: { fixedProfessionalId?: nu
   const totalPages = Math.max(1, Math.ceil(visible.length / size));
 
   return (
-    <div className="flex flex-col gap-3" data-testid="commission-movements">
+    <div ref={keepScroll} className="flex flex-col gap-3" data-testid="commission-movements">
       <form
         className="flex flex-col gap-3"
         role="search"
