@@ -283,3 +283,69 @@ describe("HU-COM-29 · líneas revertidas", () => {
     expect(screen.getByTestId("movements-pay-all").textContent).toBe("Todas · 3");
   });
 });
+
+describe("Comisión anulada ya cobrada · por descontar", () => {
+  const line = (id: number, lineId: number, name: string, over: Partial<EntryView> = {}) =>
+    entry(id, "2026-11-16T12:10:00Z", { invoiceLineId: lineId, itemName: name, percentApplied: 50, commissionAmount: 47273, retentionPercent: 0, retentionAmount: 0, ...over });
+  const voidOf = (id: number, original: EntryView, over: Partial<EntryView> = {}) =>
+    entry(id, "2026-11-20T09:00:00Z", {
+      invoiceLineId: original.invoiceLineId,
+      itemName: original.itemName,
+      sourceType: "REVERSAL",
+      reasonCode: "VOID",
+      reversesEntryId: original.id,
+      percentApplied: 50,
+      commissionAmount: -original.commissionAmount,
+      retentionPercent: 0,
+      retentionAmount: 0,
+      ...over,
+    });
+  const paid = line(40, 90, "TINTURA", { settlementId: 5, settlementStatus: "PAID" });
+  const approved = line(41, 91, "PEINADO LARGO", { settlementId: 6, settlementStatus: "APPROVED" });
+  const draft = line(42, 92, "MECHAS", { settlementId: 7, settlementStatus: "DRAFT" });
+  const entriesOfScenario = [
+    paid,
+    voidOf(400, paid), // still unsettled: it will come off the next settlement
+    approved,
+    voidOf(410, approved, { settlementId: 9, settlementStatus: "DRAFT" }), // already taken into a later settlement
+    draft,
+    voidOf(420, draft, { settlementId: 7, settlementStatus: "DRAFT" }), // both in the same open settlement: it nets inside
+  ];
+
+  beforeEach(async () => {
+    await i18n.changeLanguage("es");
+    api.getEntries.mockResolvedValue(entriesOfScenario);
+    api.getProfessionals.mockResolvedValue([]);
+  });
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+  const rowOf = (name: string) => screen.getAllByTestId("movement-row").find((x) => within(x).queryByText(name))!;
+
+  it("pagada y anulada: sigue «Pagada» pero dice cuánto se descuenta de la próxima liquidación, no un Gs. 0 mudo", async () => {
+    mount();
+    await screen.findAllByTestId("movement-row");
+    const r = rowOf("TINTURA");
+    expect(within(r).getByTestId("movement-status").textContent).toContain("Pagada");
+    const f = within(r).getByTestId("movement-followup");
+    expect(f.getAttribute("data-kind")).toBe("PENDING");
+    expect(f.textContent).toBe("Ya cobrada: se descuentan Gs. 47.273 de su próxima liquidación");
+    expect(within(r).getByTestId("movement-amount").textContent).toBe("Gs. 0");
+  });
+
+  it("si la reversión ya entró en otra liquidación, dice en cuál", async () => {
+    mount();
+    await screen.findAllByTestId("movement-row");
+    const f = within(rowOf("PEINADO LARGO")).getByTestId("movement-followup");
+    expect(f.getAttribute("data-kind")).toBe("DEDUCTED");
+    expect(f.textContent).toBe("Descontada en la liquidación #9 (Gs. 47.273)");
+  });
+
+  it("si todo está en la misma liquidación abierta se netea adentro y no hay aviso", async () => {
+    mount();
+    await screen.findAllByTestId("movement-row");
+    expect(within(rowOf("MECHAS")).queryByTestId("movement-followup")).toBeNull();
+  });
+});
+

@@ -548,6 +548,10 @@
           },
           "before": "antes {{value}}",
           "voided": "comprobante anulado",
+          "followUp": {
+            "pending": "Ya cobrada: se descuentan {{amount}} de su próxima liquidación",
+            "deducted": "Descontada en la liquidación #{{id}} ({{amount}})"
+          },
           "step": {
             "initial": "Comisión inicial",
             "previous": "Comisión anterior",

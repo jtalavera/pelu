@@ -548,6 +548,10 @@
           },
           "before": "before {{value}}",
           "voided": "invoice voided",
+          "followUp": {
+            "pending": "Already paid out: {{amount}} will be deducted from her next settlement",
+            "deducted": "Deducted in settlement #{{id}} ({{amount}})"
+          },
           "step": {
             "initial": "Initial commission",
             "previous": "Previous commission",
