@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { Alert, Button, Input, KebabMenu, Label, Modal, Select, Spinner, Textarea } from "@design-system";
@@ -32,12 +32,32 @@ import { buildSettlementDays, compose, type Composition as CompositionData, type
 /**
  * HU-COM-06: settlement detail, adjustments (Draft), approve, pay, void, PDF.
  * HU-COM-32: the detail is told day by day; a sale whose commission changed is ONE row with its history.
+ * HU-COM-35: the same detail, as a full page (this route) or inside the side panel of Liquidar.
  */
 export default function CommissionSettlementPage() {
+  const { id } = useParams();
+  return <SettlementDetailView id={Number(id)} />;
+}
+
+/** What the list already knows about the settlement: the panel shows it while the lines load. */
+export type SettlementPreview = { professionalName: string; amount: number; status: string };
+
+export type SettlementDetailViewProps = {
+  id: number;
+  /** Inside the side panel: no «back» link and no name (the panel's title carries it). */
+  embedded?: boolean;
+  preview?: SettlementPreview;
+  /** Called with the new detail after an action (approve, pay, void, adjustment) so the list can follow. */
+  onChanged?: (detail: SettlementDetail) => void;
+  /** Where the detail comes from; the list may hand over one it already asked for. */
+  loader?: (id: number) => Promise<SettlementDetail>;
+};
+
+export function SettlementDetailView({ id: settlementId, embedded = false, preview, onChanged, loader }: SettlementDetailViewProps) {
   const { t, i18n } = useTranslation();
   const dateLocale = useDateLocale();
-  const { id } = useParams();
-  const settlementId = Number(id);
+  const loaderRef = useRef(loader);
+  loaderRef.current = loader;
   const [detail, setDetail] = useState<SettlementDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [adjAmount, setAdjAmount] = useState("");
@@ -61,7 +81,8 @@ export default function CommissionSettlementPage() {
 
   const load = useCallback(async () => {
     try {
-      setDetail(await getSettlement(settlementId));
+      const d = await (loaderRef.current ?? getSettlement)(settlementId);
+      setDetail(d);
       setError(null);
     } catch (err) {
       setError(translateApiError(err, t));
@@ -69,13 +90,19 @@ export default function CommissionSettlementPage() {
   }, [settlementId, t]);
 
   useEffect(() => {
+    // Another settlement (the panel's ‹ ›): forget the previous one so nobody reads the wrong person's lines.
+    setDetail(null);
+    setOpenKeys(new Set());
+    setHistoryOpen(false);
     void load();
   }, [load]);
 
   async function run(action: () => Promise<SettlementDetail>) {
     try {
-      setDetail(await action());
+      const d = await action();
+      setDetail(d);
       setError(null);
+      onChanged?.(d);
     } catch (err) {
       setError(translateApiError(err, t));
     }
@@ -101,6 +128,27 @@ export default function CommissionSettlementPage() {
   }
 
   if (error && !detail) return <Alert variant="destructive">{error}</Alert>;
+  if (!detail && embedded && preview) {
+    // The header is known from the list: show it now and let only the lines wait.
+    return (
+      <div className="flex w-full min-w-0 flex-col gap-4" data-testid="commission-settlement-detail" aria-busy="true">
+        <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4 shadow-sm">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-sm text-ink-3">#{settlementId}</p>
+            <SettlementStatusBadge status={preview.status} />
+          </div>
+          <div className="font-heading text-3xl font-extrabold tabular-nums text-ink" data-testid="settlement-total">
+            {formatGuaraniesGs(preview.amount)}
+          </div>
+        </section>
+        <div className="flex flex-col gap-3" data-testid="settlement-skeleton" role="status" aria-label={t("femme.commissions.settlement.loading")}>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-16 animate-pulse rounded-card border border-line bg-page" />
+          ))}
+        </div>
+      </div>
+    );
+  }
   if (!detail) return <Spinner />;
   const s = detail.settlement;
   const isDraft = s.status === "DRAFT";
@@ -283,15 +331,24 @@ export default function CommissionSettlementPage() {
     "flex min-h-12 w-full items-center justify-between gap-3 rounded-card border border-line bg-surface px-4 text-left font-heading font-extrabold text-ink";
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-4" data-testid="commission-settlement-detail">
-      <Link to="/app/commissions/liquidar" className="inline-flex min-h-11 items-center text-sm font-bold text-primary" data-testid="settlement-back">
-        ← {t("femme.commissions.pageTitle")}
-      </Link>
+    <div
+      className={`flex w-full min-w-0 flex-col gap-4 ${embedded ? "" : "mx-auto max-w-3xl"}`}
+      data-testid="commission-settlement-detail"
+    >
+      {!embedded && (
+        <Link to="/app/commissions/liquidar" className="inline-flex min-h-11 items-center text-sm font-bold text-primary" data-testid="settlement-back">
+          ← {t("femme.commissions.pageTitle")}
+        </Link>
+      )}
 
       <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4 shadow-sm sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="break-words font-heading text-xl font-extrabold text-ink">{s.professionalName}</h1>
+            {embedded ? (
+              <span className="sr-only">{s.professionalName}</span>
+            ) : (
+              <h1 className="break-words font-heading text-xl font-extrabold text-ink">{s.professionalName}</h1>
+            )}
             <p className="text-sm text-ink-3">
               {t("femme.commissions.settlement.subtitle", {
                 id: s.id,

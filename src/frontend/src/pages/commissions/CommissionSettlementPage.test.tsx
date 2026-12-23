@@ -6,7 +6,7 @@ import { I18nextProvider } from "react-i18next";
 import { ThemeProvider } from "@design-system";
 import i18n from "../../i18n";
 import type { EntryView, SettlementDetail } from "../../api/commissions";
-import CommissionSettlementPage from "./CommissionSettlementPage";
+import CommissionSettlementPage, { SettlementDetailView } from "./CommissionSettlementPage";
 
 const api = vi.hoisted(() => ({ getSettlement: vi.fn() }));
 vi.mock("../../api/commissions", async (orig) => ({ ...(await orig<typeof import("../../api/commissions")>()), ...api }));
@@ -137,5 +137,69 @@ describe("CommissionSettlementPage · HU-COM-32", () => {
     await screen.findByTestId("settlement-composition");
     expect(screen.queryByTestId("settlement-subtotals-toggle")).toBeNull();
     expect(screen.getByTestId("settlement-adjustment-open")).toBeTruthy();
+  });
+});
+
+describe("SettlementDetailView · HU-COM-35 (side panel)", () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage("es");
+  });
+  afterEach(cleanup);
+
+  const mountPanel = (props: Partial<React.ComponentProps<typeof SettlementDetailView>> = {}) =>
+    render(
+      <I18nextProvider i18n={i18n}>
+        <ThemeProvider>
+          <MemoryRouter>
+            <SettlementDetailView id={17} embedded preview={{ professionalName: "Abril Benítez", amount: 123456, status: "DRAFT" }} {...props} />
+          </MemoryRouter>
+        </ThemeProvider>
+      </I18nextProvider>,
+    );
+
+  it("shows the header from the list at once and only the lines wait; no back link and no name heading", async () => {
+    let resolve!: (d: SettlementDetail) => void;
+    const loader = vi.fn(() => new Promise<SettlementDetail>((r) => (resolve = r)));
+    mountPanel({ loader });
+    expect(screen.getByTestId("settlement-skeleton")).toBeTruthy();
+    expect(screen.getByTestId("settlement-total").textContent).toContain("123.456");
+    expect(screen.getByTestId("settlement-status")).toBeTruthy();
+    expect(screen.queryByTestId("settlement-line")).toBeNull();
+
+    resolve(detail());
+    expect((await screen.findAllByTestId("settlement-line")).length).toBeGreaterThan(0);
+    expect(screen.queryByTestId("settlement-skeleton")).toBeNull();
+    expect(screen.queryByTestId("settlement-back")).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+    expect(loader).toHaveBeenCalledWith(17);
+  });
+
+  it("forgets the previous settlement when another one is opened (‹ ›)", async () => {
+    const loader = vi.fn(async (id: number) => {
+      const d = detail();
+      return { ...d, settlement: { ...d.settlement, id, totalAmount: id * 1000 } };
+    });
+    const view = (id: number) => (
+      <I18nextProvider i18n={i18n}>
+        <ThemeProvider>
+          <MemoryRouter>
+            <SettlementDetailView id={id} embedded preview={{ professionalName: "X", amount: id * 1000, status: "DRAFT" }} loader={loader} />
+          </MemoryRouter>
+        </ThemeProvider>
+      </I18nextProvider>
+    );
+    const { rerender } = render(view(17));
+    await screen.findAllByTestId("settlement-line");
+    rerender(view(18));
+    // Right away: the new header with its skeleton, never the lines of the old one.
+    expect(screen.getByTestId("settlement-total").textContent).toContain("18.000");
+    await screen.findAllByTestId("settlement-line");
+    expect(loader).toHaveBeenLastCalledWith(18);
+  });
+
+  it("without a preview (deep link) it waits with a spinner and then shows the detail", async () => {
+    api.getSettlement.mockResolvedValue(detail());
+    mountPanel({ preview: undefined });
+    expect((await screen.findAllByTestId("settlement-line")).length).toBeGreaterThan(0);
   });
 });

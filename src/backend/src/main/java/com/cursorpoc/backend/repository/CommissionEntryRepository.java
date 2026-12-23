@@ -32,6 +32,16 @@ public interface CommissionEntryRepository extends JpaRepository<CommissionEntry
   java.util.Set<Long> findReversedIds(@Param("tenantId") long tenantId);
 
   /**
+   * Of {@code ids}, those already compensated by a REVERSAL row. Cheap version of {@link
+   * #findReversedIds} for a screen that only needs its own rows (e.g. one settlement).
+   */
+  @Query(
+      "SELECT r.reversesEntryId FROM CommissionEntry r"
+          + " WHERE r.tenantId = :tenantId AND r.reversesEntryId IN :ids")
+  java.util.Set<Long> findReversedIdsAmong(
+      @Param("tenantId") long tenantId, @Param("ids") java.util.Collection<Long> ids);
+
+  /**
    * Entries that still count: INVOICE_LINE entries of the tenant whose accrual is at or after
    * {@code from} and that no REVERSAL row compensates yet.
    */

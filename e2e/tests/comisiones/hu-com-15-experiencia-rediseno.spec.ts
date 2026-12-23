@@ -298,7 +298,11 @@ test("AC5 · generar no repite a quien ya tiene una liquidación del período; e
   expect(list.items.filter((i) => i.professionalId === w.ana.id)).toHaveLength(1);
 
   await liquidarTab(page, "DRAFT");
+  // HU-COM-35: the detail opens in a side panel (the list stays behind); «Open full screen» is the page of before.
   await liquidarRow(page, w.ana.name).getByTestId("liquidar-row-detail").click();
+  await expect(page).toHaveURL(new RegExp(`/app/commissions/liquidar\\?settlement=${first.id}$`));
+  await expect(page.getByTestId("settlement-panel")).toBeVisible();
+  await page.getByTestId("settlement-panel-fullpage").click();
   await expect(page).toHaveURL(new RegExp(`/settlements/${first.id}$`));
   await page.getByTestId("settlement-back").click();
   await expect(page).toHaveURL(/\/app\/commissions\/liquidar$/);
