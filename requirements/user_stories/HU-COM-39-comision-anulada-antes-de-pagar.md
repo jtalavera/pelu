@@ -28,7 +28,7 @@ Si el comprobante se anula mientras su liquidación sigue abierta (sin liquidar 
 
 ## Criterios de aceptación
 
-1. **Anulada dentro de su liquidación**: la fila de una venta sin comisión vigente cuya original y cuya reversión están en la misma liquidación aprobada o pagada dice «Anulada» (en lugar de «Pagada» o «Aprobada») y, debajo, «Se anuló antes de pagar la liquidación #N: se compensó dentro de ella y no se pagó». El monto sigue siendo Gs. 0.
+1. **Anulada dentro de su liquidación**: la fila de una venta sin comisión vigente cuya original y cuya reversión están en la misma liquidación aprobada o pagada dice «Anulada» (en lugar de «Pagada» o «Aprobada») y, debajo, «Se compensó en la liquidación #N» (texto corto: el estado «Anulada» ya dice que se anuló). El monto sigue siendo Gs. 0.
 2. **Sin «Descontada» ni aviso de descuento** en esa fila.
 3. **No cuenta como «Pagada»**: en el filtro «Pago», esa venta no entra en «Pagadas» (queda en «Sin pagar», como cualquier venta que no se pagó).
 4. **Sin cambios donde sí se pagó**: si la original estaba en una liquidación ya aprobada o pagada y la reversión quedó sin liquidar o entró en una liquidación posterior, la fila sigue como en HU-COM-36 («Pagada» + «Ya cobrada: se descuentan…» o «Descontada en la liquidación #N»).

@@ -549,7 +549,7 @@
           "before": "before {{value}}",
           "voided": "invoice voided",
           "nettedStatus": "Voided",
-          "netted": "Voided before settlement #{{id}} was paid: it cancelled out inside it and nothing was paid",
+          "netted": "Offset in settlement #{{id}}",
           "followUp": {
             "pending": "Already paid out: {{amount}} will be deducted from her next settlement",
             "deducted": "Deducted in settlement #{{id}} ({{amount}})"
