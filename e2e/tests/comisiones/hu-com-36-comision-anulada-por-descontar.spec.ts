@@ -70,12 +70,13 @@ async function openMovements(page: Page) {
   await expect(page.getByTestId("commission-movements")).toBeVisible();
 }
 
-test("AC1 · pagada y luego anulada: sigue «Paid» pero dice cuánto se descuenta de su próxima liquidación", async ({ page, request }) => {
+test("AC1 · pagada y luego anulada: dice «Voided» (HU-COM-42) y cuánto se descuenta de su próxima liquidación", async ({ page, request }) => {
   const { amount } = await paidThenVoided(request);
   await openMovements(page);
 
   const row = page.getByTestId("movement-row").first();
-  await expect(row.getByTestId("movement-status")).toContainText("Paid");
+  await expect(row.getByTestId("movement-netted-status")).toHaveText("Voided");
+  await expect(row.getByTestId("movement-status")).not.toContainText("Paid");
   const followUp = row.getByTestId("movement-followup");
   await expect(followUp).toHaveAttribute("data-kind", "PENDING");
   await expect(followUp).toContainText("Already paid out");

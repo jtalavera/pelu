@@ -524,7 +524,8 @@
           "all": "Todas",
           "unpaid": "Sin pagar",
           "paid": "Pagadas",
-          "hint": "«Sin pagar» junta Sin liquidar, Borrador y Aprobada. Para ordenar, tocá FECHA."
+          "voided": "Anuladas",
+          "hint": "«Sin pagar» junta Sin liquidar, Borrador y Aprobada, sin las anuladas. «Anuladas» incluye las que ya estaban pagadas. Para ordenar, tocá FECHA."
         },
         "calc": {
           "ruleToPaid": "{{kind}} {{total}} → {{paid}}",

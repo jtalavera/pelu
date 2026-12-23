@@ -8,7 +8,7 @@
 
 ## Definiciones transversales
 
-Multi-tenant y convenciones: [PRD Femme MVP v1](../prds/femme_historias_usuario_mvp_v1.md#definiciones-transversales). Módulo base: [Módulo de comisiones v1](../prds/femme_modulo_comisiones_v1.md). Parte de [HU-COM-29](HU-COM-29-movimientos-lineas-revertidas.md) (una fila por venta). Corregida por [HU-COM-39](HU-COM-39-comision-anulada-antes-de-pagar.md): una reversión que está en la misma liquidación que su original no es un descuento posterior.
+Multi-tenant y convenciones: [PRD Femme MVP v1](../prds/femme_historias_usuario_mvp_v1.md#definiciones-transversales). Módulo base: [Módulo de comisiones v1](../prds/femme_modulo_comisiones_v1.md). Parte de [HU-COM-29](HU-COM-29-movimientos-lineas-revertidas.md) (una fila por venta). Corregida por [HU-COM-39](HU-COM-39-comision-anulada-antes-de-pagar.md): una reversión que está en la misma liquidación que su original no es un descuento posterior. [HU-COM-42](HU-COM-42-movimientos-filtro-anuladas.md): la fila ya no dice «Pagada» sino «Anulada».
 
 ---
 
@@ -28,7 +28,7 @@ Cuando se anula un comprobante, la comisión original se compensa con una revers
 
 ## Criterios de aceptación
 
-1. **Reversión sin liquidar**: la fila de una venta sin comisión vigente cuya original está en una liquidación aprobada o pagada y cuya reversión aún no está en ninguna liquidación sigue diciendo el estado de la original («Pagada») y agrega, debajo, «Ya cobrada: se descuentan Gs. X de su próxima liquidación» (en color de atención). El monto de la fila sigue siendo el neto (Gs. 0).
+1. **Reversión sin liquidar**: la fila de una venta sin comisión vigente cuya original está en una liquidación aprobada o pagada y cuya reversión aún no está en ninguna liquidación dice «Anulada» (antes seguía diciendo el estado de la original, «Pagada»; ver HU-COM-42) y agrega, debajo, «Ya cobrada: se descuentan Gs. X de su próxima liquidación» (en color de atención). El monto de la fila sigue siendo el neto (Gs. 0).
 2. **Reversión ya descontada**: cuando la reversión entra en una liquidación posterior, la fila dice «Descontada en la liquidación #N (Gs. X)».
 3. **Sin aviso donde no hace falta**: si la venta se anuló antes de liquidarse o dentro de la misma liquidación abierta, la reversión se netea adentro y la fila queda como hasta ahora («Anulada», Gs. 0, sin aviso).
 

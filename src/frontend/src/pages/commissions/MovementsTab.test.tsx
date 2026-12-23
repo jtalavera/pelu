@@ -153,6 +153,7 @@ describe("HU-COM-23 / HU-COM-25 · Movimientos", () => {
     expect(screen.getByTestId("movements-pay-all").textContent).toBe("Todas · 4");
     expect(screen.getByTestId("movements-pay-unpaid").textContent).toBe("Sin pagar · 3");
     expect(screen.getByTestId("movements-pay-paid").textContent).toBe("Pagadas · 1");
+    expect(screen.getByTestId("movements-pay-voided").textContent).toBe("Anuladas · 0");
     expect(screen.getByTestId("movements-pay-all").getAttribute("aria-pressed")).toBe("true");
     await user.click(screen.getByTestId("movements-pay-paid"));
     expect(rows()).toHaveLength(1);
@@ -330,11 +331,12 @@ describe("Comisión anulada ya cobrada · por descontar", () => {
   });
   const rowOf = (name: string) => screen.getAllByTestId("movement-row").find((x) => within(x).queryByText(name))!;
 
-  it("pagada y anulada: sigue «Pagada» pero dice cuánto se descuenta de la próxima liquidación, no un Gs. 0 mudo", async () => {
+  it("pagada y anulada: dice «Anulada» (ya no «Pagada») y cuánto se descuenta de la próxima liquidación, no un Gs. 0 mudo", async () => {
     mount();
     await screen.findAllByTestId("movement-row");
     const r = rowOf("TINTURA");
-    expect(within(r).getByTestId("movement-status").textContent).toContain("Pagada");
+    expect(within(r).getByTestId("movement-netted-status").textContent).toBe("Anulada");
+    expect(within(r).getByTestId("movement-status").textContent).not.toContain("Pagada");
     const f = within(r).getByTestId("movement-followup");
     expect(f.getAttribute("data-kind")).toBe("PENDING");
     expect(f.textContent).toBe("Ya cobrada: se descuentan Gs. 47.273 de su próxima liquidación");
@@ -376,9 +378,20 @@ describe("Comisión anulada ya cobrada · por descontar", () => {
     expect(within(r).getByTestId("movement-netted").getAttribute("data-settlement")).toBe("20");
   });
 
-  it("una venta anulada dentro de su liquidación no cuenta en «Pagadas»", async () => {
+  it("las ventas anuladas (también la ya cobrada) no cuentan en «Pagadas» ni en «Sin pagar»: tienen su filtro «Anuladas»", async () => {
+    const user = userEvent.setup();
     mount();
     await screen.findAllByTestId("movement-row");
-    expect(screen.getByTestId("movements-pay-paid").textContent).toContain("1"); // only TINTURA (paid in #5, deduction pending)
+    // The five sales of the scenario are all voided: none is «Paid» or «Unpaid».
+    expect(screen.getByTestId("movements-pay-all").textContent).toBe("Todas · 5");
+    expect(screen.getByTestId("movements-pay-paid").textContent).toBe("Pagadas · 0");
+    expect(screen.getByTestId("movements-pay-unpaid").textContent).toBe("Sin pagar · 0");
+    expect(screen.getByTestId("movements-pay-voided").textContent).toBe("Anuladas · 5");
+    await user.click(screen.getByTestId("movements-pay-unpaid"));
+    expect(screen.queryAllByTestId("movement-row")).toHaveLength(0);
+    await user.click(screen.getByTestId("movements-pay-voided"));
+    expect(screen.getByTestId("movements-pay-voided").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getAllByTestId("movement-row")).toHaveLength(5);
+    expect(rowOf("TINTURA")).toBeTruthy(); // paid in #5, deduction pending: it is under «Anuladas»
   });
 });
