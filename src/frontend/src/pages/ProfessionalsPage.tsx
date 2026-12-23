@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useKeepScrollOnChange } from "../hooks/useKeepScrollOnChange";
 import { createPortal } from "react-dom";
 import { SearchInput } from "../components/ui/SearchInput";
 import { useTranslation } from "react-i18next";
@@ -175,6 +176,7 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
   const [profPageSize, setProfPageSize] = useState(10);
   const [profReloadTick, setProfReloadTick] = useState(0);
   const profDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const keepScroll = useKeepScrollOnChange([listQuery, profPage, profPageSize, profPageData]);
   // ─────────────────────────────────────────────────────────────────────────
 
   // modal state
@@ -700,7 +702,7 @@ export default function ProfessionalsPage({ actionsSlot }: { actionsSlot?: HTMLE
   }
 
   return (
-    <div className="flex min-w-0 flex-col">
+    <div ref={keepScroll} className="flex min-w-0 flex-col">
       {actionsSlot === undefined ? (
         <div className="mb-3 flex justify-end">{actionsNode}</div>
       ) : actionsSlot ? (

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useKeepScrollOnChange } from "../hooks/useKeepScrollOnChange";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Alert, Button, DataTable, PageSizeSelect, Pagination, Spinner, Text } from "@design-system";
@@ -27,6 +28,7 @@ export default function InactiveClientsPage() {
   const [data, setData] = useState<PageResponse<InactiveClient> | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const keepScroll = useKeepScrollOnChange([pageNum, pageSize, data]);
 
   const load = useCallback(
     async (page: number, size: number) => {
@@ -57,7 +59,7 @@ export default function InactiveClientsPage() {
   const showingTo = Math.min((pageNum + 1) * pageSize, totalElements);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={keepScroll} className="flex flex-col gap-4">
       <Button
         type="button"
         variant="ghost"

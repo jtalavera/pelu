@@ -1,5 +1,6 @@
 import { withDisplayNames } from "../lib/professionalDisplay";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useKeepScrollOnChange } from "../hooks/useKeepScrollOnChange";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -160,6 +161,8 @@ export default function PropinasPage() {
   // the list is filtered by (set on submit, like every other search field).
   const [balQueryDraft, setBalQueryDraft] = useState("");
   const [balQuery, setBalQuery] = useState("");
+  // The period, the professional, the search and the pages change the height of the lists: keep the control just used where it is.
+  const keepScroll = useKeepScrollOnChange([period, range, professionalId, filtersOpen, report, movPage, movPageSize, balPage, balQuery]);
   const { me, loading: meLoading } = useMe();
   // On a phone the movements are a list of two-line rows instead of a four-column table.
   const isAdmin = me?.role === "ADMIN";
@@ -711,7 +714,7 @@ export default function PropinasPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl">
+    <div ref={keepScroll} className="mx-auto w-full max-w-3xl">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-heading text-2xl font-extrabold text-ink">{t("femme.propinas.pageTitle")}</h1>
         <div className="flex items-center gap-1 max-sm:w-full max-sm:justify-end">

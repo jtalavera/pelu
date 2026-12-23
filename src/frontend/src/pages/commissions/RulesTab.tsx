@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useKeepScrollOnChange } from "../../hooks/useKeepScrollOnChange";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Input, Label, Modal, PageSizeSelect, Pagination, Select, Spinner, Switch, Text } from "@design-system";
 import {
@@ -89,6 +90,7 @@ export function RulesTab() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const keepScrollTabs = useKeepScrollOnChange([tab, onlyExceptions, date, views]);
 
   const load = useCallback(async () => {
     try {
@@ -123,7 +125,7 @@ export function RulesTab() {
   const base: BaseType = (views.SERVICE?.baseType as BaseType | undefined) ?? "NET_OF_TAX";
 
   return (
-    <div className="flex min-w-0 flex-col gap-3" data-testid="commission-rules">
+    <div ref={keepScrollTabs} className="flex min-w-0 flex-col gap-3" data-testid="commission-rules">
       <div className="flex gap-2" role="group" aria-label={t("femme.commissions.tabs.rules")}>
         {(["SERVICE", "PRODUCT"] as const).map((k) => (
           <button
@@ -272,6 +274,7 @@ function KindRules({
   // between Servicios / Productos go back to the first page; editing a rule keeps the current one.
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(PAGE_SIZE_DEFAULT);
+  const keepScroll = useKeepScrollOnChange([search, optionsOpen, onlyExceptions, isProduct, page, pageSize]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPage(0);
@@ -283,7 +286,7 @@ function KindRules({
   const showingTo = safePage * pageSize + pageRows.length;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div ref={keepScroll} className="flex flex-col gap-3">
       <form role="search" onSubmit={(e) => e.preventDefault()}>
         <Label htmlFor="rules-search" className="sr-only">
           {t(isProduct ? "femme.commissions.rules.searchProduct" : "femme.commissions.rules.searchService")}

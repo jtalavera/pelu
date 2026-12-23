@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useKeepScrollOnChange } from "../hooks/useKeepScrollOnChange";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Input, Label, PageSizeSelect, Pagination, Select, Spinner, Text } from "@design-system";
 import { listAuditLog, type AuditLogRow } from "../api/audit";
@@ -62,6 +63,7 @@ export function AuditLogPanel({ platform = false }: { platform?: boolean }) {
   const [draft, setDraft] = useState(defaultAuditFilters);
   const [rangeError, setRangeError] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const keepScroll = useKeepScrollOnChange([applied, filtersOpen, page, pageSize, rows]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -126,7 +128,7 @@ export function AuditLogPanel({ platform = false }: { platform?: boolean }) {
   const showingTo = Math.min(totalElements, (page + 1) * pageSize);
 
   return (
-    <div className="flex flex-col gap-3" data-testid="audit-log-panel">
+    <div ref={keepScroll} className="flex flex-col gap-3" data-testid="audit-log-panel">
       <form role="search" onSubmit={onSearch} className="flex flex-col gap-3">
         <div className="flex gap-2">
           <div className="min-w-0 flex-1">

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useKeepScrollOnChange } from "../hooks/useKeepScrollOnChange";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -98,6 +99,8 @@ export default function ServiceRecordsPage() {
   const [pageSize, setPageSize] = useState(10);
 
   const [page, setPage] = useState<PagedServiceRecordsResponse | null>(null);
+  // A chip, a filter, the search or the page changes the height of the list: keep the control just used where it is.
+  const keepScroll = useKeepScrollOnChange([chip, filters, filtersOpen, listTextQuery, pageNum, pageSize, page]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [rangeError, setRangeError] = useState<string | null>(null);
@@ -204,7 +207,7 @@ export default function ServiceRecordsPage() {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-3xl">
+    <div ref={keepScroll} className="mx-auto w-full max-w-3xl">
       <div className="mb-4 flex items-center justify-between gap-3">
         <h1 className="font-heading text-2xl font-extrabold text-ink">
           {t("femme.serviceRecords.pageTitle")}

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { useKeepScrollOnChange } from "../hooks/useKeepScrollOnChange";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -131,6 +132,7 @@ export function SifenNumberVoidingList(p: Props) {
   const { t } = useTranslation();
   const [menuFor, setMenuFor] = useState<number | null>(null);
   const [draft, setDraft] = useState(p.search);
+  const keepScroll = useKeepScrollOnChange([p.tab, p.search, p.data]);
 
   function submitSearch(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -332,6 +334,7 @@ export function SifenNumberVoidingList(p: Props) {
   ];
 
   return (
+    <div ref={keepScroll}>
     <Tabs
       value={p.tab}
       onValueChange={(v) => p.onTabChange(v as VoidingTab)}
@@ -471,5 +474,6 @@ export function SifenNumberVoidingList(p: Props) {
         )}
       </TabsContent>
     </Tabs>
+    </div>
   );
 }

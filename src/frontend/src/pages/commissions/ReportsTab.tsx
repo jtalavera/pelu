@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useKeepScrollOnChange } from "../../hooks/useKeepScrollOnChange";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Label, Select, Text } from "@design-system";
 import {
@@ -75,6 +76,7 @@ export function ReportsTab() {
   const [notice, setNotice] = useState<string | null>(null);
   const [group, setGroup] = useState<Group>("byProfessional");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const keepScroll = useKeepScrollOnChange([group, filtersOpen, report, orphans]);
 
   const filters: EntryFilters = {
     from,
@@ -106,7 +108,7 @@ export function ReportsTab() {
   const labelFor = (g: Group) => (g === "byKind" ? (r: ReportRow) => t(`femme.commissions.kind.${r.key}`) : undefined);
 
   return (
-    <div className="flex flex-col gap-3" data-testid="commission-reports">
+    <div ref={keepScroll} className="flex flex-col gap-3" data-testid="commission-reports">
       <div className="flex flex-wrap gap-2" role="group" aria-label={t("femme.commissions.tabs.reports")}>
         {GROUPS.map((g) => (
           <button
