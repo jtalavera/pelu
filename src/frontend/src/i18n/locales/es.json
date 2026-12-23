@@ -548,6 +548,8 @@
           },
           "before": "antes {{value}}",
           "voided": "comprobante anulado",
+          "nettedStatus": "Anulada",
+          "netted": "Se anuló antes de pagar la liquidación #{{id}}: se compensó dentro de ella y no se pagó",
           "followUp": {
             "pending": "Ya cobrada: se descuentan {{amount}} de su próxima liquidación",
             "deducted": "Descontada en la liquidación #{{id}} ({{amount}})"

@@ -112,3 +112,37 @@ test("AC3 · anulada antes de liquidar o dentro de la misma liquidación abierta
   await expect(row.getByTestId("movement-amount")).toHaveText("Gs. 0");
   await expect(row.getByTestId("movement-followup")).toHaveCount(0);
 });
+
+test("AC4 · anulada dentro de su propia liquidación, que luego se pagó: dice «Voided» y que no se pagó, no «Paid» ni «Deducted»", async ({ page, request }) => {
+  // Two sales of Ana in the same draft settlement; the first invoice is voided WHILE that settlement is still open.
+  const voided = await issueInvoice(request, w.adminToken, [{ serviceId: w.service.id, name: w.service.name, professionalId: w.ana.id }]);
+  await entriesOfInvoice(request, w.adminToken, voided.id, 1);
+  const kept = await issueInvoice(request, w.adminToken, [{ serviceId: w.service2.id, name: w.service2.name, professionalId: w.ana.id }]);
+  await entriesOfInvoice(request, w.adminToken, kept.id, 1);
+  const [s] = await generateSettlements(request, w.adminToken, [w.ana.id]);
+  await voidInvoice(request, w.adminToken, voided.id);
+  await entriesOfInvoice(request, w.adminToken, voided.id, 2);
+  await approveSettlementApi(request, w.adminToken, s.id);
+  await apiPostJson(request, w.adminToken, `/api/commissions/settlements/${s.id}/pay`, {
+    paymentMethod: "CASH",
+    paidOn: todayYmd(),
+    paymentReference: "",
+  });
+  await openMovements(page);
+
+  const netted = page.getByTestId("movement-row").filter({ has: page.getByTestId("movement-netted") });
+  await expect(netted).toHaveCount(1);
+  await expect(netted.getByTestId("movement-netted-status")).toHaveText("Voided");
+  await expect(netted.getByTestId("movement-status")).not.toContainText("Paid");
+  await expect(netted.getByTestId("movement-netted")).toHaveAttribute("data-settlement", String(s.id));
+  await expect(netted.getByTestId("movement-netted")).toContainText(`Voided before settlement #${s.id} was paid`);
+  await expect(netted.getByTestId("movement-followup")).toHaveCount(0);
+  await expect(netted.getByTestId("movement-amount")).toHaveText("Gs. 0");
+
+  // The sale that stayed is the only one «Paid»: the voided one is not counted as paid money.
+  await expect(page.getByTestId("movements-pay-paid")).toContainText("1");
+  await page.getByTestId("movements-pay-paid").click();
+  await expect(page.getByTestId("movement-row")).toHaveCount(1);
+  await expect(page.getByTestId("movement-netted")).toHaveCount(0);
+});
+

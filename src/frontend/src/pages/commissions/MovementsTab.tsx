@@ -7,6 +7,7 @@ import { LocalizedDateInput } from "../../components/LocalizedDateInput";
 import { useDateLocale } from "../../i18n/dateLocale";
 import { formatGuaraniesGs } from "../../lib/formatMoney";
 import { formatParaguayDateTime } from "../../lib/paraguayDateTime";
+import { StatusPill } from "../../components/StatusPill";
 import { ReassignDialog } from "./ReassignDialog";
 import { SettlementStatusBadge, oneMonthAgoYmd, formatPercent, todayYmd, useProfessionals } from "./common";
 import { MovementChangeSteps } from "./MovementChangeSteps";
@@ -83,7 +84,8 @@ export function MovementsTab({ fixedProfessionalId }: { fixedProfessionalId?: nu
       (g) => !q || g.entries.some((e) => (e.invoiceNumber ?? "").toLowerCase().includes(q) || (e.itemName ?? "").toLowerCase().includes(q)),
     );
   }, [groups, appliedQuery]);
-  const isPaid = (g: MovementGroup) => g.rep.settlementStatus === "PAID";
+  // A sale voided inside its own settlement cancelled out there: nothing was paid for it.
+  const isPaid = (g: MovementGroup) => g.rep.settlementStatus === "PAID" && !g.netted;
   const counts = useMemo(() => {
     const paid = matching.filter(isPaid).length;
     return { all: matching.length, paid, unpaid: matching.length - paid };
@@ -386,7 +388,18 @@ export function MovementsTab({ fixedProfessionalId }: { fixedProfessionalId?: nu
                         )}
                       </div>
                       <div data-testid="movement-status" className="order-6 col-span-2 md:order-none md:col-span-1">
-                        <SettlementStatusBadge status={e.settlementStatus} />
+                        {g.netted ? (
+                          <>
+                            <StatusPill tone="neutral" data-testid="movement-netted-status">
+                              {t("femme.commissions.movements.group.nettedStatus")}
+                            </StatusPill>
+                            <div data-testid="movement-netted" data-settlement={g.netted.settlementId} className="mt-1 text-xs font-bold text-ink-3">
+                              {t("femme.commissions.movements.group.netted", { id: g.netted.settlementId })}
+                            </div>
+                          </>
+                        ) : (
+                          <SettlementStatusBadge status={e.settlementStatus} />
+                        )}
                         {g.followUp && (
                           <div
                             data-testid="movement-followup"

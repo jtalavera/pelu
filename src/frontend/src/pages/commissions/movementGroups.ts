@@ -35,24 +35,48 @@ export type MovementGroup = {
   reason: string | null;
   /** Only for a sale left with no commission whose original was already settled; null otherwise. */
   followUp: ReversalFollowUp | null;
+  /**
+   * The sale was voided while its settlement was still open, so original and reversal cancelled out INSIDE that
+   * settlement (later approved or paid): nothing was paid for it, so the row must not read «Paid».
+   */
+  netted: { settlementId: number; status: string } | null;
 };
 
 const CLOSED = ["APPROVED", "PAID"];
 
-/** See {@link ReversalFollowUp}: null when everything stays inside one open settlement or nothing was settled. */
+/**
+ * See {@link ReversalFollowUp}: null when everything stays inside one open settlement or nothing was settled.
+ * A reversal that sits in the SAME settlement as the entry it undoes is not a deduction from a later one: they
+ * cancelled out there (see {@link nettedOf}).
+ */
 function followUpOf(sorted: EntryView[], current: EntryView | null): ReversalFollowUp | null {
   if (current) return null;
-  const closedIds = new Set(
-    sorted.filter((e) => e.sourceType === "INVOICE_LINE" && e.settlementStatus !== null && CLOSED.includes(e.settlementStatus)).map((e) => e.id),
+  const closed = new Map(
+    sorted
+      .filter((e) => e.sourceType === "INVOICE_LINE" && e.settlementStatus !== null && CLOSED.includes(e.settlementStatus))
+      .map((e) => [e.id, e.settlementId] as const),
   );
-  if (closedIds.size === 0) return null;
-  const undoing = sorted.filter((e) => e.sourceType === "REVERSAL" && e.reversesEntryId !== null && closedIds.has(e.reversesEntryId));
+  if (closed.size === 0) return null;
+  const undoing = sorted.filter(
+    (e) => e.sourceType === "REVERSAL" && e.reversesEntryId !== null && closed.has(e.reversesEntryId) && e.settlementId !== closed.get(e.reversesEntryId),
+  );
   if (undoing.length === 0) return null;
   const amount = Math.abs(undoing.reduce((sum, e) => sum + e.commissionAmount, 0));
   const pending = undoing.filter((e) => e.settlementId === null);
   if (pending.length > 0) return { kind: "PENDING", amount: Math.abs(pending.reduce((sum, e) => sum + e.commissionAmount, 0)) };
   const last = undoing[undoing.length - 1];
   return last.settlementId !== null ? { kind: "DEDUCTED", amount, settlementId: last.settlementId, status: last.settlementStatus ?? "DRAFT" } : null;
+}
+
+/** See {@link MovementGroup.netted}: only for a sale with no commission left whose reversal sits with its original in a closed settlement. */
+function nettedOf(sorted: EntryView[], current: EntryView | null, followUp: ReversalFollowUp | null): MovementGroup["netted"] {
+  if (current || followUp) return null;
+  for (const orig of sorted) {
+    if (orig.sourceType !== "INVOICE_LINE" || orig.settlementId === null || orig.settlementStatus === null || !CLOSED.includes(orig.settlementStatus)) continue;
+    const undone = sorted.some((e) => e.sourceType === "REVERSAL" && e.reversesEntryId === orig.id && e.settlementId === orig.settlementId);
+    if (undone) return { settlementId: orig.settlementId, status: orig.settlementStatus };
+  }
+  return null;
 }
 
 const byTime = (a: EntryView, b: EntryView) => {
@@ -77,6 +101,7 @@ export function groupMovements(entries: EntryView[]): MovementGroup[] {
     const lines = sorted.filter((e) => e.sourceType === "INVOICE_LINE");
     const rep = current ?? lines[lines.length - 1] ?? sorted[sorted.length - 1];
     const reversals = sorted.filter((e) => e.sourceType === "REVERSAL");
+    const followUp = followUpOf(sorted, current);
     groups.push({
       key,
       rep,
@@ -86,7 +111,8 @@ export function groupMovements(entries: EntryView[]): MovementGroup[] {
       retained: sorted.reduce((s, e) => s + e.retentionAmount, 0),
       changed: sorted.length > 1,
       reason: reversals.length > 0 ? (reversals[reversals.length - 1].reasonCode ?? null) : null,
-      followUp: followUpOf(sorted, current),
+      followUp,
+      netted: nettedOf(sorted, current, followUp),
     });
   }
   return groups;
