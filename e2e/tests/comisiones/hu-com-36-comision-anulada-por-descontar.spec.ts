@@ -135,7 +135,7 @@ test("AC4 · anulada dentro de su propia liquidación, que luego se pagó: dice 
   await expect(netted.getByTestId("movement-netted-status")).toHaveText("Voided");
   await expect(netted.getByTestId("movement-status")).not.toContainText("Paid");
   await expect(netted.getByTestId("movement-netted")).toHaveAttribute("data-settlement", String(s.id));
-  await expect(netted.getByTestId("movement-netted")).toContainText(`Voided before settlement #${s.id} was paid`);
+  await expect(netted.getByTestId("movement-netted")).toContainText(`Offset in settlement #${s.id}`);
   await expect(netted.getByTestId("movement-followup")).toHaveCount(0);
   await expect(netted.getByTestId("movement-amount")).toHaveText("Gs. 0");
 

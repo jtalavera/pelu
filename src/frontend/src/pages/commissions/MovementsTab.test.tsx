@@ -363,7 +363,7 @@ describe("Comisión anulada ya cobrada · por descontar", () => {
     expect(within(r).getByTestId("movement-netted-status").textContent).toBe("Anulada");
     const n = within(r).getByTestId("movement-netted");
     expect(n.getAttribute("data-settlement")).toBe("19");
-    expect(n.textContent).toBe("Se anuló antes de pagar la liquidación #19: se compensó dentro de ella y no se pagó");
+    expect(n.textContent).toBe("Se compensó en la liquidación #19");
     expect(within(r).queryByTestId("movement-followup")).toBeNull();
     expect(within(r).getByTestId("movement-amount").textContent).toBe("Gs. 0");
   });
