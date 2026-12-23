@@ -428,10 +428,12 @@ test("AC14 · el catálogo y el panel «Comisión» del ítem no dicen «sin % �
   await loginAdminUi(page, w);
   await page.getByRole("link", { name: "Catalog" }).click();
 
-  // The group pays 40 %: no «Sin % de comisión» badge on it; the item without group does get it.
+  // HU-COM-40: the row shows the % it pays: the group's 40 % for «Alisado», the general 10 % for the item without group.
   await expect(page.getByTestId(`svc-row-${s.mediano.id}`)).toBeVisible();
-  await expect(page.getByTestId(`svc-no-commission-${s.mediano.id}`)).toHaveCount(0);
-  await expect(page.getByTestId(`svc-no-commission-${free.id}`)).toBeVisible();
+  await expect(page.getByTestId(`svc-commission-${s.mediano.id}`)).toHaveText("40 %");
+  await expect(page.getByTestId(`svc-commission-${s.mediano.id}`)).toHaveAttribute("data-source", "GROUP");
+  await expect(page.getByTestId(`svc-commission-${free.id}`)).toHaveText("10 %");
+  await expect(page.getByTestId(`svc-commission-${free.id}`)).toHaveAttribute("data-source", "GENERAL");
 
   // Its «Commission» tab says it inherits the group's %, not the general one.
   await page.getByTestId(`svc-row-${s.mediano.id}`).click();

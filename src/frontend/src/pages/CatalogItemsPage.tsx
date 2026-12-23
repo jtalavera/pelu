@@ -3,13 +3,15 @@ import { createPortal } from "react-dom";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { useFeatureFlag } from "../hooks/useFeatureFlags";
-import { getItemsWithoutRule } from "../api/commissions";
+import { getRulesView } from "../api/commissions";
+import { formatPercent } from "./commissions/common";
 import { ItemRulesEditor } from "./commissions/ItemRulesEditor";
 import { useTour } from "../tour/useTour";
 import { productsSteps } from "../tour/steps/products";
 import { servicesSteps } from "../tour/steps/services";
 import {
   Alert,
+  Badge,
   Button,
   Input,
   Label,
@@ -48,6 +50,15 @@ import { StatusPill } from "../components/StatusPill";
 // ── Types ────────────────────────────────────────────────────────────────
 
 type ItemKind = "SERVICE" | "PRODUCT";
+
+/** HU-COM-40: where the % shown on a catalog row comes from. */
+type AppliedCommission = {
+  percent: number;
+  source: "OWN" | "GROUP" | "GENERAL";
+  groupName: string | null;
+  exceptions: number;
+};
+const COMMISSION_PILL_VARIANT = { GENERAL: "secondary", GROUP: "info", OWN: "success" } as const;
 
 type ServiceCategory = {
   id: number;
@@ -150,16 +161,30 @@ export default function CatalogItemsPage({
   const [serviceTab, setServiceTab] = useState<"details" | "commission">("details");
   // HU-COM-02: «Comisión» section + warning on items without a general percent (ADMIN only).
   const commissionsEnabled = useFeatureFlag("COMMISSIONS");
-  const [itemsWithoutRule, setItemsWithoutRule] = useState<Set<number>>(new Set());
+  // HU-COM-40: the % each item really pays (its own, its group's or the general one of its kind).
+  const [appliedCommission, setAppliedCommission] = useState<Map<number, AppliedCommission>>(new Map());
   useEffect(() => {
     if (!commissionsEnabled) {
-      setItemsWithoutRule(new Set());
+      setAppliedCommission(new Map());
       return;
     }
-    getItemsWithoutRule()
-      .then((list) => setItemsWithoutRule(new Set(list.map((i) => i.serviceId))))
-      .catch(() => setItemsWithoutRule(new Set()));
-  }, [commissionsEnabled, serviceModalOpen]);
+    getRulesView(kind)
+      .then((view) => {
+        const applied = new Map<number, AppliedCommission>();
+        for (const category of view.categories) {
+          for (const item of category.items) {
+            applied.set(item.serviceId, {
+              percent: item.standardPercent,
+              source: item.ownStandard ? "OWN" : item.inheritedFrom === "GROUP" ? "GROUP" : "GENERAL",
+              groupName: item.inheritedGroupName,
+              exceptions: item.exceptions.length,
+            });
+          }
+        }
+        setAppliedCommission(applied);
+      })
+      .catch(() => setAppliedCommission(new Map()));
+  }, [commissionsEnabled, serviceModalOpen, kind]);
   const [serviceEditing, setServiceEditing] = useState<SalonService | null>(null);
   const [serviceName, setServiceName] = useState("");
   const [serviceCategoryId, setServiceCategoryId] = useState<string>("");
@@ -819,15 +844,38 @@ export default function CatalogItemsPage({
                           <div className={`min-w-0 flex-1 ${s.active ? "" : "opacity-60"}`}>
                             <div className="break-words font-semibold text-ink">
                               {s.name}
-                              {commissionsEnabled && s.active && itemsWithoutRule.has(s.id) ? (
-                                <span
-                                  className="ml-2 inline-block rounded bg-warning-lt px-1.5 py-0.5 text-[10px] font-medium text-warning"
-                                  data-testid={`svc-no-commission-${s.id}`}
-                                  title={t("femme.commissions.rules.noGeneralWarning")}
-                                >
-                                  {t("femme.commissions.rules.noGeneralBadge")}
-                                </span>
-                              ) : null}
+                              {commissionsEnabled && s.active && appliedCommission.has(s.id)
+                                ? (() => {
+                                    const applied = appliedCommission.get(s.id)!;
+                                    const percent = formatPercent(applied.percent);
+                                    const source = t(`femme.commissions.catalog.source.${applied.source}`, {
+                                      group: applied.groupName ?? "",
+                                    });
+                                    return (
+                                      <>
+                                        <Badge
+                                          variant={COMMISSION_PILL_VARIANT[applied.source]}
+                                          className="ml-2 align-middle text-xs font-bold"
+                                          data-testid={`svc-commission-${s.id}`}
+                                          data-source={applied.source}
+                                          title={t("femme.commissions.catalog.pillTitle", { percent, source })}
+                                          aria-label={t("femme.commissions.catalog.pillAria", { percent, source })}
+                                        >
+                                          {percent}
+                                        </Badge>
+                                        {applied.exceptions > 0 ? (
+                                          <span
+                                            className="ml-2 align-middle text-xs font-normal text-ink-3"
+                                            data-testid={`svc-commission-exceptions-${s.id}`}
+                                            title={t("femme.commissions.catalog.exceptionsTitle")}
+                                          >
+                                            {t("femme.commissions.catalog.exceptions", { count: applied.exceptions })}
+                                          </span>
+                                        ) : null}
+                                      </>
+                                    );
+                                  })()
+                                : null}
                             </div>
                             <div className="break-words text-sm text-ink-3">{detail}</div>
                           </div>
@@ -852,6 +900,26 @@ export default function CatalogItemsPage({
                   })}
                 </ul>
               )}
+              {commissionsEnabled && appliedCommission.size > 0 ? (
+                <div
+                  className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-4 py-3 text-xs text-ink-2"
+                  data-testid="catalog-commission-legend"
+                >
+                  <span className="font-bold text-ink">{t("femme.commissions.catalog.legendTitle")}:</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Badge variant="secondary" className="text-xs font-bold">%</Badge>
+                    {t(`femme.commissions.catalog.legendGeneral_${kind}`)}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Badge variant="info" className="text-xs font-bold">%</Badge>
+                    {t("femme.commissions.catalog.legendGroup")}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Badge variant="success" className="text-xs font-bold">%</Badge>
+                    {t("femme.commissions.catalog.legendOwn")}
+                  </span>
+                </div>
+              ) : null}
             </div>
           )}
         </div>
