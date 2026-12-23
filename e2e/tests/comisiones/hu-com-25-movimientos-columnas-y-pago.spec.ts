@@ -148,8 +148,9 @@ test("AC4 · AC5 · el filtro «Pago» (Todas · Sin pagar · Pagadas) muestra l
   await expect(page.getByTestId("movements-pay-all")).toHaveText("All · 3");
   await expect(page.getByTestId("movements-pay-unpaid")).toHaveText("Unpaid · 2");
   await expect(page.getByTestId("movements-pay-paid")).toHaveText("Paid · 1");
+  await expect(page.getByTestId("movements-pay-voided")).toHaveText("Voided · 0"); // HU-COM-42
   await expect(page.getByTestId("movements-pay-all")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("«Unpaid» includes Unsettled, Draft and Approved. To sort, tap DATE.")).toBeVisible();
+  await expect(page.getByTestId("movements-pay-hint")).toContainText("«Unpaid» includes Unsettled, Draft and Approved");
 
   await page.getByTestId("movements-pay-paid").click();
   await expect(rows(page)).toHaveCount(1);

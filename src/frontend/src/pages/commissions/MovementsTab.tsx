@@ -41,7 +41,7 @@ export function MovementsTab({ fixedProfessionalId }: { fixedProfessionalId?: nu
   /** Newest first by default (the list used to come oldest first, so the latest sat on the last page). */
   const [order, setOrder] = useState<"desc" | "asc">("desc");
   /** Paid = already paid in a settlement; unpaid = everything else (not settled, draft, approved). */
-  const [pay, setPay] = useState<"all" | "unpaid" | "paid">("all");
+  const [pay, setPay] = useState<"all" | "unpaid" | "paid" | "voided">("all");
   /** HU-COM-29: «Mostrar también las líneas revertidas» opens the history of every sale; each one also opens on its own. */
   const [showReversed, setShowReversed] = useState(false);
   const [openKeys, setOpenKeys] = useState<Set<string>>(new Set());
@@ -84,17 +84,21 @@ export function MovementsTab({ fixedProfessionalId }: { fixedProfessionalId?: nu
       (g) => !q || g.entries.some((e) => (e.invoiceNumber ?? "").toLowerCase().includes(q) || (e.itemName ?? "").toLowerCase().includes(q)),
     );
   }, [groups, appliedQuery]);
-  // A sale voided inside its own settlement cancelled out there: nothing was paid for it.
-  const isPaid = (g: MovementGroup) => g.rep.settlementStatus === "PAID" && !g.netted;
+  // Voided sale (HU-COM-42): no commission in force because its invoice was voided, whether it cancelled out inside its
+  // own settlement or was already paid (a deduction may be left). It has its own filter and is neither «Paid» nor «Unpaid».
+  const isVoided = (g: MovementGroup) => g.netted !== null || (g.current === null && g.reason === "VOID");
+  const isPaid = (g: MovementGroup) => !isVoided(g) && g.rep.settlementStatus === "PAID";
+  const payOf = (g: MovementGroup): "unpaid" | "paid" | "voided" => (isVoided(g) ? "voided" : isPaid(g) ? "paid" : "unpaid");
   const counts = useMemo(() => {
     const paid = matching.filter(isPaid).length;
-    return { all: matching.length, paid, unpaid: matching.length - paid };
+    const voided = matching.filter(isVoided).length;
+    return { all: matching.length, paid, voided, unpaid: matching.length - paid - voided };
   }, [matching]);
   const visible = useMemo(() => {
     // By date and time; at the same moment the last one registered goes first.
     const sign = order === "desc" ? -1 : 1;
     return matching
-      .filter((g) => pay === "all" || (pay === "paid") === isPaid(g))
+      .filter((g) => pay === "all" || pay === payOf(g))
       .sort((a, b) => {
         const byDate = Date.parse(a.rep.accrualAt) - Date.parse(b.rep.accrualAt);
         return sign * (byDate !== 0 ? byDate : a.rep.id - b.rep.id);
@@ -214,7 +218,7 @@ export function MovementsTab({ fixedProfessionalId }: { fixedProfessionalId?: nu
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className="text-sm font-extrabold text-ink-2">{t("femme.commissions.movements.pay.label")}</span>
         <div role="group" aria-label={t("femme.commissions.movements.pay.aria")} className="inline-flex rounded-full bg-primary-lt p-1">
-          {(["all", "unpaid", "paid"] as const).map((v) => (
+          {(["all", "unpaid", "paid", "voided"] as const).map((v) => (
             <button
               key={v}
               type="button"
@@ -388,14 +392,16 @@ export function MovementsTab({ fixedProfessionalId }: { fixedProfessionalId?: nu
                         )}
                       </div>
                       <div data-testid="movement-status" className="order-6 col-span-2 md:order-none md:col-span-1">
-                        {g.netted ? (
+                        {isVoided(g) ? (
                           <>
                             <StatusPill tone="neutral" data-testid="movement-netted-status">
                               {t("femme.commissions.movements.group.nettedStatus")}
                             </StatusPill>
-                            <div data-testid="movement-netted" data-settlement={g.netted.settlementId} className="mt-1 text-xs font-bold text-ink-3">
-                              {t("femme.commissions.movements.group.netted", { id: g.netted.settlementId })}
-                            </div>
+                            {g.netted && (
+                              <div data-testid="movement-netted" data-settlement={g.netted.settlementId} className="mt-1 text-xs font-bold text-ink-3">
+                                {t("femme.commissions.movements.group.netted", { id: g.netted.settlementId })}
+                              </div>
+                            )}
                           </>
                         ) : (
                           <SettlementStatusBadge status={e.settlementStatus} />

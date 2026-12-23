@@ -524,7 +524,8 @@
           "all": "All",
           "unpaid": "Unpaid",
           "paid": "Paid",
-          "hint": "«Unpaid» includes Unsettled, Draft and Approved. To sort, tap DATE."
+          "voided": "Voided",
+          "hint": "«Unpaid» includes Unsettled, Draft and Approved, without the voided ones. «Voided» includes those already paid. To sort, tap DATE."
         },
         "calc": {
           "ruleToPaid": "{{kind}} {{total}} → {{paid}}",
