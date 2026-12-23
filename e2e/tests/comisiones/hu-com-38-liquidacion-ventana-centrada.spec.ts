@@ -177,3 +177,24 @@ test("AC5 · en el celular la ventana cabe en el ancho, hace scroll por dentro y
   await expect(dialog.getByTestId("settlement-panel-prev")).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test("AC6 · el menú ⋮ de una línea funciona dentro de la ventana: se abre por encima de ella y «Reasignar» abre su diálogo", async ({ page, request }) => {
+  await twoDrafts(request);
+  await openLiquidar(page, "DRAFT");
+  await liquidarRow(page, w.ana.name).getByTestId("liquidar-row-detail").click();
+
+  const dialog = page.getByRole("dialog").first();
+  await expect(dialog.getByTestId("settlement-panel")).toBeVisible();
+  await dialog.getByTestId("settlement-day").getByRole("button", { name: /actions/i }).first().click(); // the line's ⋮, not the header's
+  // The menu is portalled to the body: it must sit ABOVE the window (it used to open behind it, invisible).
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  const box = (await menu.boundingBox())!;
+  const topAtMenu = await page.evaluate(
+    ({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="menu"]') !== null,
+    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+  );
+  expect(topAtMenu).toBe(true);
+  await menu.getByRole("menuitem").first().click();
+  await expect(page.getByTestId("reassign-dialog")).toBeVisible();
+});

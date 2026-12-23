@@ -27,6 +27,7 @@ Multi-tenant y convenciones: [PRD Femme MVP v1](../prds/femme_historias_usuario_
 3. **Las acciones siguen el estado**: en una liquidación por aprobar se ve «Aprobar»; en una aprobada, «Registrar pago» (y ya no «Aprobar»); en una pagada no hay ni una ni otra, se ve quién y cómo se pagó y se puede descargar el PDF.
 4. **Se cierra** con ✕, con un toque fuera de la ventana y con Esc; la lista queda como estaba.
 5. **En el celular** la ventana cabe en el ancho de la pantalla, hace scroll por dentro y el pie con Anterior / Siguiente queda a la vista.
+6. **El menú ⋮ de cada línea funciona dentro de la ventana**: en una liquidación por aprobar, tocar los tres puntos de una línea abre su menú por encima de la ventana (antes quedaba detrás y no se veía) y «Reasignar» abre su diálogo. En la pantalla completa ya funcionaba.
 
 ## Fuera de alcance
 
