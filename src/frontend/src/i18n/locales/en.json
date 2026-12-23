@@ -877,8 +877,6 @@
         "historyTitle": "Rule history",
         "noRule": "No rule",
         "noRuleShort": "No general %",
-        "noGeneralBadge": "No commission %",
-        "noGeneralWarning": "This item has no % of its own or from a group and uses its type's default %.",
         "generalSummary": "Set the general % of “{{item}}” to {{value}}.",
         "generalRemoveSummary": "Remove the general % of “{{item}}” (it will use the default %).",
         "exceptionSummary": "Set {{professional}}'s % for “{{item}}” to {{value}}.",
@@ -895,6 +893,23 @@
         "groupShort": "of the group",
         "inheritsGroup": "Inherits the % of the group {{group}} ({{value}})",
         "useGroup": "Use the group's % ({{value}})"
+      },
+      "catalog": {
+        "pillTitle": "Commission: {{percent}} ({{source}})",
+        "pillAria": "Commission {{percent}}, {{source}}",
+        "source": {
+          "GENERAL": "general",
+          "GROUP": "from group {{group}}",
+          "OWN": "its own"
+        },
+        "exceptions_one": "+{{count}} exception",
+        "exceptions_other": "+{{count}} exceptions",
+        "exceptionsTitle": "Some professionals earn a different % on this item.",
+        "legendTitle": "How to read the commission %",
+        "legendGeneral_SERVICE": "the general % of services",
+        "legendGeneral_PRODUCT": "the general % of products",
+        "legendGroup": "its group's %",
+        "legendOwn": "a % of the item's own"
       },
       "settlements": {
         "periodLine": "{{periodicity}} settlements · current period: {{range}}",

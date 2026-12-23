@@ -877,8 +877,6 @@
         "historyTitle": "Historial de la regla",
         "noRule": "Sin regla",
         "noRuleShort": "Sin % general",
-        "noGeneralBadge": "Sin % de comisión",
-        "noGeneralWarning": "Este ítem no tiene % propio ni de grupo y usa el % por defecto de su tipo.",
         "generalSummary": "Fijar el % general de «{{item}}» en {{value}}.",
         "generalRemoveSummary": "Quitar el % general de «{{item}}» (pasará a usar el % por defecto).",
         "exceptionSummary": "Fijar el % de {{professional}} para «{{item}}» en {{value}}.",
@@ -895,6 +893,23 @@
         "groupShort": "del grupo",
         "inheritsGroup": "Hereda el % del grupo {{group}} ({{value}})",
         "useGroup": "Usar el % del grupo ({{value}})"
+      },
+      "catalog": {
+        "pillTitle": "Comisión: {{percent}} ({{source}})",
+        "pillAria": "Comisión {{percent}}, {{source}}",
+        "source": {
+          "GENERAL": "general",
+          "GROUP": "del grupo {{group}}",
+          "OWN": "propio"
+        },
+        "exceptions_one": "+{{count}} excepción",
+        "exceptions_other": "+{{count}} excepciones",
+        "exceptionsTitle": "Algunos profesionales cobran un % distinto en este ítem.",
+        "legendTitle": "Cómo se lee el % de comisión",
+        "legendGeneral_SERVICE": "el % general de servicios",
+        "legendGeneral_PRODUCT": "el % general de productos",
+        "legendGroup": "el % de su grupo",
+        "legendOwn": "un % propio del ítem"
       },
       "settlements": {
         "periodLine": "Liquidación {{periodicity}} · periodo vigente: {{range}}",

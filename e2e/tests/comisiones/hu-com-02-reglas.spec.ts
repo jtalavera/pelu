@@ -93,8 +93,9 @@ test("productos: reglas desde la pantalla Productos; sin regla se aplica el % po
   await loginAdminUi(page, w);
   await page.getByRole("link", { name: "Catalog" }).click();
   await page.getByTestId("catalog-view-products").click();
-  // Warning badge on items without a general % (shortcut: the row opens the item; its «Commission» tab holds the rules).
-  await expect(page.getByTestId(`svc-no-commission-${w.product.id}`)).toBeVisible();
+  // HU-COM-40: the row shows the % it pays (here the general one of products); the row opens the item and its «Commission» tab holds the rules.
+  await expect(page.getByTestId(`svc-commission-${w.product.id}`)).toHaveText("5 %");
+  await expect(page.getByTestId(`svc-commission-${w.product.id}`)).toHaveAttribute("data-source", "GENERAL");
   await page.getByTestId(`svc-row-${w.product.id}`).click();
   await page.getByTestId("svc-tab-commission").click();
   await page.locator(`#commission-general-${w.product.id}`).fill("12");
