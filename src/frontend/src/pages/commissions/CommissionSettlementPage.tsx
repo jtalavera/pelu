@@ -160,7 +160,7 @@ export function SettlementDetailView({ id: settlementId, embedded = false, previ
 
   const chip = "inline-flex rounded-full px-2 py-0.5 text-xs font-extrabold";
   const rowGrid =
-    "grid grid-cols-[minmax(0,1fr)_auto_2.75rem] items-center gap-x-2 px-3 py-2.5 sm:grid-cols-[minmax(0,1fr)_7rem_3.5rem_7.5rem_2.75rem] sm:gap-x-3 sm:px-4";
+    "grid grid-cols-[minmax(0,1fr)_auto_2.25rem] items-center gap-x-3 px-3 py-2.5 sm:grid-cols-[minmax(0,1fr)_3.5rem_7.5rem_2.25rem] sm:px-4";
 
   function renderSale(g: MovementGroup) {
     // The commission in force; a sale that ended up with none shows its last one.
@@ -169,9 +169,10 @@ export function SettlementDetailView({ id: settlementId, embedded = false, previ
     const open = g.changed && openKeys.has(g.key);
     const note = changeNote(t, g);
     const baseShort = e.baseType ? t(`femme.commissions.baseShort.${e.baseType}`) : "";
-    const sub = [e.invoiceNumber ? t("femme.commissions.settlement.invoiceRef", { number: e.invoiceNumber }) : null, note || null]
-      .filter(Boolean)
-      .join(" · ");
+    const invoiceRef = e.invoiceNumber ? t("femme.commissions.settlement.invoiceRef", { number: e.invoiceNumber }) : null;
+    const calc = hasCalc
+      ? `${formatGuaraniesGs(e.baseAmount)}${baseShort ? ` ${baseShort}` : ""} × ${formatPercent(e.percentApplied)}`
+      : null;
     return (
       <li key={g.key} data-testid="settlement-line" data-changed={g.changed} className="border-t border-line first:border-t-0">
         <div className={rowGrid}>
@@ -192,7 +193,15 @@ export function SettlementDetailView({ id: settlementId, embedded = false, previ
                 </span>
               )}
             </div>
-            {sub && <div className="text-sm text-ink-3">{sub}</div>}
+            {(invoiceRef || calc || note) && (
+              <div className="text-sm text-ink-3">
+                {invoiceRef}
+                {invoiceRef && (calc || note) ? " · " : ""}
+                {calc && <span data-testid="settlement-line-base">{calc}</span>}
+                {calc && note ? " · " : ""}
+                {note}
+              </div>
+            )}
             {hasCalc && (e.fixedAmount !== 0 || e.retentionAmount !== 0) && (
               <div className="text-sm text-ink-3" data-testid="settlement-line-extra">
                 {e.fixedAmount !== 0 &&
@@ -227,17 +236,7 @@ export function SettlementDetailView({ id: settlementId, embedded = false, previ
               </button>
             )}
           </div>
-          <div className="hidden flex-col items-end text-sm tabular-nums text-ink-2 sm:flex" data-testid="settlement-line-base">
-            {hasCalc ? (
-              <>
-                <span>{formatGuaraniesGs(e.baseAmount)}</span>
-                <span className="text-xs text-ink-3">{baseShort}</span>
-              </>
-            ) : (
-              "—"
-            )}
-          </div>
-          <span className="hidden text-right text-sm tabular-nums text-ink-2 sm:block">{hasCalc ? formatPercent(e.percentApplied) : "—"}</span>
+          <span className="hidden text-right text-sm tabular-nums text-ink-2 sm:block" data-testid="settlement-line-percent">{hasCalc ? formatPercent(e.percentApplied) : "—"}</span>
           <span
             data-testid="settlement-line-amount"
             className={`text-right font-heading font-extrabold tabular-nums ${g.net < 0 ? "text-danger" : g.changed && g.net === 0 ? "text-ink-3" : "text-ink"}`}
@@ -259,12 +258,6 @@ export function SettlementDetailView({ id: settlementId, embedded = false, previ
           ) : (
             <span className="w-11" aria-hidden />
           )}
-          {hasCalc && (
-            <div className="col-span-2 text-xs text-ink-3 sm:hidden">
-              {formatGuaraniesGs(e.baseAmount)} × {formatPercent(e.percentApplied)}
-              {baseShort ? ` · ${baseShort}` : ""}
-            </div>
-          )}
         </div>
         {open && <MovementChangeSteps group={g} testIdPrefix="settlement-sale" />}
       </li>
@@ -281,7 +274,7 @@ export function SettlementDetailView({ id: settlementId, embedded = false, previ
           </div>
           <span
             data-testid="settlement-adjustment-amount"
-            className={`col-start-2 text-right font-heading font-extrabold tabular-nums sm:col-start-4 ${a.commissionAmount < 0 ? "text-danger" : "text-success"}`}
+            className={`col-start-2 text-right font-heading font-extrabold tabular-nums sm:col-start-3 ${a.commissionAmount < 0 ? "text-danger" : "text-success"}`}
           >
             {a.commissionAmount > 0 ? "+" : ""}
             {formatGuaraniesGs(a.commissionAmount)}
@@ -293,34 +286,26 @@ export function SettlementDetailView({ id: settlementId, embedded = false, previ
 
   function renderDay(day: SettlementDay) {
     return (
-      <section
-        key={day.key}
-        data-testid="settlement-day"
-        data-day={day.key}
-        className="grid grid-cols-1 pb-3 last:pb-0 sm:grid-cols-[3.25rem_0.875rem_minmax(0,1fr)] sm:gap-x-3"
-      >
-        <div className="hidden flex-col items-end pt-2.5 sm:flex" aria-hidden>
-          <b className="font-heading text-2xl font-extrabold leading-none text-ink">{dayPart(day.iso, { day: "numeric" })}</b>
-          <span className="text-xs font-bold uppercase tracking-wide text-ink-3">{dayPart(day.iso, { month: "short" }).replace(".", "")}</span>
-        </div>
-        <div className="hidden flex-col items-center sm:flex" aria-hidden>
-          <span className="mt-4 size-3 rounded-full bg-primary" />
-          <span className="mt-1 w-0.5 flex-1 bg-line" />
-        </div>
-        <div className="min-w-0">
-          <h3 className="mb-1 text-sm font-extrabold text-primary sm:sr-only">{dayPart(day.iso, { day: "numeric", month: "long" })}</h3>
-          <div className="overflow-hidden rounded-card border border-line bg-surface shadow-sm">
-            <div className="flex items-baseline justify-between gap-3 border-b border-line bg-page px-4 py-2 text-sm text-ink-2">
-              <span>{t("femme.commissions.settlement.dayTotal")}</span>
-              <b className="font-heading text-ink tabular-nums" data-testid="settlement-day-total">
+      <section key={day.key} data-testid="settlement-day" data-day={day.key}>
+        <div className="overflow-hidden rounded-card border border-line bg-surface shadow-sm">
+          <div
+            className="flex items-baseline justify-between gap-3 border-b border-line bg-primary-lt px-4 py-2 text-sm"
+            data-testid="settlement-day-header"
+          >
+            <h3 className="font-heading font-extrabold text-primary-dk">
+              {dayPart(day.iso, { day: "numeric", month: "short" }).replace(".", "")}
+            </h3>
+            <span className="text-ink-2">
+              {t("femme.commissions.settlement.dayTotal")}{" "}
+              <b className="ml-1 font-heading text-ink tabular-nums" data-testid="settlement-day-total">
                 {formatGuaraniesGs(day.total)}
               </b>
-            </div>
-            <ul>
-              {day.sales.map(renderSale)}
-              {day.adjustments.map(renderAdjustment)}
-            </ul>
+            </span>
           </div>
+          <ul>
+            {day.sales.map(renderSale)}
+            {day.adjustments.map(renderAdjustment)}
+          </ul>
         </div>
       </section>
     );
