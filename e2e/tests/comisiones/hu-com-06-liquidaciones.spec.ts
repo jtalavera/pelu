@@ -76,7 +76,8 @@ test("Borrador → Aprobada → Pagada desde la UI, con detalle por línea, comp
   await expect(detail.getByTestId("settlement-total")).toContainText("55.000");
 
   await page.getByTestId("settlement-approve").click();
-  await page.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
+  // HU-COM-35: the detail is a side panel (a dialog too), so the confirmation is the last dialog on the page.
+  await page.getByRole("dialog").last().getByRole("button", { name: "Approve" }).click();
   await expect(detail.getByTestId("settlement-status")).toHaveText("Approved");
   await expect(page.getByTestId("settlement-add-adjustment")).toHaveCount(0); // immutable
 

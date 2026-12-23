@@ -235,7 +235,7 @@ public class CommissionQueryService {
         entryRepository.findBySettlementIdOrderByAccrualAtAscIdAsc(s.getId());
     List<EntryView> lines = new ArrayList<>();
     List<EntryView> adjustments = new ArrayList<>();
-    java.util.Set<Long> reversed = entryRepository.findReversedIds(tenantId);
+    java.util.Set<Long> reversed = reversedAmong(tenantId, entries);
     for (CommissionEntry e : entries) {
       EntryView v = entryView(e, names, s.getStatus(), reversed);
       if (e.getSourceType() == CommissionEntrySource.ADJUSTMENT) {
@@ -266,7 +266,7 @@ public class CommissionQueryService {
                         c.getChangedByEmail()))
             .toList();
     return new SettlementDetail(
-        view(s, names),
+        view(s, names, entries),
         lines,
         adjustments,
         subtotals(itemEntries, e -> String.valueOf(e.getServiceId()), CommissionEntry::getItemName),
@@ -301,21 +301,34 @@ public class CommissionQueryService {
     return new ArrayList<>(map.values());
   }
 
-  private BigDecimal retentionOf(CommissionSettlement s) {
-    return entryRepository.findBySettlementIdOrderByAccrualAtAscIdAsc(s.getId()).stream()
-        .map(CommissionEntry::getRetentionAmount)
-        .reduce(BigDecimal.ZERO, BigDecimal::add);
-  }
-
-  /** Monto fijo (costo de producto) para la profesional dentro del total de la liquidación. */
-  private BigDecimal fixedOf(CommissionSettlement s) {
-    return entryRepository.findBySettlementIdOrderByAccrualAtAscIdAsc(s.getId()).stream()
-        .filter(CommissionEntry::isFixedToProfessional)
-        .map(CommissionEntry::getFixedAmount)
-        .reduce(BigDecimal.ZERO, BigDecimal::add);
+  /**
+   * Ids, among {@code entries}, already compensated by a REVERSAL (in chunks: the IN list is
+   * bounded).
+   */
+  private java.util.Set<Long> reversedAmong(long tenantId, List<CommissionEntry> entries) {
+    List<Long> ids =
+        entries.stream()
+            .filter(e -> e.getSourceType() == CommissionEntrySource.INVOICE_LINE)
+            .map(CommissionEntry::getId)
+            .toList();
+    java.util.Set<Long> out = new java.util.HashSet<>();
+    for (int i = 0; i < ids.size(); i += 500) {
+      out.addAll(
+          entryRepository.findReversedIdsAmong(
+              tenantId, ids.subList(i, Math.min(i + 500, ids.size()))));
+    }
+    return out;
   }
 
   public SettlementView view(CommissionSettlement s, Map<Long, String> names) {
+    return view(s, names, entryRepository.findBySettlementIdOrderByAccrualAtAscIdAsc(s.getId()));
+  }
+
+  /**
+   * Same as {@link #view(CommissionSettlement, Map)} with the settlement's entries already loaded.
+   */
+  public SettlementView view(
+      CommissionSettlement s, Map<Long, String> names, List<CommissionEntry> entries) {
     return new SettlementView(
         s.getId(),
         s.getProfessionalId(),
@@ -324,8 +337,13 @@ public class CommissionQueryService {
         s.getPeriodTo(),
         s.getStatus().name(),
         s.getTotalAmount(),
-        retentionOf(s),
-        fixedOf(s),
+        entries.stream()
+            .map(CommissionEntry::getRetentionAmount)
+            .reduce(BigDecimal.ZERO, BigDecimal::add),
+        entries.stream()
+            .filter(CommissionEntry::isFixedToProfessional)
+            .map(CommissionEntry::getFixedAmount)
+            .reduce(BigDecimal.ZERO, BigDecimal::add),
         s.getCreatedAt(),
         s.getApprovedAt(),
         s.getPaidAt(),

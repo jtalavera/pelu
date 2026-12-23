@@ -400,7 +400,7 @@ describe("HU-COM-15 · Liquidar", () => {
     expect(screen.getByTestId("liquidar-row-note").textContent).toBe("1 movimiento");
     await user.click(screen.getByTestId("liquidar-tab-DRAFT"));
     expect(screen.getByTestId("liquidar-row-note").textContent).toBe("Liquidación #7");
-    expect(screen.getByTestId("liquidar-row-detail").getAttribute("href")).toBe("/app/commissions/settlements/7");
+    expect(screen.getByTestId("liquidar-row-detail").getAttribute("href")).toBe("/app/commissions/liquidar?settlement=7");
     await user.click(screen.getByTestId("liquidar-tab-PAID"));
     expect(screen.getByTestId("liquidar-row-note").textContent).toContain("Pagada el");
     expect(screen.queryByTestId("liquidar-row-detail")).toBeNull();
