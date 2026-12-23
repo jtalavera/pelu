@@ -217,7 +217,7 @@ test("AC5 · una liquidación Borrador sigue mostrando la venta anulada; una Pag
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.reload();
   await liquidarTab(page, "PAID");
-  await liquidarRow(page, w.ana.name).getByTestId("liquidar-row-detail").click();
+  await liquidarRow(page, w.ana.name).getByTestId("liquidar-row-view").click(); // a paid row says «View», not the «Settlement #N» link
   const paid = page.getByRole("dialog").first().getByTestId("commission-settlement-detail");
   await expect(paid.getByTestId("settlement-table")).toBeVisible();
   await expect(paid.getByTestId("settlement-line")).toHaveCount(1);

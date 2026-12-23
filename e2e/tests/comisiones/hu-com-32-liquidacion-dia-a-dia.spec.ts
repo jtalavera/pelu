@@ -121,7 +121,7 @@ test("AC2 · AC5 · el detalle lista cada línea con su fecha (HU-COM-43: tabla 
   const table = detail(page).getByTestId("settlement-table");
   await expect(detail(page).getByTestId("settlement-day")).toHaveCount(0); // HU-COM-43: no day bands any more
   await expect(table.getByTestId("settlement-line")).toHaveCount(2);
-  await expect(table.getByTestId("settlement-line-date").first()).toHaveText(/\d{1,2}\s\p{L}+/u);
+  await expect(table.getByTestId("settlement-line-date").first()).toHaveText(/\p{L}+\s\d{1,2}/u);
   await expect(table.getByTestId("settlement-lines-total")).toHaveText("Gs. 50.000");
   // The product is marked and each line says its invoice and calculation.
   await expect(table.getByTestId("settlement-line-product")).toHaveCount(1);
