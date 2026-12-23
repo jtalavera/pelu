@@ -14,8 +14,9 @@ Al pasar de «Todas» a «Pagadas» en Movimientos la lista queda con muy pocas 
 - **AC4** — «Filas por página» (10 → 25) deja el selector quieto.
 - **AC5** — En el celular se cumple lo mismo y no aparece desborde horizontal.
 - **AC6** — En Clientes, al cambiar el filtro («Activos» ↔ «Todos») el chip queda donde estaba.
-- **AC7** — El mismo comportamiento se aplica a las demás listas con filtros, buscador o paginador: Liquidar, Reportes y Reglas de comisión, Movimientos, historial de comprobantes y de cajas, hoy en Facturación, Clientes y clientes inactivos, Profesionales, Catálogo, fichas de servicio, Propinas, registro de auditoría, avisos a clientes y numeración inutilizada.
-- **AC8** — Solo se corrige el movimiento cuando el cambio viene de un toque o una tecla de la persona; una actualización de datos en segundo plano no mueve la pantalla.
+- **AC7** — En el detalle de una liquidación (tabla de líneas) los chips de tipo, el buscador y el paginador también quedan quietos.
+- **AC8** — El mismo comportamiento se aplica a las demás listas con filtros, buscador o paginador: Liquidar, Reportes y Reglas de comisión, Movimientos, historial de comprobantes y de cajas, hoy en Facturación, Clientes y clientes inactivos, Profesionales, Catálogo, fichas de servicio, Propinas, registro de auditoría, avisos a clientes y numeración inutilizada.
+- **AC9** — Solo se corrige el movimiento cuando el cambio viene de un toque o una tecla de la persona; una actualización de datos en segundo plano no mueve la pantalla.
 
 ## Cómo se resuelve
 
@@ -23,5 +24,5 @@ Un hook compartido (`useKeepScrollOnChange`) recuerda el último control tocado 
 
 ## Pruebas
 
-- Playwright: `e2e/tests/comisiones/hu-127-tablas-no-saltan-al-filtrar.spec.ts` (AC1–AC6; AC7 comparte el hook).
-- Vitest: `src/frontend/src/hooks/useKeepScrollOnChange.test.tsx` (AC8 y la lógica del ajuste).
+- Playwright: `e2e/tests/comisiones/hu-127-tablas-no-saltan-al-filtrar.spec.ts` (AC1–AC7; AC8 comparte el hook).
+- Vitest: `src/frontend/src/hooks/useKeepScrollOnChange.test.tsx` (AC9 y la lógica del ajuste).

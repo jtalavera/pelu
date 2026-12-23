@@ -3,7 +3,10 @@ import {
   applyChanges,
   enableCommissionsGlobally,
   entriesOfInvoice,
+  generateSettlements,
   issueInvoice,
+  liquidarRow,
+  liquidarTab,
   loginAdminUi,
   openCommissions,
   provisionCommissionWorld,
@@ -137,4 +140,30 @@ test("AC6 · en Clientes también: al filtrar a «Activos» el chip se queda don
   await page.getByTestId("clients-filter-all").click();
   await page.waitForTimeout(600);
   expect(Math.abs((await topOf(active)) - before)).toBeLessThanOrEqual(2);
+});
+
+test("AC7 · en el detalle de una liquidación (pantalla completa) el chip de tipo se queda donde estaba", async ({ page, request }) => {
+  await applyChanges(request, w.adminToken, [{ scope: "DEFAULT_PRODUCT", value: "10" }]);
+  const sale = await issueInvoice(request, w.adminToken, [{ serviceId: w.product.id, name: w.product.name, professionalId: w.ana.id }]);
+  await entriesOfInvoice(request, w.adminToken, sale.id, 1);
+  await generateSettlements(request, w.adminToken, [w.ana.id]); // 12 service lines + 1 product line
+
+  await page.setViewportSize({ width: 1280, height: 640 });
+  await loginAdminUi(page, w);
+  await openCommissions(page, "settle");
+  await liquidarTab(page, "DRAFT");
+  await liquidarRow(page, w.ana.name).getByTestId("liquidar-row-detail").click();
+  await page.getByRole("dialog").first().getByTestId("settlement-panel-fullpage").click();
+  const detail = page.getByTestId("commission-settlement-detail");
+  await expect(detail.getByTestId("settlement-line")).toHaveCount(10);
+
+  const product = detail.getByTestId("settlement-kind-PRODUCT");
+  await scrollToMiddle(product);
+  const before = await topOf(product);
+  await product.click();
+  await expect(detail.getByTestId("settlement-line")).toHaveCount(1);
+  expect(Math.abs((await topOf(product)) - before), "the type chip moved on the screen").toBeLessThanOrEqual(2);
+  await detail.getByTestId("settlement-kind-all").click();
+  await expect(detail.getByTestId("settlement-line")).toHaveCount(10);
+  expect(Math.abs((await topOf(product)) - before)).toBeLessThanOrEqual(2);
 });

@@ -24,6 +24,7 @@ import { ActionIcon } from "../../components/actionIcons";
 import { ACTION_BUTTON } from "../../components/actionButtons";
 import { MoreActionsMenu } from "../../components/MoreActionsMenu";
 import { MovementChangeSteps } from "./MovementChangeSteps";
+import { useKeepScrollOnChange } from "../../hooks/useKeepScrollOnChange";
 import { ReassignDialog } from "./ReassignDialog";
 import { SettlementStatusBadge, formatPercent, todayYmd } from "./common";
 import { changeNote, changeTag, isVoidedGroup, type MovementGroup } from "./movementGroups";
@@ -93,6 +94,8 @@ export function SettlementDetailView({ id: settlementId, embedded = false, previ
   const [order, setOrder] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(10);
+  // Search, type, order and page change the height of the lines table: keep the control just used where it is.
+  const keepScroll = useKeepScrollOnChange([appliedQuery, kind, order, page, size]);
 
   const load = useCallback(async () => {
     try {
@@ -482,7 +485,7 @@ export function SettlementDetailView({ id: settlementId, embedded = false, previ
           {t("femme.commissions.settlement.noDays")}
         </p>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div ref={keepScroll} className="flex flex-col gap-3">
           <form
             className="flex flex-col gap-3"
             role="search"
