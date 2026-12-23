@@ -27,6 +27,7 @@ import { formatParaguayDate } from "../../lib/paraguayDateTime";
 import { STATUS_META, periodLabel, useOverview } from "./overview";
 import { todayYmd } from "./common";
 import { useKeepScrollOnChange } from "../../hooks/useKeepScrollOnChange";
+import { FuturePeriodNote } from "./FuturePeriodNote";
 import { SettlementPanel } from "./SettlementPanel";
 
 type Dialog =
@@ -757,9 +758,12 @@ export default function LiquidarPage() {
               </>
             )}
             {dialog.kind === "GENERATE" && (
-              <p className="text-sm text-ink-2">
-                {t("femme.commissions.liquidar.dialog.GENERATE.period", { period: periodLabel(t, data.period, dateLocale) })}
-              </p>
+              <>
+                <p className="text-sm text-ink-2">
+                  {t("femme.commissions.liquidar.dialog.GENERATE.period", { period: periodLabel(t, data.period, dateLocale) })}
+                </p>
+                <FuturePeriodNote periodTo={data.period.to} />
+              </>
             )}
             {dialog.kind === "APPROVE" && <p className="text-sm text-ink-2">{t("femme.commissions.liquidar.dialog.APPROVE.warning")}</p>}
             {dialog.kind === "PAY" && (
