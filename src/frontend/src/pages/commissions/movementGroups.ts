@@ -42,6 +42,14 @@ export type MovementGroup = {
   netted: { settlementId: number; status: string } | null;
 };
 
+/**
+ * HU-COM-42: a sale voided with its invoice (no commission in force): it cancelled out inside its settlement, or it was
+ * already paid and a deduction may be left. It is neither «Paid» nor «Unpaid».
+ */
+export function isVoidedGroup(g: MovementGroup): boolean {
+  return g.netted !== null || (g.current === null && g.reason === "VOID");
+}
+
 const CLOSED = ["APPROVED", "PAID"];
 
 /**

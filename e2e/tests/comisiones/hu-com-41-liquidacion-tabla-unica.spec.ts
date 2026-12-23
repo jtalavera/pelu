@@ -102,27 +102,22 @@ test("AC1 · AC2 · la ventana y la pantalla completa muestran la misma tabla, c
   expect(popupRows).toBe(2);
 });
 
-test("AC3 · cada día es una tarjeta con una franja: fecha a la izquierda y «Day total» a la derecha, sin línea de tiempo", async ({ page, request }) => {
+test("AC3 · (HU-COM-43) la tabla es plana: cabecera FECHA · ÍTEM · % · COMISIÓN, la fecha en cada fila y el total al pie, sin franjas por día", async ({ page, request }) => {
   await draftWithAdjustment(request);
   const popup = await openPopup(page);
 
-  const checkDay = async (scope: Locator) => {
-    const day = scope.getByTestId("settlement-day").first();
-    const header = day.getByTestId("settlement-day-header");
-    await expect(header).toBeVisible();
-    await expect(header.getByRole("heading", { level: 3 })).toBeVisible();
-    await expect(header.getByRole("heading", { level: 3 })).toHaveText(/\d/);
-    await expect(header).toContainText("Day total");
-    await expect(header.getByTestId("settlement-day-total")).toHaveText("Gs. 50.455");
-    // No date column nor dot/line outside the card: the day is just the card.
-    await expect(day.locator(".size-3.rounded-full")).toHaveCount(0);
-    const dayBox = (await day.boundingBox())!;
-    const headerBox = (await header.boundingBox())!;
-    expect(Math.abs(headerBox.x - dayBox.x)).toBeLessThanOrEqual(3); // the band spans the whole day: nothing sits to its left
-    expect(Math.abs(headerBox.width - dayBox.width)).toBeLessThanOrEqual(4);
+  const checkTable = async (scope: Locator) => {
+    await expect(scope.getByTestId("settlement-day")).toHaveCount(0);
+    const head = scope.getByTestId("settlement-head");
+    await expect(head).toBeVisible();
+    await expect(head).toContainText("Date");
+    await expect(head).toContainText("Item");
+    await expect(head).toContainText("Commission");
+    await expect(scope.getByTestId("settlement-line-date").first()).toHaveText(/\d/);
+    await expect(scope.getByTestId("settlement-lines-total")).toHaveText("Gs. 50.455");
   };
-  await checkDay(popup);
-  await checkDay(await openFullPage(page));
+  await checkTable(popup);
+  await checkTable(await openFullPage(page));
 });
 
 test("AC4 · AC5 · los % y las comisiones quedan alineados en todas las filas y en las dos presentaciones; el ajuste va en su día", async ({ page, request }) => {
@@ -130,7 +125,7 @@ test("AC4 · AC5 · los % y las comisiones quedan alineados en todas las filas y
   const popup = await openPopup(page);
 
   const gaps = async (scope: Locator) => {
-    const card = scope.getByTestId("settlement-day").first();
+    const card = scope.getByTestId("settlement-table");
     const amounts = card.locator("[data-testid='settlement-line-amount'], [data-testid='settlement-adjustment-amount']");
     const out: number[] = [];
     for (let i = 0; i < (await amounts.count()); i++) out.push(await rightGap(card, amounts.nth(i)));
@@ -140,7 +135,7 @@ test("AC4 · AC5 · los % y las comisiones quedan alineados en todas las filas y
   expect(popupGaps).toHaveLength(3); // two sales + the adjustment
   expect(new Set(popupGaps).size).toBe(1); // with and without ⋮, sale or adjustment: one column
 
-  const adjustment = popup.getByTestId("settlement-day").first().getByTestId("settlement-adjustment");
+  const adjustment = popup.getByTestId("settlement-table").getByTestId("settlement-adjustment");
   await expect(adjustment).toContainText("Bono por desempeño");
   await expect(adjustment.getByTestId("settlement-adjustment-amount")).toContainText("+Gs. 5.000");
 
@@ -163,7 +158,7 @@ test("AC6 · en el celular es la misma tabla: la columna «%» se oculta, el % s
   const line = popup.getByTestId("settlement-line").first();
   await expect(line.getByTestId("settlement-line-base")).toContainText("× 40 %");
   await expect(line.getByTestId("settlement-line-percent")).toBeHidden();
-  await expect(popup.getByTestId("settlement-day-header").first()).toBeVisible();
+  await expect(popup.getByTestId("settlement-head")).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 
