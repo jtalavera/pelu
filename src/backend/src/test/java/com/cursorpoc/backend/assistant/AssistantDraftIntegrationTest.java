@@ -2,6 +2,7 @@ package com.cursorpoc.backend.assistant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.cursorpoc.backend.config.FemmeTimeProperties;
 import com.cursorpoc.backend.domain.AppUser;
 import com.cursorpoc.backend.domain.AuditLog;
 import com.cursorpoc.backend.domain.CashSession;
@@ -34,6 +35,7 @@ import com.cursorpoc.backend.security.JwtService;
 import com.cursorpoc.backend.service.AppointmentService;
 import com.cursorpoc.backend.service.AppointmentServiceRecordService;
 import com.cursorpoc.backend.service.ServiceRecordService;
+import com.cursorpoc.backend.testsupport.BusinessDay;
 import com.cursorpoc.backend.web.dto.AppointmentCreateRequest;
 import com.cursorpoc.backend.web.dto.ServiceRecordLineRequest;
 import com.cursorpoc.backend.web.dto.ServiceRecordRequest;
@@ -73,6 +75,7 @@ class AssistantDraftIntegrationTest {
 
   @LocalServerPort private int port;
 
+  @Autowired private FemmeTimeProperties timeProperties;
   @Autowired private TierRepository tierRepository;
   @Autowired private TenantRepository tenantRepository;
   @Autowired private AppUserRepository appUserRepository;
@@ -996,15 +999,16 @@ class AssistantDraftIntegrationTest {
   /**
    * A turno of the client starting in a couple of minutes, so it is «today» and not in the past.
    */
+  /**
+   * A turno three minutes from now that is still «today» for the salon (see {@link BusinessDay}).
+   */
   private long bookTurnoToday(long professionalId) {
+    Instant start = BusinessDay.laterToday(Instant.now(), timeProperties.zoneId(), 180);
     return appointmentService
         .create(
             tenant.getId(),
             new AppointmentCreateRequest(
-                clientId(),
-                professionalId,
-                service.getId(),
-                Instant.now().plusSeconds(180).toString()))
+                clientId(), professionalId, service.getId(), start.toString()))
         .id();
   }
 
