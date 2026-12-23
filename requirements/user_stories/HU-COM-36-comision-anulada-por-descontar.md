@@ -8,7 +8,7 @@
 
 ## Definiciones transversales
 
-Multi-tenant y convenciones: [PRD Femme MVP v1](../prds/femme_historias_usuario_mvp_v1.md#definiciones-transversales). Módulo base: [Módulo de comisiones v1](../prds/femme_modulo_comisiones_v1.md). Parte de [HU-COM-29](HU-COM-29-movimientos-lineas-revertidas.md) (una fila por venta).
+Multi-tenant y convenciones: [PRD Femme MVP v1](../prds/femme_historias_usuario_mvp_v1.md#definiciones-transversales). Módulo base: [Módulo de comisiones v1](../prds/femme_modulo_comisiones_v1.md). Parte de [HU-COM-29](HU-COM-29-movimientos-lineas-revertidas.md) (una fila por venta). Corregida por [HU-COM-39](HU-COM-39-comision-anulada-antes-de-pagar.md): una reversión que está en la misma liquidación que su original no es un descuento posterior.
 
 ---
 

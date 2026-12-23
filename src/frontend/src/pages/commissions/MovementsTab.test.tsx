@@ -303,7 +303,14 @@ describe("Comisión anulada ya cobrada · por descontar", () => {
   const paid = line(40, 90, "TINTURA", { settlementId: 5, settlementStatus: "PAID" });
   const approved = line(41, 91, "PEINADO LARGO", { settlementId: 6, settlementStatus: "APPROVED" });
   const draft = line(42, 92, "MECHAS", { settlementId: 7, settlementStatus: "DRAFT" });
+  // Voided while its settlement was still open: original and reversal cancelled out INSIDE it, then it was paid / approved.
+  const nettedPaid = line(43, 93, "BRUSHING", { settlementId: 19, settlementStatus: "PAID" });
+  const nettedApproved = line(44, 94, "MANICURA", { settlementId: 20, settlementStatus: "APPROVED" });
   const entriesOfScenario = [
+    nettedPaid,
+    voidOf(430, nettedPaid, { settlementId: 19, settlementStatus: "PAID" }),
+    nettedApproved,
+    voidOf(440, nettedApproved, { settlementId: 20, settlementStatus: "APPROVED" }),
     paid,
     voidOf(400, paid), // still unsettled: it will come off the next settlement
     approved,
@@ -347,5 +354,31 @@ describe("Comisión anulada ya cobrada · por descontar", () => {
     await screen.findAllByTestId("movement-row");
     expect(within(rowOf("MECHAS")).queryByTestId("movement-followup")).toBeNull();
   });
-});
 
+  it("anulada dentro de su propia liquidación, que luego se pagó: dice «Anulada» y que no se pagó, no «Pagada» ni «Descontada»", async () => {
+    mount();
+    await screen.findAllByTestId("movement-row");
+    const r = rowOf("BRUSHING");
+    expect(within(r).getByTestId("movement-status").textContent).not.toContain("Pagada");
+    expect(within(r).getByTestId("movement-netted-status").textContent).toBe("Anulada");
+    const n = within(r).getByTestId("movement-netted");
+    expect(n.getAttribute("data-settlement")).toBe("19");
+    expect(n.textContent).toBe("Se anuló antes de pagar la liquidación #19: se compensó dentro de ella y no se pagó");
+    expect(within(r).queryByTestId("movement-followup")).toBeNull();
+    expect(within(r).getByTestId("movement-amount").textContent).toBe("Gs. 0");
+  });
+
+  it("lo mismo si su liquidación está aprobada y aún no se pagó", async () => {
+    mount();
+    await screen.findAllByTestId("movement-row");
+    const r = rowOf("MANICURA");
+    expect(within(r).getByTestId("movement-netted-status").textContent).toBe("Anulada");
+    expect(within(r).getByTestId("movement-netted").getAttribute("data-settlement")).toBe("20");
+  });
+
+  it("una venta anulada dentro de su liquidación no cuenta en «Pagadas»", async () => {
+    mount();
+    await screen.findAllByTestId("movement-row");
+    expect(screen.getByTestId("movements-pay-paid").textContent).toContain("1"); // only TINTURA (paid in #5, deduction pending)
+  });
+});
