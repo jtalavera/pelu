@@ -31,6 +31,7 @@ export function InvoicePanelSheet({
   onBack,
   backLabel,
   tall = false,
+  placement = "bottom",
 }: {
   panel: string;
   onClose: () => void;
@@ -41,6 +42,12 @@ export function InvoicePanelSheet({
   onBack?: () => void;
   backLabel?: string;
   tall?: boolean;
+  /**
+   * HU-129: `bottom` (default) rises from the bottom of the dialog, like «Compartir» and «Más acciones»;
+   * `center` floats in the middle of the dialog as a card (the tips, which are read and edited as a short
+   * form, not picked from a list). Same scrim, same ✕, same Escape.
+   */
+  placement?: "bottom" | "center";
 }) {
   const { t } = useTranslation();
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -77,16 +84,19 @@ export function InvoicePanelSheet({
         role="region"
         aria-label={t(`femme.billing.history.detail.panels.${panel}`)}
         data-testid={`invoice-panel-${panel}`}
+        data-placement={placement}
         className={cn(
-          "absolute inset-x-0 bottom-0 z-20 flex max-h-[85%] flex-col rounded-b-card rounded-t-3xl border-t border-line bg-surface shadow-2xl outline-none",
+          "absolute z-20 flex max-h-[85%] flex-col bg-surface shadow-2xl outline-none",
+          placement === "center"
+            ? "left-1/2 top-1/2 w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-card border border-line"
+            : "inset-x-0 bottom-0 rounded-b-card rounded-t-3xl border-t border-line",
           tall && "min-h-[min(100%,26rem)]",
         )}
       >
-        <span
-          aria-hidden
-          className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-line"
-        />
-        <div className="flex shrink-0 items-center gap-2 px-4 pb-1 pt-1">
+        {placement === "bottom" ? (
+          <span aria-hidden className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-line" />
+        ) : null}
+        <div className={cn("flex shrink-0 items-center gap-2 px-4 pb-1", placement === "center" ? "pt-3" : "pt-1")}>
           {title ? (
             <div className="flex min-w-0 flex-1 items-center gap-2 pl-2">
               {onBack ? (
