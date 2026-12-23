@@ -60,7 +60,7 @@ test("AC1 · Configurar: el paso «Comisión de cada servicio» muestra cuántos
 
   // HU-COM-20: 2 groups, none with its % yet. Each step is one folded line; the first one with something
   // missing (step 2) opens by itself.
-  await expect(page.getByTestId("config-step-2")).toContainText("Commission of each service");
+  await expect(page.getByTestId("config-step-2")).toContainText("What each thing pays");
   await expect(page.getByTestId("config-step-2-summary")).toHaveText("2 groups · 0 with their %");
   await expect(page.getByTestId("config-step-2-pill")).toHaveText("2 groups without a %");
   await expect(page.getByTestId("config-step-2-toggle")).toHaveAttribute("aria-expanded", "true");
@@ -98,6 +98,7 @@ test("AC2 · los atajos de Configurar llevan a poner los %, a ordenar los grupos
   await expect(page.getByTestId("group-none")).toHaveAttribute("aria-current", "true");
 
   await page.getByTestId("config-back").click();
+  await openSetupStep(page, 2);
   await page.getByTestId("config-exceptions-link").click();
   await expect(page).toHaveURL(/\/configurar\/grupos\?tab=exceptions$/);
   await expect(page.getByTestId("commissions-exceptions")).toBeVisible();

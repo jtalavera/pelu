@@ -1,18 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Button, Input, Label, Spinner } from "@design-system";
-import { getGroups, type GroupView } from "../../api/commissions";
-import { ACTION_BUTTON } from "../../components/actionButtons";
+import { Input, Button, Label, Spinner } from "@design-system";
+import { getGroups, getProfessionalsSummary, getRates, type GroupView, type RatesView } from "../../api/commissions";
 import { GroupsWorkspace } from "./GroupsWorkspace";
+import { RulesLadder, type LadderProfessional } from "./RulesLadder";
 import { RulesTab } from "./RulesTab";
 import { SettingsTab, type StepSlot } from "./SettingsTab";
-import { formatPercent } from "./common";
 import { setupProgress, useOverview } from "./overview";
 
 const back = "inline-flex min-h-11 items-center text-sm font-bold text-primary";
 const GROUPS = "/app/commissions/configurar/grupos";
-const RATES = "/app/commissions/configurar/comisiones";
 
 /** Comisiones › Configurar: each step shows where it stands, and one search finds a group or a service (HU-COM-16/20). */
 export function ConfigPage() {
@@ -20,12 +18,21 @@ export function ConfigPage() {
   const navigate = useNavigate();
   const { overview } = useOverview();
   const [groups, setGroups] = useState<GroupView[] | null>(null);
+  const [rates, setRates] = useState<RatesView | null>(null);
+  const [professionals, setProfessionals] = useState<LadderProfessional[]>([]);
   const [query, setQuery] = useState("");
 
   useEffect(() => {
     getGroups()
       .then(setGroups)
       .catch(() => setGroups([]));
+    // The rules by layer and «Probá un caso» need the rates; if they do not arrive the groups still work.
+    getRates()
+      .then((r) => setRates(Array.isArray(r?.groups) ? r : null))
+      .catch(() => setRates(null));
+    getProfessionalsSummary()
+      .then((r) => setProfessionals((r?.professionals ?? []).map((p) => ({ id: p.professionalId, name: p.name }))))
+      .catch(() => setProfessionals([]));
   }, []);
 
   // The overview decides which step opens by itself: wait for it so the screen does not jump.
@@ -36,60 +43,20 @@ export function ConfigPage() {
   const missing = overview.groupsWithoutPercent;
   const progress = setupProgress(overview);
 
-  const linkBtn = "inline-flex min-h-11 items-center rounded-xl border border-line px-4 text-sm font-extrabold text-primary";
+  const linkBtn = "inline-flex min-h-11 items-center text-sm font-extrabold text-primary";
 
   const step2: StepSlot = {
     tone: progress.groupsDone ? "done" : "pending",
     summary: groups ? t("femme.commissions.config.step2.summary", { count: groups.length, withPercent }) : t("femme.commissions.config.step2.help"),
     pill: groupCount === 0 ? t("femme.commissions.config.step2.noGroups") : t("femme.commissions.config.step2.missing", { count: missing }),
-    body: (primary) => (
-      <div className="flex flex-col gap-3.5 px-4 pb-[18px] pt-4 sm:px-5">
-        <p className="text-sm text-ink-2">
-          {missing > 0 ? t("femme.commissions.config.step2.intro", { count: missing }) : t("femme.commissions.config.step2.help")}
-        </p>
-        {groups && groups.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[13px] text-ink-3">{t("femme.commissions.config.step2.yourGroups")}</span>
-            {groups.map((g) => (
-              <Link
-                key={g.id}
-                to={`${RATES}?q=${encodeURIComponent(g.name)}`}
-                data-testid="config-group-chip"
-                data-missing={g.percent === null}
-                className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-bold ${
-                  g.percent === null ? "border-warning/50 bg-warning-lt text-warning" : "border-line text-ink"
-                }`}
-              >
-                {g.name} <span className={g.percent === null ? "" : "text-ink-3"}>{g.percent === null ? t("femme.commissions.workspace.noPercent") : formatPercent(g.percent)}</span>
-              </Link>
-            ))}
-          </div>
-        )}
-        <div className="flex flex-wrap items-center gap-3">
-          <Link to={RATES} data-testid="config-step-2-link">
-            <Button type="button" variant={primary ? "primary" : "secondary"} className={ACTION_BUTTON}>
-              {t("femme.commissions.config.step2.open")}
-            </Button>
-          </Link>
-          <Link to={GROUPS} data-testid="config-step-2-order-link" className="inline-flex min-h-11 items-center text-sm font-extrabold text-primary">
-            {t("femme.commissions.config.step2.order")}
-          </Link>
-        </div>
-      </div>
-    ),
+    body: (primary) => <RulesLadder groups={groups} rates={rates} professionals={professionals} primary={primary} missing={missing} />,
   };
 
   const after = ({ scheduledCount }: { scheduledCount: number }) => (
-    <section className="flex flex-wrap items-center gap-3 rounded-card border border-dashed border-ink-3/40 bg-surface px-4 py-3 sm:px-5" data-testid="config-exceptions">
-      <div className="min-w-0 flex-1 basis-72">
-        <h3 className="font-heading text-base font-extrabold text-ink">{t("femme.commissions.config.exceptions.title")}</h3>
-        <p className="text-[13px] text-ink-3" data-testid="config-exceptions-summary">
-          {scheduledCount > 0 ? t("femme.commissions.config.exceptions.scheduledCount", { count: scheduledCount }) : t("femme.commissions.config.exceptions.help")}
-        </p>
-      </div>
-      <Link to={`${GROUPS}?tab=exceptions`} className={linkBtn} data-testid="config-exceptions-link">
-        {t("femme.commissions.config.exceptions.see")}
-      </Link>
+    <section className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 px-1" data-testid="config-exceptions">
+      <p className="text-[13px] text-ink-3" data-testid="config-exceptions-summary">
+        {scheduledCount > 0 ? t("femme.commissions.config.exceptions.scheduledCount", { count: scheduledCount }) : t("femme.commissions.config.exceptions.help")}
+      </p>
       <Link to="/app/commissions/configurar/avanzado" className={linkBtn} data-testid="config-advanced-link">
         {t("femme.commissions.config.exceptions.scheduled")}
       </Link>

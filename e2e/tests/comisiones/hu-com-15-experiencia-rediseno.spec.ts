@@ -402,7 +402,7 @@ test("AC13 · Configurar son tres pasos: cómo se calcula, comisión de cada ser
   for (const n of [1, 2, 3]) await expect(page.getByTestId(`config-step-${n}`)).toBeVisible();
   await expect(page.getByTestId("config-step-4")).toHaveCount(0); // HU-COM-20: no «rules per professional» step
   await expect(page.getByTestId("config-step-1")).toContainText("How it is calculated");
-  await expect(page.getByTestId("config-step-2")).toContainText("Commission of each service");
+  await expect(page.getByTestId("config-step-2")).toContainText("What each thing pays");
   await openSetupStep(page, 1);
   await openSetupStep(page, 3);
   for (const scope of ["BASE", "PERIODICITY"]) {
@@ -425,6 +425,7 @@ test("AC14 · Excepciones por servicio y «Cambios programados e historial» sal
   await loginAdminUi(page, w);
   await openCommissions(page, "setup");
   // The exceptions are a visible tab of «Groups and services» (HU-COM-16), with the order in which rules apply.
+  await openSetupStep(page, 2);
   await page.getByTestId("config-exceptions-link").click();
   const rules = page.getByTestId("advanced-precedence").getByRole("listitem");
   // HU-COM-20: four layers from the general to the specific; the last one that applies wins.

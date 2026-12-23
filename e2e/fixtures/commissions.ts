@@ -370,6 +370,7 @@ export async function openSetupStep(page: Page, n: 1 | 2 | 3 | 4) {
 /** Setup › «Excepciones por servicio» (HU-COM-16), optionally on its Services or Products view. */
 export async function openExceptions(page: Page, kind?: "SERVICE" | "PRODUCT") {
   await openCommissions(page, "setup");
+  await openSetupStep(page, 2); // HU-COM-27: «Ver y agregar» of the service layer lives inside step 2
   await page.getByTestId("config-exceptions-link").click();
   await expect(page.getByTestId("commissions-exceptions")).toBeVisible();
   if (kind) await page.getByTestId(`rules-kind-${kind}`).click();
