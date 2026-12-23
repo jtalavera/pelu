@@ -191,8 +191,9 @@ export function KebabMenu({
               role="menu"
               aria-label={triggerAriaLabel}
               style={{ top: position.top, right: position.right }}
+              // z-[1100]: above modals (z-[1000]) like FloatingDropdown, so the menu also works inside a dialog.
               className={cn(
-                "fixed z-50 min-w-[12rem] overflow-hidden rounded-xl border border-line bg-surface py-1 shadow-lg",
+                "fixed z-[1100] min-w-[12rem] overflow-hidden rounded-xl border border-line bg-surface py-1 shadow-lg",
                 "",
               )}
             >
