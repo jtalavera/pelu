@@ -234,7 +234,8 @@ test("AC9 · en el celular el día lleva su fecha como título, el cálculo deba
   await expect(day.getByRole("heading", { level: 3 })).toBeVisible();
   const recalculated = day.getByTestId("settlement-line").filter({ hasText: "Recalculated" });
   await expect(recalculated).toContainText("× 40 %");
-  await expect(recalculated.getByTestId("settlement-line-base")).toBeHidden(); // the column layout is for wide screens
+  await expect(recalculated.getByTestId("settlement-line-base")).toBeVisible(); // HU-COM-41: the calculation is in the sub-line at every width
+  await expect(recalculated.getByTestId("settlement-line-percent")).toBeHidden(); // the separate % column is for wide screens
   await recalculated.getByTestId("settlement-line-changes-toggle").click();
   await expect(recalculated.getByTestId("settlement-sale-step")).toHaveCount(3);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

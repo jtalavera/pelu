@@ -8,7 +8,7 @@
 
 ## Definiciones transversales
 
-Multi-tenant y convenciones: [PRD Femme MVP v1](../prds/femme_historias_usuario_mvp_v1.md#definiciones-transversales). Módulo base: [Módulo de comisiones v1](../prds/femme_modulo_comisiones_v1.md). Lleva a la liquidación el criterio de [HU-COM-29](HU-COM-29-movimientos-lineas-revertidas.md) (una fila por venta) y reemplaza el «Detalle por línea» y los «Subtotales por tipo e ítem» de HU-COM-06 (ver el [PRD del módulo](../prds/femme_modulo_comisiones_v1.md)) (opción G del mockup aprobado).
+Multi-tenant y convenciones: [PRD Femme MVP v1](../prds/femme_historias_usuario_mvp_v1.md#definiciones-transversales). Módulo base: [Módulo de comisiones v1](../prds/femme_modulo_comisiones_v1.md). La presentación de la tabla del «Día a día» (línea de tiempo, columnas) fue reemplazada por [HU-COM-41](HU-COM-41-liquidacion-tabla-unica.md). Lleva a la liquidación el criterio de [HU-COM-29](HU-COM-29-movimientos-lineas-revertidas.md) (una fila por venta) y reemplaza el «Detalle por línea» y los «Subtotales por tipo e ítem» de HU-COM-06 (ver el [PRD del módulo](../prds/femme_modulo_comisiones_v1.md)) (opción G del mockup aprobado).
 
 ---
 
