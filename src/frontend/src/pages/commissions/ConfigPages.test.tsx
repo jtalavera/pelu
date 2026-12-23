@@ -184,6 +184,67 @@ describe("HU-COM-16 · Configurar", () => {
     expect(screen.queryByTestId("config-group-chip")).toBeNull();
   });
 
+  it("HU-COM-37 · los pasos van en una línea de tiempo: «Paso n de 3», el 3 opcional y los valores a la vista al plegar", async () => {
+    mount("/app/commissions/configurar", allSet);
+    await screen.findByTestId("config-step-2-chips");
+    expect([1, 2, 3].map((n) => screen.getByTestId(`config-step-${n}-eyebrow`).textContent)).toEqual(["Paso 1 de 3", "Paso 2 de 3", "Paso 3 de 3 · opcional"]);
+    // The line joins the steps (not after the last one).
+    expect(screen.getByTestId("config-step-1-line")).toBeTruthy();
+    expect(screen.getByTestId("config-step-2-line")).toBeTruthy();
+    expect(screen.queryByTestId("config-step-3-line")).toBeNull();
+    // Folded: each step shows what it holds, without opening it.
+    expect(within(screen.getByTestId("config-step-1-values")).getByText("Con IVA")).toBeTruthy();
+    expect(within(screen.getByTestId("config-step-1-values")).getByText(/^Quincenal/)).toBeTruthy();
+    expect(screen.getAllByTestId("config-step-2-chip").map((c) => c.textContent)).toEqual(["Color40 %", "ManosSin %"]);
+    expect(screen.getAllByTestId("config-step-2-chip").map((c) => c.dataset.missing)).toEqual(["false", "true"]);
+    expect(screen.getByTestId("config-step-3-values")).toBeTruthy();
+  });
+
+  it("HU-COM-37 · «Editar» abre un paso hecho en el lugar: queda «Editando», los otros se atenúan y «Cerrar» lo pliega", async () => {
+    api.getGroups.mockResolvedValue([
+      { id: 1, name: "Color", serviceCount: 3, serviceNames: [], percent: 40 },
+      { id: 2, name: "Manos", serviceCount: 1, serviceNames: [], percent: 30 },
+    ]);
+    mount("/app/commissions/configurar", allSet);
+    await screen.findByTestId("config-step-2-chips");
+    expect(screen.getByTestId("config-step-1").dataset.editing).toBe("false");
+    await userEvent.click(screen.getByTestId("config-step-1-toggle"));
+    expect(screen.getByTestId("config-step-1").dataset.editing).toBe("true");
+    expect(screen.getByTestId("config-step-1-editing").textContent).toBe("Editando");
+    expect(screen.getByTestId("commission-setting-BASE")).toBeTruthy();
+    // The others step back while one is being edited.
+    expect(screen.getByTestId("config-step-2-card").className).toContain("opacity-55");
+    expect(screen.getByTestId("config-step-1-card").className).not.toContain("opacity-55");
+    await userEvent.click(screen.getByTestId("config-step-1-close"));
+    expect(screen.getByTestId("config-step-1").dataset.open).toBe("false");
+    expect(screen.getByTestId("config-step-2-card").className).not.toContain("opacity-55");
+  });
+
+  it("HU-COM-37 · «Seguir al paso 2» pliega el paso y abre el siguiente; con todo al día aparece «Todo listo» con el acceso a Liquidar", async () => {
+    api.getGroups.mockResolvedValue([
+      { id: 1, name: "Color", serviceCount: 3, serviceNames: [], percent: 40 },
+      { id: 2, name: "Manos", serviceCount: 1, serviceNames: [], percent: 30 },
+    ]);
+    mount("/app/commissions/configurar", allSet);
+    await screen.findByTestId("config-step-2-chips");
+    expect(screen.getByTestId("config-ready")).toBeTruthy();
+    expect(screen.getByTestId("config-ready-cta").getAttribute("href")).toBe("/app/commissions/liquidar");
+    await userEvent.click(screen.getByTestId("config-step-1-toggle"));
+    await userEvent.click(screen.getByTestId("config-step-1-next"));
+    expect(screen.getByTestId("config-step-1").dataset.open).toBe("false");
+    expect(screen.getByTestId("config-step-2").dataset.open).toBe("true");
+    expect(screen.queryByTestId("config-step-3-next")).toBeNull();
+  });
+
+  it("HU-COM-37 · sin «Todo listo» mientras un paso obligatorio sigue pendiente", async () => {
+    mount("/app/commissions/configurar");
+    await screen.findAllByTestId("config-group-chip");
+    expect(screen.queryByTestId("config-ready")).toBeNull();
+    expect(screen.getByTestId("config-step-2").dataset.tone).toBe("pending");
+    // A pending step has no «Editar»/«Seguir» footer: it is completed, not edited.
+    expect(screen.queryByTestId("config-step-2-footer")).toBeNull();
+  });
+
   it("paso 3: gris si el aguinaldo está apagado, ámbar si nadie retiene y verde si alguien retiene", async () => {
     const on = {
       base: "TAX_INCLUDED",
