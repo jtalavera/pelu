@@ -387,6 +387,17 @@ export function MovementsTab({ fixedProfessionalId }: { fixedProfessionalId?: nu
                       </div>
                       <div data-testid="movement-status" className="order-6 col-span-2 md:order-none md:col-span-1">
                         <SettlementStatusBadge status={e.settlementStatus} />
+                        {g.followUp && (
+                          <div
+                            data-testid="movement-followup"
+                            data-kind={g.followUp.kind}
+                            className={`mt-1 text-xs font-bold ${g.followUp.kind === "PENDING" ? "text-warning" : "text-ink-3"}`}
+                          >
+                            {g.followUp.kind === "PENDING"
+                              ? t("femme.commissions.movements.group.followUp.pending", { amount: formatGuaraniesGs(g.followUp.amount) })
+                              : t("femme.commissions.movements.group.followUp.deducted", { id: g.followUp.settlementId, amount: formatGuaraniesGs(g.followUp.amount) })}
+                          </div>
+                        )}
                       </div>
                       <div className="order-2 flex items-center justify-end gap-1 md:contents">
                         <span

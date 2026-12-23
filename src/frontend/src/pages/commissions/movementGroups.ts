@@ -7,6 +7,17 @@ import { formatPercent } from "./common";
  * entries: the original, its reversal and the new one. They are shown as ONE movement with the commission that is
  * in force, and the others as its history.
  */
+/**
+ * What happens, money-wise, with a sale that ended up with no commission after it was already settled
+ * (approved or paid): the reversal does not touch the settlement that holds the original, it is taken off
+ * the professional's NEXT one. Without this, the row reads «Pagada · Gs. 0» and hides that Gs. X were paid.
+ */
+export type ReversalFollowUp =
+  /** The reversal is still unsettled: it will be deducted from the next settlement. `amount` is positive. */
+  | { kind: "PENDING"; amount: number }
+  /** The reversal already sits in a later settlement (`settlementId`, in `status`). */
+  | { kind: "DEDUCTED"; amount: number; settlementId: number; status: string };
+
 export type MovementGroup = {
   key: string;
   /** What the row shows: the commission in force or, with none, the last one that existed. */
@@ -22,7 +33,27 @@ export type MovementGroup = {
   changed: boolean;
   /** Why the latest reversal happened (RECALCULATION, REASSIGNMENT, VOID, CORRECTION…), if any. */
   reason: string | null;
+  /** Only for a sale left with no commission whose original was already settled; null otherwise. */
+  followUp: ReversalFollowUp | null;
 };
+
+const CLOSED = ["APPROVED", "PAID"];
+
+/** See {@link ReversalFollowUp}: null when everything stays inside one open settlement or nothing was settled. */
+function followUpOf(sorted: EntryView[], current: EntryView | null): ReversalFollowUp | null {
+  if (current) return null;
+  const closedIds = new Set(
+    sorted.filter((e) => e.sourceType === "INVOICE_LINE" && e.settlementStatus !== null && CLOSED.includes(e.settlementStatus)).map((e) => e.id),
+  );
+  if (closedIds.size === 0) return null;
+  const undoing = sorted.filter((e) => e.sourceType === "REVERSAL" && e.reversesEntryId !== null && closedIds.has(e.reversesEntryId));
+  if (undoing.length === 0) return null;
+  const amount = Math.abs(undoing.reduce((sum, e) => sum + e.commissionAmount, 0));
+  const pending = undoing.filter((e) => e.settlementId === null);
+  if (pending.length > 0) return { kind: "PENDING", amount: Math.abs(pending.reduce((sum, e) => sum + e.commissionAmount, 0)) };
+  const last = undoing[undoing.length - 1];
+  return last.settlementId !== null ? { kind: "DEDUCTED", amount, settlementId: last.settlementId, status: last.settlementStatus ?? "DRAFT" } : null;
+}
 
 const byTime = (a: EntryView, b: EntryView) => {
   const d = Date.parse(a.accrualAt) - Date.parse(b.accrualAt);
@@ -55,6 +86,7 @@ export function groupMovements(entries: EntryView[]): MovementGroup[] {
       retained: sorted.reduce((s, e) => s + e.retentionAmount, 0),
       changed: sorted.length > 1,
       reason: reversals.length > 0 ? (reversals[reversals.length - 1].reasonCode ?? null) : null,
+      followUp: followUpOf(sorted, current),
     });
   }
   return groups;
