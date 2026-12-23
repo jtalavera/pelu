@@ -919,6 +919,7 @@
         }
       },
       "settlement": {
+        "loading": "Loading the settlement…",
         "subtitle": "Settlement #{{id}} · {{from}} – {{to}}",
         "moreActions": "More actions",
         "lineActions": "Line actions",
@@ -1372,6 +1373,14 @@
         "noneSee_other": "See the {{count}}"
       },
       "liquidar": {
+        "panel": {
+          "title": "{{name}}'s settlement",
+          "close": "Close the detail",
+          "prev": "Previous settlement",
+          "next": "Next settlement",
+          "position": "{{index}} of {{total}}",
+          "fullPage": "Open full screen"
+        },
         "prevPeriod": "Previous period",
         "nextPeriod": "Next period",
         "periodicityNote": "Periods follow your salon's periodicity (changed in Setup).",

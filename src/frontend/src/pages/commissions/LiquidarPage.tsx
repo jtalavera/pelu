@@ -7,12 +7,14 @@ import {
   downloadCommissionFile,
   generateSettlements,
   getOverview,
+  getSettlement,
   paySettlement,
   settlementsCsvPath,
   voidSettlement,
   type Overview,
   type OverviewRow,
   type OverviewStatus,
+  type SettlementDetail,
 } from "../../api/commissions";
 import { translateApiError } from "../../api/parseApiErrorMessage";
 import { LocalizedDateInput } from "../../components/LocalizedDateInput";
@@ -24,6 +26,7 @@ import { formatGuaraniesGs } from "../../lib/formatMoney";
 import { formatParaguayDate } from "../../lib/paraguayDateTime";
 import { STATUS_META, periodLabel, useOverview } from "./overview";
 import { todayYmd } from "./common";
+import { SettlementPanel } from "./SettlementPanel";
 
 type Dialog =
   | { kind: "GENERATE"; rows: OverviewRow[] }
@@ -71,7 +74,7 @@ export default function LiquidarPage() {
   const { t, i18n } = useTranslation();
   const dateLocale = useDateLocale();
   const { refresh } = useOverview();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [offset, setOffset] = useState(0);
   const [data, setData] = useState<Overview | null>(null);
   /** The tab the user picked; null = the stage that is next to do (see `defaultTab`). */
@@ -103,6 +106,36 @@ export default function LiquidarPage() {
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  /** HU-COM-35: the settlement open in the side panel lives in the address (?settlement=ID): it survives a reload and «back» closes it. */
+  const openId = Number(params.get("settlement")) || null;
+  function openPanel(id: number | null, replace = false) {
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (id) next.set("settlement", String(id));
+        else next.delete("settlement");
+        return next;
+      },
+      { replace },
+    );
+  }
+  /** Details asked for when the pointer reaches a row, so opening it finds the answer already there. */
+  const prefetched = useRef(new Map<number, Promise<SettlementDetail>>());
+  function prefetch(id: number | null) {
+    if (!id || prefetched.current.has(id)) return;
+    const p = getSettlement(id);
+    p.catch(() => prefetched.current.delete(id));
+    prefetched.current.set(id, p);
+  }
+  const loadDetail = useCallback((id: number) => {
+    const p = prefetched.current.get(id);
+    if (p) {
+      prefetched.current.delete(id);
+      return p;
+    }
+    return getSettlement(id);
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -231,7 +264,9 @@ export default function LiquidarPage() {
     if (a === "VIEW") {
       return r.settlementId ? (
         <Link
-          to={`/app/commissions/settlements/${r.settlementId}`}
+          to={`?settlement=${r.settlementId}`}
+          onMouseEnter={() => prefetch(r.settlementId)}
+          onFocus={() => prefetch(r.settlementId)}
           data-testid={testId}
           className="inline-flex min-h-11 min-w-24 items-center justify-center rounded-full bg-surface text-[13px] font-extrabold text-primary"
         >
@@ -288,6 +323,20 @@ export default function LiquidarPage() {
   const noneRows = byStatus("NONE");
   function pickTab(next: Tab) {
     setTab(next);
+  }
+  const panelRows = visible.filter((r) => r.settlementId !== null);
+  /** An action inside the panel: the list follows it (the row changes stage, or goes away when voided). */
+  function panelChanged(d: SettlementDetail) {
+    prefetched.current.clear();
+    const st = d.settlement.status;
+    if (st === "VOIDED") {
+      openPanel(null, true);
+      setTab(null);
+    } else if ((TABS as readonly string[]).includes(st)) {
+      setTab(st as Tab);
+    }
+    void load();
+    void refresh();
   }
   const dialogTotal = dialog ? dialog.rows.reduce((a, r) => a + r.amount, 0) : 0;
   const dialogRetention = dialog ? dialog.rows.reduce((a, r) => a + r.retention, 0) : 0;
@@ -504,7 +553,8 @@ export default function LiquidarPage() {
                     data-testid="liquidar-row"
                     data-professional={r.professionalName}
                     data-status={r.status}
-                    className="grid min-h-[60px] grid-cols-[1.5rem_minmax(0,1fr)_8rem_7rem_11rem] items-center gap-2 border-t border-line py-1.5"
+                    data-open={openId !== null && r.settlementId === openId ? "true" : "false"}
+                    className={`grid min-h-[60px] grid-cols-[1.5rem_minmax(0,1fr)_8rem_7rem_11rem] items-center gap-2 border-t border-line py-1.5 ${openId !== null && r.settlementId === openId ? "bg-primary-lt" : ""}`}
                   >
                     {activeTab === "PAID" ? (
                       <span aria-hidden />
@@ -532,7 +582,13 @@ export default function LiquidarPage() {
                         </Link>
                         <span className="truncate text-xs text-ink-3" data-testid="liquidar-row-note">
                           {r.settlementId && r.status !== "PAID" ? (
-                            <Link to={`/app/commissions/settlements/${r.settlementId}`} className="font-bold text-primary" data-testid="liquidar-row-detail">
+                            <Link
+                              to={`?settlement=${r.settlementId}`}
+                              onMouseEnter={() => prefetch(r.settlementId)}
+                              onFocus={() => prefetch(r.settlementId)}
+                              className="font-bold text-primary"
+                              data-testid="liquidar-row-detail"
+                            >
                               {rowNote(r)}
                             </Link>
                           ) : (
@@ -729,6 +785,16 @@ export default function LiquidarPage() {
           </div>
         )}
       </Modal>
+      {openId !== null && (
+        <SettlementPanel
+          rows={panelRows}
+          openId={openId}
+          onSelect={(id) => openPanel(id, true)}
+          onClose={() => openPanel(null)}
+          onChanged={panelChanged}
+          loader={loadDetail}
+        />
+      )}
     </div>
   );
 }

@@ -919,6 +919,7 @@
         }
       },
       "settlement": {
+        "loading": "Cargando la liquidación…",
         "subtitle": "Liquidación #{{id}} · {{from}} – {{to}}",
         "moreActions": "Más acciones",
         "lineActions": "Acciones de la línea",
@@ -1372,6 +1373,14 @@
         "noneSee_other": "Ver las {{count}}"
       },
       "liquidar": {
+        "panel": {
+          "title": "Liquidación de {{name}}",
+          "close": "Cerrar el detalle",
+          "prev": "Liquidación anterior",
+          "next": "Liquidación siguiente",
+          "position": "{{index}} de {{total}}",
+          "fullPage": "Abrir en pantalla completa"
+        },
         "prevPeriod": "Período anterior",
         "nextPeriod": "Período siguiente",
         "periodicityNote": "Los períodos siguen la periodicidad de tu salón (se cambia en Configurar).",
