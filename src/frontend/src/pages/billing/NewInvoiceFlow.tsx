@@ -27,6 +27,7 @@ import { FiscalRucWarning } from "../../components/FiscalRucWarning";
 import { InvoiceDetailModal, type InvoiceDetail } from "../../components/InvoiceDetailModal";
 import { InvoiceStatePill } from "../../components/InvoiceStatePill";
 import { InvoiceTipsPanel, servedProfessionals } from "../../components/invoice/InvoiceTipsPanel";
+import { getInvoiceTips, type InvoiceTips } from "../../api/invoiceTips";
 import { isSifenStatusInFlight, useSifenStatusLiveRefresh } from "../../hooks/useSifenStatusLiveRefresh";
 import { formatAmountDecimal, formatDecimalGs } from "../../lib/formatMoney";
 import { maskMoneyInput, parseMaskedMoney } from "../../lib/moneyInputMask";
@@ -304,6 +305,9 @@ export function NewInvoiceFlow({
   // The invoice just issued: read back so the success screen can show what was billed, and open
   // the full detail without going through the history.
   const [issuedInvoice, setIssuedInvoice] = useState<InvoiceDetail | null>(null);
+  // The tips of that invoice, read together with it so the status pill, the summary and the «Propinas» block
+  // appear at once (`null`: that read failed, the block simply does not show).
+  const [issuedTips, setIssuedTips] = useState<InvoiceTips | null>(null);
   const [showIssuedDetail, setShowIssuedDetail] = useState(false);
   const [lineErrors, setLineErrors] = useState<Record<number, Record<string, string>>>({});
   const [paymentErrors, setPaymentErrors] = useState<Record<number, string>>({});
@@ -318,6 +322,7 @@ export function NewInvoiceFlow({
     setSuccessInvoiceNumber(null);
     setLastInvoiceId(null);
     setIssuedInvoice(null);
+    setIssuedTips(null);
     setShowIssuedDetail(false);
     setSubmitError(null);
     setPdfError(null);
@@ -1057,8 +1062,17 @@ export function NewInvoiceFlow({
       setSuccessInvoiceNumber(result.invoiceNumberFormatted);
       setLastInvoiceId(result.id);
       setIssuedInvoice(null);
-      femmeJson<InvoiceDetail>(`/api/invoices/${result.id}`)
-        .then(setIssuedInvoice)
+      setIssuedTips(null);
+      // The invoice and its tips are read together, so the summary and «Propinas» show up in one go instead of
+      // the tips popping in later (a second read) and pushing the buttons down.
+      Promise.all([
+        femmeJson<InvoiceDetail>(`/api/invoices/${result.id}`),
+        getInvoiceTips(result.id).catch(() => null),
+      ])
+        .then(([detail, tipsRead]) => {
+          setIssuedTips(tipsRead);
+          setIssuedInvoice(detail);
+        })
         .catch(() => setIssuedInvoice(null)); // the summary is a nicety: the success itself stands
       window.scrollTo({ top: 0, behavior: "smooth" });
       // Reset form
@@ -1137,6 +1151,7 @@ export function NewInvoiceFlow({
     setSuccessInvoiceNumber(null);
     setLastInvoiceId(null);
     setIssuedInvoice(null);
+    setIssuedTips(null);
     setShowIssuedDetail(false);
     setPdfError(null);
     window.scrollTo({ top: 0 });
@@ -1211,6 +1226,7 @@ export function NewInvoiceFlow({
             <InvoiceTipsPanel
               invoiceId={lastInvoiceId}
               served={servedProfessionals(issuedInvoice.lines)}
+              initialTips={issuedTips}
               highlightPending
               onGoToCash={onBack}
               onChanged={onTipsChanged}
