@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
-import { Alert, Button, Input, KebabMenu, Label, Modal, Select, Spinner, Textarea } from "@design-system";
+import { Alert, Button, Input, KebabMenu, Label, Modal, PageSizeSelect, Pagination, Select, Spinner, Text, Textarea } from "@design-system";
 import {
   addAdjustment,
   approveSettlement,
@@ -26,18 +26,26 @@ import { MoreActionsMenu } from "../../components/MoreActionsMenu";
 import { MovementChangeSteps } from "./MovementChangeSteps";
 import { ReassignDialog } from "./ReassignDialog";
 import { SettlementStatusBadge, formatPercent, todayYmd } from "./common";
-import { changeNote, changeTag, type MovementGroup } from "./movementGroups";
-import { buildSettlementDays, compose, type Composition as CompositionData, type SettlementDay } from "./settlementDays";
+import { changeNote, changeTag, isVoidedGroup, type MovementGroup } from "./movementGroups";
+import { buildSettlementDays, compose, type Composition as CompositionData } from "./settlementDays";
 
 /**
  * HU-COM-06: settlement detail, adjustments (Draft), approve, pay, void, PDF.
  * HU-COM-32: the detail is told day by day; a sale whose commission changed is ONE row with its history.
  * HU-COM-35: the same detail, as a full page (this route) or inside the side panel of Liquidar.
+ * HU-COM-43: the lines are ONE flat table like Movimientos: search, type filter, sortable date and pages; a paid
+ * settlement no longer shows the sales that were voided inside it.
  */
 export default function CommissionSettlementPage() {
   const { id } = useParams();
   return <SettlementDetailView id={Number(id)} />;
 }
+
+type LineKind = "all" | "SERVICE" | "PRODUCT" | "ADJUSTMENT";
+/** One row of the lines table: a sale (with its history) or an adjustment. */
+type LineRow =
+  | { type: "sale"; key: string; iso: string; id: number; g: MovementGroup }
+  | { type: "adjustment"; key: string; iso: string; id: number; a: EntryView };
 
 /** What the list already knows about the settlement: the panel shows it while the lines load. */
 export type SettlementPreview = { professionalName: string; amount: number; status: string };
@@ -78,6 +86,13 @@ export function SettlementDetailView({ id: settlementId, embedded = false, previ
   /** Sales whose «Ver cambios» is open. */
   const [openKeys, setOpenKeys] = useState<Set<string>>(new Set());
   const [historyOpen, setHistoryOpen] = useState(false);
+  // HU-COM-43: the lines table (search, type, order and page).
+  const [query, setQuery] = useState("");
+  const [appliedQuery, setAppliedQuery] = useState("");
+  const [kind, setKind] = useState<LineKind>("all");
+  const [order, setOrder] = useState<"asc" | "desc">("asc");
+  const [page, setPage] = useState(0);
+  const [size, setSize] = useState(10);
 
   const load = useCallback(async () => {
     try {
@@ -94,6 +109,10 @@ export function SettlementDetailView({ id: settlementId, embedded = false, previ
     setDetail(null);
     setOpenKeys(new Set());
     setHistoryOpen(false);
+    setQuery("");
+    setAppliedQuery("");
+    setKind("all");
+    setPage(0);
     void load();
   }, [load]);
 
@@ -154,13 +173,46 @@ export function SettlementDetailView({ id: settlementId, embedded = false, previ
   const isDraft = s.status === "DRAFT";
 
   const days = buildSettlementDays(detail.entries, detail.adjustments);
-  const comp = compose(days);
+  // A paid settlement is history: the sales voided inside it (original and reversal cancelled out, Gs. 0) are not shown.
+  const hideVoided = s.status === "PAID";
+  const shownDays = hideVoided ? days.map((d) => ({ ...d, sales: d.sales.filter((g) => !(g.netted !== null && isVoidedGroup(g))) })) : days;
+  const hiddenVoided = days.reduce((n, d) => n + d.sales.length, 0) - shownDays.reduce((n, d) => n + d.sales.length, 0);
+  const comp = compose(shownDays);
+  const allRows: LineRow[] = shownDays.flatMap((d) => [
+    ...d.sales.map((g): LineRow => ({ type: "sale", key: g.key, iso: g.rep.accrualAt, id: g.rep.id, g })),
+    ...d.adjustments.map((a): LineRow => ({ type: "adjustment", key: `adj-${a.id}`, iso: a.accrualAt, id: a.id, a })),
+  ]);
+  const q = appliedQuery.trim().toLowerCase();
+  const matching = allRows.filter((r) => {
+    if (!q) return true;
+    if (r.type === "adjustment") return (r.a.note ?? "").toLowerCase().includes(q);
+    return r.g.entries.some((e) => (e.invoiceNumber ?? "").toLowerCase().includes(q) || (e.itemName ?? "").toLowerCase().includes(q));
+  });
+  const kindOf = (r: LineRow): Exclude<LineKind, "all"> => (r.type === "adjustment" ? "ADJUSTMENT" : r.g.rep.itemKind === "PRODUCT" ? "PRODUCT" : "SERVICE");
+  const kindCounts = {
+    all: matching.length,
+    SERVICE: matching.filter((r) => kindOf(r) === "SERVICE").length,
+    PRODUCT: matching.filter((r) => kindOf(r) === "PRODUCT").length,
+    ADJUSTMENT: matching.filter((r) => kindOf(r) === "ADJUSTMENT").length,
+  };
+  const sign = order === "asc" ? 1 : -1;
+  const visibleRows = matching
+    .filter((r) => kind === "all" || kindOf(r) === kind)
+    .sort((a, b) => {
+      const byDate = Date.parse(a.iso) - Date.parse(b.iso);
+      return sign * (byDate !== 0 ? byDate : a.id - b.id);
+    });
+  const totalPages = Math.max(1, Math.ceil(visibleRows.length / size));
+  const safePage = Math.min(page, totalPages - 1);
+  const pageRows = visibleRows.slice(safePage * size, (safePage + 1) * size);
+  const rowsTotal = visibleRows.reduce((sum, r) => sum + (r.type === "sale" ? r.g.net : r.a.commissionAmount), 0);
   const dayPart = (iso: string, opts: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(dateLocale, { timeZone: PARAGUAY_TIMEZONE, ...opts }).format(new Date(iso));
 
   const chip = "inline-flex rounded-full px-2 py-0.5 text-xs font-extrabold";
   const rowGrid =
-    "grid grid-cols-[minmax(0,1fr)_auto_2.25rem] items-center gap-x-3 px-3 py-2.5 sm:grid-cols-[minmax(0,1fr)_3.5rem_7.5rem_2.25rem] sm:px-4";
+    "grid grid-cols-[3.25rem_minmax(0,1fr)_auto_2.25rem] items-center gap-x-3 px-3 py-2.5 sm:grid-cols-[3.5rem_minmax(0,1fr)_3.5rem_7.5rem_2.25rem] sm:px-4";
+  const dateLabel = (iso: string) => dayPart(iso, { day: "numeric", month: "short" }).replace(".", "");
 
   function renderSale(g: MovementGroup) {
     // The commission in force; a sale that ended up with none shows its last one.
@@ -176,6 +228,9 @@ export function SettlementDetailView({ id: settlementId, embedded = false, previ
     return (
       <li key={g.key} data-testid="settlement-line" data-changed={g.changed} className="border-t border-line first:border-t-0">
         <div className={rowGrid}>
+          <span data-testid="settlement-line-date" className="text-sm font-extrabold text-primary-dk">
+            {dateLabel(g.rep.accrualAt)}
+          </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="break-words font-semibold text-ink">{e.itemName}</span>
@@ -268,46 +323,22 @@ export function SettlementDetailView({ id: settlementId, embedded = false, previ
     return (
       <li key={a.id} data-testid="settlement-adjustment" className="border-t border-line first:border-t-0">
         <div className={rowGrid}>
+          <span data-testid="settlement-line-date" className="text-sm font-extrabold text-primary-dk">
+            {dateLabel(a.accrualAt)}
+          </span>
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <span className="break-words font-semibold text-ink">{a.note ?? t(`femme.commissions.reason.${a.reasonCode}`)}</span>
             <span className={`${chip} bg-success-lt text-success`}>{t("femme.commissions.settlement.adjustmentTag")}</span>
           </div>
           <span
             data-testid="settlement-adjustment-amount"
-            className={`col-start-2 text-right font-heading font-extrabold tabular-nums sm:col-start-3 ${a.commissionAmount < 0 ? "text-danger" : "text-success"}`}
+            className={`col-start-3 text-right font-heading font-extrabold tabular-nums sm:col-start-4 ${a.commissionAmount < 0 ? "text-danger" : "text-success"}`}
           >
             {a.commissionAmount > 0 ? "+" : ""}
             {formatGuaraniesGs(a.commissionAmount)}
           </span>
         </div>
       </li>
-    );
-  }
-
-  function renderDay(day: SettlementDay) {
-    return (
-      <section key={day.key} data-testid="settlement-day" data-day={day.key}>
-        <div className="overflow-hidden rounded-card border border-line bg-surface shadow-sm">
-          <div
-            className="flex items-baseline justify-between gap-3 border-b border-line bg-primary-lt px-4 py-2 text-sm"
-            data-testid="settlement-day-header"
-          >
-            <h3 className="font-heading font-extrabold text-primary-dk">
-              {dayPart(day.iso, { day: "numeric", month: "short" }).replace(".", "")}
-            </h3>
-            <span className="text-ink-2">
-              {t("femme.commissions.settlement.dayTotal")}{" "}
-              <b className="ml-1 font-heading text-ink tabular-nums" data-testid="settlement-day-total">
-                {formatGuaraniesGs(day.total)}
-              </b>
-            </span>
-          </div>
-          <ul>
-            {day.sales.map(renderSale)}
-            {day.adjustments.map(renderAdjustment)}
-          </ul>
-        </div>
-      </section>
     );
   }
 
@@ -451,8 +482,125 @@ export function SettlementDetailView({ id: settlementId, embedded = false, previ
           {t("femme.commissions.settlement.noDays")}
         </p>
       ) : (
-        <div className="flex flex-col gap-3" data-testid="settlement-lines">
-          {days.map((day) => renderDay(day))}
+        <div className="flex flex-col gap-3">
+          <form
+            className="flex flex-col gap-3"
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setAppliedQuery(query);
+              setPage(0);
+            }}
+          >
+            <div className="flex gap-2">
+              <div className="min-w-0 flex-1">
+                <Label htmlFor={`settlement-query-${settlementId}`} className="sr-only">
+                  {t("femme.commissions.settlement.search")}
+                </Label>
+                <Input
+                  id={`settlement-query-${settlementId}`}
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={t("femme.commissions.settlement.searchPlaceholder")}
+                  data-testid="settlement-query"
+                />
+              </div>
+              <Button type="submit" className="min-h-11" data-testid="settlement-search">
+                {t("femme.commissions.common.search")}
+              </Button>
+            </div>
+            <div role="group" aria-label={t("femme.commissions.settlement.kindAria")} className="flex flex-wrap gap-1 self-start rounded-full bg-primary-lt p-1">
+              {(["all", "SERVICE", "PRODUCT", "ADJUSTMENT"] as const)
+                .filter((k) => k !== "ADJUSTMENT" || allRows.some((r) => r.type === "adjustment"))
+                .map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={kind === k}
+                    data-testid={`settlement-kind-${k}`}
+                    onClick={() => {
+                      setKind(k);
+                      setPage(0);
+                    }}
+                    className={`min-h-11 rounded-full px-4 text-sm font-extrabold ${kind === k ? "bg-primary text-primary-fg" : "text-ink-2"}`}
+                  >
+                    {t(`femme.commissions.settlement.kind.${k}`)} · {kindCounts[k]}
+                  </button>
+                ))}
+            </div>
+          </form>
+          <div className="overflow-hidden rounded-card border border-line bg-surface shadow-sm" data-testid="settlement-table">
+            <div className={`${rowGrid} border-b border-line bg-primary-lt py-2 text-xs font-extrabold uppercase tracking-wider text-ink-2`} data-testid="settlement-head">
+              <button
+                type="button"
+                data-testid="settlement-sort"
+                data-order={order}
+                aria-label={t("femme.commissions.settlement.sortAria")}
+                onClick={() => {
+                  setOrder((o) => (o === "asc" ? "desc" : "asc"));
+                  setPage(0);
+                }}
+                className="inline-flex min-h-11 items-center gap-1 text-left font-extrabold uppercase tracking-wider text-primary-dk"
+              >
+                {t("femme.commissions.settlement.colDate")}
+                <span aria-hidden>{order === "asc" ? "↑" : "↓"}</span>
+              </button>
+              <span>{t("femme.commissions.settlement.colItem")}</span>
+              <span className="hidden text-right sm:block">%</span>
+              <span className="text-right">{t("femme.commissions.settlement.colAmount")}</span>
+              <span aria-hidden />
+            </div>
+            {pageRows.length === 0 ? (
+              <p className="border-b border-line px-4 py-6 text-center text-sm text-ink-3" data-testid="settlement-no-matches">
+                {t("femme.commissions.settlement.noMatches")}
+              </p>
+            ) : (
+              <ul data-testid="settlement-lines">{pageRows.map((r) => (r.type === "sale" ? renderSale(r.g) : renderAdjustment(r.a)))}</ul>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 text-sm text-ink-2">
+              <span>
+                {t("femme.commissions.settlement.total")}{" "}
+                <b className="font-heading text-ink tabular-nums" data-testid="settlement-lines-total">
+                  {formatGuaraniesGs(rowsTotal)}
+                </b>{" "}
+                <span className="text-ink-3" data-testid="settlement-lines-count">
+                  · {t("femme.commissions.settlement.linesCount", { count: visibleRows.length })}
+                </span>
+              </span>
+            </div>
+            {visibleRows.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-3 py-3" data-testid="settlement-pager">
+                <PageSizeSelect
+                  value={size}
+                  onChange={(n) => {
+                    setSize(n);
+                    setPage(0);
+                  }}
+                  label={t("femme.pagination.rowsPerPage")}
+                />
+                <Text variant="small" className="text-ink-3">
+                  {t("femme.pagination.showingRange", {
+                    from: safePage * size + 1,
+                    to: Math.min((safePage + 1) * size, visibleRows.length),
+                    total: visibleRows.length,
+                  })}
+                </Text>
+                <Pagination
+                  page={safePage + 1}
+                  pageCount={totalPages}
+                  onPageChange={(p) => setPage(p - 1)}
+                  previousLabel={t("femme.pagination.previous")}
+                  nextLabel={t("femme.pagination.next")}
+                />
+              </div>
+            )}
+            {hiddenVoided > 0 && (
+              <p className="border-t border-line bg-page px-4 py-2.5 text-[13px] text-ink-3" data-testid="settlement-hidden-voided">
+                {t("femme.commissions.settlement.hiddenVoided", { count: hiddenVoided })}
+              </p>
+            )}
+          </div>
         </div>
       )}
 

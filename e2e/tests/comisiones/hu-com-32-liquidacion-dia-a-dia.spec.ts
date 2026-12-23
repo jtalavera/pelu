@@ -114,29 +114,29 @@ test("AC1 · el encabezado muestra Servicios + Productos + Ajustes en una barra,
 
 // ── AC2 · AC5 · día a día ─────────────────────────────────────────────────────────────────────────
 
-test("AC2 · AC5 · el detalle va por día, con el total del día; el ajuste aparece en su día con la etiqueta «Adjustment»", async ({ page, request }) => {
+test("AC2 · AC5 · el detalle lista cada línea con su fecha (HU-COM-43: tabla plana, sin bandas por día); el ajuste aparece con la etiqueta «Adjustment»", async ({ page, request }) => {
   await plainSales(request);
   await openDraft(page, request);
 
-  const days = detail(page).getByTestId("settlement-day");
-  await expect(days).toHaveCount(1); // everything happened today
-  await expect(days.first()).toHaveAttribute("data-day", /^\d{4}-\d{2}-\d{2}$/);
-  await expect(days.first().getByTestId("settlement-line")).toHaveCount(2);
-  await expect(days.first().getByTestId("settlement-day-total")).toHaveText("Gs. 50.000");
+  const table = detail(page).getByTestId("settlement-table");
+  await expect(detail(page).getByTestId("settlement-day")).toHaveCount(0); // HU-COM-43: no day bands any more
+  await expect(table.getByTestId("settlement-line")).toHaveCount(2);
+  await expect(table.getByTestId("settlement-line-date").first()).toHaveText(/\d{1,2}\s\p{L}+/u);
+  await expect(table.getByTestId("settlement-lines-total")).toHaveText("Gs. 50.000");
   // The product is marked and each line says its invoice and calculation.
-  await expect(days.first().getByTestId("settlement-line-product")).toHaveCount(1);
-  await expect(days.first().getByTestId("settlement-line").first()).toContainText("Invoice");
+  await expect(table.getByTestId("settlement-line-product")).toHaveCount(1);
+  await expect(table.getByTestId("settlement-line").first()).toContainText("Invoice");
 
   await page.getByTestId("settlement-adjustment-open").click();
   await page.locator("#adj-amount").fill("5000");
   await page.locator("#adj-reason").fill("Bono por desempeño");
   await page.getByTestId("settlement-add-adjustment").click();
-  const adjustment = days.first().getByTestId("settlement-adjustment");
+  const adjustment = table.getByTestId("settlement-adjustment");
   await expect(adjustment).toHaveCount(1);
   await expect(adjustment).toContainText("Bono por desempeño");
   await expect(adjustment).toContainText("Adjustment");
   await expect(adjustment.getByTestId("settlement-adjustment-amount")).toContainText("+Gs. 5.000");
-  await expect(days.first().getByTestId("settlement-day-total")).toHaveText("Gs. 55.000");
+  await expect(table.getByTestId("settlement-lines-total")).toHaveText("Gs. 55.000");
 });
 
 // ── AC3 · AC7 · una fila por venta ────────────────────────────────────────────────────────────────
@@ -225,16 +225,16 @@ test("AC6 · AC8 · ya no hay «Subtotales por tipo e ítem»; el historial, los
 
 // ── AC9 · celular ─────────────────────────────────────────────────────────────────────────────────
 
-test("AC9 · en el celular el día lleva su fecha como título, el cálculo debajo del ítem y nada desborda", async ({ page, request }) => {
+test("AC9 · en el celular cada línea lleva su fecha, el cálculo debajo del ítem y nada desborda", async ({ page, request }) => {
   await recalculatedAndVoided(request);
   await page.setViewportSize({ width: 390, height: 844 });
   await openDraft(page, request);
 
-  const day = detail(page).getByTestId("settlement-day").first();
-  await expect(day.getByRole("heading", { level: 3 })).toBeVisible();
-  const recalculated = day.getByTestId("settlement-line").filter({ hasText: "Recalculated" });
+  const table = detail(page).getByTestId("settlement-table");
+  const recalculated = table.getByTestId("settlement-line").filter({ hasText: "Recalculated" });
   await expect(recalculated).toContainText("× 40 %");
   await expect(recalculated.getByTestId("settlement-line-base")).toBeVisible(); // HU-COM-41: the calculation is in the sub-line at every width
+  await expect(recalculated.getByTestId("settlement-line-date")).toBeVisible();
   await expect(recalculated.getByTestId("settlement-line-percent")).toBeHidden(); // the separate % column is for wide screens
   await recalculated.getByTestId("settlement-line-changes-toggle").click();
   await expect(recalculated.getByTestId("settlement-sale-step")).toHaveCount(3);
