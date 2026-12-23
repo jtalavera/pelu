@@ -936,6 +936,7 @@
           "none": "No generar ninguna"
         }
       },
+      "futurePeriod": "El período termina el {{date}} y todavía no pasó. Las ventas que se hagan hasta esa fecha quedarán sin liquidar: no se puede generar otra liquidación que se superponga con esta, así que se sumarán a la liquidación del período siguiente.",
       "settlement": {
         "loading": "Cargando la liquidación…",
         "subtitle": "Liquidación #{{id}} · {{from}} – {{to}}",

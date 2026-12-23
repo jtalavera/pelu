@@ -936,6 +936,7 @@
           "none": "Generate none"
         }
       },
+      "futurePeriod": "The period ends on {{date}} and has not ended yet. Sales made until that date will stay unsettled: another settlement overlapping this one cannot be generated, so they will be added to the settlement of the next period.",
       "settlement": {
         "loading": "Loading the settlement…",
         "subtitle": "Settlement #{{id}} · {{from}} – {{to}}",
