@@ -1375,7 +1375,8 @@
       "liquidar": {
         "panel": {
           "title": "{{name}}'s settlement",
-          "close": "Close the detail",
+          "prevText": "Previous",
+          "nextText": "Next",
           "prev": "Previous settlement",
           "next": "Next settlement",
           "position": "{{index}} of {{total}}",

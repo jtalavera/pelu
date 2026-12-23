@@ -1,11 +1,12 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { Button, Drawer } from "@design-system";
+import { Button, Modal, cn } from "@design-system";
+import { ACTION_BUTTON } from "../../components/actionButtons";
 import type { OverviewRow, SettlementDetail } from "../../api/commissions";
 import { SettlementDetailView } from "./CommissionSettlementPage";
 
 /**
- * HU-COM-35 · Side panel of Liquidar: the detail of a settlement without leaving the list.
+ * HU-COM-35 / HU-COM-38 · Centered window of Liquidar: the detail of a settlement without leaving the list.
  * The header comes from the list row, so it shows at once; only the lines wait for the server.
  */
 export function SettlementPanel({
@@ -29,29 +30,27 @@ export function SettlementPanel({
   const row = index >= 0 ? rows[index] : null;
   const prev = index > 0 ? rows[index - 1] : null;
   const next = index >= 0 && index < rows.length - 1 ? rows[index + 1] : null;
-  const arrow = "size-11 min-h-11 min-w-11 text-lg";
+  const nav = "px-3";
 
   return (
-    <Drawer
+    <Modal
       open
       onClose={onClose}
-      closeLabel={t("femme.commissions.liquidar.panel.close")}
       title={row ? t("femme.commissions.liquidar.panel.title", { name: row.professionalName }) : t("femme.commissions.settlement.title", { id: openId, name: "" }).replace(/\s*·\s*$/, "")}
-      className="max-w-xl"
-    >
-      <div data-testid="settlement-panel" data-settlement={openId} className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
+      className="max-w-2xl"
+      footer={
+        <div className="flex w-full flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">
             <Button
               type="button"
               variant="secondary"
-              className={arrow}
+              className={cn(ACTION_BUTTON, nav)}
               disabled={!prev}
               aria-label={t("femme.commissions.liquidar.panel.prev")}
               data-testid="settlement-panel-prev"
               onClick={() => prev?.settlementId && onSelect(prev.settlementId)}
             >
-              ‹
+              ‹ {t("femme.commissions.liquidar.panel.prevText")}
             </Button>
             {row && (
               <span className="min-w-14 text-center text-sm font-bold tabular-nums text-ink-2" data-testid="settlement-panel-position">
@@ -61,13 +60,13 @@ export function SettlementPanel({
             <Button
               type="button"
               variant="secondary"
-              className={arrow}
+              className={cn(ACTION_BUTTON, nav)}
               disabled={!next}
               aria-label={t("femme.commissions.liquidar.panel.next")}
               data-testid="settlement-panel-next"
               onClick={() => next?.settlementId && onSelect(next.settlementId)}
             >
-              ›
+              {t("femme.commissions.liquidar.panel.nextText")} ›
             </Button>
           </div>
           <Link
@@ -78,6 +77,9 @@ export function SettlementPanel({
             {t("femme.commissions.liquidar.panel.fullPage")}
           </Link>
         </div>
+      }
+    >
+      <div data-testid="settlement-panel" data-settlement={openId} className="flex flex-col gap-3">
         <SettlementDetailView
           id={openId}
           embedded
@@ -86,6 +88,6 @@ export function SettlementPanel({
           loader={loader}
         />
       </div>
-    </Drawer>
+    </Modal>
   );
 }

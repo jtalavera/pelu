@@ -1375,7 +1375,8 @@
       "liquidar": {
         "panel": {
           "title": "Liquidación de {{name}}",
-          "close": "Cerrar el detalle",
+          "prevText": "Anterior",
+          "nextText": "Siguiente",
           "prev": "Liquidación anterior",
           "next": "Liquidación siguiente",
           "position": "{{index}} de {{total}}",

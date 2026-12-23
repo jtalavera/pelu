@@ -8,7 +8,7 @@
 
 ## Definiciones transversales
 
-Multi-tenant y convenciones: [PRD Femme MVP v1](../prds/femme_historias_usuario_mvp_v1.md#definiciones-transversales). Módulo base: [Módulo de comisiones v1](../prds/femme_modulo_comisiones_v1.md). Parte de [HU-COM-06](HU-COM-06-liquidaciones.md) (detalle de la liquidación), [HU-COM-15](HU-COM-15-experiencia-rediseno.md) y [HU-COM-28](HU-COM-28-liquidar-pestanas.md) (Liquidar por pestañas). Opción B (panel lateral) del mockup aprobado.
+Multi-tenant y convenciones: [PRD Femme MVP v1](../prds/femme_historias_usuario_mvp_v1.md#definiciones-transversales). Módulo base: [Módulo de comisiones v1](../prds/femme_modulo_comisiones_v1.md). Parte de [HU-COM-06](HU-COM-06-liquidaciones.md) (detalle de la liquidación), [HU-COM-15](HU-COM-15-experiencia-rediseno.md) y [HU-COM-28](HU-COM-28-liquidar-pestanas.md) (Liquidar por pestañas). Opción B (panel lateral) del mockup aprobado. **Desde [HU-COM-38](HU-COM-38-liquidacion-ventana-centrada.md) el detalle se abre en una ventana centrada en lugar del panel lateral; el resto de los criterios sigue igual.**
 
 ---
 

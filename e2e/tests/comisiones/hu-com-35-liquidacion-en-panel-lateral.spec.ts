@@ -17,7 +17,8 @@ import {
 } from "../../fixtures/commissions";
 
 /**
- * HU-COM-35 · La liquidación se abre en un panel lateral
+ * HU-COM-35 · La liquidación se abre sin salir de la lista (panel lateral; desde HU-COM-38 es una ventana centrada: el
+ * comportamiento es el mismo, ver hu-com-38-liquidacion-ventana-centrada.spec.ts).
  * (requirements/user_stories/HU-COM-35-liquidacion-en-panel-lateral.md).
  */
 let w: CommissionWorld;
@@ -59,7 +60,7 @@ async function twoDrafts(page: Parameters<typeof liquidarTab>[0], request: Req) 
   return created;
 }
 
-test("AC1 · tocar una liquidación la abre en un panel a la derecha, con la lista detrás y la fila resaltada", async ({ page, request }) => {
+test("AC1 · tocar una liquidación la abre en una ventana, con la lista detrás y la fila resaltada", async ({ page, request }) => {
   const created = await twoDrafts(page, request);
   const ana = created.find((s) => s.professionalId === w.ana.id)!;
   await liquidarRow(page, w.ana.name).getByTestId("liquidar-row-detail").click();
@@ -70,7 +71,7 @@ test("AC1 · tocar una liquidación la abre en un panel a la derecha, con la lis
   await expect(panel.getByTestId("settlement-line")).toHaveCount(1);
   await expect(panel.getByTestId("settlement-total")).toContainText("Gs.");
   await expect(panel.getByTestId("settlement-approve")).toBeVisible();
-  // The panel carries the professional's name as its title and the list stays behind it.
+  // The window carries the professional's name as its title and the list stays behind it.
   await expect(page.getByRole("dialog").first()).toContainText(w.ana.name);
   await expect(page.getByTestId("liquidar-row")).toHaveCount(2);
   await expect(liquidarRow(page, w.ana.name)).toHaveAttribute("data-open", "true");
@@ -106,21 +107,21 @@ test("AC3 · las flechas ‹ › pasan a la liquidación anterior o siguiente de
   await first.getByTestId("liquidar-row-detail").click();
 
   const panel = page.getByTestId("settlement-panel");
-  await expect(panel.getByTestId("settlement-panel-position")).toHaveText("1 of 2");
-  await expect(panel.getByTestId("settlement-panel-prev")).toBeDisabled();
+  await expect(page.getByTestId("settlement-panel-position")).toHaveText("1 of 2");
+  await expect(page.getByTestId("settlement-panel-prev")).toBeDisabled();
   await expect(page.getByRole("dialog").first()).toContainText(firstName);
 
-  await panel.getByTestId("settlement-panel-next").click();
-  await expect(panel.getByTestId("settlement-panel-position")).toHaveText("2 of 2");
-  await expect(panel.getByTestId("settlement-panel-next")).toBeDisabled();
+  await page.getByTestId("settlement-panel-next").click();
+  await expect(page.getByTestId("settlement-panel-position")).toHaveText("2 of 2");
+  await expect(page.getByTestId("settlement-panel-next")).toBeDisabled();
   await expect(page.getByRole("dialog").first()).toContainText(secondName);
   await expect(page.getByTestId("liquidar-row").nth(1)).toHaveAttribute("data-open", "true");
   await expect(page.getByTestId("liquidar-row").first()).toHaveAttribute("data-open", "false");
   // Never the lines of the other professional while the new ones arrive.
   await expect(panel.getByTestId("settlement-line")).toHaveCount(1);
 
-  await panel.getByTestId("settlement-panel-prev").click();
-  await expect(panel.getByTestId("settlement-panel-position")).toHaveText("1 of 2");
+  await page.getByTestId("settlement-panel-prev").click();
+  await expect(page.getByTestId("settlement-panel-position")).toHaveText("1 of 2");
   await expect(page.getByRole("dialog").first()).toContainText(firstName);
 });
 
@@ -130,7 +131,7 @@ test("AC4 · el panel se cierra con ✕, con Esc y con «atrás» del navegador,
 
   await open();
   await expect(page.getByTestId("settlement-panel")).toBeVisible();
-  await page.getByRole("button", { name: "Close the detail" }).first().click();
+  await page.getByRole("dialog").first().getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.getByTestId("settlement-panel")).toHaveCount(0);
   await expect(page).toHaveURL(/\/app\/commissions\/liquidar$/);
   await expect(page.getByTestId("liquidar-tab-DRAFT")).toHaveAttribute("aria-selected", "true");
@@ -172,7 +173,7 @@ test("AC6 · la dirección con ?settlement abre el panel al cargar, y «Abrir en
   await expect(panel).toBeVisible();
   await expect(panel.getByTestId("settlement-line")).toHaveCount(1);
 
-  await panel.getByTestId("settlement-panel-fullpage").click();
+  await page.getByTestId("settlement-panel-fullpage").click();
   await expect(page).toHaveURL(new RegExp(`/app/commissions/settlements/${ana.id}$`));
   await expect(page.getByTestId("settlement-back")).toBeVisible();
   await expect(page.getByTestId("settlement-panel")).toHaveCount(0);
