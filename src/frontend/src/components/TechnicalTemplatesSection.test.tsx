@@ -5,11 +5,12 @@ import { I18nextProvider } from "react-i18next";
 import * as api from "../api/technicalRecord";
 import type { TechnicalTemplatesView } from "../api/technicalRecord";
 import i18n from "../i18n";
-import { TechnicalTemplatesSection } from "./TechnicalTemplatesSection";
+import { TechnicalTemplatesSection, useTechnicalTemplates } from "./TechnicalTemplatesSection";
 
 let flagOn = true;
 vi.mock("../hooks/useFeatureFlags", () => ({
   useFeatureFlag: (key: string) => flagOn && key === "TECHNICAL_RECORD",
+  useFeatureFlagsReady: () => true,
 }));
 vi.mock("../api/technicalRecord", async (orig) => ({
   ...(await orig<typeof import("../api/technicalRecord")>()),
@@ -30,10 +31,21 @@ function view(overrides: Partial<TechnicalTemplatesView> = {}): TechnicalTemplat
   };
 }
 
+/** What Catálogo › Servicios does (HU-136): the hook loads the data, the strip draws it, and `ready` says when the list may draw. */
+function Host() {
+  const data = useTechnicalTemplates(true);
+  return (
+    <>
+      <span data-testid="host-ready">{data.ready ? "ready" : "waiting"}</span>
+      <TechnicalTemplatesSection data={data} />
+    </>
+  );
+}
+
 function show() {
   render(
     <I18nextProvider i18n={i18n}>
-      <TechnicalTemplatesSection />
+      <Host />
     </I18nextProvider>,
   );
 }
@@ -157,5 +169,31 @@ describe("TechnicalTemplatesSection (HU-FTE-01 criterios 1, 2 y 8)", () => {
     await userEvent.click(screen.getByTestId("technical-templates-save"));
     await waitFor(() => expect(screen.queryByTestId("technical-templates-dialog")).toBeNull());
     expect(await screen.findByTestId("technical-templates-saved")).toBeTruthy();
+  });
+
+  it("HU-136: the screen is not ready until the data answers, then the strip is already there", async () => {
+    let resolve!: (v: TechnicalTemplatesView) => void;
+    vi.mocked(api.getTechnicalTemplates).mockReturnValue(new Promise((r) => (resolve = r)));
+    show();
+    expect(screen.getByTestId("host-ready").textContent).toBe("waiting");
+    expect(screen.queryByTestId("technical-templates")).toBeNull();
+
+    resolve(view());
+    await waitFor(() => expect(screen.getByTestId("host-ready").textContent).toBe("ready"));
+    expect(screen.getByTestId("technical-templates")).toBeTruthy();
+  });
+
+  it("HU-136: when the data cannot be read the screen is ready anyway, without the strip", async () => {
+    vi.mocked(api.getTechnicalTemplates).mockRejectedValue(new Error("403"));
+    show();
+    await waitFor(() => expect(screen.getByTestId("host-ready").textContent).toBe("ready"));
+    expect(screen.queryByTestId("technical-templates")).toBeNull();
+  });
+
+  it("HU-136: with the flag off the screen is ready at once and nothing is requested", () => {
+    flagOn = false;
+    show();
+    expect(screen.getByTestId("host-ready").textContent).toBe("ready");
+    expect(api.getTechnicalTemplates).not.toHaveBeenCalled();
   });
 });
