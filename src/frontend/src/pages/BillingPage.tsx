@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Alert, Spinner, Text } from "@design-system";
+import { Alert, Button, Spinner, Text } from "@design-system";
+import { ACTION_BUTTON } from "../components/actionButtons";
 import { getCurrentSession as fetchCurrentSession, type CashSession } from "../api/cashSessions";
 import { useFeatureFlag } from "../hooks/useFeatureFlags";
 import { useTour } from "../tour/useTour";
@@ -58,6 +59,15 @@ export default function BillingPage() {
     useState<PrefillServiceRecord | null>(navState?.prefillServiceRecord ?? null);
   const [viewInvoiceId, setViewInvoiceId] = useState<number | null>(navState?.openInvoiceId ?? null);
   const firstLoadDone = useRef(false);
+  /** HU-131: the person asked to open the cash from the blocked «new invoice» screen; once it opens, go back to the invoice. */
+  const [resumeInvoiceAfterOpen, setResumeInvoiceAfterOpen] = useState(false);
+
+  useEffect(() => {
+    if (resumeInvoiceAfterOpen && currentSession) {
+      setResumeInvoiceAfterOpen(false);
+      setScreen("invoice");
+    }
+  }, [resumeInvoiceAfterOpen, currentSession]);
 
   useEffect(() => {
     if (
@@ -153,7 +163,20 @@ export default function BillingPage() {
             resetKey={invoiceFormResetKey}
           />
         ) : (
-          <Text variant="muted">{t("femme.billing.noOpenSession")}</Text>
+          <div className="flex flex-col items-start gap-3" data-testid="billing-invoice-no-cash">
+            <Text variant="muted">{t("femme.billing.noOpenSession")}</Text>
+            <Button
+              type="button"
+              className={ACTION_BUTTON}
+              data-testid="billing-invoice-open-cash"
+              onClick={() => {
+                setResumeInvoiceAfterOpen(true);
+                setScreen("home");
+              }}
+            >
+              {t("femme.billing.openTitle")}
+            </Button>
+          </div>
         )}
       </div>
 
