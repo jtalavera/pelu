@@ -163,9 +163,9 @@ test.describe("HU-33 · Ajustes varios a facturación electrónica", () => {
     await expect(page.getByTestId("invoice-menu-technical-detail")).toHaveCount(0);
     await page.getByTestId("invoice-more-actions-button").click();
     await expect(page.getByTestId("invoice-menu-technical-detail")).toBeVisible();
-    // HU-126: «Más acciones» is a sheet over the dialog; its ✕ closes it (the «⋯» is behind the scrim).
-    await page.getByTestId("invoice-panel-close-menu").click();
-    await expect(page.getByTestId("invoice-panel-menu")).toHaveCount(0);
+    // HU-143: «Más acciones ▾» is a floating menu; Escape closes it.
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("invoice-more-actions-menu")).toHaveCount(0);
     await expect(page.getByTestId("sifen-kude-download-button")).toBeVisible();
     await expect(
       page.getByRole("dialog").getByRole("button", { name: "Download PDF" }),

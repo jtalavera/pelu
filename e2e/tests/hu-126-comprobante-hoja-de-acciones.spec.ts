@@ -11,11 +11,11 @@ import {
 import { loginAsDemo } from "../fixtures/auth";
 import { goToInvoiceHistory, searchInvoiceHistory } from "../fixtures/billing";
 
-// HU-126 · Detalle de comprobante: «Más acciones» como una sola hoja.
-// «⋯» abre una hoja con la lista de opciones (icono, nombre y una línea que explica cada una); al
-// elegir una, la MISMA hoja pasa a esa opción (título y ✕ en una fila, «‹ Más acciones» para volver).
-// El velo cubre todo el diálogo, borde incluido, y el contenido ya no lleva una segunda caja con el
-// título repetido.
+// HU-126 · Detalle de comprobante: las opciones de «Más acciones» se abren en una hoja.
+// HU-143 reemplazó la hoja con la lista por el menú «Más acciones ▾» (lo cubre hu-143-…); lo que sigue
+// valiendo de HU-126 es la hoja de cada opción: el velo cubre todo el diálogo, borde incluido; el título y
+// la ✕ van en una sola fila; el contenido no lleva una segunda caja ni el título repetido; se cierra con ✕,
+// con el velo y con Escape; y en el celular entra en la pantalla.
 
 type Kind = "none" | "approved";
 
@@ -50,14 +50,20 @@ async function openDetail(page: Page, clientName: string) {
   return dialog;
 }
 
-test.describe("HU-126 · Comprobante: «Más acciones» en una sola hoja", () => {
+async function pick(page: Page, dialog: ReturnType<Page["getByRole"]>, testId: string) {
+  await dialog.getByTestId("invoice-more-actions-button").click();
+  // The menu is a floating panel in a portal, outside the dialog.
+  await page.getByTestId(testId).click();
+}
+
+test.describe("HU-126 · Comprobante: la hoja de cada opción de «Más acciones»", () => {
   test.beforeEach(async ({ request }) => {
     const token = await loginAsDemoApi(request);
     await ensureActiveFiscalStampForInvoices(request, token);
     await ensureCashSessionOpenApi(request, token);
   });
 
-  test("AC-01 «⋯» abre la hoja «More actions» con cada opción en una fila: icono, nombre y una línea que la explica; la acción peligrosa va al final, en rojo, tras un separador", async ({
+  test("AC-02 el velo oscurece todo el diálogo, borde incluido, y la hoja sube desde abajo sin pasar del 85 %", async ({
     page,
     request,
   }) => {
@@ -66,47 +72,8 @@ test.describe("HU-126 · Comprobante: «Más acciones» en una sola hoja", () =>
     await loginAsDemo(page);
     const dialog = await openDetail(page, client.fullName);
 
-    await dialog.getByTestId("invoice-more-actions-button").click();
-    const sheet = dialog.getByTestId("invoice-panel-menu");
-    await expect(sheet).toBeVisible();
-    await expect(sheet.getByTestId("invoice-panel-title")).toHaveText("More actions");
-    // No floating menu any more: the list lives in the sheet, inside the one dialog.
-    await expect(page.getByRole("dialog")).toHaveCount(1);
-    const list = sheet.getByTestId("invoice-more-actions-menu");
-    await expect(list).toHaveAttribute("role", "menu");
-
-    const items = list.getByRole("menuitem");
-    await expect(items.first()).toBeVisible();
-    const count = await items.count();
-    expect(count).toBeGreaterThanOrEqual(2);
-    // Every option has an icon, a name and a one-line explanation.
-    for (let i = 0; i < count; i++) {
-      const item = items.nth(i);
-      await expect(item.locator("svg")).toHaveCount(1);
-      const box = (await item.boundingBox())!;
-      expect(box.height).toBeGreaterThanOrEqual(44);
-    }
-    await expect(dialog.getByTestId("invoice-menu-technical-detail")).toContainText("Technical detail");
-    await expect(dialog.getByTestId("invoice-menu-technical-detail")).toContainText("CDC, protocol and SIFEN response");
-    await expect(dialog.getByTestId("invoice-menu-void")).toContainText("Leaves the invoice without effect");
-
-    // The dangerous one is last, red, after a separator.
-    await expect(items.last()).toHaveAttribute("data-testid", "invoice-menu-void");
-    await expect(list.getByRole("separator")).toHaveCount(1);
-    await expect(dialog.getByTestId("invoice-menu-void").locator("span").nth(1).locator("span").first()).toHaveClass(/text-danger/);
-  });
-
-  test("AC-02 el velo oscurece todo el diálogo, borde incluido, y la hoja sube hasta cubrir al menos 26 rem (o todo el diálogo si es más bajo)", async ({
-    page,
-    request,
-  }) => {
-    test.setTimeout(90_000);
-    const client = await seedInvoice(request, "none");
-    await loginAsDemo(page);
-    const dialog = await openDetail(page, client.fullName);
-
-    await dialog.getByTestId("invoice-more-actions-button").click();
-    const sheet = dialog.getByTestId("invoice-panel-menu");
+    await pick(page, dialog, "invoice-menu-technical-detail");
+    const sheet = dialog.getByTestId("invoice-panel-tech");
     await expect(sheet).toBeVisible();
 
     const d = (await dialog.boundingBox())!;
@@ -118,13 +85,12 @@ test.describe("HU-126 · Comprobante: «Más acciones» en una sola hoja", () =>
     expect(scrim.y + scrim.height).toBeGreaterThanOrEqual(d.y + d.height - 0.5);
 
     const s = (await sheet.boundingBox())!;
-    expect(s.height).toBeGreaterThanOrEqual(Math.min(d.height, 416) - 2);
     expect(s.height).toBeLessThanOrEqual(d.height * 0.86 + 2);
     // Rises from the bottom of the dialog.
     expect(Math.abs(s.y + s.height - (d.y + d.height))).toBeLessThan(3);
   });
 
-  test("AC-03 elegir una opción cambia la misma hoja: título y ✕ en una sola fila, «‹ More actions» vuelve a la lista", async ({
+  test("AC-03 la hoja de la opción lleva el título y la ✕ en una sola fila (HU-143: ya sin «‹ Más acciones»)", async ({
     page,
     request,
   }) => {
@@ -133,31 +99,16 @@ test.describe("HU-126 · Comprobante: «Más acciones» en una sola hoja", () =>
     await loginAsDemo(page);
     const dialog = await openDetail(page, client.fullName);
 
-    await dialog.getByTestId("invoice-more-actions-button").click();
-    await dialog.getByTestId("invoice-menu-technical-detail").click();
-
-    // One sheet at a time: the list is gone, the option's sheet is there.
-    await expect(dialog.getByTestId("invoice-panel-menu")).toHaveCount(0);
+    await pick(page, dialog, "invoice-menu-technical-detail");
     const sheet = dialog.getByTestId("invoice-panel-tech");
     await expect(sheet).toBeVisible();
     await expect(sheet.getByTestId("invoice-panel-title")).toHaveText("Technical detail");
     await expect(sheet.getByTestId("invoice-detail-technical")).toBeVisible();
-    // Title, back link and ✕ share one row.
     const title = (await sheet.getByTestId("invoice-panel-title").boundingBox())!;
-    const back = (await sheet.getByTestId("invoice-panel-back").boundingBox())!;
     const close = (await sheet.getByTestId("invoice-panel-close-tech").boundingBox())!;
     expect(Math.abs(title.y + title.height / 2 - (close.y + close.height / 2))).toBeLessThan(12);
-    expect(Math.abs(back.y + back.height / 2 - (close.y + close.height / 2))).toBeLessThan(12);
-    await expect(sheet.getByTestId("invoice-panel-back")).toContainText("More actions");
-    expect(back.x).toBeLessThan(title.x);
     expect(title.x).toBeLessThan(close.x);
-
-    // Back to the list, same dialog, nothing lost.
-    await sheet.getByTestId("invoice-panel-back").click();
-    await expect(dialog.getByTestId("invoice-panel-tech")).toHaveCount(0);
-    await expect(dialog.getByTestId("invoice-panel-menu")).toBeVisible();
-    await expect(dialog.getByTestId("invoice-more-actions-menu")).toBeVisible();
-    await expect(dialog.getByTestId("invoice-detail-view")).toBeVisible();
+    await expect(sheet.getByTestId("invoice-panel-back")).toHaveCount(0);
   });
 
   test("AC-04 el contenido de la opción no lleva una segunda caja ni el título repetido (Anular: motivo, Volver y Anular en la misma hoja)", async ({
@@ -169,8 +120,7 @@ test.describe("HU-126 · Comprobante: «Más acciones» en una sola hoja", () =>
     await loginAsDemo(page);
     const dialog = await openDetail(page, client.fullName);
 
-    await dialog.getByTestId("invoice-more-actions-button").click();
-    await dialog.getByTestId("invoice-menu-void").click();
+    await pick(page, dialog, "invoice-menu-void");
     const sheet = dialog.getByTestId("invoice-panel-void");
     await expect(sheet).toBeVisible();
     await expect(sheet.getByTestId("invoice-panel-title")).toHaveText("Void invoice");
@@ -188,7 +138,7 @@ test.describe("HU-126 · Comprobante: «Más acciones» en una sola hoja", () =>
     expect(innerBox.height).toBeLessThanOrEqual(2);
   });
 
-  test("AC-05 cualquier opción se cierra con ✕, con el velo y con Escape (cierra solo la hoja: el comprobante sigue abierto)", async ({
+  test("AC-05 la hoja de la opción se cierra con ✕, con el velo y con Escape (cierra solo la hoja: el comprobante sigue abierto)", async ({
     page,
     request,
   }) => {
@@ -197,34 +147,26 @@ test.describe("HU-126 · Comprobante: «Más acciones» en una sola hoja", () =>
     await loginAsDemo(page);
     const dialog = await openDetail(page, client.fullName);
 
-    // ✕ on the list
-    await dialog.getByTestId("invoice-more-actions-button").click();
-    await dialog.getByTestId("invoice-panel-close-menu").click();
-    await expect(dialog.getByTestId("invoice-panel-menu")).toHaveCount(0);
-    await expect(dialog.getByTestId("invoice-panel-scrim")).toHaveCount(0);
-
-    // ✕ on an option closes the whole sheet (it does not go back to the list)
-    await dialog.getByTestId("invoice-more-actions-button").click();
-    await dialog.getByTestId("invoice-menu-void").click();
+    // ✕
+    await pick(page, dialog, "invoice-menu-void");
     await dialog.getByTestId("invoice-panel-close-void").click();
     await expect(dialog.getByTestId("invoice-panel-void")).toHaveCount(0);
-    await expect(dialog.getByTestId("invoice-panel-menu")).toHaveCount(0);
+    await expect(dialog.getByTestId("invoice-panel-scrim")).toHaveCount(0);
 
     // The scrim
-    await dialog.getByTestId("invoice-more-actions-button").click();
-    await dialog.getByTestId("invoice-menu-technical-detail").click();
+    await pick(page, dialog, "invoice-menu-technical-detail");
     await dialog.getByTestId("invoice-panel-scrim").click({ position: { x: 5, y: 5 } });
     await expect(dialog.getByTestId("invoice-panel-tech")).toHaveCount(0);
 
     // Escape
-    await dialog.getByTestId("invoice-more-actions-button").click();
-    await expect(dialog.getByTestId("invoice-panel-menu")).toBeVisible();
+    await pick(page, dialog, "invoice-menu-technical-detail");
+    await expect(dialog.getByTestId("invoice-panel-tech")).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(dialog.getByTestId("invoice-panel-menu")).toHaveCount(0);
+    await expect(dialog.getByTestId("invoice-panel-tech")).toHaveCount(0);
     await expect(dialog.getByTestId("invoice-detail-view")).toBeVisible();
   });
 
-  test("AC-06 en un comprobante enviado a SIFEN, «Cancelar en SIFEN» queda al final en rojo y abre su opción en la misma hoja, sin caja interior", async ({
+  test("AC-06 en un comprobante enviado a SIFEN, «Cancelar en SIFEN» abre su opción en la hoja, sin caja interior", async ({
     page,
     request,
   }) => {
@@ -233,12 +175,7 @@ test.describe("HU-126 · Comprobante: «Más acciones» en una sola hoja", () =>
     await loginAsDemo(page);
     const dialog = await openDetail(page, client.fullName);
 
-    await dialog.getByTestId("invoice-more-actions-button").click();
-    const items = dialog.getByTestId("invoice-more-actions-menu").getByRole("menuitem");
-    await expect(items.last()).toHaveAttribute("data-testid", "invoice-menu-cancel-sifen");
-    await expect(dialog.getByTestId("invoice-menu-cancel-sifen")).toContainText("Cancelled in SIFEN, no longer valid");
-
-    await dialog.getByTestId("invoice-menu-cancel-sifen").click();
+    await pick(page, dialog, "invoice-menu-cancel-sifen");
     const sheet = dialog.getByTestId("invoice-panel-cancel");
     await expect(sheet).toBeVisible();
     await expect(sheet.getByTestId("invoice-panel-title")).toHaveText("Cancel with SIFEN");
@@ -247,7 +184,7 @@ test.describe("HU-126 · Comprobante: «Más acciones» en una sola hoja", () =>
     await expect(section).toHaveCSS("border-top-width", "0px");
   });
 
-  test("AC-07 en el celular la hoja entra en la pantalla, las opciones miden al menos 44 px y el contenido se desplaza dentro de la hoja", async ({
+  test("AC-07 en el celular la hoja de la opción entra en la pantalla y su contenido se desplaza dentro de ella", async ({
     page,
     request,
   }) => {
@@ -257,16 +194,7 @@ test.describe("HU-126 · Comprobante: «Más acciones» en una sola hoja", () =>
     await loginAsDemo(page);
     const dialog = await openDetail(page, client.fullName);
 
-    await dialog.getByTestId("invoice-more-actions-button").click();
-    const sheet = dialog.getByTestId("invoice-panel-menu");
-    await expect(sheet).toBeVisible();
-    const box = (await sheet.boundingBox())!;
-    expect(box.y).toBeGreaterThanOrEqual(0);
-    expect(box.y + box.height).toBeLessThanOrEqual(700);
-    for (const item of await sheet.getByRole("menuitem").all()) {
-      expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    }
-    await dialog.getByTestId("invoice-menu-technical-detail").click();
+    await pick(page, dialog, "invoice-menu-technical-detail");
     const tech = dialog.getByTestId("invoice-panel-tech");
     await expect(tech).toBeVisible();
     const tbox = (await tech.boundingBox())!;

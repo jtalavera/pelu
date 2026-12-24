@@ -39,6 +39,10 @@ export type MoreActionsMenuProps = {
   triggerIcon?: ReactNode;
   /** With `compact`: just the icon, without the round outline (it still has a 44 px touch target). */
   bare?: boolean;
+  /** Width of the floating panel in px (default 264); wider for menus whose options carry a hint line. */
+  menuWidth?: number;
+  /** Line the floating panel up with the trigger's `start` (left, default) or `end` (right) edge. */
+  menuAlign?: "start" | "end";
 };
 
 const MENU_WIDTH = 264;
@@ -80,6 +84,8 @@ export function MoreActionsMenu({
   compact = false,
   triggerIcon,
   bare = false,
+  menuWidth = MENU_WIDTH,
+  menuAlign = "start",
 }: MoreActionsMenuProps) {
   const menuId = useId();
   const anchorRef = useRef<HTMLDivElement>(null);
@@ -106,13 +112,21 @@ export function MoreActionsMenu({
     return () => window.clearTimeout(id);
   }, [open]);
 
-  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
-    if (e.key === "Escape") {
+  // Escape closes only the menu, even before focus has moved into it: capture phase on window, so a
+  // dialog's own Escape handler (on document) never sees it and the dialog stays open.
+  useEffect(() => {
+    if (!open) return;
+    const onEscape = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape") return;
       e.stopPropagation();
       onOpenChange(false);
       triggerRef.current?.focus();
-      return;
-    }
+    };
+    window.addEventListener("keydown", onEscape, true);
+    return () => window.removeEventListener("keydown", onEscape, true);
+  }, [open, onOpenChange]);
+
+  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
     const buttons = Array.from(
@@ -197,7 +211,7 @@ export function MoreActionsMenu({
           </>
         )}
       </Button>
-      <FloatingDropdown ref={panelRef} anchorRef={anchorRef} open={open} width={MENU_WIDTH}>
+      <FloatingDropdown ref={panelRef} anchorRef={anchorRef} open={open} width={menuWidth} align={menuAlign}>
         <div
           id={menuId}
           role="menu"

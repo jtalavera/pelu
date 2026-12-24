@@ -165,12 +165,11 @@ test.describe("Menú «Más acciones»", () => {
     const barBox = await bar.boundingBox();
     expect(download.w).toBeGreaterThanOrEqual(barBox!.width - 2);
 
-    // «Más acciones» is the round «⋯» (like the ficha and the turno dialogs), at the far right of
-    // the row, and keeps its accessible name.
-    await expect(more).toHaveText("⋯");
+    // HU-143: «Más acciones ▾» is the labeled button (the same one as the other dialogs), at the far
+    // right of the row.
+    await expect(more).toContainText("More actions");
     await expect(more).toHaveAccessibleName(/more actions/i);
-    const moreLook = looks.find((l) => l.label === "⋯")!;
-    expect(moreLook.w).toBe(44);
+    const moreLook = looks.find((l) => /^More actions/.test(l.label))!;
     expect(moreLook.x).toBe(Math.max(...rest.map((l) => l.x)));
 
     // The title is vertically centered with the × of the header.
