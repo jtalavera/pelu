@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useKeepScrollOnChange } from "../hooks/useKeepScrollOnChange";
 import { createPortal } from "react-dom";
 import type { TFunction } from "i18next";
@@ -108,10 +108,13 @@ type ServicesDeactivateTarget =
 export default function CatalogItemsPage({
   kind,
   actionsSlot,
+  afterFilters,
 }: {
   kind: ItemKind;
   /** Header slot of the Catalog screen: the "+ New" button and the "⋯" menu render into it. */
   actionsSlot?: HTMLElement | null;
+  /** Shown between the search/category filters and the list (HU-134: the technical-record strip). */
+  afterFilters?: ReactNode;
 }) {
   const { t: translate } = useTranslation();
   const isProduct = kind === "PRODUCT";
@@ -800,6 +803,8 @@ export default function CatalogItemsPage({
             ))}
             </div>
           </div>
+
+          {afterFilters ? <div style={{ marginBottom: 12 }}>{afterFilters}</div> : null}
 
           {/* Items list */}
           {svcPageLoading && !svcPageData ? (

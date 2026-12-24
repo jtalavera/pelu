@@ -71,6 +71,8 @@ test.describe("HU-FTE-01 · pantallas del registro técnico", () => {
     await page.goto("/app/catalog");
     await page.getByTestId("catalog-view-services").click();
     await expect(page.getByTestId("technical-templates")).toBeVisible();
+    // HU-134: the categories live in the dialog «Asignar plantillas».
+    await page.getByTestId("technical-templates-open").click();
 
     await page.getByTestId(`technical-template-accept-${suggested.id}`).click();
     await expect(page.getByTestId(`technical-template-select-${suggested.id}`)).toHaveValue("COLOR");
@@ -80,6 +82,7 @@ test.describe("HU-FTE-01 · pantallas del registro técnico", () => {
 
     await page.reload();
     await page.getByTestId("catalog-view-services").click();
+    await page.getByTestId("technical-templates-open").click();
     await expect(page.getByTestId(`technical-template-select-${salon.categoryId}`)).toHaveValue("COLOR");
     await expect(page.getByTestId(`technical-template-select-${suggested.id}`)).toHaveValue("COLOR");
     await expect(page.getByTestId("technical-warn-switch")).toBeChecked();

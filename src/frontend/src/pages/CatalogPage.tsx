@@ -58,9 +58,15 @@ export default function CatalogPage() {
         ))}
       </div>
 
-      {view === "services" && <CatalogItemsPage key="services" kind="SERVICE" actionsSlot={actionsSlot} />}
-      {/* HU-FTE-01: the template of each category's technical record (flag TECHNICAL_RECORD). */}
-      {view === "services" && <TechnicalTemplatesSection />}
+      {/* HU-FTE-01 / HU-134: the strip with the template of each category's technical record (flag TECHNICAL_RECORD). */}
+      {view === "services" && (
+        <CatalogItemsPage
+          key="services"
+          kind="SERVICE"
+          actionsSlot={actionsSlot}
+          afterFilters={<TechnicalTemplatesSection />}
+        />
+      )}
       {/* HU-FTE-06: validity of the patch test, services that require it, optional block. */}
       {view === "services" && <PatchTestSettingsSection />}
       {view === "products" && <CatalogItemsPage key="products" kind="PRODUCT" actionsSlot={actionsSlot} />}
