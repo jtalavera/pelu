@@ -3,7 +3,7 @@ import { useKeepScrollOnChange } from "../hooks/useKeepScrollOnChange";
 import { createPortal } from "react-dom";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { useFeatureFlag } from "../hooks/useFeatureFlags";
+import { useFeatureFlag, useFeatureFlagsReady } from "../hooks/useFeatureFlags";
 import { getRulesView } from "../api/commissions";
 import { formatPercent } from "./commissions/common";
 import { ItemRulesEditor } from "./commissions/ItemRulesEditor";
@@ -162,11 +162,16 @@ export default function CatalogItemsPage({
   const [serviceTab, setServiceTab] = useState<"details" | "commission">("details");
   // HU-COM-02: «Comisión» section + warning on items without a general percent (ADMIN only).
   const commissionsEnabled = useFeatureFlag("COMMISSIONS");
+  const flagsReady = useFeatureFlagsReady();
+  // HU-133: the screen is drawn once, when the list AND the % of each item are in (not list first, % afterwards).
+  const [commissionsLoaded, setCommissionsLoaded] = useState(false);
   // HU-COM-40: the % each item really pays (its own, its group's or the general one of its kind).
   const [appliedCommission, setAppliedCommission] = useState<Map<number, AppliedCommission>>(new Map());
   useEffect(() => {
+    if (!flagsReady) return;
     if (!commissionsEnabled) {
       setAppliedCommission(new Map());
+      setCommissionsLoaded(true);
       return;
     }
     getRulesView(kind)
@@ -184,8 +189,9 @@ export default function CatalogItemsPage({
         }
         setAppliedCommission(applied);
       })
-      .catch(() => setAppliedCommission(new Map()));
-  }, [commissionsEnabled, serviceModalOpen, kind]);
+      .catch(() => setAppliedCommission(new Map()))
+      .finally(() => setCommissionsLoaded(true));
+  }, [flagsReady, commissionsEnabled, serviceModalOpen, kind]);
   const [serviceEditing, setServiceEditing] = useState<SalonService | null>(null);
   const [serviceName, setServiceName] = useState("");
   const [serviceCategoryId, setServiceCategoryId] = useState<string>("");
@@ -308,8 +314,12 @@ export default function CatalogItemsPage({
     [t, kind],
   );
 
+  // Only typing in the search box waits (so it does not ask on every key); the first load and every other change go now.
+  const lastSearchRef = useRef(serviceSearchQuery);
   useEffect(() => {
     if (svcDebounceRef.current) clearTimeout(svcDebounceRef.current);
+    const delay = lastSearchRef.current !== serviceSearchQuery ? 350 : 0;
+    lastSearchRef.current = serviceSearchQuery;
     svcDebounceRef.current = setTimeout(() => {
       void loadPagedServices(
         categoryFilterId,
@@ -318,7 +328,7 @@ export default function CatalogItemsPage({
         svcPage,
         svcPageSize,
       );
-    }, 350);
+    }, delay);
     return () => {
       if (svcDebounceRef.current) clearTimeout(svcDebounceRef.current);
     };
@@ -631,7 +641,8 @@ export default function CatalogItemsPage({
     [categoriesTextFiltered],
   );
 
-  if (loading) {
+  // One spinner for the first draw: the lists of the page, the first page of the services and the commission %.
+  if (loading || !flagsReady || !commissionsLoaded || (!svcPageData && !error)) {
     return (
       <div style={{ display: "flex", minHeight: "40vh", alignItems: "center", justifyContent: "center", gap: 12 }}>
         <Spinner size="lg" />
