@@ -2160,7 +2160,12 @@
         "warn": "Avisar si falta el registro técnico antes de cobrar",
         "warnHint": "Un aviso que se puede descartar lista los servicios sin registro. No bloquea el cobro.",
         "save": "Guardar plantillas",
-        "saved": "Plantillas guardadas."
+        "saved": "Plantillas guardadas.",
+        "assign": "Asignar plantillas",
+        "cancel": "Cancelar",
+        "stripNone": "Ninguna categoría tiene plantilla todavía. Asignala para pedir el registro técnico al cobrar.",
+        "stripSummary": "{{assigned}} de {{total}} categorías tienen plantilla. Las demás no piden registro técnico.",
+        "stripSuggested": "Sugerencias pendientes: {{count}}."
       },
       "record": {
         "title": "Registro técnico",

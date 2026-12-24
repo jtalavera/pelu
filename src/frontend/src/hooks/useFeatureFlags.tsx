@@ -97,3 +97,12 @@ export function useFeatureFlag(key: string): boolean {
   }
   return ctx.flags[key] ?? false;
 }
+
+/**
+ * True once the flags are known (or when there is no provider, e.g. a public route). A screen whose content depends on
+ * a flag waits for this before drawing, so it does not paint once without the flag's part and again with it.
+ */
+export function useFeatureFlagsReady(): boolean {
+  const ctx = useContext(FeatureFlagContext);
+  return ctx ? !ctx.loading : true;
+}

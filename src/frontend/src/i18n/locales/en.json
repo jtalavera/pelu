@@ -2160,7 +2160,12 @@
         "warn": "Warn if the technical record is missing before charging",
         "warnHint": "A dismissible warning lists the services without a record. It does not block the charge.",
         "save": "Save templates",
-        "saved": "Templates saved."
+        "saved": "Templates saved.",
+        "assign": "Assign templates",
+        "cancel": "Cancel",
+        "stripNone": "No category has a template yet. Assign one to ask for the technical record when charging.",
+        "stripSummary": "{{assigned}} of {{total}} categories have a template. The rest don't ask for a technical record.",
+        "stripSuggested": "Pending suggestions: {{count}}."
       },
       "record": {
         "title": "Technical record",
