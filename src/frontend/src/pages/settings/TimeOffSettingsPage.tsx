@@ -112,7 +112,8 @@ export default function TimeOffSettingsPage() {
                 {kind === "absence" ? e.professionalName : t("femme.timeOff.wholeSalon")}
               </p>
               <p className="text-sm text-ink-2">
-                {when(e)} · {t(`femme.timeOff.reason.${e.reason}`)}
+                {when(e)}
+                {kind === "absence" ? ` · ${t(`femme.timeOff.reason.${e.reason}`)}` : ""}
                 {e.allDay ? ` · ${t("femme.timeOff.allDayTag")}` : ""}
               </p>
               {e.note ? <p className="break-words text-sm text-ink-2">{e.note}</p> : null}

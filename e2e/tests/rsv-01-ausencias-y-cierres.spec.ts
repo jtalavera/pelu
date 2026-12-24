@@ -199,7 +199,7 @@ test.describe("HU-RSV-01 · Ausencias y cierres", () => {
     await expect(form(page).getByLabel("Professional", { exact: true })).toHaveCount(0); // afecta a todas
     await form(page).getByLabel("From (day)").fill(addDays(FAR, 10));
     await form(page).getByLabel("Until (day, included)").fill(addDays(FAR, 14));
-    await form(page).getByLabel("Reason").selectOption("OTHER");
+    await expect(form(page).getByLabel("Reason")).toHaveCount(0); // HU-130: un cierre no lleva motivo
     await page.getByTestId("time-off-save").click();
 
     const list = page.getByTestId("time-off-closure-list");

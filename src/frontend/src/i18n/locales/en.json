@@ -5843,7 +5843,6 @@
           "title": "Time not available",
           "absence": "This professional is marked away: {{reason}}.",
           "absenceNoReason": "This professional is marked as not available at that time.",
-          "closure": "The salon is marked closed: {{reason}}.",
           "closureNoReason": "The salon is marked as not available at that time.",
           "question": "Book anyway?",
           "confirm": "Book anyway",
