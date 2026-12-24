@@ -1276,7 +1276,7 @@ export default function CalendarPage() {
                                 b.kind === "CLOSURE"
                                   ? t("femme.calendar.blocks.wholeSalon")
                                   : (b.professionalId != null ? professionalNames.get(b.professionalId) : null) ?? "";
-                              const what = b.reason
+                              const what = b.kind !== "CLOSURE" && b.reason
                                 ? t(`femme.timeOff.reason.${b.reason}`)
                                 : t("femme.calendar.blocks.unavailable");
                               return (

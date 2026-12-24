@@ -99,6 +99,8 @@ describe("TimeOffSettingsPage", () => {
     expect(absences.textContent).toContain("Playa");
     const closures = screen.getByTestId("time-off-closure-list");
     expect(closures.textContent).toContain("Whole salon");
+    // HU-130: a closure shows no reason (the fixture's closure carries «Other»).
+    expect(closures.textContent).not.toContain("Other");
   });
 
   it("shows the empty states", async () => {

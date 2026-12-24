@@ -243,11 +243,8 @@ export function AppointmentFormModal({
       const hit = findBlockConflict(blocks, formProfessionalId as number, start, end);
       if (!hit) return null;
       const reason = hit.reason ? t(`femme.timeOff.reason.${hit.reason}`) : null;
-      if (hit.kind === "CLOSURE") {
-        return reason
-          ? t("femme.calendar.blocks.confirm.closure", { reason })
-          : t("femme.calendar.blocks.confirm.closureNoReason");
-      }
+      // HU-130: a salon closure never names its reason.
+      if (hit.kind === "CLOSURE") return t("femme.calendar.blocks.confirm.closureNoReason");
       return reason
         ? t("femme.calendar.blocks.confirm.absence", { reason })
         : t("femme.calendar.blocks.confirm.absenceNoReason");

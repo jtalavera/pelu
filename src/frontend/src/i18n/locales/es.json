@@ -5843,7 +5843,6 @@
           "title": "Horario no disponible",
           "absence": "Esta profesional figura ausente: {{reason}}.",
           "absenceNoReason": "Esta profesional figura como no disponible en ese horario.",
-          "closure": "El salón figura cerrado: {{reason}}.",
           "closureNoReason": "El salón figura como no disponible en ese horario.",
           "question": "¿Agendar igual?",
           "confirm": "Agendar igual",

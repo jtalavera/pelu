@@ -52,7 +52,8 @@ export function CalendarBlocksBanner({ blocks, professionalNames }: Props) {
               ? t("femme.calendar.blocks.wholeSalon")
               : (b.professionalId != null ? professionalNames.get(b.professionalId) : null) ??
                 t("femme.calendar.blocks.professional");
-          const what = b.reason
+          // HU-130: a salon closure never names its reason (an absence still does).
+          const what = b.kind !== "CLOSURE" && b.reason
             ? t(`femme.timeOff.reason.${b.reason}`)
             : t("femme.calendar.blocks.unavailable");
           return (

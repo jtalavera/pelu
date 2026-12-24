@@ -259,7 +259,7 @@ test.describe("HU-RSV-01 · Bloqueos en el calendario", () => {
     expect(await appointmentsOf(request, ana.id)).toHaveLength(1);
   });
 
-  test("AC5: sobre un cierre del salón también pregunta, nombrando el cierre", async ({ page, request }) => {
+  test("AC5: sobre un cierre del salón también pregunta, sin nombrar el motivo (HU-130)", async ({ page, request }) => {
     const ana = await newProfessional(request);
     const closure = await createClosureApi(request, token, { allDay: true, startDate: TOMORROW, endDate: TOMORROW, reason: "TRAINING" });
     cleanup.push(() => deleteClosureApi(request, token, closure.id));
@@ -267,8 +267,9 @@ test.describe("HU-RSV-01 · Bloqueos en el calendario", () => {
     await loginAsDemo(page);
     await bookFromTheForm(page, ana.name, "11:00");
     await expect(page.getByRole("dialog").filter({ hasText: "Time not available" })).toContainText(
-      "The salon is marked closed: Training.",
+      "The salon is marked as not available at that time.",
     );
+    await expect(page.getByRole("dialog").filter({ hasText: "Time not available" })).not.toContainText("Training");
   });
 
   test("AC5: fuera del bloqueo (otra hora u otra profesional) no pregunta nada", async ({ page, request }) => {

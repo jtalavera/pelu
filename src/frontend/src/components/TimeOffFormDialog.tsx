@@ -137,7 +137,8 @@ export function TimeOffFormDialog({
             startAt: new Date(`${startDate}T${startTime}`).toISOString(),
             endAt: new Date(`${endDate}T${endTime}`).toISOString(),
           }),
-      reason,
+      // HU-130: a closure has no reason in the UI; the server still wants a known one.
+      reason: kind === "closure" ? "OTHER" : reason,
       note: note.trim() || null,
     };
   }
@@ -346,20 +347,22 @@ export function TimeOffFormDialog({
         </div>
         {errors.period ? <FieldValidationError id="time-off-period-error">{errors.period}</FieldValidationError> : null}
 
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="time-off-reason">{t("femme.timeOff.form.reason")}</Label>
-          <Select
-            id="time-off-reason"
-            value={reason}
-            onChange={(e) => setReason(e.target.value as TimeOffReason)}
-          >
-            {TIME_OFF_REASONS.map((r) => (
-              <option key={r} value={r}>
-                {t(`femme.timeOff.reason.${r}`)}
-              </option>
-            ))}
-          </Select>
-        </div>
+        {kind === "absence" ? (
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="time-off-reason">{t("femme.timeOff.form.reason")}</Label>
+            <Select
+              id="time-off-reason"
+              value={reason}
+              onChange={(e) => setReason(e.target.value as TimeOffReason)}
+            >
+              {TIME_OFF_REASONS.map((r) => (
+                <option key={r} value={r}>
+                  {t(`femme.timeOff.reason.${r}`)}
+                </option>
+              ))}
+            </Select>
+          </div>
+        ) : null}
 
         <div className="flex flex-col gap-1">
           <Label htmlFor="time-off-note">{t("femme.timeOff.form.note")}</Label>

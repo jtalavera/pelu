@@ -43,7 +43,7 @@ describe("CalendarBlocksBanner", () => {
     expect(screen.queryByTestId("calendar-blocks")).toBeNull();
   });
 
-  it("tells the administrator who is away, why, and that it covers whole days", () => {
+  it("tells the administrator who is away, why (absences only), and that it covers whole days", () => {
     renderBanner([absence, closure]);
     const a = screen.getByTestId("calendar-block-absence-1");
     expect(a.textContent).toContain("Ana");
@@ -51,7 +51,9 @@ describe("CalendarBlocksBanner", () => {
     expect(a.textContent).toContain("all day");
     const c = screen.getByTestId("calendar-block-closure-2");
     expect(c.textContent).toContain("Whole salon");
-    expect(c.textContent).toContain("Other");
+    // HU-130: a closure never names its reason, even if the server sends one.
+    expect(c.textContent).not.toContain("Other");
+    expect(c.textContent).toContain("Not available");
   });
 
   it("a professional only learns that the time is not available (no reason from the server)", () => {
