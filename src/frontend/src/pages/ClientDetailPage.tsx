@@ -41,6 +41,7 @@ import {
 } from "../components/ClientProfileExtrasFields";
 import { useClientSummary, type ClientSummary } from "../components/ClientSummary";
 import { ClientTechnicalSheetForm } from "../components/ClientTechnicalSheetForm";
+import { ClientListPager } from "../components/ClientListPager";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { InvoiceDetailModal } from "../components/InvoiceDetailModal";
 import { InvoiceStatePill } from "../components/InvoiceStatePill";
@@ -468,12 +469,20 @@ export function ClientDetailModal({
   const [pastAppts, setPastAppts] = useState<Appointment[]>([]);
   const [pastPage, setPastPage] = useState(0);
   const [pastTotalPages, setPastTotalPages] = useState(0);
+  const [pastTotal, setPastTotal] = useState(0);
+  const [pastSize, setPastSize] = useState(HISTORY_PAGE_SIZE);
   const [invLoading, setInvLoading] = useState(false);
   const [invError, setInvError] = useState<string | null>(null);
   const [invLoaded, setInvLoaded] = useState(false);
   const [invoices, setInvoices] = useState<InvoiceListItem[]>([]);
   const [invoicePage, setInvoicePage] = useState(0);
   const [invoiceTotalPages, setInvoiceTotalPages] = useState(0);
+  const [invoiceTotal, setInvoiceTotal] = useState(0);
+  const [invoiceSize, setInvoiceSize] = useState(HISTORY_PAGE_SIZE);
+  /** What the invoice list is showing: state chip and the number searched (typed text apart, until «Buscar»). */
+  const [invoiceState, setInvoiceState] = useState<"" | "APPROVED" | "VOIDED">("");
+  const [invoiceQuery, setInvoiceQuery] = useState("");
+  const [invoiceSearchText, setInvoiceSearchText] = useState("");
   const [loadingMore, setLoadingMore] = useState(false);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<number | null>(null);
 
@@ -536,6 +545,7 @@ export function ClientDetailModal({
         setPastAppts(past.content);
         setPastPage(0);
         setPastTotalPages(past.totalPages);
+        setPastTotal(past.totalElements);
         setApptsLoaded(true);
       } catch (e) {
         if (!cancelled) setApptsError(translateApiError(e, t, "femme.clients.historyLoadError"));
@@ -560,6 +570,7 @@ export function ClientDetailModal({
         setInvoices(inv.content);
         setInvoicePage(0);
         setInvoiceTotalPages(inv.totalPages);
+        setInvoiceTotal(inv.totalElements);
         setInvLoaded(true);
       } catch (e) {
         if (!cancelled) setInvError(translateApiError(e, t, "femme.clients.historyLoadError"));
@@ -572,13 +583,16 @@ export function ClientDetailModal({
     };
   }, [tab, invLoaded, id, clientIdNum, t]);
 
-  async function loadMorePastAppointments() {
+  /** HU-140: a page of past appointments replaces the one on screen. */
+  async function goToPastPage(page: number, size = pastSize) {
     setLoadingMore(true);
     try {
-      const past = await listClientAppointmentHistory(clientIdNum, pastPage + 1, HISTORY_PAGE_SIZE);
-      setPastAppts((prev) => [...prev, ...past.content]);
-      setPastPage(pastPage + 1);
+      const past = await listClientAppointmentHistory(clientIdNum, page, size);
+      setPastAppts(past.content);
+      setPastPage(page);
+      setPastSize(size);
       setPastTotalPages(past.totalPages);
+      setPastTotal(past.totalElements);
     } catch (e) {
       setApptsError(translateApiError(e, t, "femme.clients.historyLoadError"));
     } finally {
@@ -586,17 +600,31 @@ export function ClientDetailModal({
     }
   }
 
-  async function loadMoreInvoices() {
+  /** HU-140: a page of invoices, for the state chip and number given (any change of filter starts at page 1). */
+  async function goToInvoicePage(
+    page: number,
+    opts: { size?: number; state?: "" | "APPROVED" | "VOIDED"; query?: string } = {},
+  ) {
+    const size = opts.size ?? invoiceSize;
+    const state = opts.state ?? invoiceState;
+    const query = opts.query ?? invoiceQuery;
     setLoadingMore(true);
     try {
       const inv = await listInvoicesPaged({
         clientId: clientIdNum,
-        page: invoicePage + 1,
-        size: HISTORY_PAGE_SIZE,
+        page,
+        size,
+        status: state || undefined,
+        q: query.trim() || undefined,
       });
-      setInvoices((prev) => [...prev, ...inv.content]);
-      setInvoicePage(invoicePage + 1);
+      setInvoices(inv.content);
+      setInvoicePage(page);
+      setInvoiceSize(size);
+      setInvoiceState(state);
+      setInvoiceQuery(query);
       setInvoiceTotalPages(inv.totalPages);
+      setInvoiceTotal(inv.totalElements);
+      setInvError(null);
     } catch (e) {
       setInvError(translateApiError(e, t, "femme.clients.historyLoadError"));
     } finally {
@@ -948,20 +976,16 @@ export function ClientDetailModal({
                     ))}
                   </ul>
                 )}
-                {pastPage + 1 < pastTotalPages ? (
-                  <div className="flex justify-center py-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="min-h-11"
-                      disabled={loadingMore}
-                      data-testid="client-appointments-more"
-                      onClick={() => void loadMorePastAppointments()}
-                    >
-                      {loadingMore ? t("femme.clients.loading") : t("femme.clients.historyMore")}
-                    </Button>
-                  </div>
-                ) : null}
+                <ClientListPager
+                  testId="client-appointments-pager"
+                  page={pastPage}
+                  pageSize={pastSize}
+                  totalElements={pastTotal}
+                  totalPages={pastTotalPages}
+                  busy={loadingMore}
+                  onPage={(p) => void goToPastPage(p)}
+                  onPageSize={(sz) => void goToPastPage(0, sz)}
+                />
               </Card>
             ) : null}
           </div>
@@ -980,11 +1004,62 @@ export function ClientDetailModal({
                 <Text>{t("femme.clients.loading")}</Text>
               </div>
             ) : null}
+            {invLoaded && !invError && (invoiceTotal > 0 || invoiceState !== "" || invoiceQuery !== "") ? (
+              <div className="flex flex-col gap-3" data-testid="client-invoices-filters">
+                <form
+                  className="flex flex-wrap items-center gap-2"
+                  role="search"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void goToInvoicePage(0, { query: invoiceSearchText });
+                  }}
+                >
+                  <Input
+                    value={invoiceSearchText}
+                    onChange={(e) => setInvoiceSearchText(e.target.value)}
+                    placeholder={t("femme.clients.invoiceSearchPlaceholder")}
+                    aria-label={t("femme.clients.invoiceSearchPlaceholder")}
+                    data-testid="client-invoices-search"
+                    className="min-w-0 flex-1 basis-56"
+                  />
+                  <Button type="submit" variant="secondary" className="min-h-11" data-testid="client-invoices-search-submit">
+                    {t("femme.clients.invoiceSearchSubmit")}
+                  </Button>
+                </form>
+                <div role="group" aria-label={t("femme.billing.history.filterStatus")} className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      ["", t("femme.billing.history.filterStatusAll")],
+                      ["APPROVED", t("femme.billing.state.issued")],
+                      ["VOIDED", t("femme.billing.history.statusVoided")],
+                    ] as const
+                  ).map(([value, label]) => {
+                    const active = invoiceState === value;
+                    return (
+                      <button
+                        key={value || "all"}
+                        type="button"
+                        aria-pressed={active}
+                        data-testid={`client-invoices-state-${value || "all"}`}
+                        onClick={() => void goToInvoicePage(0, { state: value })}
+                        className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${
+                          active ? "border-primary bg-primary-lt text-primary" : "border-line bg-surface text-ink hover:bg-bg"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
             {invLoaded && !invError ? (
               <Card className="px-4 py-2" data-testid="client-invoices">
                 {invoices.length === 0 ? (
                   <Text variant="muted" className="py-3" data-testid="client-invoices-empty">
-                    {t("femme.clients.noInvoices")}
+                    {invoiceState !== "" || invoiceQuery !== ""
+                      ? t("femme.clients.noInvoicesMatch")
+                      : t("femme.clients.noInvoices")}
                   </Text>
                 ) : (
                   <ul className="flex flex-col" role="list">
@@ -1014,20 +1089,16 @@ export function ClientDetailModal({
                     ))}
                   </ul>
                 )}
-                {invoicePage + 1 < invoiceTotalPages ? (
-                  <div className="flex justify-center py-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="min-h-11"
-                      disabled={loadingMore}
-                      data-testid="client-invoices-more"
-                      onClick={() => void loadMoreInvoices()}
-                    >
-                      {loadingMore ? t("femme.clients.loading") : t("femme.clients.historyMore")}
-                    </Button>
-                  </div>
-                ) : null}
+                <ClientListPager
+                  testId="client-invoices-pager"
+                  page={invoicePage}
+                  pageSize={invoiceSize}
+                  totalElements={invoiceTotal}
+                  totalPages={invoiceTotalPages}
+                  busy={loadingMore}
+                  onPage={(p) => void goToInvoicePage(p)}
+                  onPageSize={(sz) => void goToInvoicePage(0, { size: sz })}
+                />
               </Card>
             ) : null}
           </div>

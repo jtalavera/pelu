@@ -275,10 +275,10 @@ test.describe("Issue #59 · Tables 1 & 2 — Client appointments & invoices", ()
     // HU-70: appointments live in their own "Appointments" tab (no more "History" tab).
     await page.getByRole("tab", { name: "Appointments" }).click();
 
-    // Redesign: one compact list (next appointment highlighted, past ones below) with a
-    // "Show more" button instead of a rows-per-page selector; with 0 records only the empty state.
+    // One compact list (next appointment highlighted, past ones below), paged (HU-140); with 0 records only
+    // the empty state and no pager.
     await expect(page.getByTestId("client-appointments-empty")).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByTestId("client-appointments-more")).toHaveCount(0);
+    await expect(page.getByTestId("client-appointments-pager")).toHaveCount(0);
   });
 
   test("#59-T2-1 · Client invoices section shows pagination controls after issuing invoice", async ({
@@ -297,12 +297,11 @@ test.describe("Issue #59 · Tables 1 & 2 — Client appointments & invoices", ()
     // HU-70: invoices live in their own "Invoices" tab.
     await page.getByRole("tab", { name: "Invoices" }).click();
 
-    // Redesign: compact rows with a "Show more" button (10 per load) instead of a pager.
+    // Compact rows, paged like every other table (HU-140): rows per page, the range and the pager.
     await expect(page.getByTestId("client-invoice-item").first()).toBeVisible({ timeout: 30_000 });
-    // (HU-137: la lista de clientes de atrás sí tiene su paginación; se mira solo dentro de la ventana.)
-    await expect(page.getByRole("dialog").getByLabel("Rows per page:")).toHaveCount(0);
-    // A single invoice fits the first load: nothing more to fetch.
-    await expect(page.getByTestId("client-invoices-more")).toHaveCount(0);
+    await expect(page.getByTestId("client-invoices-pager").getByLabel("Rows per page:")).toBeVisible();
+    // A single invoice fits the first page.
+    await expect(page.getByTestId("client-invoices-pager-range")).toHaveText("1–1 of 1");
   });
 
   test("#59-T2-2 · Client invoices 6-month window — older invoice not returned", async ({
@@ -328,7 +327,7 @@ test.describe("Issue #59 · Tables 1 & 2 — Client appointments & invoices", ()
     });
   });
 
-  test("#59-T1-2 & T2-3 · Show more appends the next page of invoices", async ({
+  test("#59-T1-2 & T2-3 · the next page of invoices replaces the first (HU-140)", async ({
     page,
     request,
   }) => {
@@ -344,16 +343,16 @@ test.describe("Issue #59 · Tables 1 & 2 — Client appointments & invoices", ()
     // HU-70: invoices live in their own "Invoices" tab.
     await page.getByRole("tab", { name: "Invoices" }).click();
 
-    // 11 invoices: the first load brings 10 and "Show more" appends the remaining one.
+    // 11 invoices: the first page has 10 and «Next» shows the remaining one.
     for (let i = 0; i < 10; i++) await seedApiInvoice(request, token, seed.serviceId, client.id);
     await page.reload();
     await page.getByRole("tab", { name: "Invoices" }).click();
     const items = page.getByTestId("client-invoice-item");
     await expect(items).toHaveCount(10, { timeout: 30_000 });
-    const more = page.getByTestId("client-invoices-more");
-    await expect(more).toBeVisible();
-    await more.click();
-    await expect(items).toHaveCount(11, { timeout: 10_000 });
-    await expect(more).toHaveCount(0);
+    const range = page.getByTestId("client-invoices-pager-range");
+    await expect(range).toHaveText("1–10 of 11");
+    await page.getByTestId("client-invoices-pager").getByRole("button", { name: "Next" }).click();
+    await expect(range).toHaveText("11–11 of 11");
+    await expect(items).toHaveCount(1, { timeout: 10_000 });
   });
 });
