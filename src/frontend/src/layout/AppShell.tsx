@@ -13,7 +13,7 @@ import { TechnicalChargeGateHost } from "../components/TechnicalChargeGateHost";
 import { useMe } from "../hooks/useMe";
 import { useTenantSkin } from "../hooks/useTenantSkin";
 import { useMediaQuery } from "../hooks/useMediaQuery";
-import { useTruncatedTextTitles } from "../hooks/useTruncatedTextTitles";
+import { useTruncatedTextTooltip } from "../hooks/useTruncatedTextTooltip";
 import { endSession, isPinSession, signedOutPath } from "../auth/sharedDevice";
 import { UserProfileModal } from "../components/UserProfileModal";
 import { useTourContext } from "../tour/TourContext";
@@ -407,8 +407,8 @@ function AppShellInner() {
   const assistantDocked = useAssistantDocked();
   useIdleLogout(true, () => logout("idle"), pinMode ? PIN_SESSION_IDLE_MS : undefined);
 
-  // HU-138: names cut with «…» show in full when the pointer rests on them.
-  useTruncatedTextTitles();
+  // HU-141: names cut with «…» are underlined and show in full in a bubble (long press on touch screens).
+  useTruncatedTextTooltip();
 
   // HU-65: signing out of Stock signs out of Femme too (broadcast by /login?reason=stock_logout).
   useEffect(() => onBroadcastLogout(() => logout("stock_logout")), []);

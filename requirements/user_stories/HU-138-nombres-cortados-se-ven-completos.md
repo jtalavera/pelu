@@ -11,6 +11,6 @@
 
 ## Notas técnicas
 
-- Un solo comportamiento para toda la app (`useTruncatedTextTitles`, montado en `AppShell`): al pasar el mouse busca el elemento que corta el texto y, solo si no entra, le pone un `title` con el texto completo. No hay que marcar cada celda.
-- Es el aviso nativo del navegador. Si más adelante se quiere uno con el estilo de la app (y que funcione al tocar en el celular), conviene sumar un componente `TruncatedText` al design system; queda como propuesta.
-- Prueba: `e2e/tests/hu-138-nombres-cortados-se-ven-completos.spec.ts` + unit `useTruncatedTextTitles.test.tsx`.
+- Un solo comportamiento para toda la app, montado en `AppShell`: al pasar el mouse busca el elemento que corta el texto y, solo si no entra, muestra el texto completo. No hay que marcar cada celda.
+- **HU-141** reemplazó el tooltip nativo del navegador (`title`) por una burbuja propia, con subrayado punteado y hoja inferior en celular; el hook pasó a llamarse `useTruncatedTextTooltip`. Los criterios de esta historia siguen valiendo igual, y el aviso escrito a mano (AC4) sigue siendo el `title` nativo del elemento.
+- Prueba: `e2e/tests/hu-138-nombres-cortados-se-ven-completos.spec.ts` + unit `useTruncatedTextTooltip.test.tsx`.

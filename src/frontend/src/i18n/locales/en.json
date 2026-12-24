@@ -6208,6 +6208,10 @@
         "historyColAmount": "Amount"
       }
     },
+    "truncatedText": {
+      "caption": "Full text",
+      "close": "Close"
+    },
     "tour": {
       "bookingSettings": {
         "accepting": {
