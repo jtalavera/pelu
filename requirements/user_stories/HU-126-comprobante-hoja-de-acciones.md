@@ -12,6 +12,8 @@
 
 ## Criterios de aceptación
 
+> **HU-143** reemplazó los criterios 1 y 3 (la hoja con la lista y «‹ Más acciones») por el botón «Más acciones ▾» con menú pegado; la hoja de cada opción (2, 4, 5, 6, 7) sigue igual, sin el alto mínimo de 26 rem.
+
 1. **«⋯» abre la hoja «Más acciones»** (ya no un menú flotante): cada opción es una fila de 44 px o más con icono, nombre y **una línea** que explica qué hace. Las acciones peligrosas (Anular, Cancelar en SIFEN) van al final, en rojo, después de un separador.
 2. **El velo cubre todo el diálogo, borde incluido**, y la hoja sube desde abajo hasta ocupar al menos 26 rem (o todo el diálogo si es más bajo), sin pasar del 85 %.
 3. **Elegir una opción cambia la misma hoja:** el título y la ✕ van en una sola fila y «‹ Más acciones» vuelve a la lista sin perder nada. Solo hay una hoja a la vez.

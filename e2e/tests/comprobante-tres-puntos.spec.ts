@@ -11,13 +11,14 @@ import { loginAsDemo } from "../fixtures/auth";
 import { goToInvoiceHistory, searchInvoiceHistory } from "../fixtures/billing";
 
 /**
- * Detalle del comprobante: «Más acciones» es el «⋯» redondo, igual que en la ficha de servicio y en el
- * detalle del turno; va al final (derecha) de la fila «Cerrar · Compartir · ⋯» y conserva su menú.
+ * Detalle del comprobante: «Más acciones ▾» (HU-143, que reemplaza al «⋯» redondo) va al final
+ * (derecha) de la fila «Cerrar · Compartir · Más acciones ▾», con el mismo alto que «Cerrar», y conserva
+ * su menú.
  */
 test.describe.configure({ mode: "serial" });
 
-test.describe("Detalle del comprobante · «⋯» en lugar de «Más acciones»", () => {
-  test("el menú es un «⋯» de 44 px a la derecha de la fila, con el mismo alto que «Cerrar», y abre sus opciones", async ({
+test.describe("Detalle del comprobante · botón «Más acciones ▾»", () => {
+  test("el menú es el botón «Más acciones ▾» de 44 px a la derecha de la fila, con el mismo alto que «Cerrar», y abre sus opciones", async ({
     page,
     request,
   }) => {
@@ -50,15 +51,15 @@ test.describe("Detalle del comprobante · «⋯» en lugar de «Más acciones»"
     const more = dialog.getByTestId("invoice-more-actions-button");
     await expect(more).toBeVisible({ timeout: 20_000 });
 
-    // A round «⋯», still named «More actions» for assistive tech.
-    await expect(more).toHaveText("⋯");
-    await expect(more).toHaveAccessibleName(/more actions/i);
+    // A button that says what it does (no bare «⋯»), 44 px tall like «Close».
+    await expect(more).toContainText("More actions");
+    await expect(more).not.toHaveText("⋯");
+    await expect(more).toHaveAttribute("aria-haspopup", "menu");
     const close = dialog.getByRole("button", { name: /^Close/ }).last();
     const [m, c] = await Promise.all([more.boundingBox(), close.boundingBox()]);
-    expect(Math.round(m!.width)).toBe(44);
     expect(Math.round(m!.height)).toBe(44);
     expect(Math.round(c!.height)).toBe(44);
-    // Same row, «Cerrar» on the left and «⋯» on the right.
+    // Same row, «Cerrar» on the left and «Más acciones ▾» on the right.
     expect(Math.abs(m!.y - c!.y)).toBeLessThan(3);
     expect(c!.x).toBeLessThan(m!.x);
     const dlg = (await dialog.boundingBox())!;

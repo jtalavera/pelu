@@ -22,6 +22,12 @@ export type FloatingDropdownProps = {
    * to the trigger width.
    */
   width?: number;
+  /**
+   * Which edge of the anchor the panel lines up with: `start` (default) the left edge, `end` the right
+   * edge (for triggers at the right end of a row, so the panel opens towards the inside). Either way the
+   * panel is kept inside the viewport horizontally.
+   */
+  align?: "start" | "end";
   children: ReactNode;
 };
 
@@ -58,7 +64,7 @@ export type FloatingDropdownProps = {
 const GAP = 4;
 
 export const FloatingDropdown = forwardRef<HTMLDivElement, FloatingDropdownProps>(
-  function FloatingDropdown({ anchorRef, open, width: fixedWidth, children }, ref) {
+  function FloatingDropdown({ anchorRef, open, width: fixedWidth, align = "start", children }, ref) {
     const panelRef = useRef<HTMLDivElement | null>(null);
     const [anchorRect, setAnchorRect] = useState<{
       top: number;
@@ -128,6 +134,10 @@ export const FloatingDropdown = forwardRef<HTMLDivElement, FloatingDropdownProps
       top = flippedTop >= GAP ? flippedTop : Math.max(GAP, viewportHeight - panelHeight - GAP);
     }
 
+    // Keep the panel inside the viewport sideways too (a trigger near the right edge of a phone).
+    const idealLeft = align === "end" ? anchorRect.left + anchorRect.width - width : anchorRect.left;
+    const left = Math.max(GAP, Math.min(idealLeft, window.innerWidth - width - GAP));
+
     return createPortal(
       <div
         ref={(node) => {
@@ -138,7 +148,7 @@ export const FloatingDropdown = forwardRef<HTMLDivElement, FloatingDropdownProps
         style={{
           position: "fixed",
           top,
-          left: anchorRect.left,
+          left,
           width,
           // 1100 keeps the panel above modals (z-[1000]) and drawers.
           zIndex: 1100,
