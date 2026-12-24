@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { Heading } from "@design-system";
 import CatalogItemsPage from "./CatalogItemsPage";
 import ProfessionalsPage from "./ProfessionalsPage";
-import { TechnicalTemplatesSection } from "../components/TechnicalTemplatesSection";
+import { TechnicalTemplatesSection, useTechnicalTemplates } from "../components/TechnicalTemplatesSection";
 
 export type CatalogView = "services" | "products" | "professionals";
 
@@ -24,6 +24,8 @@ export default function CatalogPage() {
   const [params, setParams] = useSearchParams();
   const view = parseView(params.get("view"));
   const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
+  // HU-136: loaded here so the services list waits for it and draws together with the strip.
+  const templates = useTechnicalTemplates(view === "services");
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
@@ -63,7 +65,8 @@ export default function CatalogPage() {
           key="services"
           kind="SERVICE"
           actionsSlot={actionsSlot}
-          afterFilters={<TechnicalTemplatesSection />}
+          afterFilters={<TechnicalTemplatesSection data={templates} />}
+          extrasReady={templates.ready}
         />
       )}
       {view === "products" && <CatalogItemsPage key="products" kind="PRODUCT" actionsSlot={actionsSlot} />}

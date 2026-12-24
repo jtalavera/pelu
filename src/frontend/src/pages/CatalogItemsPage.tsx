@@ -109,12 +109,15 @@ export default function CatalogItemsPage({
   kind,
   actionsSlot,
   afterFilters,
+  extrasReady = true,
 }: {
   kind: ItemKind;
   /** Header slot of the Catalog screen: the "+ New" button and the "⋯" menu render into it. */
   actionsSlot?: HTMLElement | null;
   /** Shown between the search/category filters and the list (HU-134: the technical-record strip). */
   afterFilters?: ReactNode;
+  /** HU-136: false while what `afterFilters` shows is still loading; the screen waits so everything draws together. */
+  extrasReady?: boolean;
 }) {
   const { t: translate } = useTranslation();
   const isProduct = kind === "PRODUCT";
@@ -645,7 +648,7 @@ export default function CatalogItemsPage({
   );
 
   // One spinner for the first draw: the lists of the page, the first page of the services and the commission %.
-  if (loading || !flagsReady || !commissionsLoaded || (!svcPageData && !error)) {
+  if (loading || !flagsReady || !commissionsLoaded || !extrasReady || (!svcPageData && !error)) {
     return (
       <div style={{ display: "flex", minHeight: "40vh", alignItems: "center", justifyContent: "center", gap: 12 }}>
         <Spinner size="lg" />

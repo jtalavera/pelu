@@ -8,7 +8,7 @@ import {
   type TechnicalTemplateName,
   type TechnicalTemplatesView,
 } from "../api/technicalRecord";
-import { useFeatureFlag } from "../hooks/useFeatureFlags";
+import { useFeatureFlag, useFeatureFlagsReady } from "../hooks/useFeatureFlags";
 import { ACTION_BUTTON } from "./actionButtons";
 
 /**
@@ -20,30 +20,28 @@ import { ACTION_BUTTON } from "./actionButtons";
  * HU-134: a strip always in sight above the services list says how many categories have a template and opens
  * a dialog («Asignar plantillas») with the categories, the suggestions and the warning switch.
  */
-export function TechnicalTemplatesSection() {
-  const { t } = useTranslation();
-  const enabled = useFeatureFlag("TECHNICAL_RECORD");
+/**
+ * HU-136: the templates are loaded by the screen that hosts the strip (Catálogo › Servicios), BEFORE it draws,
+ * so the strip and the list appear together instead of the strip popping in after the list.
+ * `active` = the screen that shows the strip is the one open; `ready` = nothing is left to wait for
+ * (flags known and, with the feature on, the data answered — or failed, which is never an error there).
+ */
+export function useTechnicalTemplates(active: boolean) {
+  const flag = useFeatureFlag("TECHNICAL_RECORD");
+  const flagsReady = useFeatureFlagsReady();
+  const enabled = flag && active;
   const [view, setView] = useState<TechnicalTemplatesView | null>(null);
-  const [choice, setChoice] = useState<Record<number, TechnicalTemplateName | "">>({});
-  const [warn, setWarn] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
-
-  const apply = useCallback((v: TechnicalTemplatesView) => {
-    setView(v);
-    setChoice(Object.fromEntries(v.categories.map((c) => [c.id, c.template ?? ""])));
-    setWarn(v.warnBeforeCharge);
-  }, []);
 
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
     getTechnicalTemplates()
       .then((v) => {
-        if (!cancelled) apply(v);
+        if (!cancelled) {
+          setView(v);
+          setFailed(false);
+        }
       })
       .catch(() => {
         if (!cancelled) setFailed(true); // informational: never an error on the catalog
@@ -51,11 +49,44 @@ export function TechnicalTemplatesSection() {
     return () => {
       cancelled = true;
     };
-  }, [enabled, apply]);
+  }, [enabled]);
 
-  if (!enabled || failed) return null;
-  // Same height as the strip, so the list below does not jump down when the data arrives.
-  if (!view) return <div className="min-h-[76px]" aria-hidden="true" data-testid="technical-templates-loading" />;
+  const ready = !active || (flagsReady && (!flag || view !== null || failed));
+  return { enabled, view, setView, failed, ready };
+}
+
+export type TechnicalTemplatesData = ReturnType<typeof useTechnicalTemplates>;
+
+export function TechnicalTemplatesSection({ data }: { data: TechnicalTemplatesData }) {
+  const { t } = useTranslation();
+  const { enabled, view, setView, failed } = data;
+  const [choice, setChoice] = useState<Record<number, TechnicalTemplateName | "">>(() =>
+    view ? Object.fromEntries(view.categories.map((c) => [c.id, c.template ?? ""])) : {},
+  );
+  const [warn, setWarn] = useState(view?.warnBeforeCharge ?? false);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  const apply = useCallback(
+    (v: TechnicalTemplatesView) => {
+      setView(v);
+      setChoice(Object.fromEntries(v.categories.map((c) => [c.id, c.template ?? ""])));
+      setWarn(v.warnBeforeCharge);
+    },
+    [setView],
+  );
+
+  // The data arrives from the screen (first load, or a later refresh): the form starts from it.
+  useEffect(() => {
+    if (view) {
+      setChoice(Object.fromEntries(view.categories.map((c) => [c.id, c.template ?? ""])));
+      setWarn(view.warnBeforeCharge);
+    }
+  }, [view]);
+
+  if (!enabled || failed || !view) return null;
 
   const changed =
     warn !== view.warnBeforeCharge || view.categories.some((c) => (choice[c.id] ?? "") !== (c.template ?? ""));
