@@ -69,12 +69,20 @@ test("AC4 · el formulario de un cierre no pide motivo; el de una ausencia sí",
   await page.goto("/app/settings/time-off");
 
   await page.getByTestId("time-off-new-closure").click();
+  await expect(page.getByTestId("time-off-form").getByLabel("Reason")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await page.getByTestId("time-off-new-absence").click();
+  await expect(page.getByTestId("time-off-form").getByLabel("Reason")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // From the calendar the same form switches between both: the reason goes away with «Whole salon».
+  await page.goto("/app/calendar");
+  await page.getByTestId("calendar-block-time").click();
   const form = page.getByTestId("time-off-form");
-  await expect(form.getByLabel("Reason")).toHaveCount(0);
-  // Switching what it applies to brings the reason back for an absence…
-  await form.getByLabel("Applies to").selectOption("absence");
   await expect(form.getByLabel("Reason")).toBeVisible();
-  // …and takes it away again for the whole salon.
   await form.getByLabel("Applies to").selectOption("closure");
   await expect(form.getByLabel("Reason")).toHaveCount(0);
+  await form.getByLabel("Applies to").selectOption("absence");
+  await expect(form.getByLabel("Reason")).toBeVisible();
 });
