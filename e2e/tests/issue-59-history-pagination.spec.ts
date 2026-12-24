@@ -299,7 +299,8 @@ test.describe("Issue #59 · Tables 1 & 2 — Client appointments & invoices", ()
 
     // Redesign: compact rows with a "Show more" button (10 per load) instead of a pager.
     await expect(page.getByTestId("client-invoice-item").first()).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByLabel("Rows per page:")).toHaveCount(0);
+    // (HU-137: la lista de clientes de atrás sí tiene su paginación; se mira solo dentro de la ventana.)
+    await expect(page.getByRole("dialog").getByLabel("Rows per page:")).toHaveCount(0);
     // A single invoice fits the first load: nothing more to fetch.
     await expect(page.getByTestId("client-invoices-more")).toHaveCount(0);
   });

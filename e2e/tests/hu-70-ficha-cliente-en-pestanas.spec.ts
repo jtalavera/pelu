@@ -110,18 +110,18 @@ test.describe("HU-70 · Ficha de la cliente en pestañas", () => {
     await loginAsDemo(page);
     await page.goto(`/app/clients/${client.id}`);
     await page.getByRole("tab", { name: "Appointments" }).click();
-    await expect(page).toHaveURL(new RegExp(`/app/clients/${client.id}\\?tab=appointments$`));
+    await expect(page).toHaveURL(new RegExp(`/app/clients\\?cliente=${client.id}&tab=appointments$`));
     await page.reload();
     await expect(page.getByRole("tab", { name: "Appointments" })).toHaveAttribute("aria-selected", "true");
 
     await page.getByRole("tab", { name: "Invoices" }).click();
-    await expect(page).toHaveURL(/\?tab=invoices$/);
+    await expect(page).toHaveURL(/&tab=invoices$/);
     await page.goBack();
-    await expect(page).toHaveURL(/\?tab=appointments$/);
+    await expect(page).toHaveURL(/&tab=appointments$/);
     await expect(page.getByRole("tab", { name: "Appointments" })).toHaveAttribute("aria-selected", "true");
 
     await page.getByRole("tab", { name: "Details" }).click();
-    await expect(page).toHaveURL(new RegExp(`/app/clients/${client.id}$`));
+    await expect(page).toHaveURL(new RegExp(`/app/clients\\?cliente=${client.id}$`));
 
     await page.goto(`/app/clients/${client.id}?tab=sheet`);
     await expect(page.getByRole("tab", { name: "Technical sheet" })).toHaveAttribute("aria-selected", "true");
@@ -167,8 +167,11 @@ test.describe("HU-70 · Ficha de la cliente en pestañas", () => {
     const client = await seedClient(page);
     await loginAsDemo(page);
     await page.goto(`/app/clients/${client.id}`);
-    await page.getByRole("button", { name: "Start guided tour" }).click();
-    await page.getByRole("button", { name: /next/i }).first().click();
+    // HU-137: el recorrido es el de la ventana (la lista de atrás cede el suyo mientras está abierta).
+    await expect(page.getByTestId("client-active-switch")).toBeAttached({ timeout: 25_000 });
+    await page.getByTestId("client-window-tour").click();
+    // La lista de atrás también tiene un «Next» (paginación): se toca el del recorrido.
+    await page.getByRole("button", { name: /Next \(1 of/ }).click();
     await expect(
       page.getByText(/Technical sheet with notes and color formula/).first(),
     ).toBeVisible();

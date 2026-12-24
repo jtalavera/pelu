@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "../test/renderWithTour";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter } from "react-router-dom";
 import { I18nextProvider } from "react-i18next";
 import { ThemeProvider } from "@design-system";
 import i18n from "../i18n";
-import ClientDetailPage from "./ClientDetailPage";
+import { ClientDetailModal } from "./ClientDetailPage";
 
 const femmeJson = vi.fn();
 const femmePutJson = vi.fn();
@@ -27,22 +27,18 @@ const sampleClient = {
   visitCount: 3,
 };
 
+const onClose = vi.fn();
+const onDone = vi.fn();
+
+/** HU-137: the detail is a window over the list; `search` is the query string of the screen behind it. */
 function renderPage(clientId = "1", search = "") {
   return render(
-    <MemoryRouter initialEntries={[`/app/clients/${clientId}${search}`]}>
-      <Routes>
-        <Route
-          path="/app/clients/:id"
-          element={
-            <I18nextProvider i18n={i18n}>
-              <ThemeProvider>
-                <ClientDetailPage />
-              </ThemeProvider>
-            </I18nextProvider>
-          }
-        />
-        <Route path="/app/clients" element={<div>Clients list</div>} />
-      </Routes>
+    <MemoryRouter initialEntries={[`/app/clients${search}`]}>
+      <I18nextProvider i18n={i18n}>
+        <ThemeProvider>
+          <ClientDetailModal clientId={clientId} onClose={onClose} onDone={onDone} />
+        </ThemeProvider>
+      </I18nextProvider>
     </MemoryRouter>,
   );
 }
@@ -118,13 +114,15 @@ function defaultFemmeJsonImpl(url: unknown) {
   return Promise.reject(new Error(`unmocked: ${s}`));
 }
 
-describe("ClientDetailPage", () => {
+describe("ClientDetailModal", () => {
   beforeEach(() => {
     void i18n.changeLanguage("en");
     femmeJson.mockReset();
     femmeJson.mockImplementation(defaultFemmeJsonImpl);
     femmePutJson.mockReset();
     femmePostJson.mockReset();
+    onClose.mockReset();
+    onDone.mockReset();
   });
 
   afterEach(() => {
@@ -251,7 +249,7 @@ describe("ClientDetailPage", () => {
     expect(femmePutJson).not.toHaveBeenCalled();
   });
 
-  it("saving closes the form and returns to the list with the success notice", async () => {
+  it("saving reports «updated» so the window closes and the screen behind shows the notice", async () => {
     femmePutJson.mockResolvedValue({ ...sampleClient, fullName: "Ana Updated" });
     renderPage();
     await openDataTab();
@@ -260,10 +258,10 @@ describe("ClientDetailPage", () => {
     await userEvent.type(nameInput, "Ana Updated");
     await userEvent.click(screen.getByRole("button", { name: /^save$/i }));
     await waitFor(() => expect(femmePutJson).toHaveBeenCalled());
-    expect(await screen.findByText("Clients list")).toBeTruthy();
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith("updated"));
   });
 
-  it("the Active switch in the header deactivates (after confirming) and returns to the list", async () => {
+  it("the Active switch in the header deactivates (after confirming) and reports «deactivated»", async () => {
     femmePostJson.mockResolvedValue({ ...sampleClient, active: false });
     renderPage();
     await screen.findByRole("heading", { name: /Ana García/i });
@@ -273,12 +271,12 @@ describe("ClientDetailPage", () => {
     // Available from any tab, not only Details.
     await userEvent.click(screen.getByRole("tab", { name: "Technical sheet" }));
     await userEvent.click(sw);
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("dialog", { name: /deactivate client/i });
     await userEvent.click(within(dialog).getByRole("button", { name: /^deactivate$/i }));
     await waitFor(() =>
       expect(femmePostJson).toHaveBeenCalledWith("/api/clients/1/deactivate", {}),
     );
-    expect(await screen.findByText("Clients list")).toBeTruthy();
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith("deactivated"));
   });
 
   it("there is no red deactivate link inside the Details form anymore", async () => {
@@ -305,7 +303,31 @@ describe("ClientDetailPage", () => {
     await waitFor(() =>
       expect(femmePostJson).toHaveBeenCalledWith("/api/clients/1/activate", {}),
     );
-    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith("activated"));
+    expect(screen.queryByRole("dialog", { name: /deactivate/i })).toBeNull();
+  });
+
+  it("HU-137: closing without edits closes at once; with unsaved edits it asks first", async () => {
+    renderPage();
+    await openDataTab();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Discard the changes?")).toBeNull();
+
+    onClose.mockReset();
+    const nameInput = screen.getByLabelText(/full name/i);
+    await userEvent.type(nameInput, " X");
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(await screen.findByText("Discard the changes?")).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(screen.queryByText("Discard the changes?")).toBeNull();
+    expect((screen.getByLabelText(/full name/i) as HTMLInputElement).value).toBe("Ana García X");
+
+    await userEvent.click(screen.getByTestId("client-edit-cancel"));
+    await userEvent.click(await screen.findByRole("button", { name: "Discard and close" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("five tabs in order: Details (default), Appointments, Invoices, Technical sheet, History", async () => {
@@ -501,10 +523,11 @@ describe("ClientDetailPage", () => {
     expect(await screen.findByTestId("client-radiography-empty")).toBeTruthy();
   });
 
-  it("navigates back to client list when back button clicked", async () => {
+  it("HU-137: the × of the window asks the screen behind to close it (there is no «back to clients» button anymore)", async () => {
     renderPage();
     await screen.findByRole("heading", { name: /Ana García/i });
-    await userEvent.click(screen.getByRole("button", { name: /back to clients/i }));
-    expect(await screen.findByText("Clients list")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /back to clients/i })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

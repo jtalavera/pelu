@@ -44,7 +44,8 @@ test.describe("RT-09 · tours de la ficha técnica, el consentimiento y las soli
     await loginAsDemo(page);
     await page.goto(`/app/clients/${client.id}`);
     await expect(page.locator("[data-tour='client-detail-whatsapp']")).toBeVisible();
-    await page.getByRole("button", { name: "Start guided tour" }).click();
+    // HU-137: la ficha es una ventana; su «?» propio arranca el recorrido (el flotante queda bajo el fondo).
+    await page.getByTestId("client-window-tour").click();
     for (let i = 0; i < 6; i++) {
       const tip = page.locator("[role='alertdialog']").first();
       if (await tip.filter({ hasText: "WhatsApp consent" }).isVisible().catch(() => false)) return;

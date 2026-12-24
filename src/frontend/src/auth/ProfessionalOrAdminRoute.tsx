@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Navigate, useParams } from "react-router-dom";
+import { Navigate, useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Spinner } from "@design-system";
 import { useMe } from "../hooks/useMe";
@@ -31,4 +31,18 @@ export function ProfessionalOrAdminRoute({
 export function RedirectToTechnicalSheet() {
   const { id } = useParams();
   return <Navigate to={`/app/clients/${id ?? ""}/technical-sheet`} replace />;
+}
+
+/**
+ * HU-137: the client detail is a window over the list. The old address `/app/clients/:id[?tab=…]` (links, tours,
+ * bookmarks) opens the list with that window already open.
+ */
+export function RedirectToClientWindow() {
+  const { id } = useParams();
+  const { search } = useLocation();
+  const params = new URLSearchParams({ cliente: id ?? "" });
+  new URLSearchParams(search).forEach((value, key) => {
+    if (key !== "cliente") params.set(key, value);
+  });
+  return <Navigate to={`/app/clients?${params.toString()}`} replace />;
 }

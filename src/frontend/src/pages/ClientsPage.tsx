@@ -54,6 +54,11 @@ import { validateRuc } from "../lib/validateRuc";
 import { useFeatureFlag } from "../hooks/useFeatureFlags";
 import { useTour } from "../tour/useTour";
 import { clientsSteps } from "../tour/steps/clients";
+import {
+  ClientDetailHost,
+  useClientWindowOpen,
+  useOpenClientDetail,
+} from "../components/ClientDetailHost";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -140,7 +145,9 @@ export default function ClientsPage() {
   const whatsappFlag = useFeatureFlag("WHATSAPP_REMINDERS");
   const bookingFlag = useFeatureFlag("ONLINE_BOOKING");
   const whatsappChannel = whatsappFlag && bookingFlag;
-  useTour("clients", clientsSteps, undefined, guidedTourEnabled);
+  // The client window brings its own tour (HU-137): this one waits while it is open.
+  const clientWindowOpen = useClientWindowOpen();
+  useTour("clients", clientsSteps, undefined, guidedTourEnabled && !clientWindowOpen);
   const navigate = useNavigate();
   const location = useLocation();
   const locale = getDateLocale(i18n);
@@ -226,6 +233,7 @@ export default function ClientsPage() {
   }, [filter, listQuery, page, pageSize, reloadTick, loadPage]);
 
   const reload = useCallback(() => setReloadTick((n) => n + 1), []);
+  const openClient = useOpenClientDetail();
 
   // The duplicates radar is a side call: if it fails the list still works (no chip, no pill).
   useEffect(() => {
@@ -628,12 +636,12 @@ export default function ClientsPage() {
                 aria-label={t("femme.clients.openClient", { name: client.fullName })}
                 data-testid={`client-row-${client.id}`}
                 data-active={client.active ? "true" : "false"}
-                onClick={() => navigate(`/app/clients/${client.id}`)}
+                onClick={() => openClient(client.id)}
                 onKeyDown={(e) => {
                   if (e.target !== e.currentTarget) return;
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    navigate(`/app/clients/${client.id}`);
+                    openClient(client.id);
                   }
                 }}
                 className="flex min-h-14 cursor-pointer items-center gap-3 border-t border-line px-3 py-2.5 first:border-t-0 hover:bg-bg"
@@ -989,6 +997,8 @@ export default function ClientsPage() {
       >
         {dupToast}
       </Toast>
+
+      <ClientDetailHost onChanged={reload} />
 
       <Toast
         open={notice !== null}

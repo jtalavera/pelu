@@ -4738,6 +4738,12 @@
       "deactivateSuccess": "Client deactivated successfully.",
       "reactivateSuccess": "Client reactivated successfully.",
       "backToList": "Back to clients",
+      "discard": {
+        "title": "Discard the changes?",
+        "description": "You changed {{name}}'s details and have not saved them. If you close now, they are lost.",
+        "keep": "Keep editing",
+        "confirm": "Discard and close"
+      },
       "basicInfo": "Basic information",
       "history": "History",
       "technicalSheet": {
@@ -6321,7 +6327,7 @@
         "list": { "title": "Client table", "content": "Every registered client with visit count and last visit date. Click a row to open the full profile." }
       },
       "clientDetail": {
-        "header": { "title": "Client header", "content": "Shows the client's name, visit count, and a back button to return to the full list." },
+        "header": { "title": "Client header", "content": "Shows the client's name, whether they are active, and their visit count. The × closes the window and returns to the list." },
         "tabs": { "title": "Info tabs", "content": "Details to edit contact, tax and profile data; the client's Appointments and Invoices; Technical sheet with notes and color formula; and History with their visits, spending and usual services." },
         "editInfo": { "title": "Edit client info", "content": "Update the client's contact details here and click Save to confirm the changes." },
         "whatsapp": { "title": "WhatsApp consent", "content": "Turn this on only if the client agreed to receive WhatsApp messages. You can withdraw it at any time and it takes effect immediately." },

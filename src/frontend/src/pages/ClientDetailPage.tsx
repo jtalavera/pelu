@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -10,6 +10,7 @@ import {
   Input,
   Label,
   LocalityCombobox,
+  Modal,
   Select,
   Spinner,
   Switch,
@@ -55,6 +56,7 @@ import { validateRuc } from "../lib/validateRuc";
 import { WhatsAppConsentSwitch } from "../components/WhatsAppConsentSwitch";
 import { useFeatureFlag } from "../hooks/useFeatureFlags";
 import { useTour } from "../tour/useTour";
+import { useTourContext } from "../tour/TourContext";
 import { clientDetailSteps } from "../tour/steps/clientDetail";
 
 type Client = {
@@ -357,13 +359,34 @@ function ClientRadiography({
   );
 }
 
-export default function ClientDetailPage() {
+export type ClientNotice = "updated" | "activated" | "deactivated";
+
+/** History entries added since the window opened (set by `useOpenClientDetail`); absent when opened by address. */
+function nextWindowState(state: unknown) {
+  const steps = (state as { clientWindowSteps?: number } | null)?.clientWindowSteps;
+  return typeof steps === "number" ? { clientWindowSteps: steps + 1 } : undefined;
+}
+
+/**
+ * HU-137 · The detail of a client as a centered window over the list (Clientes, Inactivos, Inicio) instead of
+ * a screen of its own. The active tab lives in the URL (?tab=…) next to ?cliente=ID.
+ */
+export function ClientDetailModal({
+  clientId: id,
+  onClose,
+  onDone,
+}: {
+  clientId: string;
+  onClose: () => void;
+  /** Saved, activated or deactivated: the window closes and the screen behind reports the outcome. */
+  onDone: (notice: ClientNotice) => void;
+}) {
   const { t } = useTranslation();
   const dateLocale = useDateLocale();
   const guidedTourEnabled = useFeatureFlag("GUIDED_TOUR");
+  const { startTour } = useTourContext();
   useTour("client-detail", clientDetailSteps, undefined, guidedTourEnabled);
-  const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
+  const location = useLocation();
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -381,7 +404,9 @@ export default function ClientDetailPage() {
         else params.set("tab", next);
         return params;
       },
-      { replace: false },
+      // Each tab is a history entry (HU-70: «Atrás» goes back through the tabs); the window remembers how many
+      // entries it added so that closing it returns to the screen as it was before opening.
+      { replace: false, state: nextWindowState(location.state) },
     );
   };
 
@@ -409,6 +434,27 @@ export default function ClientDetailPage() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const saveMessagesRef = useRef<HTMLDivElement | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // HU-137: closing with unsaved edits asks first. The baseline is the form as it was right after loading.
+  const formSnapshot = JSON.stringify([
+    fullName,
+    phone,
+    email,
+    identityDocumentType,
+    identityDocumentNumber,
+    taxpayerType,
+    businessName,
+    address,
+    locality,
+    extras,
+  ]);
+  const [baseline, setBaseline] = useState<string | null>(null);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const dirty = baseline !== null && baseline !== formSnapshot;
+  function requestClose() {
+    if (dirty && !saving) setDiscardOpen(true);
+    else onClose();
+  }
 
   const [deactivating, setDeactivating] = useState(false);
   const [deactivateTarget, setDeactivateTarget] = useState<Client | null>(null);
@@ -459,6 +505,13 @@ export default function ClientDetailPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
+
+  useEffect(() => {
+    // The form just took the loaded client: that is what «unsaved» is measured against.
+    // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
+    if (client) setBaseline(formSnapshot);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client]);
 
   const clientIdNum = id ? Number(id) : NaN;
   const summaryState = useClientSummary(clientIdNum);
@@ -627,8 +680,8 @@ export default function ClientDetailPage() {
         cityName: locality?.cityName ?? null,
         ...profileExtrasPayload(extras),
       });
-      // Saving closes the form: the list shows the success notice.
-      navigate("/app/clients", { state: { notice: "updated" } });
+      // Saving closes the window: the screen behind shows the success notice.
+      onDone("updated");
     } catch (e) {
       setSaveError(translateApiError(e, t, "femme.clients.saveError"));
     } finally {
@@ -643,7 +696,7 @@ export default function ClientDetailPage() {
     try {
       await femmePostJson<Client>(`/api/clients/${id}/deactivate`, {});
       setDeactivateTarget(null);
-      navigate("/app/clients", { state: { notice: "deactivated" } });
+      onDone("deactivated");
     } catch (e) {
       setSaveError(translateApiError(e, t, "femme.clients.saveError"));
       setDeactivateTarget(null);
@@ -658,7 +711,7 @@ export default function ClientDetailPage() {
     setSaveError(null);
     try {
       await femmePostJson<Client>(`/api/clients/${id}/activate`, {});
-      navigate("/app/clients", { state: { notice: "activated" } });
+      onDone("activated");
     } catch (e) {
       setSaveError(translateApiError(e, t, "femme.clients.saveError"));
     } finally {
@@ -668,57 +721,88 @@ export default function ClientDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center gap-3">
-        <Spinner size="lg" />
-        <Text>{t("femme.clients.loading")}</Text>
-      </div>
+      <Modal open onClose={onClose} title={t("femme.clients.title")} className="max-w-3xl">
+        <div className="flex min-h-[30vh] items-center justify-center gap-3">
+          <Spinner size="lg" />
+          <Text>{t("femme.clients.loading")}</Text>
+        </div>
+      </Modal>
     );
   }
 
   if (loadError || !client) {
     return (
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => navigate("/app/clients")}
-          className="self-start"
-        >
-          ← {t("femme.clients.backToList")}
-        </Button>
+      <Modal open onClose={onClose} title={t("femme.clients.title")} className="max-w-3xl">
         <Alert variant="destructive" title={t("femme.clients.errorTitle")}>
           {loadError ?? t("femme.clients.profileLoadError")}
         </Alert>
-      </div>
+      </Modal>
     );
   }
 
   const { summary } = summaryState;
   const phoneDigits = client.phone ? client.phone.replace(/[^\d+]/g, "") : "";
 
-  return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
-      <div data-tour="client-detail-header">
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => navigate("/app/clients")}
-          className="min-h-11 self-start"
-        >
-          ← {t("femme.clients.backToList")}
-        </Button>
-      </div>
+  const modalTitle = (
+    <span className="flex min-w-0 flex-wrap items-center gap-2">
+      <span className="break-words" data-testid="client-detail-name">
+        {client.fullName}
+      </span>
+      {isBirthdayOn(client.birthdayDay ?? null, client.birthdayMonth ?? null, new Date()) ? (
+        <Badge data-testid="client-birthday-today">{t("femme.clients.birthday.today")}</Badge>
+      ) : null}
+    </span>
+  );
 
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <Heading as="h1" className="break-words">
-              {client.fullName}
-            </Heading>
-            {isBirthdayOn(client.birthdayDay ?? null, client.birthdayMonth ?? null, new Date()) ? (
-              <Badge data-testid="client-birthday-today">{t("femme.clients.birthday.today")}</Badge>
-            ) : null}
-          </div>
+  return (
+    <>
+      <Modal
+        open
+        onClose={requestClose}
+        title={modalTitle}
+        className="max-w-3xl"
+        footer={
+          tab === "data" ? (
+            <>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={requestClose}
+                disabled={saving}
+                className="min-h-11"
+                data-testid="client-edit-cancel"
+              >
+                {t("femme.clients.cancel")}
+              </Button>
+              <Button
+                type="button"
+                onClick={() => void saveClient()}
+                disabled={saving || !client.active}
+                className="min-h-11"
+                data-testid="client-edit-save"
+              >
+                {saving ? t("femme.clients.saving") : t("femme.clients.save")}
+              </Button>
+            </>
+          ) : null
+        }
+      >
+        <div className="flex flex-col gap-5">
+          <div data-tour="client-detail-header" className="flex flex-col gap-2">
+            <div className="flex items-center justify-end gap-3">
+              {guidedTourEnabled ? (
+                // The floating «?» of the shell sits under the window's backdrop, so the window carries its own.
+                <button
+                  type="button"
+                  onClick={startTour}
+                  aria-label={t("femme.tour.helpButton.aria")}
+                  title={t("femme.tour.helpButton.aria")}
+                  data-testid="client-window-tour"
+                  className="mr-auto inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-sm font-bold text-primary hover:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                >
+                  ?
+                </button>
+              ) : null}
           <div data-tour="client-detail-status" className="flex shrink-0 items-center gap-2">
             <span className="text-sm font-bold text-ink-2" data-testid="client-active-label">
               {client.active ? t("femme.clients.activeLabel") : t("femme.clients.inactiveLabel")}
@@ -732,8 +816,8 @@ export default function ClientDetailPage() {
               onChange={() => (client.active ? setDeactivateTarget(client) : void activateClient())}
             />
           </div>
-        </div>
-        <Text variant="muted" data-testid="client-header-facts" className="flex flex-wrap gap-x-4">
+            </div>
+            <Text variant="muted" data-testid="client-header-facts" className="flex flex-wrap gap-x-4">
           <span>{t("femme.clients.visits", { count: client.visitCount })}</span>
           {summary?.lastVisitAt ? (
             <span>
@@ -771,9 +855,10 @@ export default function ClientDetailPage() {
             ✦ {t("femme.clients.radiography.cta")}
           </button>
         </div>
-      </div>
+          </div>
 
       <Tabs data-tour="client-detail-tabs" value={tab} onValueChange={setTab}>
+        <div className="sticky -top-4 z-10 -mx-6 bg-surface px-6 py-2">
         <TabsList className={TAB_LIST_CLASS}>
           <TabsTrigger value="data" className={TAB_TRIGGER_CLASS}>
             {t("femme.clients.tabs.data")}
@@ -795,6 +880,7 @@ export default function ClientDetailPage() {
             ✦ {t("femme.clients.tabs.radiography")}
           </TabsTrigger>
         </TabsList>
+        </div>
 
         <TabsContent value="appointments">
           <div className="flex flex-col gap-4">
@@ -954,7 +1040,7 @@ export default function ClientDetailPage() {
         </TabsContent>
 
         <TabsContent value="data">
-          <Card data-tour="client-detail-edit" className="p-4 sm:p-6">
+          <div data-tour="client-detail-edit">
             <div ref={saveMessagesRef} tabIndex={-1} className="outline-none">
               {saveError ? (
                 <Alert variant="destructive" title={t("femme.clients.errorTitle")} className="mb-4">
@@ -1202,31 +1288,12 @@ export default function ClientDetailPage() {
                 </Disclosure>
               </div>
 
-              <div className="flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => navigate("/app/clients")}
-                  disabled={saving}
-                  className="min-h-11"
-                  data-testid="client-edit-cancel"
-                >
-                  {t("femme.clients.cancel")}
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => void saveClient()}
-                  disabled={saving || !client.active}
-                  className="min-h-11"
-                >
-                  {saving ? t("femme.clients.saving") : t("femme.clients.save")}
-                </Button>
-              </div>
-
             </div>
-          </Card>
+          </div>
         </TabsContent>
       </Tabs>
+        </div>
+      </Modal>
 
       {deactivateTarget ? (
         <ConfirmDialog
@@ -1242,6 +1309,22 @@ export default function ClientDetailPage() {
         />
       ) : null}
 
+      {discardOpen ? (
+        <ConfirmDialog
+          open
+          title={t("femme.clients.discard.title")}
+          description={t("femme.clients.discard.description", { name: client.fullName })}
+          cancelLabel={t("femme.clients.discard.keep")}
+          confirmLabel={t("femme.clients.discard.confirm")}
+          confirmVariant="primary"
+          onCancel={() => setDiscardOpen(false)}
+          onConfirm={() => {
+            setDiscardOpen(false);
+            onClose();
+          }}
+        />
+      ) : null}
+
       {selectedInvoiceId !== null && (
         <InvoiceDetailModal
           invoiceId={selectedInvoiceId}
@@ -1249,6 +1332,6 @@ export default function ClientDetailPage() {
           allowVoid={false}
         />
       )}
-    </div>
+    </>
   );
 }

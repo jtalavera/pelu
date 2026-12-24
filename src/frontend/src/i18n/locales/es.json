@@ -4738,6 +4738,12 @@
       "deactivateSuccess": "Cliente desactivado correctamente.",
       "reactivateSuccess": "Cliente reactivado correctamente.",
       "backToList": "Volver a clientes",
+      "discard": {
+        "title": "¿Descartar los cambios?",
+        "description": "Cambiaste datos de {{name}} y no los guardaste. Si cerrás ahora, se pierden.",
+        "keep": "Seguir editando",
+        "confirm": "Descartar y cerrar"
+      },
       "basicInfo": "Información básica",
       "history": "Historial",
       "technicalSheet": {
@@ -6321,7 +6327,7 @@
         "list": { "title": "Tabla de clientes", "content": "Todos los clientes registrados con su cantidad de visitas y última visita. Hacé clic en una fila para abrir el perfil completo." }
       },
       "clientDetail": {
-        "header": { "title": "Encabezado del cliente", "content": "Muestra el nombre del cliente, cantidad de visitas y un botón para volver a la lista." },
+        "header": { "title": "Encabezado del cliente", "content": "Muestra el nombre del cliente, si está activo y su cantidad de visitas. La × cierra la ventana y vuelve a la lista." },
         "tabs": { "title": "Pestañas de información", "content": "Datos para editar contacto, datos fiscales y perfil; los Turnos y Comprobantes de la cliente; Ficha técnica con notas y fórmula de color; e Historial con sus visitas, gasto y servicios habituales." },
         "editInfo": { "title": "Editar datos del cliente", "content": "Actualizá la información de contacto del cliente aquí y hacé clic en Guardar para confirmar los cambios." },
         "whatsapp": { "title": "Consentimiento de WhatsApp", "content": "Activá este interruptor solo si la clienta aceptó recibir avisos por WhatsApp. Podés retirarlo cuando quiera y el cambio es inmediato." },

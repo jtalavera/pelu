@@ -4,7 +4,11 @@ import { PlatformShell } from "./layout/PlatformShell";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
 import { PlatformAdminRoute } from "./auth/PlatformAdminRoute";
 import { AdminOnlyRoute } from "./auth/AdminOnlyRoute";
-import { ProfessionalOrAdminRoute, RedirectToTechnicalSheet } from "./auth/ProfessionalOrAdminRoute";
+import {
+  ProfessionalOrAdminRoute,
+  RedirectToClientWindow,
+  RedirectToTechnicalSheet,
+} from "./auth/ProfessionalOrAdminRoute";
 import DesignSystemShowcasePage from "./pages/DesignSystemShowcasePage";
 import DashboardPage from "./pages/DashboardPage";
 import ResumenPage from "./pages/ResumenPage";
@@ -17,7 +21,6 @@ import CatalogPage from "./pages/CatalogPage";
 import FiscalStampSettingsPage from "./pages/FiscalStampSettingsPage";
 import TaxSettingsPage from "./pages/TaxSettingsPage";
 import ClientsPage from "./pages/ClientsPage";
-import ClientDetailPage from "./pages/ClientDetailPage";
 import ClientTechnicalSheetPage from "./pages/ClientTechnicalSheetPage";
 import ProfessionalClientsPage from "./pages/ProfessionalClientsPage";
 import InactiveClientsPage from "./pages/InactiveClientsPage";
@@ -114,7 +117,7 @@ export function AppRoutes() {
             path="/app/clients/:id"
             element={
               <ProfessionalOrAdminRoute
-                admin={<ClientDetailPage />}
+                admin={<RedirectToClientWindow />}
                 professional={<RedirectToTechnicalSheet />}
               />
             }

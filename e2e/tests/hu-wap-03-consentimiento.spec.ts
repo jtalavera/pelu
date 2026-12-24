@@ -274,7 +274,7 @@ test.describe("HU-WAP-03 · Consentimiento de la clienta para recibir WhatsApp",
     const c = await createClientApi(request, token, unique("sucio"), PHONE_FORM);
     await openClient(page, c.id);
 
-    await page.getByLabel("Phone").fill("0982999888");
+    await page.locator("#detail-phone").fill("0982999888");
 
     await expect(page.getByTestId("client-whatsapp-switch")).toBeDisabled();
     await expect(page.getByTestId("client-whatsapp-hint")).toContainText("Save the phone change first");
