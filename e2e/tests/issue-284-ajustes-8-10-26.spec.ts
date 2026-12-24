@@ -482,11 +482,11 @@ test.describe("Issue #284 · ajuste 7 · auditoría", () => {
       data: { token: grant.rawToken, password: "ValidPass1!", confirmPassword: "ValidPass1!" },
     });
     await loginAs(page, email, "ValidPass1!");
-    await page.goto("/app/settings/taxes");
-    // Other roles never get the Audit entry in the settings list, and the direct URL bounces away.
-    const settingsNav = page.getByRole("navigation", { name: "Settings" });
-    await expect(settingsNav.getByRole("link", { name: "Taxes" })).toBeVisible();
-    await expect(settingsNav.getByRole("link", { name: "Audit" })).toHaveCount(0);
+    await page.goto("/app/settings/audit");
+    // HU-24: a professional never gets the salon's settings (so never Audit): the direct URL bounces her to her home (Today).
+    await expect(page).toHaveURL(/\/app\/?$/);
+    await expect(page.getByRole("navigation", { name: "Settings" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Audit" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Settings" })).toHaveCount(0);
   });
 });

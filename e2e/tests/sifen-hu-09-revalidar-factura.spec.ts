@@ -156,8 +156,8 @@ test.describe("SIFEN HU-09 · Revalidar en SIFEN una factura desde el sistema", 
 
     // The revalidate button lives in the invoice detail's "SIFEN" tab.
     await openInvoicePanel(page, "revalidate");
-    // Redesign: the detail shows one plain-language state ("Needs attention") for a rejected invoice.
-    await expect(page.getByTestId("invoice-detail-view").getByText("Needs attention", { exact: true })).toBeVisible();
+    // HU-123: the detail shows one status line («Sent to SIFEN · Rejected») for a rejected invoice.
+    await expect(page.getByTestId("invoice-detail-view").getByTestId("invoice-status-line")).toContainText("Rejected");
 
     const button = page.getByTestId("sifen-revalidate-button");
     await expect(button).toBeVisible();
