@@ -6206,6 +6206,10 @@
         "historyColAmount": "Monto"
       }
     },
+    "truncatedText": {
+      "caption": "Texto completo",
+      "close": "Cerrar"
+    },
     "tour": {
       "bookingSettings": {
         "accepting": {

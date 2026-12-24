@@ -29,6 +29,15 @@
   }
 }
 
+/* HU-141: text cut with «…» (marked by useTruncatedTextTooltip) is underlined with dots: there is more to see. */
+[data-text-cut] {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  text-decoration-color: rgb(var(--fb-ink-3));
+}
+
 /*
  * Full-bleed background for the pre-login screens: teal (tinta noche in dark mode) with solid
  * circles at low opacity (manual de marca: círculos de fondo al 15-40 %, sin degradados). The text
