@@ -8,6 +8,7 @@ import type { PageResponse } from "../api/pagination";
 import { translateApiError } from "../api/parseApiErrorMessage";
 import { useDateLocale } from "../i18n/dateLocale";
 import { formatParaguayDateTime } from "../lib/paraguayDateTime";
+import { ClientDetailHost, useOpenClientDetail } from "../components/ClientDetailHost";
 
 type InactiveClient = {
   clientId: number;
@@ -21,6 +22,7 @@ type InactiveClient = {
 export default function InactiveClientsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const openClient = useOpenClientDetail();
   const dateLocale = useDateLocale();
 
   const [pageNum, setPageNum] = useState(0);
@@ -117,7 +119,7 @@ export default function InactiveClientsPage() {
             rows={clients}
             getRowId={(c) => c.clientId}
             rowTestId={() => "inactive-clients-row"}
-            onRowClick={(c) => navigate(`/app/clients/${c.clientId}`)}
+            onRowClick={(c) => openClient(c.clientId)}
             rowLabel={(c) => c.fullName}
             columns={[
               { id: "client", header: t("femme.inactiveClients.colClient"), cell: (c) => c.fullName },
@@ -161,6 +163,8 @@ export default function InactiveClientsPage() {
           </div>
         </div>
       )}
+
+      <ClientDetailHost onChanged={() => void load(pageNum, pageSize)} />
     </div>
   );
 }

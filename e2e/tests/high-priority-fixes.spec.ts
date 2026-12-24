@@ -444,8 +444,8 @@ test("Issue #48 · botón Ver comprobante en Historial del cliente abre el popup
   await expect(verBtn).toBeVisible({ timeout: 15_000 });
   await verBtn.click();
 
-  // The invoice detail modal should open
-  const modal = page.getByRole("dialog");
+  // The invoice detail modal should open (HU-137: over the client window, which is a dialog too).
+  const modal = page.getByRole("dialog").last();
   await expect(modal).toBeVisible({ timeout: 10_000 });
 
   // Modal should show the invoice amount (50.000 format — dot separator, no decimals).

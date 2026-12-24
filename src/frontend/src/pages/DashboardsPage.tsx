@@ -16,6 +16,7 @@ import {
 import { getDateLocale } from "../i18n/dateLocale";
 import { formatGuaraniesGs } from "../lib/formatMoney";
 import { capitalize } from "./billing/billingShared";
+import { ClientDetailHost, useOpenClientDetail } from "../components/ClientDetailHost";
 
 type DashboardsResponse = {
   revenueWeek?: { invoiced: string | number; collected: string | number };
@@ -60,6 +61,7 @@ export default function DashboardsPage() {
   const { t, i18n } = useTranslation();
   const locale = getDateLocale(i18n);
   const navigate = useNavigate();
+  const openClient = useOpenClientDetail();
 
   const [days, setDays] = useState<Period>(30);
   const [data, setData] = useState<DashboardsResponse | null>(null);
@@ -335,7 +337,7 @@ export default function DashboardsPage() {
                       rows={inactiveClients}
                       getRowId={(c) => c.clientId}
                       rowTestId={() => "summary-inactive-client-row"}
-                      onRowClick={(c) => navigate(`/app/clients/${c.clientId}`)}
+                      onRowClick={(c) => openClient(c.clientId)}
                       rowLabel={(c) => c.fullName}
                       columns={[
                         { id: "client", header: t("femme.dashboard.inactiveClientsColClient"), cell: (c) => c.fullName },
@@ -367,6 +369,8 @@ export default function DashboardsPage() {
           </>
         )
       )}
+
+      <ClientDetailHost />
     </div>
   );
 }

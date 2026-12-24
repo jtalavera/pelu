@@ -46,7 +46,7 @@ test.describe("HU-21 · Fixes varios clientes", () => {
     await expect(page.getByTestId(`client-switch-${created.id}`)).toBeChecked();
   });
 
-  test("HU-21 · 8 botón Cancelar en edición vuelve al listado", async ({ page, request }) => {
+  test("HU-21 · 8 botón Cancelar en edición cierra la ventana y vuelve al listado (con cambios, pide confirmar)", async ({ page, request }) => {
     const token = await loginAsDemoApi(request);
     const c = await apiPostJson<{ id: number }>(request, token, "/api/clients", {
       fullName: `E2E Cancel ${Date.now()}`,
@@ -58,8 +58,18 @@ test.describe("HU-21 · Fixes varios clientes", () => {
     await page.goto(`/app/clients/${c.id}`, { waitUntil: "domcontentloaded" });
     await expect(page.locator("#detail-phone")).toBeVisible({ timeout: 25_000 });
     await expect(page.getByTestId("client-edit-cancel")).toBeVisible();
+    // HU-137: sin cambios, cancelar cierra directo.
+    await page.getByTestId("client-edit-cancel").click();
+    await expect(page).toHaveURL(/\/app\/clients\/?$/);
+    await expect(page.getByTestId("client-edit-cancel")).toHaveCount(0);
+
+    // Con cambios sin guardar, pregunta antes de descartar.
+    await page.goto(`/app/clients/${c.id}`, { waitUntil: "domcontentloaded" });
+    await expect(page.locator("#detail-phone")).toBeVisible({ timeout: 25_000 });
     await page.locator("#detail-phone").fill("0981123456");
     await page.getByTestId("client-edit-cancel").click();
+    await expect(page.getByRole("dialog", { name: "Discard the changes?" })).toBeVisible();
+    await page.getByRole("button", { name: "Discard and close" }).click();
     await expect(page).toHaveURL(/\/app\/clients\/?$/);
   });
 

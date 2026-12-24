@@ -28,7 +28,7 @@ test.describe("Issue #157 · Ajustes varios", () => {
     await expect(dlg).toHaveCount(0);
   });
 
-  test("AC2 · el formulario de edición de cliente ya no tiene botón de cerrar (x)", async ({
+  test("AC2 · el formulario de edición de cliente no tiene un botón de cerrar propio; la ventana se cierra con su ×", async ({
     page,
     request,
   }) => {
@@ -38,8 +38,9 @@ test.describe("Issue #157 · Ajustes varios", () => {
     await loginAsDemo(page);
     await page.goto(`/app/clients/${client.id}`);
     await expect(page.getByTestId("client-detail-close")).toHaveCount(0);
-    // "Back to clients" remains the only way back, and still works.
-    await page.getByRole("button", { name: "Back to clients" }).click();
+    // HU-137: el detalle es una ventana; ya no hay «Back to clients», la × de la ventana es el camino de vuelta.
+    await expect(page.getByRole("button", { name: "Back to clients" })).toHaveCount(0);
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
     await expect(page).toHaveURL(/\/app\/clients$/);
   });
 
