@@ -105,32 +105,6 @@ public class ClientMergeRepository {
         .setParameter("from", fromId)
         .setParameter("to", toId)
         .executeUpdate();
-    em.createQuery(
-            "UPDATE ClientPatchTest p SET p.clientId = :to"
-                + " WHERE p.tenantId = :t AND p.clientId = :from")
-        .setParameter("t", tenantId)
-        .setParameter("from", fromId)
-        .setParameter("to", toId)
-        .executeUpdate();
-    // One allergy profile per client: it moves only when the kept ficha has none (otherwise the
-    // kept ficha's profile wins and the old one stays on the archived ficha).
-    long keptHasProfile =
-        em.createQuery(
-                "SELECT COUNT(p) FROM ClientAllergyProfile p WHERE p.tenantId = :t AND p.clientId ="
-                    + " :to",
-                Long.class)
-            .setParameter("t", tenantId)
-            .setParameter("to", toId)
-            .getSingleResult();
-    if (keptHasProfile == 0) {
-      em.createQuery(
-              "UPDATE ClientAllergyProfile p SET p.clientId = :to"
-                  + " WHERE p.tenantId = :t AND p.clientId = :from")
-          .setParameter("t", tenantId)
-          .setParameter("from", fromId)
-          .setParameter("to", toId)
-          .executeUpdate();
-    }
     em.flush();
     em.clear();
     return new Moved(appts, invoices, records);

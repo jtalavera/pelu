@@ -59,18 +59,6 @@ public class SalonService {
   @Column(name = "bookable_online", nullable = false)
   private boolean bookableOnline;
 
-  /** HU-FTE-06: the service asks for a valid patch test («Requiere test de parche vigente»). */
-  @Column(name = "requires_patch_test", nullable = false)
-  private boolean requiresPatchTest;
-
-  public boolean isRequiresPatchTest() {
-    return requiresPatchTest;
-  }
-
-  public void setRequiresPatchTest(boolean requiresPatchTest) {
-    this.requiresPatchTest = requiresPatchTest;
-  }
-
   /** HU-COM-14: grupo de comisión del servicio (null = sin grupo). */
   @Column(name = "commission_group_id")
   private Long commissionGroupId;

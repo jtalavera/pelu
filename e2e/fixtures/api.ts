@@ -483,7 +483,7 @@ export async function putProfessionalSchedules(
 /**
  * Today as `YYYY-MM-DD` on the SALON's calendar (America/Asuncion, the zone the backend validates
  * against), not the UTC date of the machine: from 21:00 to midnight in Asunción the UTC date is
- * already tomorrow's, and the backend rejects it as a future date (PATCH_TEST_DATE_IN_FUTURE).
+ * already tomorrow's, and the backend rejects it as a future date.
  */
 export function salonTodayYmd(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Asuncion", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);

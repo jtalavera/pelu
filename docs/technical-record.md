@@ -13,10 +13,10 @@ resume lo que ya está implementado, incremento por incremento.
 | **B2a** | HU-FTE-02 y 03: fórmula de color estructurada (esquema), historial de la clienta y base validada — backend | Implementado (sin migración) |
 | **B2b** | HU-FTE-02 y 03: la pantalla de la fórmula (bloques, totales, «Usar la fórmula de la última visita», «Ver historial») | Implementado (frontend + `clientId` en la vista del registro) |
 | **B3** | HU-FTE-04: historial técnico en la pestaña «Ficha técnica» de la clienta | Implementado (endpoint paginado + sección en `ClientTechnicalSheetForm`) |
-| **B4a** | HU-FTE-06: alergias, tests de parche, alertas, ajustes y bloqueo (backend, V129) | Implementado (backend); pantalla en B4b |
-| **B4b** | HU-FTE-06: pantalla — alergias y tests en la pestaña «Ficha técnica», ajustes, banners con «Entendido» e ícono del calendario | Implementado |
+| **B4a** | HU-FTE-06: alergias, tests de parche, alertas, ajustes y bloqueo (backend, V129) | **Retirado en HU-135** (el código se quitó; las tablas quedan sin uso) |
+| **B4b** | HU-FTE-06: pantalla — alergias y tests en la pestaña «Ficha técnica», ajustes, banners con «Entendido» e ícono del calendario | **Retirado en HU-135** |
 | B3 | HU-FTE-04 (historial en la ficha de la clienta) | Pendiente |
-| B4 | HU-FTE-06 (alergias y test de parche) | Pendiente |
+| B4 | HU-FTE-06 (alergias y test de parche) | **Retirado en HU-135** |
 | **B5** | HU-FTE-01: plantillas Barbería, Uñas, Tratamiento y Spa (esquema en el servidor y campos en la pantalla) | Implementado (sin migración) |
 
 ## Piezas de B0 (esqueleto detrás del flag)
@@ -127,7 +127,9 @@ Detrás del flag `TECHNICAL_RECORD`. Único cambio de backend: `RecordView` (`GE
 - **Pruebas**: `TechnicalEntryIntegrationTest` (paginación y filtro), `ClientTechnicalHistory.test.tsx`, `e2e/tests/hu-fte-04-historial-tecnico-clienta.spec.ts` y el caso paginado de `mt-isolation/mt-ficha-tecnica.spec.ts`.
 - **Pendiente para B4**: las alertas por entrada (HU-FTE-06) se sumarán a cada tarjeta.
 
-## Piezas de B4a (HU-FTE-06: alergias y test de parche, backend)
+## Piezas de B4a (HU-FTE-06: alergias y test de parche, backend) — RETIRADO en HU-135
+
+> **Retirado (HU-135).** Todo lo que sigue en B4a y B4b se quitó del código (servidor, pantallas, pruebas y textos). Las tablas `client_allergy_profile` y `client_patch_tests` y las columnas `services.requires_patch_test`, `technical_settings.patch_validity_months` y `technical_settings.block_on_positive_patch` (V129) quedan en la base sin usarse; una migración posterior puede borrarlas. Se deja el texto como historia.
 
 **Datos de salud (RT-08).** Se auditan las ediciones (`AuditLogFilter`, nunca el cuerpo), no hay exportación, el asistente no tiene herramientas sobre ellos y no salen en emails ni en WhatsApp. **Pendiente legal**: el texto de consentimiento y la retención se revisan con asesoría legal antes del lanzamiento; este incremento no asume ninguna norma.
 
@@ -143,7 +145,7 @@ Detrás del flag `TECHNICAL_RECORD`. Único cambio de backend: `RecordView` (`GE
 - **Pruebas**: `PatchTestIntegrationTest` (13), `e2e/tests/hu-fte-06-alergias-test-parche-api.spec.ts` (7) y el caso 6 de `mt-isolation/mt-ficha-tecnica.spec.ts`.
 - **Pendiente para B4b** (ya hecho abajo): la pantalla.
 
-## Piezas de B4b (HU-FTE-06: alergias y test de parche, pantalla)
+## Piezas de B4b (HU-FTE-06: alergias y test de parche, pantalla) — RETIRADO en HU-135
 
 - **Backend mínimo**: `ServiceResponse.requiresPatchTest`, para que la ficha sepa qué servicios exigen test sin pedir los ajustes (que son solo de la administradora).
 - **Pestaña «Ficha técnica»** (`ClientTechnicalSheetForm`, también el modal del turno y la página de la profesional): `ClientHealthSection` — lista rápida de alergias + detalle (≤ 500) + fecha del último relevamiento, y los tests de parche (fecha, producto, resultado, notas y quién lo cargó). Los tests solo se agregan; «Cargado por error» pide un motivo y deja la fila marcada. Errores de campo con la regla y un ejemplo, en rojo y con `role="alert"`. Una clienta inactiva se ve completa pero no se edita.
@@ -171,7 +173,7 @@ Sin migración: los valores siguen guardándose como JSON por registro (`schemaV
 
 ## RT-09 (tours guiados de las pantallas nuevas)
 
-- **Ficha técnica de la clienta** (`/app/clients/:id/technical-sheet`): tour `client-technical-sheet` (encabezado, notas, alergias y test de parche, historial técnico; los pasos de las secciones solo existen con `TECHNICAL_RECORD`).
+- **Ficha técnica de la clienta** (`/app/clients/:id/technical-sheet`): tour `client-technical-sheet` (encabezado, notas y fórmula, historial técnico; los pasos de las secciones solo existen con `TECHNICAL_RECORD`).
 - **Ficha de la clienta**: paso «Consentimiento de WhatsApp» (`client-detail-whatsapp`) en el tour `client-detail`.
 - **Hoy**: paso «Solicitudes online» (`online-requests`) en el tour `dashboard`; solo aparece si hay solicitudes que mostrar.
 - Prueba: `e2e/tests/rt-09-tours-ficha-tecnica-y-solicitudes.spec.ts`. La pantalla de WhatsApp de la plataforma no tiene tour (ninguna pantalla de la plataforma lo tiene).

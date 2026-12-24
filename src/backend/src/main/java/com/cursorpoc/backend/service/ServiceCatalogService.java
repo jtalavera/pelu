@@ -385,8 +385,7 @@ public class ServiceCatalogService implements ApplicationEventPublisherAware {
         s.getDurationMinutes(),
         s.isActive(),
         s.getKind() != null ? s.getKind().name() : ServiceKind.SERVICE.name(),
-        s.getSku(),
-        s.isRequiresPatchTest());
+        s.getSku());
   }
 
   private static String normalizeAccent(String raw) {

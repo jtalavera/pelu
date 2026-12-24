@@ -1019,18 +1019,6 @@ export default function CalendarPage() {
                           </span>
                         )}
                         {appt.source === "ONLINE" && <OnlineBadge appointmentId={appt.id} />}
-                        {appt.patchAlert && (
-                          <span
-                            data-testid={`patch-alert-badge-${appt.id}`}
-                            data-patch-alert={appt.patchAlert}
-                            role="img"
-                            aria-label={t(`femme.patch.alerts.calendar.${appt.patchAlert}`)}
-                            title={t(`femme.patch.alerts.calendar.${appt.patchAlert}`)}
-                            className="ml-1.5 whitespace-nowrap text-[11px] font-extrabold text-warning"
-                          >
-                            ⚠
-                          </span>
-                        )}
                         {appt.clientBirthdayOnDay && (
                           <span
                             data-testid={`birthday-badge-${appt.id}`}
@@ -1461,18 +1449,6 @@ export default function CalendarPage() {
                                   <span style={{ display: "flex", alignItems: "center", gap: 3, flex: "none" }}>
                                     {/* Narrow cards only get a dot here; wide ones show the word on the second line, so no icon is ever cut. */}
                                     {appt.source === "ONLINE" && narrow && <OnlineBadge appointmentId={appt.id} compact />}
-                                    {appt.patchAlert && (
-                                      <span
-                                        role="img"
-                                        data-testid={`patch-alert-badge-${appt.id}`}
-                                        data-patch-alert={appt.patchAlert}
-                                        aria-label={t(`femme.patch.alerts.calendar.${appt.patchAlert}`)}
-                                        title={t(`femme.patch.alerts.calendar.${appt.patchAlert}`)}
-                                        style={{ fontSize: 11, lineHeight: "12px" }}
-                                      >
-                                        ⚠
-                                      </span>
-                                    )}
                                     {appt.clientBirthdayOnDay && (
                                       <span
                                         role="img"

@@ -401,6 +401,8 @@ La ficha técnica actual (HU-68) pertenece a la **clienta** y se sobrescribe. El
 
 ## HU-FTE-06 · Alergias y test de parche
 
+> **Retirada (HU-135).** Esta historia se implementó y después se quitó por completo; ver `HU-135-quitar-alergias-y-test-de-parche.md`. Se deja el texto como referencia.
+
 **Como** administradora o profesional,
 **quiero** registrar alergias y tests de parche y ver una alerta antes de aplicar un producto,
 **para** evitar reacciones y dejar constancia.
