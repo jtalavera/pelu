@@ -428,6 +428,87 @@ describe("ClientDetailModal", () => {
     expect(screen.queryByTestId("client-invoice-item")).toBeNull();
   });
 
+  it("HU-140: past appointments are paged (range, next page, rows per page) instead of «Show more»", async () => {
+    const appt = (id: number) => ({
+      id, clientId: 1, clientName: "Ana García", professionalId: 2, professionalName: "Pro", serviceId: 3,
+      serviceName: `Service ${id}`, durationMinutes: 60, startAt: `2026-09-${String(10 + (id % 10)).padStart(2, "0")}T15:00:00Z`,
+      endAt: "2026-09-14T16:00:00Z", status: "COMPLETED", cancelReason: null,
+    });
+    femmeJson.mockImplementation((url) => {
+      const s = String(url);
+      if (s.startsWith("/api/appointments/history?")) {
+        const q = new URLSearchParams(s.split("?")[1]);
+        const page = Number(q.get("page"));
+        const size = Number(q.get("size"));
+        return Promise.resolve({
+          ...emptyPagedAppointments,
+          content: [appt(page * size + 1), appt(page * size + 2)],
+          page, size, totalElements: 25, totalPages: Math.ceil(25 / size),
+        });
+      }
+      return defaultFemmeJsonImpl(url);
+    });
+    renderPage();
+    await screen.findByRole("heading", { name: /Ana García/i });
+    await userEvent.click(screen.getByRole("tab", { name: "Appointments" }));
+    expect((await screen.findByTestId("client-appointments-pager-range")).textContent).toBe("1–10 of 25");
+    expect(screen.queryByTestId("client-appointments-more")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() =>
+      expect(femmeJson.mock.calls.some((c) => String(c[0]).includes("/api/appointments/history?") && String(c[0]).includes("page=1&size=10"))).toBe(true),
+    );
+    await waitFor(() => expect(screen.getByTestId("client-appointments-pager-range").textContent).toBe("11–20 of 25"));
+    expect(screen.getByText(/Service 11/)).toBeTruthy();
+    expect(screen.queryByText(/Service 1\b/)).toBeNull();
+
+    await userEvent.selectOptions(screen.getByLabelText("Rows per page:"), "25");
+    await waitFor(() => expect(screen.getByTestId("client-appointments-pager-range").textContent).toBe("1–25 of 25"));
+    expect(femmeJson.mock.calls.some((c) => String(c[0]).includes("page=0&size=25"))).toBe(true);
+  });
+
+  it("HU-140: invoices are paged, searched by number and filtered by state, each change back to page 1", async () => {
+    const inv = (id: number) => ({
+      id, invoiceNumber: id, invoiceNumberFormatted: `001-001-${String(id).padStart(7, "0")}`, clientDisplayName: "Ana García",
+      status: "ISSUED", total: "100000", issuedAt: "2026-10-26T16:00:00Z", sifenSubmissionStatus: "APPROVED",
+    });
+    femmeJson.mockImplementation((url) => {
+      const s = String(url);
+      if (s.startsWith("/api/invoices?")) {
+        const q = new URLSearchParams(s.split("?")[1]);
+        const page = Number(q.get("page"));
+        const filtered = q.get("status") || q.get("q");
+        return Promise.resolve({
+          ...emptyPagedInvoices,
+          content: filtered ? [] : [inv(page * 10 + 1)],
+          page, size: 10, totalElements: filtered ? 0 : 32, totalPages: filtered ? 0 : 4,
+        });
+      }
+      return defaultFemmeJsonImpl(url);
+    });
+    renderPage();
+    await screen.findByRole("heading", { name: /Ana García/i });
+    await userEvent.click(screen.getByRole("tab", { name: "Invoices" }));
+    expect((await screen.findByTestId("client-invoices-pager-range")).textContent).toBe("1–10 of 32");
+    expect(screen.queryByTestId("client-invoices-more")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(screen.getByTestId("client-invoices-pager-range").textContent).toBe("11–20 of 32"));
+
+    // Searching goes back to the first page and asks the server for that number.
+    await userEvent.type(screen.getByTestId("client-invoices-search"), "0000231{enter}");
+    await waitFor(() =>
+      expect(femmeJson.mock.calls.some((c) => String(c[0]).includes("q=0000231") && String(c[0]).includes("page=0"))).toBe(true),
+    );
+    expect(await screen.findByTestId("client-invoices-empty")).toBeTruthy();
+    expect(screen.getByTestId("client-invoices-empty").textContent).toMatch(/No invoice matches/);
+
+    await userEvent.click(screen.getByTestId("client-invoices-state-VOIDED"));
+    await waitFor(() =>
+      expect(femmeJson.mock.calls.some((c) => String(c[0]).includes("status=VOIDED") && String(c[0]).includes("page=0"))).toBe(true),
+    );
+  });
+
   it("appointments tab shows empty states", async () => {
     renderPage();
     await screen.findByRole("heading", { name: /Ana García/i });
