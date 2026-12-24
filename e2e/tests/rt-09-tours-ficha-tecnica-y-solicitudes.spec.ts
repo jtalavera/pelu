@@ -42,10 +42,10 @@ test.describe("RT-09 · tours de la ficha técnica, el consentimiento y las soli
 
   test("la ficha de la clienta incluye el consentimiento de WhatsApp en su recorrido", async ({ page }) => {
     await loginAsDemo(page);
+    // HU-142: la ventana de la ficha ya no tiene botón «Tour»; el recorrido arranca solo la primera vez.
+    await page.addInitScript(() => localStorage.removeItem("femme.tour.seen.client-detail"));
     await page.goto(`/app/clients/${client.id}`);
     await expect(page.locator("[data-tour='client-detail-whatsapp']")).toBeVisible();
-    // HU-137: la ficha es una ventana; su «?» propio arranca el recorrido (el flotante queda bajo el fondo).
-    await page.getByTestId("client-window-tour").click();
     for (let i = 0; i < 6; i++) {
       const tip = page.locator("[role='alertdialog']").first();
       if (await tip.filter({ hasText: "WhatsApp consent" }).isVisible().catch(() => false)) return;
