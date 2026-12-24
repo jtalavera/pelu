@@ -11,7 +11,7 @@
 
 - **AC1** — La ventana mide lo mismo en las cinco pestañas (Datos, Turnos, Facturas, Ficha técnica, Historial); lo que no entra se desplaza dentro de ella. Los botones Cancelar / Guardar siguen fijos abajo en «Datos».
 - **AC2** — En el celular la ventana sigue entrando en la pantalla (alto máximo = pantalla menos el margen), sin scroll de lado.
-- **AC3** — El botón del recorrido es un botón reconocible, con borde, el «?» y el texto «Tour», y sigue iniciando el recorrido de la ficha.
+- **AC3** — ~~El botón del recorrido es un botón reconocible, con borde, el «?» y el texto «Tour»~~. Reemplazado por HU-142: la ventana ya no tiene ese botón.
 
 ## Pruebas
 

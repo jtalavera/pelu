@@ -166,10 +166,12 @@ test.describe("HU-70 · Ficha de la cliente en pestañas", () => {
   test("AC15 · el tour guiado describe las pestañas", async ({ page }) => {
     const client = await seedClient(page);
     await loginAsDemo(page);
+    // HU-142: la ventana ya no tiene botón «Tour»; el recorrido arranca solo la primera vez (el fixture los marca como
+    // vistos: acá se desmarca el de la ficha).
+    await page.addInitScript(() => localStorage.removeItem("femme.tour.seen.client-detail"));
     await page.goto(`/app/clients/${client.id}`);
     // HU-137: el recorrido es el de la ventana (la lista de atrás cede el suyo mientras está abierta).
     await expect(page.getByTestId("client-active-switch")).toBeAttached({ timeout: 25_000 });
-    await page.getByTestId("client-window-tour").click();
     // La lista de atrás también tiene un «Next» (paginación): se toca el del recorrido.
     await page.getByRole("button", { name: /Next \(1 of/ }).click();
     await expect(

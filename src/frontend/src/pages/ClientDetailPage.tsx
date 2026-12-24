@@ -57,7 +57,6 @@ import { validateRuc } from "../lib/validateRuc";
 import { WhatsAppConsentSwitch } from "../components/WhatsAppConsentSwitch";
 import { useFeatureFlag } from "../hooks/useFeatureFlags";
 import { useTour } from "../tour/useTour";
-import { useTourContext } from "../tour/TourContext";
 import { clientDetailSteps } from "../tour/steps/clientDetail";
 
 type Client = {
@@ -385,7 +384,6 @@ export function ClientDetailModal({
   const { t } = useTranslation();
   const dateLocale = useDateLocale();
   const guidedTourEnabled = useFeatureFlag("GUIDED_TOUR");
-  const { startTour } = useTourContext();
   useTour("client-detail", clientDetailSteps, undefined, guidedTourEnabled);
   const location = useLocation();
 
@@ -819,26 +817,15 @@ export function ClientDetailModal({
       >
         <div className="flex flex-col gap-5">
           <div data-tour="client-detail-header" className="flex flex-col gap-2">
-            <div className="flex items-center justify-end gap-3">
-              {guidedTourEnabled ? (
-                // The floating «?» of the shell sits under the window's backdrop, so the window carries its own.
-                <button
-                  type="button"
-                  onClick={startTour}
-                  aria-label={t("femme.tour.helpButton.aria")}
-                  title={t("femme.tour.helpButton.aria")}
-                  data-testid="client-window-tour"
-                  className="mr-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-3 text-sm font-semibold text-ink-2 hover:border-primary hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-                >
-                  <span
-                    aria-hidden
-                    className="inline-flex size-5 items-center justify-center rounded-full bg-primary-lt text-xs font-extrabold text-primary"
-                  >
-                    ?
-                  </span>
-                  {t("femme.tour.helpButton.label")}
-                </button>
-              ) : null}
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <Text variant="muted" data-testid="client-header-facts" className="flex flex-wrap gap-x-4">
+          <span>{t("femme.clients.visits", { count: client.visitCount })}</span>
+          {summary?.lastVisitAt ? (
+            <span>
+              {t("femme.clients.lastVisit", { date: formatLongDate(summary.lastVisitAt, dateLocale) })}
+            </span>
+          ) : null}
+        </Text>
           <div data-tour="client-detail-status" className="flex shrink-0 items-center gap-2">
             <span className="text-sm font-bold text-ink-2" data-testid="client-active-label">
               {client.active ? t("femme.clients.activeLabel") : t("femme.clients.inactiveLabel")}
@@ -853,14 +840,6 @@ export function ClientDetailModal({
             />
           </div>
             </div>
-            <Text variant="muted" data-testid="client-header-facts" className="flex flex-wrap gap-x-4">
-          <span>{t("femme.clients.visits", { count: client.visitCount })}</span>
-          {summary?.lastVisitAt ? (
-            <span>
-              {t("femme.clients.lastVisit", { date: formatLongDate(summary.lastVisitAt, dateLocale) })}
-            </span>
-          ) : null}
-        </Text>
         <div className="flex flex-wrap gap-2" data-testid="client-contact-actions">
           {client.phone && isMobileDevice() ? (
             <a

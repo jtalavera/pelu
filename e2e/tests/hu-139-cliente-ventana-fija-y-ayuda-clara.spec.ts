@@ -59,13 +59,3 @@ test("AC2 · en el celular la ventana entra en la pantalla, sin scroll de lado, 
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth))
     .toBeLessThanOrEqual(1);
 });
-
-test("AC3 · el botón del recorrido es un botón con borde, el «?» y el texto «Tour», y inicia el recorrido", async ({ page, request }) => {
-  const dialog = await openClientWindow(page, request);
-  const tour = dialog.getByTestId("client-window-tour");
-  await expect(tour).toContainText("Tour");
-  await expect(tour).toContainText("?");
-  expect(await tour.evaluate((el) => getComputedStyle(el).borderTopWidth)).not.toBe("0px");
-  await tour.click();
-  await expect(page.getByRole("button", { name: /Next \(1 of/ })).toBeVisible();
-});
