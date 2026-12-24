@@ -760,7 +760,9 @@ export function ClientDetailModal({
         open
         onClose={requestClose}
         title={modalTitle}
-        className="max-w-3xl"
+        // HU-139: the window keeps one size whichever tab is open (the body scrolls inside it), so it does not
+        // grow and shrink while the person moves between tabs.
+        className="h-[min(46rem,calc(100dvh-2rem))] max-w-3xl"
         footer={
           tab === "data" ? (
             <>
@@ -798,9 +800,15 @@ export function ClientDetailModal({
                   aria-label={t("femme.tour.helpButton.aria")}
                   title={t("femme.tour.helpButton.aria")}
                   data-testid="client-window-tour"
-                  className="mr-auto inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-sm font-bold text-primary hover:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                  className="mr-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-3 text-sm font-semibold text-ink-2 hover:border-primary hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                 >
-                  ?
+                  <span
+                    aria-hidden
+                    className="inline-flex size-5 items-center justify-center rounded-full bg-primary-lt text-xs font-extrabold text-primary"
+                  >
+                    ?
+                  </span>
+                  {t("femme.tour.helpButton.label")}
                 </button>
               ) : null}
           <div data-tour="client-detail-status" className="flex shrink-0 items-center gap-2">
