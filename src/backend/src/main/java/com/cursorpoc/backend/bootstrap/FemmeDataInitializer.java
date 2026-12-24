@@ -144,7 +144,7 @@ public class FemmeDataInitializer {
       seedFlag(
           "TECHNICAL_RECORD",
           false,
-          "Technical record of each visit (templates, color formula, history and patch tests)"
+          "Technical record of each visit (templates, color formula and history)"
               + " inside the service record.");
 
       // Comprobante no fiscal (tier Estándar): same flag as V97 (Flyway is disabled for `e2e`).

@@ -7,7 +7,7 @@ import { setGlobalFlag, setTenantFlag } from "../fixtures/commissions";
 // RT-09 · Cada pantalla nueva autenticada suma su tour guiado
 // requirements/user_stories/Especificacion_Reserva_Online_y_Ficha_Tecnica.md
 //
-// 1 la ficha técnica de la clienta tiene su tour (encabezado, notas, alergias/test de parche, historial) ·
+// 1 la ficha técnica de la clienta tiene su tour (encabezado, notas y fórmula, historial) ·
 // 2 el tour de la ficha de la clienta incluye el consentimiento de WhatsApp ·
 // 3 el panel de solicitudes online forma parte del tour del Dashboard (verificado por su ancla en el DOM)
 

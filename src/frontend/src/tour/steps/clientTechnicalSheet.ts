@@ -14,12 +14,6 @@ export const clientTechnicalSheetSteps: FemmeTourStepDef[] = [
     placement: "top",
   },
   {
-    target: "[data-tour='technical-sheet-health']",
-    titleKey: "femme.tour.clientTechnicalSheet.health.title",
-    contentKey: "femme.tour.clientTechnicalSheet.health.content",
-    placement: "top",
-  },
-  {
     target: "[data-tour='technical-sheet-history']",
     titleKey: "femme.tour.clientTechnicalSheet.history.title",
     contentKey: "femme.tour.clientTechnicalSheet.history.content",
