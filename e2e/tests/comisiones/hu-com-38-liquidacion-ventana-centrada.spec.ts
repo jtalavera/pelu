@@ -185,7 +185,7 @@ test("AC6 · el menú ⋮ de una línea funciona dentro de la ventana: se abre p
 
   const dialog = page.getByRole("dialog").first();
   await expect(dialog.getByTestId("settlement-panel")).toBeVisible();
-  await dialog.getByTestId("settlement-day").getByRole("button", { name: /actions/i }).first().click(); // the line's ⋮, not the header's
+  await dialog.getByTestId("settlement-line").getByRole("button", { name: /actions/i }).first().click(); // the line's ⋮, not the header's (HU-COM-41: one flat table, no day bands)
   // The menu is portalled to the body: it must sit ABOVE the window (it used to open behind it, invisible).
   const menu = page.getByRole("menu");
   await expect(menu).toBeVisible();

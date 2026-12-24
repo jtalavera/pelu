@@ -555,7 +555,7 @@ test("AC11 · la liquidación y la vista previa muestran costo de producto y ret
   const lines = detail.getByTestId("settlement-line");
   await expect(lines).toHaveCount(2);
   await expect(lines.first().getByTestId("settlement-line-extra")).toHaveText("Product cost Gs. 3.000 · Retention 5 % · Gs. 2.350");
-  await expect(lines.first()).toContainText("Gs. 47.000 × 45 %"); // base after the fixed amount
+  await expect(lines.first()).toContainText("Gs. 47.000 incl. VAT × 45 %"); // base after the fixed amount (HU-COM-41: the flat table says «incl. VAT»)
 });
 
 // ── AC12 · AC13 · AC14 · Fondo de aguinaldo ───────────────────────────────────────────────────
