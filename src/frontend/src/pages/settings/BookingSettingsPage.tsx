@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useKeepScrollOnChange } from "../../hooks/useKeepScrollOnChange";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -125,6 +126,9 @@ export default function BookingSettingsPage() {
   const [draft, setDraft] = useState<CatalogDraft | null>(null);
   const [tab, setTab] = useState<TabId>("catalog");
   const [catalogSection, setCatalogSection] = useState<CatalogSection>("services");
+  // HU-132: the tabs have very different heights; when the page gets shorter the browser pulls the scroll back and the
+  // tab the person just tapped jumps down. The hook keeps it where it was.
+  const keepScroll = useKeepScrollOnChange([tab, catalogSection]);
   const [errors, setErrors] = useState<Errors>({});
   const [pageError, setPageError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -354,6 +358,7 @@ export default function BookingSettingsPage() {
 
         {/* ── One topic at a time ── */}
         <div data-testid="booking-tabs-anchor" className="-mt-4" aria-hidden />
+        <div ref={keepScroll}>
         <Tabs value={tab} onValueChange={(v) => setTab(v as TabId)}>
           <TabsList className={TAB_LIST_CLASS} aria-label={t("femme.booking.tabs.aria")}>
             {tabs
@@ -439,6 +444,7 @@ export default function BookingSettingsPage() {
             </TabsContent>
           ) : null}
         </Tabs>
+        </div>
 
         {formError ? (
           <Alert variant="destructive" role="alert" data-testid="booking-form-error">
