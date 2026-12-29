@@ -340,6 +340,7 @@ class SifenInvoiceSubmissionServiceTest {
   @Test
   void checkPendingStatus_resolvesRejected_whenSifenSaysNotFoundOrRejected() {
     invoice.setSifenSubmissionStatus(SifenSubmissionStatus.PENDING_VERIFICATION);
+    invoice.setSifenSubmittedAt(LocalDateTime.now(BUSINESS_ZONE));
     when(queryClient.query(TENANT_ID, "cdc-123"))
         .thenReturn(
             Optional.of(
@@ -432,6 +433,62 @@ class SifenInvoiceSubmissionServiceTest {
     verify(queryClient, times(1)).query(TENANT_ID, "cdc-123");
     verify(signingService, times(1)).signInvoice(eq(TENANT_ID), eq(INVOICE_ID), any());
     assertThat(result.status()).isEqualTo(SifenSubmissionStatus.REJECTED);
+  }
+
+  // --- A 0420 about a document SIFEN never acknowledged is not a rejection ---
+
+  /**
+   * Dev, 2026-12-29, invoice 001-001-0010014: every send was cut by SIFEN's front end, then
+   * SiConsDE answered 0420 and the invoice was recorded as rejected, although resending it got it
+   * approved.
+   */
+  @Test
+  void transmit_resends_whenNotFoundAndSifenNeverAcknowledgedTheDocument() {
+    flagOff();
+    invoice.setSifenSubmissionStatus(SifenSubmissionStatus.PENDING_VERIFICATION);
+    invoice.setSifenSignedAt(LocalDateTime.now(BUSINESS_ZONE).minusHours(5));
+    cdcAnswers(SifenSubmissionStatus.REJECTED, "0420", "Documento No Existe en SIFEN");
+    when(batchReceptionClient.send(eq(TENANT_ID), any()))
+        .thenReturn(
+            Optional.of(
+                new SifenBatchSubmissionResult(true, "0300", "Lote recibido", "555", null)));
+
+    SifenSubmissionResult result = service.transmit(TENANT_ID, INVOICE_ID);
+
+    assertThat(result.status()).isEqualTo(SifenSubmissionStatus.PENDING_VERIFICATION);
+    assertThat(invoice.getSifenSubmissionStatus())
+        .isEqualTo(SifenSubmissionStatus.PENDING_VERIFICATION);
+    assertThat(invoice.getSifenBatchNumber()).isEqualTo("555");
+  }
+
+  /** The manual check also puts it back in the send queue, even with the retries used up. */
+  @Test
+  void checkPendingStatus_requeuesTheSend_whenNotFoundAndNeverAcknowledged() {
+    invoice.setSifenSubmissionStatus(SifenSubmissionStatus.PENDING_VERIFICATION);
+    invoice.setSifenSignedAt(LocalDateTime.now(BUSINESS_ZONE).minusHours(5));
+    invoice.setSifenAttemptCount(SifenSubmissionQueueListener.MAX_ATTEMPTS);
+    cdcAnswers(SifenSubmissionStatus.REJECTED, "0420", "Documento No Existe en SIFEN");
+
+    Optional<SifenSubmissionResult> result = service.checkPendingStatus(TENANT_ID, INVOICE_ID);
+
+    assertThat(result).isEmpty();
+    assertThat(invoice.getSifenSubmissionStatus())
+        .isEqualTo(SifenSubmissionStatus.PENDING_VERIFICATION);
+    assertThat(invoice.getSifenAttemptCount()).isZero();
+    assertThat(invoice.getSifenNextAttemptAt()).isNotNull();
+  }
+
+  /** Past the 72h window the document can no longer be sent, so 0420 is final. */
+  @Test
+  void checkPendingStatus_recordsRejected_whenNeverAcknowledgedButTheWindowElapsed() {
+    invoice.setSifenSubmissionStatus(SifenSubmissionStatus.PENDING_VERIFICATION);
+    invoice.setSifenSignedAt(LocalDateTime.now(BUSINESS_ZONE).minusHours(73));
+    cdcAnswers(SifenSubmissionStatus.REJECTED, "0420", "Documento No Existe en SIFEN");
+
+    Optional<SifenSubmissionResult> result = service.checkPendingStatus(TENANT_ID, INVOICE_ID);
+
+    assertThat(result).isPresent();
+    assertThat(invoice.getSifenSubmissionStatus()).isEqualTo(SifenSubmissionStatus.REJECTED);
   }
 
   // --- SIFEN_SYNC_SUBMISSION: envío inmediato (flag on) vs. envío por lote (flag off) ---

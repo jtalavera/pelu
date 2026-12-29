@@ -270,6 +270,29 @@ class SifenInvoiceSubmissionPersistenceService {
     return pendingInBatch ? Optional.of(invoice.getSifenBatchPollCount()) : Optional.empty();
   }
 
+  /**
+   * True while SIFEN has never answered about this document (no {@code sifenSubmittedAt}) and it
+   * can still be transmitted: inside the 72h signature window.
+   */
+  @Transactional(readOnly = true)
+  boolean isAwaitingFirstAcknowledgement(long tenantId, long invoiceId) {
+    Invoice invoice = requireInvoice(tenantId, invoiceId);
+    LocalDateTime signedAt = invoice.getSifenSignedAt();
+    return invoice.getSifenSubmittedAt() == null
+        && (signedAt == null
+            || Duration.between(signedAt, LocalDateTime.now(timeProperties.zoneId()))
+                    .compareTo(SIGNATURE_TRANSMISSION_WINDOW)
+                <= 0);
+  }
+
+  /** Hands the invoice back to {@code SifenSubmissionReconciler} with a fresh set of attempts. */
+  @Transactional
+  void requeueForResend(long tenantId, long invoiceId) {
+    Invoice invoice = requireInvoice(tenantId, invoiceId);
+    invoice.setSifenAttemptCount(0);
+    invoice.setSifenNextAttemptAt(LocalDateTime.now(timeProperties.zoneId()));
+  }
+
   @Transactional(readOnly = true)
   boolean isPendingVerification(long tenantId, long invoiceId) {
     return requireInvoice(tenantId, invoiceId).getSifenSubmissionStatus()
