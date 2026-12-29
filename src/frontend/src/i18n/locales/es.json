@@ -5319,6 +5319,7 @@
       "INVALID_DISCOUNT_TYPE": "Tipo de descuento inválido.",
       "INVOICE_ALREADY_VOIDED": "Este comprobante ya fue anulado.",
       "INVOICE_NOT_REJECTED": "Solo se puede corregir y reenviar una factura rechazada por SIFEN.",
+      "SIFEN_INVOICE_ALREADY_APPROVED": "SIFEN ya aprobó esta factura, así que su número no se puede inutilizar.",
       "SIFEN_NUMBER_ALREADY_VOIDED": "La numeración de esta factura ya fue inutilizada ante SIFEN y no puede reutilizarse.",
       "SIFEN_KUDE_SAMPLE_ONLY_IN_TEST": "La muestra del KuDE estilo producción solo está disponible mientras la conexión con SIFEN usa el ambiente de prueba.",
       "CASH_SESSION_CLOSED_CANNOT_VOID": "No se puede anular un comprobante después del cierre de caja.",

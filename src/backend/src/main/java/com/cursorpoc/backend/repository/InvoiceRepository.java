@@ -8,6 +8,7 @@ import jakarta.persistence.LockModeType;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -20,6 +21,12 @@ import org.springframework.data.repository.query.Param;
 public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
   Optional<Invoice> findByIdAndTenant_Id(Long id, Long tenantId);
+
+  /** Which of {@code ids} are in one of the given SIFEN statuses. */
+  @Query("SELECT i.id FROM Invoice i WHERE i.id IN :ids AND i.sifenSubmissionStatus IN :statuses")
+  List<Long> findIdsBySifenStatusIn(
+      @Param("ids") Collection<Long> ids,
+      @Param("statuses") Collection<SifenSubmissionStatus> statuses);
 
   /**
    * RT-20: same pessimistic-row-lock pattern as {@code FiscalStampRepository.lockByIdAndTenantId} —
