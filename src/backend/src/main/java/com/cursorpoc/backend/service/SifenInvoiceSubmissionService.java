@@ -61,6 +61,12 @@ public class SifenInvoiceSubmissionService {
   /** ON → envío inmediato (SiRecepDE); OFF at any level → envío por lote (SiRecepLoteDE). */
   static final String SYNC_SUBMISSION_FLAG = "SIFEN_SYNC_SUBMISSION";
 
+  /**
+   * {@code SiConsDE}: "Documento No Existe en SIFEN o ha sido Rechazado". For a document SIFEN
+   * never acknowledged (its front end cut every send) it only means "never received".
+   */
+  private static final String CDC_NOT_FOUND = "0420";
+
   private final SifenInvoiceSubmissionPersistenceService persistence;
   private final SifenDocumentSigningService signingService;
   private final SifenDocumentReceptionClient receptionClient;
@@ -266,7 +272,11 @@ public class SifenInvoiceSubmissionService {
         return Optional.empty();
       }
     }
-    return queryByControlNumber(tenantId, invoiceId);
+    Optional<SifenSubmissionResult> resolved = queryByControlNumber(tenantId, invoiceId);
+    if (resolved.isEmpty() && persistence.isAwaitingFirstAcknowledgement(tenantId, invoiceId)) {
+      persistence.requeueForResend(tenantId, invoiceId);
+    }
+    return resolved;
   }
 
   /** HU-07: {@code SiConsDE} by CDC — works for documents sent through either channel. */
@@ -277,6 +287,17 @@ public class SifenInvoiceSubmissionService {
     if (queried.isEmpty()) {
       log.error(
           "SIFEN status check got no answer tenantId={} invoiceId={} controlNumber={}",
+          tenantId,
+          invoiceId,
+          cdc);
+      return Optional.empty();
+    }
+
+    if (CDC_NOT_FOUND.equals(queried.get().submissionResult().resultCode())
+        && persistence.isAwaitingFirstAcknowledgement(tenantId, invoiceId)) {
+      log.error(
+          "SIFEN does not know a document it never acknowledged, it will be sent again "
+              + "tenantId={} invoiceId={} controlNumber={}",
           tenantId,
           invoiceId,
           cdc);
