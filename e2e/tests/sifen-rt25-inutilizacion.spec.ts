@@ -144,6 +144,40 @@ test.describe("RT-25 · Inutilización de numeración", () => {
     await expect(row.getByRole("button", { name: "Retry sending" })).toBeVisible();
   });
 
+  test("RT-25 · una factura rechazada que después se aprueba sale de la lista de inutilización", async ({
+    page,
+    request,
+  }) => {
+    const token = await loginAsDemoApi(request);
+    const invoice = await createInvoice(request, token);
+    const support = `${apiBaseUrl()}/api/admin/sifen-test-support/invoices/${invoice.id}`;
+    const rejected = await request.post(`${support}/simulate-sifen-rejection`);
+    expect(rejected.ok(), await rejected.text()).toBeTruthy();
+    const { invoiceNumber } = await apiGetJson<{ invoiceNumber: number }>(
+      request,
+      token,
+      `/api/invoices/${invoice.id}`,
+    );
+
+    await loginAsDemo(page);
+    await openVoidingTab(page);
+    const row = page
+      .getByTestId("sifen-number-voiding-row")
+      .filter({ hasText: `FACTURA ${invoiceNumber}` });
+    await expect(row).toBeVisible();
+
+    const approved = await request.post(`${support}/prepare-as-approved`);
+    expect(approved.ok(), await approved.text()).toBeTruthy();
+    const listed = page.waitForResponse(
+      (r) => r.url().includes("/api/sifen/number-voiding?") && r.ok(),
+    );
+    await openVoidingTab(page);
+    await listed;
+
+    await expect(page.getByTestId("sifen-number-voiding-section")).toBeVisible();
+    await expect(row).toHaveCount(0);
+  });
+
   // ── Follow-up: manual voiding, deadline summary + dashboard alert, revenue exclusion ──────
 
   test("RT-25 · un ADMIN registra una inutilización manual para un rango de números no usados", async ({

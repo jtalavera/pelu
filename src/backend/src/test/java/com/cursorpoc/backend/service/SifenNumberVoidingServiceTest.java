@@ -977,4 +977,71 @@ class SifenNumberVoidingServiceTest {
       assertThat(event.getResolutionDetail()).isNull();
     }
   }
+
+  // --- A voiding record of an invoice SIFEN ended up accepting ---
+
+  private SifenNumberVoidingEvent pendingEventOfInvoice() {
+    SifenNumberVoidingEvent event = new SifenNumberVoidingEvent();
+    event.setTenantId(TENANT_ID);
+    event.setFiscalStamp(stamp());
+    event.setInvoiceId(INVOICE_ID);
+    event.setDocumentType(SifenDocumentType.FACTURA);
+    event.setRangeFrom(42);
+    event.setRangeTo(42);
+    event.setReason("x");
+    event.setStatus(SifenNumberVoidingStatus.PENDING);
+    event.setDeadlineDate(LocalDate.of(2027, 1, 15));
+    event.setCreatedAt(java.time.LocalDateTime.of(2026, 12, 29, 17, 56));
+    return event;
+  }
+
+  private void invoiceWasAccepted() {
+    when(invoiceRepository.findIdsBySifenStatusIn(
+            org.mockito.ArgumentMatchers.anyCollection(),
+            org.mockito.ArgumentMatchers.anyCollection()))
+        .thenReturn(java.util.List.of(INVOICE_ID));
+  }
+
+  @Test
+  void listForTenant_leavesOutTheRecordOfAnAcceptedInvoice() {
+    when(repository.findByTenantId(
+            org.mockito.ArgumentMatchers.eq(TENANT_ID),
+            org.mockito.ArgumentMatchers.any(org.springframework.data.domain.Sort.class)))
+        .thenReturn(java.util.List.of(pendingEventOfInvoice()));
+    invoiceWasAccepted();
+
+    var page = service.listForTenant(TENANT_ID, 0, 10);
+
+    assertThat(page.content()).isEmpty();
+    assertThat(page.counts().all()).isZero();
+  }
+
+  @Test
+  void pendingSummary_doesNotWarnAboutAnAcceptedInvoice() {
+    when(repository.findByTenantIdAndStatus(TENANT_ID, SifenNumberVoidingStatus.PENDING))
+        .thenReturn(java.util.List.of(pendingEventOfInvoice()));
+    invoiceWasAccepted();
+
+    assertThat(service.pendingSummary(TENANT_ID)).isEmpty();
+  }
+
+  @Test
+  void statusForInvoice_isEmptyOnceTheInvoiceWasAccepted() {
+    when(repository.findByInvoiceId(INVOICE_ID)).thenReturn(Optional.of(pendingEventOfInvoice()));
+    invoiceWasAccepted();
+
+    assertThat(service.statusForInvoice(INVOICE_ID)).isEmpty();
+  }
+
+  @Test
+  void submit_refusesToVoidTheNumberOfAnAcceptedInvoice() {
+    when(repository.findByIdAndTenantId(7L, TENANT_ID))
+        .thenReturn(Optional.of(pendingEventOfInvoice()));
+    invoiceWasAccepted();
+
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> service.submit(TENANT_ID, 7L, "motivo"))
+        .isInstanceOf(ResponseStatusException.class)
+        .hasMessageContaining("SIFEN_INVOICE_ALREADY_APPROVED");
+  }
 }

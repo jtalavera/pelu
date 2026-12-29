@@ -5317,6 +5317,7 @@
       "INVALID_DISCOUNT_TYPE": "Invalid discount type.",
       "INVOICE_ALREADY_VOIDED": "This invoice is already voided.",
       "INVOICE_NOT_REJECTED": "Only an invoice rejected by SIFEN can be corrected and resent.",
+      "SIFEN_INVOICE_ALREADY_APPROVED": "SIFEN already approved this invoice, so its number cannot be voided.",
       "SIFEN_NUMBER_ALREADY_VOIDED": "This invoice's number was already voided with SIFEN and can no longer be reused.",
       "SIFEN_KUDE_SAMPLE_ONLY_IN_TEST": "The production-style sample KuDE is only available while connected to SIFEN's test environment.",
       "CASH_SESSION_CLOSED_CANNOT_VOID": "Cannot void an invoice after the cash session is closed.",
