@@ -98,6 +98,13 @@ public class SifenNumberVoidingService implements ApplicationEventPublisherAware
   private static final List<SifenNumberVoidingStatus> ACTIONABLE_STATUSES =
       List.of(SifenNumberVoidingStatus.PENDING, SifenNumberVoidingStatus.REJECTED);
 
+  /** SIFEN holds the document: its number was used (a cancelled one was approved first). */
+  private static final List<SifenSubmissionStatus> ACCEPTED_INVOICE_STATUSES =
+      List.of(
+          SifenSubmissionStatus.APPROVED,
+          SifenSubmissionStatus.APPROVED_WITH_OBSERVATION,
+          SifenSubmissionStatus.CANCELLED);
+
   private final SifenNumberVoidingEventRepository repository;
   private final InvoiceRepository invoiceRepository;
   private final FiscalStampRepository fiscalStampRepository;
@@ -174,7 +181,10 @@ public class SifenNumberVoidingService implements ApplicationEventPublisherAware
    */
   @Transactional(readOnly = true)
   public Optional<SifenNumberVoidingStatus> statusForInvoice(long invoiceId) {
-    return repository.findByInvoiceId(invoiceId).map(SifenNumberVoidingEvent::getStatus);
+    return repository
+        .findByInvoiceId(invoiceId)
+        .filter(e -> withoutObsolete(List.of(e)).size() == 1)
+        .map(SifenNumberVoidingEvent::getStatus);
   }
 
   /**
@@ -241,6 +251,31 @@ public class SifenNumberVoidingService implements ApplicationEventPublisherAware
    * broader manual voiding was later approved for. Superseded events are effectively resolved:
    * nothing left to submit, no deadline to track.
    */
+  /**
+   * Leaves out the records that stopped applying because SIFEN ended up accepting their invoice
+   * (rejected at first, approved on a later send): that number is used and must not be voided. The
+   * rows stay in the database. A voiding SIFEN already approved is always kept.
+   */
+  private List<SifenNumberVoidingEvent> withoutObsolete(List<SifenNumberVoidingEvent> events) {
+    List<Long> invoiceIds =
+        events.stream()
+            .map(SifenNumberVoidingEvent::getInvoiceId)
+            .filter(Objects::nonNull)
+            .toList();
+    if (invoiceIds.isEmpty()) {
+      return events;
+    }
+    Set<Long> accepted =
+        Set.copyOf(invoiceRepository.findIdsBySifenStatusIn(invoiceIds, ACCEPTED_INVOICE_STATUSES));
+    return events.stream()
+        .filter(
+            e ->
+                APPROVED_STATUSES.contains(e.getStatus())
+                    || e.getInvoiceId() == null
+                    || !accepted.contains(e.getInvoiceId()))
+        .toList();
+  }
+
   private boolean isSuperseded(SifenNumberVoidingEvent event) {
     if (!ACTIONABLE_STATUSES.contains(event.getStatus())
         || event.getTenantId() == null
@@ -354,9 +389,9 @@ public class SifenNumberVoidingService implements ApplicationEventPublisherAware
     // Deadline first (soonest on top), then newest first within the same deadline so a just-created
     // row lands on page 1.
     List<SifenNumberVoidingEventResponse> all =
-        repository
-            .findByTenantId(
-                tenantId, Sort.by(Sort.Order.asc("deadlineDate"), Sort.Order.desc("id")))
+        withoutObsolete(
+                repository.findByTenantId(
+                    tenantId, Sort.by(Sort.Order.asc("deadlineDate"), Sort.Order.desc("id"))))
             .stream()
             .map(this::toResponse)
             .toList();
@@ -423,7 +458,9 @@ public class SifenNumberVoidingService implements ApplicationEventPublisherAware
   @Transactional(readOnly = true)
   public Optional<PendingVoidingSummary> pendingSummary(long tenantId) {
     List<SifenNumberVoidingEvent> pending =
-        repository.findByTenantIdAndStatus(tenantId, SifenNumberVoidingStatus.PENDING).stream()
+        withoutObsolete(
+                repository.findByTenantIdAndStatus(tenantId, SifenNumberVoidingStatus.PENDING))
+            .stream()
             .filter(e -> !isSuperseded(e))
             .toList();
     if (pending.isEmpty()) {
@@ -567,6 +604,9 @@ public class SifenNumberVoidingService implements ApplicationEventPublisherAware
   SubmitPreparation prepareForSubmission(long tenantId, long id) {
     SifenNumberVoidingEvent event = requireEvent(tenantId, id);
     requireSubmittable(event);
+    if (withoutObsolete(List.of(event)).isEmpty()) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "SIFEN_INVOICE_ALREADY_APPROVED");
+    }
     FiscalStamp stamp = event.getFiscalStamp();
     // Same epoch-seconds rationale as SifenInvoiceCancellationService.prepareForCancellation:
     // rEve's own Id attribute (tdIdEve) allows only 1-10 digits, which millis would overflow.
