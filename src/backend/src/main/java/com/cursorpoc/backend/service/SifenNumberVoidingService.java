@@ -98,6 +98,12 @@ public class SifenNumberVoidingService implements ApplicationEventPublisherAware
   private static final List<SifenNumberVoidingStatus> ACTIONABLE_STATUSES =
       List.of(SifenNumberVoidingStatus.PENDING, SifenNumberVoidingStatus.REJECTED);
 
+  private static final List<SifenNumberVoidingStatus> REUSABLE_NUMBER_STATUSES =
+      List.of(
+          SifenNumberVoidingStatus.PENDING,
+          SifenNumberVoidingStatus.REJECTED,
+          SifenNumberVoidingStatus.RESOLVED_MANUALLY);
+
   private final SifenNumberVoidingEventRepository repository;
   private final InvoiceRepository invoiceRepository;
   private final FiscalStampRepository fiscalStampRepository;
@@ -136,7 +142,19 @@ public class SifenNumberVoidingService implements ApplicationEventPublisherAware
 
   @Transactional
   public void recordPendingForRejectedInvoice(long tenantId, long invoiceId) {
-    if (repository.findByInvoiceId(invoiceId).isPresent()) {
+    // One record per invoice. A CANCELLED one was called off by "correct and resend", which keeps
+    // the number: if SIFEN rejects it again, that same record goes back to pending.
+    Optional<SifenNumberVoidingEvent> existing = repository.findByInvoiceId(invoiceId);
+    if (existing.isPresent()) {
+      SifenNumberVoidingEvent event = existing.get();
+      if (event.getStatus() == SifenNumberVoidingStatus.CANCELLED) {
+        startPending(event, LocalDateTime.now(timeProperties.zoneId()));
+        log.info(
+            "SIFEN number voiding pending again tenantId={} invoiceId={} deadline={}",
+            tenantId,
+            invoiceId,
+            event.getDeadlineDate());
+      }
       return;
     }
     Optional<Invoice> maybeInvoice = invoiceRepository.findByIdAndTenant_Id(invoiceId, tenantId);
@@ -154,10 +172,7 @@ public class SifenNumberVoidingService implements ApplicationEventPublisherAware
     event.setDocumentType(SifenDocumentType.FACTURA);
     event.setRangeFrom(invoice.getInvoiceNumber());
     event.setRangeTo(invoice.getInvoiceNumber());
-    event.setReason(AUTO_TRIGGER_REASON_PLACEHOLDER);
-    event.setStatus(SifenNumberVoidingStatus.PENDING);
-    event.setDeadlineDate(computeDeadline(now.toLocalDate()));
-    event.setCreatedAt(now);
+    startPending(event, now);
     repository.save(event);
     log.info(
         "SIFEN number voiding recorded as pending tenantId={} invoiceId={} deadline={}",
@@ -172,6 +187,23 @@ public class SifenNumberVoidingService implements ApplicationEventPublisherAware
    * InvoiceService.toDetailDto} so the frontend can hide "Corregir y reenviar" once the number is
    * genuinely dead.
    */
+  /** A rejection starts (or restarts) the record's pending state and its legal deadline. */
+  private static void startPending(SifenNumberVoidingEvent event, LocalDateTime now) {
+    // Whatever SIFEN or an admin said about voiding it belongs to the previous rejection.
+    event.setSubmittedAt(null);
+    event.setResultCode(null);
+    event.setMessage(null);
+    event.setProtocolNumber(null);
+    event.setResolvedAt(null);
+    event.setResolvedBy(null);
+    event.setResolutionReasonCode(null);
+    event.setResolutionDetail(null);
+    event.setReason(AUTO_TRIGGER_REASON_PLACEHOLDER);
+    event.setStatus(SifenNumberVoidingStatus.PENDING);
+    event.setDeadlineDate(computeDeadline(now.toLocalDate()));
+    event.setCreatedAt(now);
+  }
+
   @Transactional(readOnly = true)
   public Optional<SifenNumberVoidingStatus> statusForInvoice(long invoiceId) {
     return repository.findByInvoiceId(invoiceId).map(SifenNumberVoidingEvent::getStatus);
@@ -198,10 +230,9 @@ public class SifenNumberVoidingService implements ApplicationEventPublisherAware
   }
 
   /**
-   * Issue #175: called by {@code InvoiceService.correctAndResendInvoice} — the rejected number is
-   * being reused under the same CDC, so its pending inutilización must be called off ({@link
-   * SifenNumberVoidingStatus#CANCELLED}). No-op if there is no record or it isn't {@code PENDING}
-   * (a submitted/approved voiding is caught earlier by {@link #requireVoidingStillPending}).
+   * "Correct and resend" uses the number again, so whatever was pending about voiding it is called
+   * off: not yet sent, refused by SIFEN or resolved by hand. An approved voiding stays (that resend
+   * is refused beforehand by {@link #requireVoidingStillPending}).
    */
   @Transactional
   public void cancelPendingForInvoice(long invoiceId) {
@@ -209,7 +240,7 @@ public class SifenNumberVoidingService implements ApplicationEventPublisherAware
         .findByInvoiceId(invoiceId)
         .ifPresent(
             event -> {
-              if (event.getStatus() == SifenNumberVoidingStatus.PENDING) {
+              if (REUSABLE_NUMBER_STATUSES.contains(event.getStatus())) {
                 event.setStatus(SifenNumberVoidingStatus.CANCELLED);
                 log.info(
                     "SIFEN number voiding cancelled (corrected & resent) invoiceId={}", invoiceId);

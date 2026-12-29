@@ -149,15 +149,31 @@ class SifenNumberVoidingServiceTest {
     assertThat(pending.getStatus()).isEqualTo(SifenNumberVoidingStatus.CANCELLED);
   }
 
+  /** The number is used again, so a refused or hand-resolved voiding no longer applies. */
   @Test
-  void cancelPendingForInvoice_leavesANonPendingRecordUntouched() {
-    SifenNumberVoidingEvent submitted = new SifenNumberVoidingEvent();
-    submitted.setStatus(SifenNumberVoidingStatus.REJECTED);
-    when(repository.findByInvoiceId(INVOICE_ID)).thenReturn(Optional.of(submitted));
+  void cancelPendingForInvoice_alsoCallsOffARejectedOrManuallyResolvedRecord() {
+    for (SifenNumberVoidingStatus status :
+        java.util.List.of(
+            SifenNumberVoidingStatus.REJECTED, SifenNumberVoidingStatus.RESOLVED_MANUALLY)) {
+      SifenNumberVoidingEvent event = new SifenNumberVoidingEvent();
+      event.setStatus(status);
+      when(repository.findByInvoiceId(INVOICE_ID)).thenReturn(Optional.of(event));
+
+      service.cancelPendingForInvoice(INVOICE_ID);
+
+      assertThat(event.getStatus()).isEqualTo(SifenNumberVoidingStatus.CANCELLED);
+    }
+  }
+
+  @Test
+  void cancelPendingForInvoice_leavesAnApprovedVoidingUntouched() {
+    SifenNumberVoidingEvent approved = new SifenNumberVoidingEvent();
+    approved.setStatus(SifenNumberVoidingStatus.APPROVED);
+    when(repository.findByInvoiceId(INVOICE_ID)).thenReturn(Optional.of(approved));
 
     service.cancelPendingForInvoice(INVOICE_ID);
 
-    assertThat(submitted.getStatus()).isEqualTo(SifenNumberVoidingStatus.REJECTED);
+    assertThat(approved.getStatus()).isEqualTo(SifenNumberVoidingStatus.APPROVED);
   }
 
   /** Idempotency: a lease-related retry or reconciler pass must never double-record. */
@@ -913,6 +929,52 @@ class SifenNumberVoidingServiceTest {
       return factory.newDocumentBuilder().newDocument();
     } catch (Exception e) {
       throw new IllegalStateException(e);
+    }
+  }
+
+  /** Rejected, corrected and resent (record cancelled), then rejected again. */
+  @Test
+  void recordPendingForRejectedInvoice_reopensTheCancelledRecord_onASecondRejection() {
+    SifenNumberVoidingEvent cancelled = new SifenNumberVoidingEvent();
+    cancelled.setInvoiceId(INVOICE_ID);
+    cancelled.setStatus(SifenNumberVoidingStatus.CANCELLED);
+    cancelled.setDeadlineDate(LocalDate.of(2020, 1, 15));
+    when(repository.findByInvoiceId(INVOICE_ID)).thenReturn(Optional.of(cancelled));
+
+    service.recordPendingForRejectedInvoice(TENANT_ID, INVOICE_ID);
+
+    assertThat(cancelled.getStatus()).isEqualTo(SifenNumberVoidingStatus.PENDING);
+    assertThat(cancelled.getDeadlineDate())
+        .isEqualTo(
+            SifenNumberVoidingService.computeDeadline(LocalDate.now(timeProperties.zoneId())));
+  }
+
+  @Test
+  void everyNewRejectionAfterAResend_isPendingAgain_withoutThePreviousAnswer() {
+    SifenNumberVoidingEvent event = new SifenNumberVoidingEvent();
+    event.setInvoiceId(INVOICE_ID);
+    event.setStatus(SifenNumberVoidingStatus.PENDING);
+    when(repository.findByInvoiceId(INVOICE_ID)).thenReturn(Optional.of(event));
+
+    for (int rejection = 2; rejection <= 4; rejection++) {
+      event.setStatus(SifenNumberVoidingStatus.RESOLVED_MANUALLY);
+      event.setSubmittedAt(java.time.LocalDateTime.now());
+      event.setResultCode("4004");
+      event.setMessage("Rango inconsistente");
+      event.setResolvedBy("admin");
+      event.setResolutionReasonCode("OTHER");
+      event.setResolutionDetail("resuelto en el portal");
+      service.cancelPendingForInvoice(INVOICE_ID);
+
+      service.recordPendingForRejectedInvoice(TENANT_ID, INVOICE_ID);
+
+      assertThat(event.getStatus()).isEqualTo(SifenNumberVoidingStatus.PENDING);
+      assertThat(event.getSubmittedAt()).isNull();
+      assertThat(event.getResultCode()).isNull();
+      assertThat(event.getMessage()).isNull();
+      assertThat(event.getResolvedBy()).isNull();
+      assertThat(event.getResolutionReasonCode()).isNull();
+      assertThat(event.getResolutionDetail()).isNull();
     }
   }
 }
