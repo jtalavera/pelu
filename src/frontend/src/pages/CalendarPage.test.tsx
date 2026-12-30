@@ -547,7 +547,8 @@ describe("CalendarPage · vista semanal con horarios muy ocupados", () => {
     // One group card instead of three (or two + a button): none of them is drawn on its own.
     const group = await screen.findByTestId("calendar-more-chip");
     expect(group.textContent).toContain("3 appointments · ");
-    expect(group.textContent).toContain("Uno");
+    // HU-145: the card summarizes the statuses (the names are in the list that opens).
+    expect(within(group).getByTestId("calendar-group-count-PENDING").textContent).toContain("3");
     expect(screen.queryByTestId("calendar-appt-201")).toBeNull();
     expect(screen.queryByTestId("calendar-appt-203")).toBeNull();
     expect(screen.queryByTestId("calendar-more-popover")).toBeNull();
@@ -625,5 +626,89 @@ describe("CalendarPage · lista del grupo: dónde se abre", () => {
     expect(low.left).toBe(432);
     expect(low.top + 232).toBeLessThanOrEqual(600 - 8);
     expect(low.top).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe("CalendarPage · HU-145 turnos superpuestos", () => {
+  const at = (h: number, m = 0) => {
+    const d = new Date();
+    d.setHours(h, m, 0, 0);
+    return d;
+  };
+  const appt = (id: number, professionalId: number, clientName: string, status: string, extra: Record<string, unknown> = {}) => ({
+    ...MOCK_APPOINTMENT,
+    id,
+    professionalId,
+    professionalName: `Prof ${professionalId}`,
+    clientName,
+    status,
+    startAt: at(10).toISOString(),
+    endAt: at(11).toISOString(),
+    ...extra,
+  });
+  const mockAppointments = async (list: unknown[]) => {
+    await i18n.changeLanguage("en");
+    femmeJsonMock.mockReset();
+    femmeJsonMock.mockImplementation((url: string) => {
+      if (url.includes("/api/professionals")) return Promise.resolve([PROFESSIONAL]);
+      if (url.includes("/api/services")) return Promise.resolve([SERVICE]);
+      if (url.includes("/api/appointments")) return Promise.resolve(list);
+      return Promise.resolve([]);
+    });
+  };
+
+  it("two side by side: the status comes first (before the time), the name has its own line and the bell and birthday leave the card", async () => {
+    await mockAppointments([
+      appt(401, 10, "ANDREA DUARTE", "CONFIRMED", { source: "ONLINE", reminderSentAt: at(8).toISOString(), clientBirthdayOnDay: true }),
+      appt(402, 11, "LUIS BENITEZ", "PENDING"),
+    ]);
+    const user = userEvent.setup();
+    renderPage();
+    await user.click((await screen.findAllByTestId("calendar-view-week"))[0]);
+    const card = await screen.findByTestId("calendar-appt-401");
+    const status = within(card).getByTestId("confirmed-check-401");
+    const time = within(card).getByText(/^\d\d:\d\d$/);
+    const name = within(card).getByTestId("calendar-appt-name-401");
+    // Status, then time, then the name below: reading order is the visual order.
+    expect(status.compareDocumentPosition(time) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(time.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(card).getByTestId("online-badge-401")).toBeTruthy();
+    // Too narrow for the bell and the birthday: they stay in the hover detail (and the card still says it is a birthday).
+    expect(within(card).queryByTestId("reminder-sent-badge-401")).toBeNull();
+    expect(within(card).queryByTestId("birthday-badge-401")).toBeNull();
+    expect(card.getAttribute("aria-label")).toMatch(/birthday/i);
+    expect(within(screen.getByTestId("calendar-appt-402")).getByTestId("status-icon-402").getAttribute("data-status")).toBe("PENDING");
+  });
+
+  it("three or more: the group card counts the turnos by status and its stripe has one segment per professional", async () => {
+    await mockAppointments([
+      appt(411, 10, "UNO", "CONFIRMED"),
+      appt(412, 11, "DOS", "PENDING"),
+      appt(413, 12, "TRES", "IN_PROGRESS"),
+      appt(414, 10, "CUATRO", "COMPLETED", { invoiceId: 99 }),
+    ]);
+    const user = userEvent.setup();
+    renderPage();
+    await user.click((await screen.findAllByTestId("calendar-view-week"))[0]);
+    const group = await screen.findByTestId("calendar-more-chip");
+    expect(group.textContent).toContain("4 appointments · ");
+    for (const kind of ["CONFIRMED", "PENDING", "IN_PROGRESS", "COMPLETED_CHARGED"]) {
+      expect(within(group).getByTestId(`calendar-group-count-${kind}`).textContent).toContain("1");
+    }
+    expect(within(group).queryByTestId("calendar-group-count-COMPLETED")).toBeNull();
+    // Three professionals in the group: a gradient with three segments; one professional: a solid color.
+    expect(within(group).getByTestId("calendar-group-stripe").getAttribute("style")).toContain("linear-gradient");
+  });
+
+  it("the list of a group leads each row with the status, then the time", async () => {
+    await mockAppointments([appt(421, 10, "UNO", "CONFIRMED"), appt(422, 11, "DOS", "PENDING"), appt(423, 12, "TRES", "PENDING")]);
+    const user = userEvent.setup();
+    renderPage();
+    await user.click((await screen.findAllByTestId("calendar-view-week"))[0]);
+    await user.click(await screen.findByTestId("calendar-more-chip"));
+    const row = await screen.findByTestId("calendar-more-row-421");
+    const status = within(row).getByTestId("confirmed-check-421");
+    const time = within(row).getByText(/^\d\d:\d\d$/);
+    expect(status.compareDocumentPosition(time) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

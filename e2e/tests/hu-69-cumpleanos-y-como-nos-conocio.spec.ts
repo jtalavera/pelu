@@ -4,6 +4,7 @@ import {
   apiPostJson,
   authHeaders,
   calendarVisibleWeekSlotIso,
+  freeWeekSlotIso,
   createAppointmentApi,
   loginAsDemoApi,
   seedCategoryServiceProfessional,
@@ -209,7 +210,8 @@ test.describe("HU-69 · Cumpleaños y cómo nos conoció", () => {
     const token = await loginAsDemoApi(request);
     const salon = await seedCategoryServiceProfessional(request, token);
     const pro = await professionalWithAccess(request, token, `E2E69 Pro ${uniq()}`);
-    const startAt = calendarVisibleWeekSlotIso(14, 0);
+    // A free hour: with other turnos at the same time the card is narrow and the 🎂 moves to the hover detail (HU-145).
+    const startAt = await freeWeekSlotIso(request, token);
     const apptDay = zonedDate(0, new Date(startAt));
     const birthdayClient = await seedClient(request, token, `E2E69 Turno ${uniq()}`, {
       birthdayDay: apptDay.day,
