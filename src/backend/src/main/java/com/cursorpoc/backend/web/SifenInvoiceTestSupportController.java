@@ -56,6 +56,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -544,6 +545,22 @@ public class SifenInvoiceTestSupportController {
             .orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "INVOICE_NOT_FOUND"));
     invoice.setIssuedAt(Instant.now().minus(hoursAgo, ChronoUnit.HOURS));
+  }
+
+  /**
+   * HU-146: a rejected invoice always carries SIFEN's reason; the plain {@code prepare-with-status}
+   * does not, so the rejection box could not be exercised with its «Motivo del rechazo» block.
+   */
+  @PostMapping("/invoices/{id}/set-submission-message")
+  @Transactional
+  public void setSubmissionMessage(@PathVariable long id, @RequestParam String message) {
+    log.info("POST /api/admin/sifen-test-support/invoices/{}/set-submission-message", id);
+    Invoice invoice =
+        invoiceRepository
+            .findById(id)
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "INVOICE_NOT_FOUND"));
+    invoice.setSifenSubmissionMessage(message);
   }
 
   @PostMapping("/invoices/{id}/simulate-sifen-rejection")
