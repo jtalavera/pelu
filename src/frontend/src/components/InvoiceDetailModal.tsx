@@ -969,13 +969,24 @@ export function InvoiceDetailModal({
                   title={t("femme.billing.history.detail.sifen.resolveRejectedTitle")}
                   tone="attention"
                 >
+                  {/* HU-146: the reason is a quote with a red edge, not a second box inside the box. */}
                   {invoice.sifenSubmissionMessage && (
-                    <Alert
-                      variant="destructive"
-                      title={t("femme.billing.history.detail.sifen.rejectionMessageTitle")}
+                    <div
+                      className="border-l-4 border-danger pl-3"
+                      role="group"
+                      aria-labelledby="sifen-rejection-reason-title"
+                      data-testid="sifen-rejection-reason"
                     >
-                      {invoice.sifenSubmissionMessage}
-                    </Alert>
+                      <p
+                        id="sifen-rejection-reason-title"
+                        className="text-xs font-bold uppercase tracking-wide text-danger"
+                      >
+                        {t("femme.billing.history.detail.sifen.rejectionMessageTitle")}
+                      </p>
+                      <p className="mt-1 break-words text-sm font-medium text-ink">
+                        {invoice.sifenSubmissionMessage}
+                      </p>
+                    </div>
                   )}
 
                   {numberInutilizado || invoice.status === "VOIDED" ? (
@@ -990,10 +1001,7 @@ export function InvoiceDetailModal({
                     </Text>
                   ) : (
                     <>
-                      <Text
-                        variant="small"
-                        className="text-[rgb(var(--color-muted-foreground))]"
-                      >
+                      <Text variant="small" className="text-sm leading-relaxed text-ink-2">
                         {t("femme.billing.history.detail.sifen.correctResendExplanation")}
                       </Text>
 
@@ -1016,10 +1024,11 @@ export function InvoiceDetailModal({
                         )}
 
                       {!showNullifyForm && (
-                        <div className="flex flex-wrap gap-2">
+                        <div className="flex flex-col gap-2 sm:flex-row">
                           <Button
                             variant="primary"
-                            size="sm"
+                            size="md"
+                            className={`${ACTION_BUTTON} w-full sm:w-auto`}
                             data-testid="sifen-correct-resend-button"
                             onClick={() => setShowCorrectionForm(true)}
                           >
@@ -1027,8 +1036,9 @@ export function InvoiceDetailModal({
                           </Button>
                           {allowVoid && (
                             <Button
-                              variant="danger"
-                              size="sm"
+                              variant="outline"
+                              size="md"
+                              className={`${ACTION_BUTTON} w-full border-danger text-danger hover:bg-danger-lt sm:w-auto`}
                               data-testid="sifen-nullify-number-button"
                               onClick={() => setShowNullifyForm(true)}
                             >
@@ -1084,11 +1094,12 @@ export function InvoiceDetailModal({
                               {nullifyReasonError}
                             </FieldValidationError>
                           </div>
-                          <div className="flex gap-2">
+                          <div className="flex flex-col gap-2 sm:flex-row">
                             <Button
                               type="button"
                               variant="secondary"
-                              size="sm"
+                              size="md"
+                              className={`${ACTION_BUTTON} w-full sm:w-auto`}
                               onClick={() => {
                                 setShowNullifyForm(false);
                                 setNullifyReason("");
@@ -1101,7 +1112,8 @@ export function InvoiceDetailModal({
                             <Button
                               type="submit"
                               variant="danger"
-                              size="sm"
+                              size="md"
+                              className={`${ACTION_BUTTON} w-full sm:w-auto`}
                               disabled={nullifying}
                               data-testid="sifen-nullify-number-confirm"
                             >
@@ -1967,7 +1979,9 @@ export function InvoiceDetailModal({
                   </span>
                 )}
               </div>
-              <div className="flex flex-col items-end">
+              {/* HU-146: the amount stays at the top right, beside the name. When a long name pushes it to the
+                  next line it still sits at the right edge (ml-auto), never indented under the name. */}
+              <div className="ml-auto flex flex-col items-end" data-testid="invoice-detail-amount">
                 <span className="text-xs font-semibold text-ink-3">
                   {t("femme.billing.history.detail.invoiceLabel")}
                 </span>
