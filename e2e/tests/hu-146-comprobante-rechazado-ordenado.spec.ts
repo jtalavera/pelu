@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import {
   apiBaseUrl,
   apiPostJson,
@@ -19,7 +19,7 @@ import { goToInvoiceHistory, searchInvoiceHistory } from "../fixtures/billing";
  *  AC2  explicación a 14 px y motivo con el texto exacto de SIFEN
  *  AC3  «Corregir y reenviar» y «Anular comprobante» de 44 px; lado a lado en pantalla ancha, apilados en celular
  *  AC4  el formulario de anulación sigue el mismo tamaño y funciona
- *  AC5  el monto del encabezado: a la izquierda en celular, a la derecha en pantalla ancha
+ *  AC5  el monto tiene su propia fila (monto a la izquierda, propina a la derecha) y «Factura» alinea con el nombre
  *  AC6  tema oscuro y 360 px sin scroll de lado
  */
 const REASON = "TEST - Dígito Verificador del RUC del receptor incorrecto";
@@ -29,11 +29,11 @@ async function seedRejected(request: APIRequestContext) {
   await ensureActiveFiscalStampForInvoices(request, token);
   await ensureCashSessionOpenApi(request, token);
   const seed = await seedCategoryServiceProfessional(request, token);
-  const client = await seedClient(request, token, `E2E HU146 ${Date.now()}`);
+  const client = await seedClient(request, token, `AGENCIA DE EVENTOS BRILLO S.R.L. ${Date.now() % 100000}`);
   const invoice = await apiPostJson<{ id: number }>(request, token, "/api/invoices", {
     clientId: client.id,
     clientDisplayName: client.fullName,
-    clientRucOverride: null,
+    clientRucOverride: "80000005-6",
     clientIdentityDocumentOverride: null,
     lines: [{ serviceId: seed.serviceId, description: seed.serviceFullName, quantity: 1, unitPrice: 350000 }],
     payments: [{ method: "CASH", amount: 350000 }],
@@ -44,6 +44,25 @@ async function seedRejected(request: APIRequestContext) {
   const msg = await request.post(`${base}/set-submission-message?message=${encodeURIComponent(REASON)}`);
   expect(msg.ok(), await msg.text()).toBeTruthy();
   return client;
+}
+
+/** AC5: «Invoice» + amount on one row under the status, aligned with the name; the tip at the right of that row. */
+async function expectAmountRow(dialog: Locator, clientName: string, tipAtRight: boolean) {
+  const row = dialog.getByTestId("invoice-detail-amount-row");
+  await expect(row).toBeVisible();
+  const [rb, nb, lb, ab, tb, status] = [
+    (await row.boundingBox())!,
+    (await dialog.getByText(clientName).first().boundingBox())!,
+    (await row.getByText("Invoice", { exact: true }).boundingBox())!,
+    (await row.getByText("350.000", { exact: true }).boundingBox())!,
+    (await row.getByText("Register tip").boundingBox())!,
+    (await dialog.getByTestId("invoice-status-line").boundingBox())!,
+  ];
+  expect(Math.abs(lb.x - nb.x)).toBeLessThanOrEqual(1); // «Invoice» starts where the name starts
+  expect(ab.x).toBeGreaterThan(lb.x + lb.width - 1); // the amount follows the label on the same row
+  expect(Math.abs(ab.y + ab.height / 2 - (lb.y + lb.height / 2))).toBeLessThanOrEqual(14);
+  expect(rb.y).toBeGreaterThanOrEqual(status.y + status.height - 1); // below the status line, never beside the name
+  if (tipAtRight) expect(tb.x + tb.width).toBeGreaterThanOrEqual(rb.x + rb.width - 2);
 }
 
 async function openDetail(page: Page, clientName: string) {
@@ -97,10 +116,8 @@ test.describe("HU-146 · Comprobante rechazado ordenado", () => {
     const close = (await dialog.getByRole("button", { name: "Close" }).last().boundingBox())!;
     expect(Math.round(close.height)).toBe(44);
 
-    // AC5 · wide: the amount sits on the right of the header.
-    const label = (await dialog.getByText("Invoice", { exact: true }).first().boundingBox())!;
-    const dlg = (await dialog.boundingBox())!;
-    expect(label.x).toBeGreaterThan(dlg.x + dlg.width / 2);
+    // AC5 · the amount has its own row: «Invoice 350.000» on the left, the tip on the right, aligned with the name.
+    await expectAmountRow(dialog, client.fullName, true);
   });
 
   test("AC3/AC5/AC6 · celular (360 px): botones apilados a todo el ancho, monto a la izquierda y sin scroll de lado", async ({ page, request }) => {
@@ -121,10 +138,8 @@ test.describe("HU-146 · Comprobante rechazado ordenado", () => {
     expect(Math.abs(bc.width - bn.width)).toBeLessThanOrEqual(1);
     expect(bc.width).toBeGreaterThan(bb.width - 40); // the whole width of the box (minus its padding)
 
-    // AC5 · «Invoice» and the amount start on the same left edge.
-    const label = (await dialog.getByText("Invoice", { exact: true }).first().boundingBox())!;
-    const amount = (await dialog.getByText("350.000", { exact: true }).first().boundingBox())!;
-    expect(Math.abs(label.x - amount.x)).toBeLessThanOrEqual(1);
+    // AC5 · same row layout on the phone: «Invoice» starts where the name starts.
+    await expectAmountRow(dialog, client.fullName, false);
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);

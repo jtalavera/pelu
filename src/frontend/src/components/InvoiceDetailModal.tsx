@@ -1960,7 +1960,7 @@ export function InvoiceDetailModal({
 
         return (
           <div className="flex flex-col gap-4" data-testid="invoice-detail-view">
-            {/* Header: who, when, what SIFEN is doing (one soft line), the invoice amount and its tip chip */}
+            {/* Header: who, when and what SIFEN is doing (one soft line); the amount and the tip chip follow on their own row */}
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="break-words font-heading text-lg font-extrabold text-ink">
@@ -1979,24 +1979,29 @@ export function InvoiceDetailModal({
                   </span>
                 )}
               </div>
-              <div className="flex flex-col items-start sm:items-end">
-                <span className="text-xs font-semibold text-ink-3">
+            </div>
+            {/* HU-146: the amount always has its own row under the status (it used to float to the right of
+                the name and, with a long name, drop below it with its label indented); the tip chip is on
+                the same row, at the right. */}
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1" data-testid="invoice-detail-amount-row">
+              <div className="flex items-baseline gap-2">
+                <span className="text-sm font-semibold text-ink-3">
                   {t("femme.billing.history.detail.invoiceLabel")}
                 </span>
                 <span className="font-heading text-2xl font-extrabold tabular-nums text-ink">
                   {formatAmountDecimal(invoice.total)}
                 </span>
-                {/* HU-121: the tip is not part of the invoice: a soft chip under the amount opens who got it. */}
-                <InvoiceTipsPanel
-                  variant="line"
-                  invoiceId={invoice.id}
-                  initialTips={initialTips}
-                  served={servedProfessionals(invoice.lines)}
-                  onGoToCash={onClose}
-                  onChanged={onTipsChanged}
-                  onTipsChange={setInitialTips}
-                />
               </div>
+              {/* HU-121: the tip is not part of the invoice: a soft chip next to the amount opens who got it. */}
+              <InvoiceTipsPanel
+                variant="line"
+                invoiceId={invoice.id}
+                initialTips={initialTips}
+                served={servedProfessionals(invoice.lines)}
+                onGoToCash={onClose}
+                onChanged={onTipsChanged}
+                onTipsChange={setInitialTips}
+              />
             </div>
             {invoice.status === "VOIDED" && invoice.voidReason && (
               <Text variant="small" className="text-ink-3">
