@@ -61,9 +61,12 @@ function renderCheckout(i: PublicBookingInfo = info(), professionalId: number | 
   );
 }
 
-async function fillDetails(over: { name?: string; phone?: string; email?: string; optIn?: boolean; terms?: boolean } = {}) {
+async function fillDetails(
+  over: { name?: string; phone?: string; document?: string; email?: string; optIn?: boolean; terms?: boolean } = {},
+) {
   await userEvent.type(screen.getByTestId("public-booking-name-input"), over.name ?? "María Pérez");
   await userEvent.type(screen.getByTestId("public-booking-phone-input"), over.phone ?? "0981 123 456");
+  await userEvent.type(screen.getByTestId("public-booking-document-input"), over.document ?? "4123456");
   if (over.email) await userEvent.type(screen.getByTestId("public-booking-email-input"), over.email);
   if (over.optIn) await userEvent.click(screen.getByTestId("public-booking-optin"));
   if (over.terms !== false) await userEvent.click(screen.getByTestId("public-booking-terms"));
@@ -109,8 +112,30 @@ describe("PublicBookingCheckout", () => {
     const alerts = screen.getAllByRole("alert").map((a) => a.textContent);
     expect(alerts.some((a) => a?.includes("nombre y apellido, ej.: María Pérez"))).toBe(true);
     expect(alerts.some((a) => a?.includes("0981 123 456"))).toBe(true);
+    // HU-144: the CI or RUC is required, and the error says the rule with an example.
+    expect(alerts.some((a) => a?.includes("CI o RUC") && a?.includes("80000005-6"))).toBe(true);
     expect(alerts.some((a) => a?.includes("Marcá la casilla"))).toBe(true);
     expect(otpMock).not.toHaveBeenCalled();
+  });
+
+  it("HU-144: a CI or RUC written with dots is accepted; one too short or with symbols is not", async () => {
+    renderCheckout();
+    await userEvent.type(screen.getByTestId("public-booking-name-input"), "María Pérez");
+    await userEvent.type(screen.getByTestId("public-booking-phone-input"), "0981 123 456");
+    await userEvent.click(screen.getByTestId("public-booking-terms"));
+    for (const bad of ["12", "41@23"]) {
+      await userEvent.clear(screen.getByTestId("public-booking-document-input"));
+      await userEvent.type(screen.getByTestId("public-booking-document-input"), bad);
+      await userEvent.click(screen.getByTestId("public-booking-send-code"));
+      expect(screen.getByRole("alert").textContent).toContain("80000005-6");
+      expect(otpMock).not.toHaveBeenCalled();
+    }
+    otpMock.mockResolvedValue({ available: true, channel: "WHATSAPP", expiresInSeconds: 600, resendAfterSeconds: 60 });
+    await userEvent.clear(screen.getByTestId("public-booking-document-input"));
+    await userEvent.type(screen.getByTestId("public-booking-document-input"), "4.123.456");
+    await userEvent.click(screen.getByTestId("public-booking-send-code"));
+    await screen.findByTestId("public-booking-code-input");
+    expect(otpMock).toHaveBeenCalledTimes(1);
   });
 
   it("offers the WhatsApp consent box unticked, and only when the salon really sends WhatsApp", () => {
@@ -217,6 +242,7 @@ describe("PublicBookingCheckout", () => {
       startAt: slot.startAt,
       fullName: "María Pérez",
       phone: "0981 123 456",
+      document: "4123456",
       email: "maria@correo.com",
       note: null,
       whatsappOptIn: true,

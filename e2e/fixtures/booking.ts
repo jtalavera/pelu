@@ -94,6 +94,8 @@ export type ConfirmBody = {
   startAt: string;
   fullName: string;
   phone: string;
+  /** HU-144: the CI or RUC (required by the server); `confirmBooking` fills a fresh one when a test does not care. */
+  document?: string;
   email?: string | null;
   note?: string | null;
   whatsappOptIn?: boolean;
@@ -104,6 +106,18 @@ export type ConfirmBody = {
   origin?: string | null;
 };
 
+const usedDocuments = new Set<string>();
+/** A CI no other test uses (7 digits), so two bookings never turn out to be the same person by accident. */
+export function uniqueDocument(): string {
+  for (;;) {
+    const ci = String(1000000 + Math.floor(Math.random() * 8999999));
+    if (!usedDocuments.has(ci)) {
+      usedDocuments.add(ci);
+      return ci;
+    }
+  }
+}
+
 /** `POST …/confirm` as a stranger. Terms are accepted unless the test says otherwise. */
 export async function confirmBooking(
   request: APIRequestContext,
@@ -112,7 +126,7 @@ export async function confirmBooking(
   apiBase: string = API_BASE,
 ) {
   return request.post(`${apiBase}/api/public/booking/${encodeURIComponent(slug)}/confirm`, {
-    data: { termsAccepted: true, whatsappOptIn: false, ...body },
+    data: { termsAccepted: true, whatsappOptIn: false, document: uniqueDocument(), ...body },
   });
 }
 

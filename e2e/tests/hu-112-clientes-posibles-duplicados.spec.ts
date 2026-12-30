@@ -3,6 +3,7 @@ import {
   apiBaseUrl,
   apiGetJson,
   apiPostJson,
+  apiPutJson,
   apiPostJsonStatus,
   createAppointmentApi,
   tomorrowLocalIso,
@@ -18,9 +19,11 @@ import {
 /**
  * HU-112 · Clientes: posibles duplicados y fusión de fichas.
  * requirements/user_stories/HU-112-clientes-posibles-duplicados.md
+ * HU-144: un duplicado es el mismo teléfono Y el mismo CI o RUC (el nombre no cuenta).
+ * requirements/user_stories/HU-144-duplicados-por-telefono-y-documento.md
  *
  * Cobertura por criterio:
- *  AC1 filtro «Possible duplicates» con contador y etiqueta solo en las fichas con mismo nombre y mismo teléfono
+ *  AC1 filtro «Possible duplicates» con contador y etiqueta solo en las fichas con mismo teléfono y mismo documento
  *  AC2 el filtro muestra el grupo con sus fichas y los dos botones
  *  AC3 «Review and merge» abre el diálogo lado a lado (más historial elegida, email resaltado y elegible)
  *  AC4 fusionar pide confirmación, mueve los turnos, archiva la otra ficha (que sale de la lista y la búsqueda, HU-117) y avisa
@@ -37,23 +40,66 @@ test.beforeEach(async ({ request }) => {
   w = await provisionCommissionWorld(request, "Duplicados", { commissionsEnabled: false });
 });
 
-type Dto = { id: number; email: string | null; active: boolean; ruc: string | null; notes?: string | null };
+type Dto = { id: number; email: string | null; active: boolean; ruc: string | null; address?: string | null; notes?: string | null };
 
+/** The CI the twins share (HU-144: same phone + same document = same person). */
+const CI = "4123456";
+let uniqueCi = 7_000_000;
+
+/**
+ * Files a ficha through the alta. A client with a document of its own (a fresh one unless `document`
+ * says otherwise) is never mistaken for another: the alta would reuse a ficha with the same phone AND document.
+ */
 async function client(
   request: APIRequestContext,
   name: string,
   phone: string | null,
   email: string | null,
   extra: Record<string, unknown> = {},
+  document: string | null = String(uniqueCi++),
 ) {
-  return apiPostJson<Dto>(request, w.adminToken, "/api/clients", { fullName: name, phone, email, ruc: null, ...extra });
+  return apiPostJson<Dto>(request, w.adminToken, "/api/clients", {
+    fullName: name,
+    phone,
+    email,
+    ruc: null,
+    ...(document ? { identityDocumentNumber: document, identityDocumentType: "CEDULA_PARAGUAYA" } : {}),
+    ...extra,
+  });
+}
+
+/**
+ * Two fichas that really are the same person. The alta would reuse the first one, so the second is
+ * filed with another CI and then EDITED to the shared one: an edit never merges, it only makes them duplicates.
+ */
+async function duplicateOf(
+  request: APIRequestContext,
+  original: Dto,
+  name: string,
+  phone: string,
+  email: string | null,
+  extra: Record<string, unknown> = {},
+) {
+  const twin = await client(request, name, phone, email, extra);
+  await apiPutJson<Dto>(request, w.adminToken, `/api/clients/${twin.id}`, {
+    fullName: name,
+    phone,
+    email,
+    ruc: null,
+    identityDocumentNumber: CI,
+    identityDocumentType: "CEDULA_PARAGUAYA",
+    ...extra,
+  });
+  expect(original.id).not.toBe(twin.id);
+  return twin;
 }
 
 /** The user's real case: the old ficha with history and the new one created from an online booking. */
 async function twins(request: APIRequestContext) {
-  const keep = await client(request, "JUAN TALAVERA", "(0971) 890-091", "juan@ejemplo.com");
-  const gone = await client(request, "Juan  Talavera", "+595971890091", "j.talavera@ejemplo.com", {
-    ruc: "80000005-6",
+  const keep = await client(request, "JUAN TALAVERA", "(0971) 890-091", "juan@ejemplo.com", {}, CI);
+  // Another way of writing the name and the phone, an address only this ficha has: same phone + same CI.
+  const gone = await duplicateOf(request, keep, "Juan Talavera Gómez", "+595971890091", "j.talavera@ejemplo.com", {
+    address: "Av. España 123",
   });
   // The old ficha has the history (2 turnos); the new one only tomorrow's.
   const when = (h: number) => tomorrowLocalIso(h, 0);
@@ -72,10 +118,12 @@ async function openClients(page: Page) {
 const getClient = (request: APIRequestContext, id: number) =>
   apiGetJson<Dto>(request, w.adminToken, `/api/clients/${id}`);
 
-test("AC1 · filter with counter and chip only on same name + same phone", async ({ page, request }) => {
+test("AC1 (HU-144) · filter with counter and chip only on same phone + same document, whatever the name", async ({ page, request }) => {
   const { keep, gone } = await twins(request);
-  const otherPhone = await client(request, "JUAN TALAVERA", "0982 402 579", null);
-  const otherName = await client(request, "PEDRO TALAVERA", "0971 890 091", null);
+  // Same name and same phone but ANOTHER document; same document but ANOTHER phone; same name and phone, no document.
+  const otherDocument = await client(request, "JUAN TALAVERA", "0971 890 091", null);
+  const otherPhone = await client(request, "JUAN TALAVERA", "0982 402 579", null, {}, CI);
+  const noDocument = await client(request, "JUAN TALAVERA", "0971 890 091", null, {}, null);
   await openClients(page);
 
   const pill = page.getByTestId("clients-filter-duplicates");
@@ -84,7 +132,7 @@ test("AC1 · filter with counter and chip only on same name + same phone", async
   for (const id of [keep.id, gone.id]) {
     await expect(page.getByTestId(`client-row-${id}`).getByTestId("client-duplicate-chip")).toBeVisible();
   }
-  for (const id of [otherPhone.id, otherName.id]) {
+  for (const id of [otherDocument.id, otherPhone.id, noDocument.id]) {
     await expect(page.getByTestId(`client-row-${id}`)).toBeVisible();
     await expect(page.getByTestId(`client-row-${id}`).getByTestId("client-duplicate-chip")).toHaveCount(0);
   }
@@ -106,7 +154,7 @@ test("AC2 · the filter shows the group with its fichas and both buttons", async
 
   const group = page.getByTestId("client-duplicate-group");
   await expect(group).toHaveCount(1);
-  await expect(group).toContainText("Same name and same phone");
+  await expect(group).toContainText("Same phone and same document");
   await expect(page.getByTestId(`client-duplicate-member-${keep.id}`)).toContainText("2 appointments");
   await expect(page.getByTestId(`client-duplicate-member-${keep.id}`)).toContainText("juan@ejemplo.com");
   await expect(page.getByTestId(`client-duplicate-member-${gone.id}`)).toContainText("1 appointments");
@@ -213,7 +261,7 @@ test("AC5 · the kept ficha ends with the chosen email and completes what only t
   const kept = await getClient(request, keep.id);
   expect(kept.active).toBe(true);
   expect(kept.email).toBe("j.talavera@ejemplo.com");
-  expect(kept.ruc).toBe("80000005-6"); // only the other ficha had it
+  expect(kept.address).toBe("Av. España 123"); // only the other ficha had it
   const notes = await apiGetJson<{ notes: string | null }>(request, w.adminToken, `/api/clients/${keep.id}/technical-sheet`);
   expect(notes.notes ?? "").toContain("Email anterior (ficha fusionada): juan@ejemplo.com");
   expect((await getClient(request, gone.id)).active).toBe(false);
@@ -239,13 +287,16 @@ test("AC6 · «Not the same person» drops the pair for good", async ({ page, re
 test("AC7 · the server only merges real duplicates", async ({ request }) => {
   const { keep, gone } = await twins(request);
   const otherPhone = await client(request, "JUAN TALAVERA", "0982 402 579", null);
+  const otherDocument = await client(request, "JUAN TALAVERA", "(0971) 890-091", null); // same name and phone, another CI
   const merge = (id: number, mergeClientId: number, email: string | null = null) =>
     apiPostJsonStatus(request, w.adminToken, `/api/clients/${id}/merge`, { mergeClientId, email });
 
   expect((await merge(keep.id, keep.id)).status).toBe(400);
-  const notDup = await merge(keep.id, otherPhone.id);
-  expect(notDup.status).toBe(409);
-  expect(notDup.text).toContain("CLIENTS_NOT_DUPLICATES");
+  for (const stranger of [otherPhone, otherDocument]) {
+    const notDup = await merge(keep.id, stranger.id);
+    expect(notDup.status).toBe(409);
+    expect(notDup.text).toContain("CLIENTS_NOT_DUPLICATES");
+  }
   const badEmail = await merge(keep.id, gone.id, "otro@ejemplo.com");
   expect(badEmail.status).toBe(400);
   expect(badEmail.text).toContain("CLIENT_MERGE_EMAIL_INVALID");

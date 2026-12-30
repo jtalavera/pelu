@@ -166,7 +166,9 @@ export default function ClientsPage() {
   const keepScroll = useKeepScrollOnChange([filter, listQuery, page, pageSize, pageData]);
 
   const [deactivateTarget, setDeactivateTarget] = useState<Client | null>(null);
-  const [notice, setNotice] = useState<"created" | "updated" | "activated" | "deactivated" | null>(null);
+  const [notice, setNotice] = useState<
+    "created" | "existing" | "updated" | "activated" | "deactivated" | null
+  >(null);
   const [moreOpen, setMoreOpen] = useState(false);
 
   // HU-112: possible duplicates (same name + same phone), the review dialog and its result toast
@@ -351,7 +353,8 @@ export default function ClientsPage() {
     }
     setSaving(true);
     try {
-      const created = await femmePostJson<Client>("/api/clients", {
+      // HU-144: `existing` = the phone and the CI / RUC were already on a ficha: that one is used.
+      const created = await femmePostJson<Client & { existing?: boolean }>("/api/clients", {
         fullName: fullName.trim(),
         phone: phone.trim() || null,
         email: email.trim() || null,
@@ -390,7 +393,7 @@ export default function ClientsPage() {
         return;
       }
       reload();
-      setNotice("created");
+      setNotice(created.existing ? "existing" : "created");
     } catch (e) {
       setSaveError(translateApiError(e, t, "femme.clients.saveError"));
     } finally {
@@ -1011,7 +1014,9 @@ export default function ClientsPage() {
       >
         {notice === "created"
           ? t("femme.clients.createSuccessBody")
-          : notice === "updated"
+          : notice === "existing"
+            ? t("femme.clients.createExistingBody")
+            : notice === "updated"
             ? t("femme.clients.editSuccess")
             : notice === "activated"
             ? t("femme.clients.rowActivateSuccess")

@@ -18,12 +18,11 @@ import com.cursorpoc.backend.repository.ProfessionalRepository;
 import com.cursorpoc.backend.repository.TenantRepository;
 import com.cursorpoc.backend.service.AvailabilityService.RangeSlot;
 import com.cursorpoc.backend.service.ClientService;
+import com.cursorpoc.backend.util.ClientIdentity;
 import com.cursorpoc.backend.web.dto.ClientRequest;
-import java.text.Normalizer;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -59,6 +58,7 @@ public class OnlineBookingBooker {
       String phone,
       String email,
       String note,
+      String document,
       boolean optIn,
       BookingOrigin origin) {}
 
@@ -144,7 +144,7 @@ public class OnlineBookingBooker {
 
     // WhatsApp consent only counts when the phone itself was verified by a WhatsApp code.
     boolean optIn = person.optIn() && verified.channel() == Channel.WHATSAPP;
-    Client client = linkOrCreateClient(tenantId, verified, person, optIn);
+    Client client = linkOrCreateClient(tenantId, person, optIn);
 
     Appointment appt = new Appointment();
     appt.setTenant(tenants.getReferenceById(tenantId));
@@ -213,27 +213,23 @@ public class OnlineBookingBooker {
   }
 
   /**
-   * D2: the turno links to an active client only when the VERIFIED contact (phone or email) AND the
-   * normalized name match; nothing of hers is changed. Otherwise a new client is created with the
-   * channel {@code RESERVA_ONLINE}, carrying the phone, the email and the consent given here.
+   * HU-144 (replaces D2): the turno links to an active client only when the phone AND the CI / RUC
+   * match one already on file; the name decides nothing and nothing of hers is changed. Otherwise a
+   * new client is created with the channel {@code RESERVA_ONLINE}, carrying the phone, the email,
+   * the document and the consent given here.
    */
-  private Client linkOrCreateClient(
-      long tenantId, Verified verified, Person person, boolean optIn) {
-    String wanted = normalizeName(person.fullName());
-    List<Client> candidates =
-        verified.channel() == Channel.EMAIL
-            ? clients.findActiveByEmail(tenantId, verified.email())
-            : clients.findActiveByPhoneTail(tenantId, tail(verified.phone()));
-    for (Client c : candidates) {
-      boolean contactMatches =
-          verified.channel() == Channel.EMAIL
-              || com.cursorpoc.backend.util.PhoneNumberNormalizer.normalize(c.getPhone())
-                  .map(verified.phone()::equals)
-                  .orElse(false);
-      if (contactMatches && wanted.equals(normalizeName(c.getFullName()))) {
-        return c;
-      }
+  private Client linkOrCreateClient(long tenantId, Person person, boolean optIn) {
+    var existing = clientService.findActiveMatch(tenantId, person.phone(), person.document());
+    if (existing.isPresent()) {
+      log.info(
+          "BOOKING online linked to the existing client tenantId={} clientId={}",
+          tenantId,
+          existing.get().getId());
+      return existing.get();
     }
+    boolean ruc = ClientIdentity.looksLikeRuc(person.document());
+    String rucValue = ruc ? person.document().replaceAll("\\s", "") : null;
+    String ciValue = ruc ? null : ClientIdentity.normalizeDocument(person.document()).orElse(null);
     var created =
         clientService.create(
             tenantId,
@@ -244,14 +240,14 @@ public class OnlineBookingBooker {
                 // number in that shape, or the ficha cannot be edited afterwards.
                 com.cursorpoc.backend.util.PhoneNumberNormalizer.toLocalDisplay(person.phone()),
                 person.email(),
+                rucValue,
+                ciValue,
                 null,
                 null,
                 null,
                 null,
                 null,
-                null,
-                null,
-                null,
+                ruc ? "RUC" : "CEDULA_PARAGUAYA",
                 null,
                 null,
                 null,
@@ -271,18 +267,5 @@ public class OnlineBookingBooker {
       clients.save(client);
     }
     return client;
-  }
-
-  static String tail(String e164) {
-    String digits = e164.replaceAll("\\D", "");
-    return digits.length() <= 7 ? digits : digits.substring(digits.length() - 7);
-  }
-
-  /** Upper case, no accents, single spaces: «María Pérez» equals «MARIA PEREZ». */
-  static String normalizeName(String name) {
-    String noMarks =
-        Normalizer.normalize(name == null ? "" : name, Normalizer.Form.NFD)
-            .replaceAll("\\p{M}", "");
-    return noMarks.trim().replaceAll("\\s+", " ").toUpperCase(Locale.ROOT);
   }
 }

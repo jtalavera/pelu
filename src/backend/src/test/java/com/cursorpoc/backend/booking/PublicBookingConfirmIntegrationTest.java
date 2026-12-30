@@ -221,6 +221,9 @@ class PublicBookingConfirmIntegrationTest {
     return tap.codes.get(e164(rawPhone));
   }
 
+  /** HU-144: the CI of the person who books (required); the tests share one unless they say so. */
+  private static final String DOCUMENT = "4123456";
+
   private PublicBookingRequests.Confirm confirmBody(
       String rawPhone, String code, String name, Long professionalId, Instant at) {
     return new PublicBookingRequests.Confirm(
@@ -234,7 +237,9 @@ class PublicBookingConfirmIntegrationTest {
         false,
         true,
         code,
-        null);
+        null,
+        null,
+        DOCUMENT);
   }
 
   private void assertRejected(Runnable call, HttpStatus status, String code) {
@@ -414,7 +419,9 @@ class PublicBookingConfirmIntegrationTest {
             true,
             true,
             code,
-            null);
+            null,
+            null,
+            DOCUMENT);
 
     PublicBookingDtos.Booked booked = confirmService.confirm(salon, body);
 
@@ -470,22 +477,33 @@ class PublicBookingConfirmIntegrationTest {
         "OTP_INVALID");
   }
 
+  /** An active client with this phone and CI, as the salon would have typed her. */
+  private Client clientWithDocument(String name, String phoneValue, String ci, String email) {
+    Client c = client(name, phoneValue, email);
+    c.setIdentityDocumentNumber(ci);
+    return clients.save(c);
+  }
+
   @Test
-  void anExistingClientIsLinkedOnlyWhenThePhoneAndTheNameMatch_andHerFileIsNotTouched() {
+  void
+      anExistingClientIsLinkedWhenThePhoneAndTheDocumentMatch_whateverTheName_andHerFileIsNotTouched() {
     Client existing =
-        client(
-            "MARIA PEREZ",
+        clientWithDocument(
+            "MARIA PEREZ RODRIGUEZ",
             "0981 " + phone.substring(4, 7) + " " + phone.substring(7),
+            "4.123.456",
             "otra@example.com");
     long before = clients.count();
     String code = codeFor(phone, Channel.WHATSAPP, null);
 
-    confirmService.confirm(salon, confirmBody(phone, code, "María  Pérez", ana.getId(), slot));
+    // Another name than the one on file: the name decides nothing.
+    confirmService.confirm(salon, confirmBody(phone, code, "Mari Pérez", ana.getId(), slot));
 
     assertThat(clients.count()).isEqualTo(before); // nobody was created
     Appointment a = bookedOf(tenant).get(0);
     assertThat(a.getClient().getId()).isEqualTo(existing.getId());
     Client after = clients.findByIdAndTenant_Id(existing.getId(), tenant.getId()).orElseThrow();
+    assertThat(after.getFullName()).isEqualTo("MARIA PEREZ RODRIGUEZ");
     assertThat(after.getEmail()).isEqualTo("otra@example.com");
     assertThat(after.isWhatsappOptIn()).isFalse();
     // The turno keeps ITS OWN verified contact.
@@ -493,34 +511,100 @@ class PublicBookingConfirmIntegrationTest {
   }
 
   @Test
-  void theSamePhoneWithAnotherNameIsANewClient() {
-    Client other = client("LUCIA ROMERO", phone, null);
+  void aRucWrittenWithOrWithoutTheHyphenFindsTheSameClient() {
+    Client existing = client("EMPRESA SA", phone, null);
+    existing.setRuc("80000005-6");
+    clients.save(existing);
+    long before = clients.count();
+    String code = codeFor(phone, Channel.WHATSAPP, null);
+
+    confirmService.confirm(
+        salon,
+        withDocument(confirmBody(phone, code, "Otro Nombre", ana.getId(), slot), "800000056"));
+
+    assertThat(clients.count()).isEqualTo(before);
+    assertThat(bookedOf(tenant).get(0).getClient().getId()).isEqualTo(existing.getId());
+  }
+
+  @Test
+  void theSamePhoneAndNameButAnotherDocumentIsANewClient() {
+    Client other = clientWithDocument("MARIA PEREZ", phone, "9999999", null);
     long before = clients.count();
     String code = codeFor(phone, Channel.WHATSAPP, null);
 
     confirmService.confirm(salon, confirmBody(phone, code, "María Pérez", ana.getId(), slot));
 
     assertThat(clients.count()).isEqualTo(before + 1);
-    assertThat(bookedOf(tenant).get(0).getClient().getId()).isNotEqualTo(other.getId());
+    Client created = clientOf(bookedOf(tenant).get(0));
+    assertThat(created.getId()).isNotEqualTo(other.getId());
+    // A CI is stored as an identity document, not as a RUC.
+    assertThat(created.getIdentityDocumentNumber()).isEqualTo(DOCUMENT);
+    assertThat(created.getRuc()).isNull();
+    assertThat(created.getIdentityDocumentType().name()).isEqualTo("CEDULA_PARAGUAYA");
   }
 
   @Test
-  void byEmail_theClientLinksByEmailAndName_andTheWhatsAppConsentBoxCountsForNothing() {
-    Client existing = client("ANA GOMEZ", "0971000111", "ana@example.com");
+  void theSameDocumentWithAnotherPhoneIsANewClient_andAFichaWithoutDocumentNeverMatches() {
+    clientWithDocument("ANA GOMEZ", "0971000111", DOCUMENT, null);
+    client("MARIA PEREZ", phone, null); // same phone and name, but no document on file
+    long before = clients.count();
+    String code = codeFor(phone, Channel.WHATSAPP, null);
+
+    confirmService.confirm(salon, confirmBody(phone, code, "María Pérez", ana.getId(), slot));
+
+    assertThat(clients.count()).isEqualTo(before + 1);
+  }
+
+  @Test
+  void aNewClientWithARucShapedDocumentIsStoredAsRuc() {
+    String code = codeFor(phone, Channel.WHATSAPP, null);
+
+    confirmService.confirm(
+        salon,
+        withDocument(confirmBody(phone, code, "Empresa SA", ana.getId(), slot), "80000005-6"));
+
+    Client created = clientOf(bookedOf(tenant).get(0));
+    assertThat(created.getRuc()).isEqualTo("80000005-6");
+    assertThat(created.getIdentityDocumentNumber()).isNull();
+    assertThat(created.getIdentityDocumentType().name()).isEqualTo("RUC");
+  }
+
+  @Test
+  void aMissingOrMalformedDocumentIsRefusedBeforeAnyCodeAttemptIsSpent() {
+    String code = codeFor(phone, Channel.WHATSAPP, null);
+    for (String bad : new String[] {null, "", "  ", "12", "41@23456", "1".repeat(21)}) {
+      assertRejected(
+          () ->
+              confirmService.confirm(
+                  salon,
+                  withDocument(confirmBody(phone, code, "María Pérez", ana.getId(), slot), bad)),
+          HttpStatus.BAD_REQUEST,
+          "INVALID_DOCUMENT");
+    }
+    // The code still works: nothing was consumed or counted.
+    confirmService.confirm(salon, confirmBody(phone, code, "María Pérez", ana.getId(), slot));
+    assertThat(bookedOf(tenant)).hasSize(1);
+  }
+
+  @Test
+  void byEmail_theClientLinksByPhoneAndDocument_andTheWhatsAppConsentBoxCountsForNothing() {
+    Client existing = clientWithDocument("ANA GOMEZ", phone, DOCUMENT, "ana@example.com");
     String code = codeFor(phone, Channel.EMAIL, "ANA@example.com");
     var body =
         new PublicBookingRequests.Confirm(
             corte.getId(),
             ana.getId(),
             slot.toString(),
-            "Ana Gómez",
+            "Ana G.",
             phone,
             "ana@example.com",
             null,
             true,
             true,
             code,
-            null);
+            null,
+            null,
+            DOCUMENT);
 
     confirmService.confirm(salon, body);
 
@@ -528,6 +612,36 @@ class PublicBookingConfirmIntegrationTest {
     assertThat(a.getClient().getId()).isEqualTo(existing.getId());
     // The phone was NOT verified (the code went by email): no WhatsApp consent is recorded.
     assertThat(a.isContactWhatsappOptIn()).isFalse();
+  }
+
+  @Test
+  void aDeactivatedClientWithTheSamePhoneAndDocumentIsNotReused() {
+    Client old = clientWithDocument("MARIA PEREZ", phone, DOCUMENT, null);
+    old.setActive(false);
+    clients.save(old);
+    String code = codeFor(phone, Channel.WHATSAPP, null);
+
+    confirmService.confirm(salon, confirmBody(phone, code, "María Pérez", ana.getId(), slot));
+
+    assertThat(bookedOf(tenant).get(0).getClient().getId()).isNotEqualTo(old.getId());
+  }
+
+  private static PublicBookingRequests.Confirm withDocument(
+      PublicBookingRequests.Confirm c, String document) {
+    return new PublicBookingRequests.Confirm(
+        c.serviceId(),
+        c.professionalId(),
+        c.startAt(),
+        c.fullName(),
+        c.phone(),
+        c.email(),
+        c.note(),
+        c.whatsappOptIn(),
+        c.termsAccepted(),
+        c.code(),
+        c.website(),
+        c.origin(),
+        document);
   }
 
   @Test
@@ -599,7 +713,9 @@ class PublicBookingConfirmIntegrationTest {
             false,
             true,
             code,
-            null);
+            null,
+            null,
+            DOCUMENT);
     assertRejected(
         () -> confirmService.confirm(salon, wrongService),
         HttpStatus.NOT_FOUND,
@@ -630,7 +746,9 @@ class PublicBookingConfirmIntegrationTest {
                     false,
                     false,
                     code,
-                    null)),
+                    null,
+                    null,
+                    DOCUMENT)),
         HttpStatus.BAD_REQUEST,
         "TERMS_REQUIRED");
     assertRejected(
@@ -652,7 +770,9 @@ class PublicBookingConfirmIntegrationTest {
                     false,
                     true,
                     code,
-                    null)),
+                    null,
+                    null,
+                    DOCUMENT)),
         HttpStatus.BAD_REQUEST,
         "NOTE_TOO_LONG");
     assertRejected(
@@ -670,7 +790,9 @@ class PublicBookingConfirmIntegrationTest {
                     false,
                     true,
                     code,
-                    null)),
+                    null,
+                    null,
+                    DOCUMENT)),
         HttpStatus.BAD_REQUEST,
         "INVALID_START");
     assertThat(bookedOf(tenant)).isEmpty();
@@ -780,7 +902,9 @@ class PublicBookingConfirmIntegrationTest {
             true,
             true,
             code,
-            null);
+            null,
+            null,
+            DOCUMENT);
     confirmService.confirm(salon, body);
     Appointment a = bookedOf(tenant).get(0);
 
@@ -808,7 +932,9 @@ class PublicBookingConfirmIntegrationTest {
             true,
             true,
             code,
-            null);
+            null,
+            null,
+            DOCUMENT);
     PublicBookingDtos.Booked booked = confirmService.confirm(salon, body);
 
     assertThat(booked.status()).isEqualTo("CONFIRMED");
@@ -838,7 +964,9 @@ class PublicBookingConfirmIntegrationTest {
             false,
             true,
             "123456",
-            "x");
+            "x",
+            null,
+            DOCUMENT);
     var confirmResponse =
         controller.confirm(config.getSlug(), confirmBody, new MockHttpServletRequest());
     assertThat(confirmResponse.getStatusCode().value()).isEqualTo(200);
@@ -886,7 +1014,8 @@ class PublicBookingConfirmIntegrationTest {
             b.termsAccepted(),
             b.code(),
             b.website(),
-            origin));
+            origin,
+            DOCUMENT));
     return bookedOf(tenant).get(0);
   }
 

@@ -11,17 +11,21 @@ import com.cursorpoc.backend.domain.enums.ServiceRecordStatus;
 import com.cursorpoc.backend.repository.ClientRepository;
 import com.cursorpoc.backend.repository.ServiceRecordRepository;
 import com.cursorpoc.backend.repository.TenantRepository;
+import com.cursorpoc.backend.util.ClientIdentity;
 import com.cursorpoc.backend.util.ParaguayRucValidator;
+import com.cursorpoc.backend.util.PhoneNumberNormalizer;
 import com.cursorpoc.backend.web.dto.ClientRequest;
 import com.cursorpoc.backend.web.dto.ClientResponse;
 import com.cursorpoc.backend.web.dto.PageResponse;
 import com.cursorpoc.backend.whatsapp.WhatsAppConsentService;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -130,6 +134,50 @@ public class ClientService {
 
   private static String normalizeQuery(String q) {
     return (q != null && !q.isBlank()) ? q.trim() : null;
+  }
+
+  /** What {@link #createOrReuse} did: the ficha, and whether it was already there. */
+  public record CreateResult(ClientResponse client, boolean existing) {}
+
+  /**
+   * HU-144: the alta of a client. When an active ficha of the salon already has the same phone AND
+   * the same CI / RUC, no ficha is created: that one is returned untouched. Anything else (only one
+   * of the two matches, or one is missing) creates a new ficha, exactly as {@link #create}.
+   */
+  @Transactional
+  public CreateResult createOrReuse(long tenantId, ClientRequest request) {
+    ClientIdentityDocumentType type = parseDocumentType(request.identityDocumentType());
+    String[] rucAndDocument =
+        applyDocumentTypeInvariant(
+            type, blankToNull(request.ruc()), blankToNull(request.identityDocumentNumber()));
+    if (isRucFormatCheckApplicable(type)
+        && rucAndDocument[0] != null
+        && !ParaguayRucValidator.isValid(rucAndDocument[0])) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RUC_FORMAT");
+    }
+    String document = rucAndDocument[0] != null ? rucAndDocument[0] : rucAndDocument[1];
+    Optional<Client> match = findActiveMatch(tenantId, blankToNull(request.phone()), document);
+    if (match.isPresent()) {
+      Client existing = match.get();
+      log.info("CLIENT create reused existing tenantId={} clientId={}", tenantId, existing.getId());
+      return new CreateResult(toResponse(existing, visits(tenantId, existing)), true);
+    }
+    return new CreateResult(create(tenantId, request), false);
+  }
+
+  /**
+   * HU-144: the active, non-generic ficha of the salon with this phone and this CI / RUC, if any.
+   * Fichas archived by a merge are inactive, so they are never found.
+   */
+  public Optional<Client> findActiveMatch(long tenantId, String phone, String document) {
+    Optional<String> wanted = ClientIdentity.key(phone, document);
+    Optional<String> e164 = PhoneNumberNormalizer.normalize(phone);
+    if (wanted.isEmpty() || e164.isEmpty()) return Optional.empty();
+    String digits = e164.get().replaceAll("\\D", "");
+    String tail = digits.length() <= 7 ? digits : digits.substring(digits.length() - 7);
+    return clientRepository.findActiveByPhoneTail(tenantId, tail).stream()
+        .filter(c -> ClientIdentity.key(c).equals(wanted))
+        .min(Comparator.comparing(Client::getId));
   }
 
   @Transactional

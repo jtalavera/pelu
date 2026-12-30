@@ -339,12 +339,15 @@ export async function seedClient(
   fullName: string,
   phone?: string,
   ruc?: string,
+  /** HU-144: the CI the ficha is filed with (with the phone it makes her «the same person»). */
+  ci?: string,
 ): Promise<{ id: number }> {
   return apiPostJson<{ id: number }>(request, token, "/api/clients", {
     fullName,
     phone: phone ?? null,
     email: null,
     ruc: ruc ?? null,
+    ...(ci ? { identityDocumentNumber: ci, identityDocumentType: "CEDULA_PARAGUAYA" } : {}),
   });
 }
 
