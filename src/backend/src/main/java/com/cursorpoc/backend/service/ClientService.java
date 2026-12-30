@@ -157,7 +157,8 @@ public class ClientService {
         && !ParaguayRucValidator.isValid(rucAndDocument[0])) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RUC_FORMAT");
     }
-    if (isRucFormatCheckApplicable(type) && ParaguayRucValidator.hasWrongCheckDigit(rucAndDocument[0])) {
+    if (isRucFormatCheckApplicable(type)
+        && ParaguayRucValidator.hasWrongCheckDigit(rucAndDocument[0])) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RUC_CHECK_DIGIT");
     }
     String document = rucAndDocument[0] != null ? rucAndDocument[0] : rucAndDocument[1];

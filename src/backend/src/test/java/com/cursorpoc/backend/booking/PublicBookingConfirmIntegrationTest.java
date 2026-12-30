@@ -593,12 +593,14 @@ class PublicBookingConfirmIntegrationTest {
         () ->
             confirmService.confirm(
                 salon,
-                withDocument(confirmBody(phone, code, "Empresa SA", ana.getId(), slot), "80000005-7")),
+                withDocument(
+                    confirmBody(phone, code, "Empresa SA", ana.getId(), slot), "80000005-7")),
         HttpStatus.BAD_REQUEST,
         "INVALID_RUC_CHECK_DIGIT");
     // The same code still works with the right check digit.
     confirmService.confirm(
-        salon, withDocument(confirmBody(phone, code, "Empresa SA", ana.getId(), slot), "80000005-6"));
+        salon,
+        withDocument(confirmBody(phone, code, "Empresa SA", ana.getId(), slot), "80000005-6"));
     assertThat(bookedOf(tenant)).hasSize(1);
   }
 
