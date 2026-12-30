@@ -1,3 +1,4 @@
+import { hasWrongRucCheckDigit } from "../lib/validateRuc";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -106,6 +107,9 @@ export function TenantFiscalDataSection({
     if (ruc.trim() !== "" && !isValidParaguayRuc(ruc)) {
       setRucError(t("femme.businessSettings.rucInvalid"));
       invalid = true;
+    } else if (ruc.trim() !== (data?.ruc ?? "") && hasWrongRucCheckDigit(ruc)) {
+      setRucError(t("femme.clients.rucCheckDigitInvalid"));
+      invalid = true;
     } else {
       setRucError(null);
     }
@@ -134,7 +138,9 @@ export function TenantFiscalDataSection({
       setOpen(false);
     } catch (err) {
       const code = parseApiErrorMessage(err);
-      if (code === "INVALID_RUC_FORMAT") {
+      if (code === "INVALID_RUC_CHECK_DIGIT") {
+        setRucError(t("femme.clients.rucCheckDigitInvalid"));
+      } else if (code === "INVALID_RUC_FORMAT") {
         setRucError(t("femme.businessSettings.rucInvalid"));
       } else if (code === "FISCAL_REASON_TOO_LONG") {
         setReasonError(t("femme.apiErrors.FISCAL_REASON_TOO_LONG"));

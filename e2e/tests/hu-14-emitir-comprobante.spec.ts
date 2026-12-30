@@ -1,3 +1,4 @@
+import { rucFor } from "../fixtures/ruc";
 import { expect, test } from "@playwright/test";
 import { API_BASE, apiPostJson, ensureActiveFiscalStampForInvoices, ensureCashSessionOpenApi, isoDateLocal, listFiscalStamps, loginAsDemoApi, seedCategoryServiceProfessional, seedClient, putBusinessProfileApi } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
@@ -313,7 +314,7 @@ test.describe("HU-14 · Emitir comprobante", () => {
     const suffix = Date.now();
     const fullName = `E2E Row ${suffix}`;
     const phone = "0981999888";
-    const ruc = `8${String(suffix).slice(-5)}-6`;
+    const ruc = rucFor(`8${String(suffix).slice(-5)}`);
     await apiPostJson(request, token, "/api/clients", {
       fullName,
       phone,

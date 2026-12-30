@@ -71,6 +71,9 @@ public class BusinessProfileService {
     if (!canEditFiscalData && changesFiscalData(bp, request, ruc, taxpayerType)) {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "BUSINESS_FISCAL_DATA_LOCKED");
     }
+    if (!Objects.equals(ruc, bp.getRuc()) && ParaguayRucValidator.hasWrongCheckDigit(ruc)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RUC_CHECK_DIGIT");
+    }
     bp.setBusinessName(request.businessName().trim());
     if (canEditFiscalData) {
       bp.setRuc(ruc);
@@ -118,6 +121,9 @@ public class BusinessProfileService {
     String ruc = blankToNull(request.ruc());
     if (ruc != null && !ParaguayRucValidator.isValid(ruc)) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RUC_FORMAT");
+    }
+    if (!Objects.equals(ruc, bp.getRuc()) && ParaguayRucValidator.hasWrongCheckDigit(ruc)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RUC_CHECK_DIGIT");
     }
     SifenTaxpayerType taxpayerType = parseTaxpayerType(request.taxpayerType());
     bp.setRuc(ruc);

@@ -1,3 +1,4 @@
+import { rucFor } from "../fixtures/ruc";
 import { expect, test } from "@playwright/test";
 import {
   apiBaseUrl,
@@ -118,7 +119,7 @@ test.describe("SIFEN HU-02 · Completar datos de identificación/timbrado/emisor
       token,
       `E2E SIFEN AC05 ${Date.now()}`,
       undefined,
-      `800${Date.now()}-6`,
+      rucFor(`800${Date.now()}`),
     );
 
     const { status, text } = await apiPostJsonStatus(request, token, "/api/invoices", {
@@ -209,7 +210,7 @@ test.describe("SIFEN HU-02 · Completar datos de identificación/timbrado/emisor
       token,
       `E2E SIFEN AC05 UI ${Date.now()}`,
       undefined,
-      `800${Date.now()}-6`,
+      rucFor(`800${Date.now()}`),
     );
 
     await loginAsDemo(page);

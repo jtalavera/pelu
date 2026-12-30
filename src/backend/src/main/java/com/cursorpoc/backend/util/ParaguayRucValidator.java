@@ -3,7 +3,8 @@ package com.cursorpoc.backend.util;
 import java.util.regex.Pattern;
 
 /**
- * Paraguay RUC format: digits, hyphen, digits (no check-digit or length validation; pattern only).
+ * Paraguay RUC: digits, hyphen, check digit. {@link #isValid} checks the pattern only (no length
+ * validation); the check digit is {@link #hasWrongCheckDigit}.
  */
 public final class ParaguayRucValidator {
 
@@ -16,6 +17,26 @@ public final class ParaguayRucValidator {
       return false;
     }
     return PATTERN.matcher(ruc.trim()).matches();
+  }
+
+  /**
+   * True for a well-formed RUC whose check digit is not the módulo 11 of its number — what SIFEN
+   * rejects with {@code 1309}. A badly formed value is {@link #isValid}'s business. Checked where a
+   * RUC is typed; RUCs already stored are still read and printed as they are.
+   */
+  public static boolean hasWrongCheckDigit(String ruc) {
+    if (!isValid(ruc)) {
+      return false;
+    }
+    String[] parts = ruc.trim().split("-", 2);
+    int sum = 0;
+    int weight = 2;
+    for (int i = parts[0].length() - 1; i >= 0; i--) {
+      sum += (parts[0].charAt(i) - '0') * weight;
+      weight = weight == 11 ? 2 : weight + 1;
+    }
+    int rest = sum % 11;
+    return !parts[1].equals(String.valueOf(rest > 1 ? 11 - rest : 0));
   }
 
   /** Base RUC digits and check digit, split at the hyphen — e.g. {@code "1137152-8"}. */

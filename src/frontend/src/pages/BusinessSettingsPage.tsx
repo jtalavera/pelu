@@ -1,3 +1,4 @@
+import { hasWrongRucCheckDigit } from "../lib/validateRuc";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -181,6 +182,7 @@ export default function BusinessSettingsPage() {
   const [kudeFooterMessage, setKudeFooterMessage] = useState<string | null>(null);
   const [locality, setLocality] = useState<Locality | null>(null);
   const [rucError, setRucError] = useState<string | null>(null);
+  const [savedRuc, setSavedRuc] = useState("");
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [contactEmailError, setContactEmailError] = useState<string | null>(null);
   const [logoError, setLogoError] = useState<string | null>(null);
@@ -202,6 +204,7 @@ export default function BusinessSettingsPage() {
       const data = await femmeJson<BusinessProfileResponse>("/api/business-profile");
       setBusinessName(data.businessName);
       setRuc(data.ruc ?? "");
+      setSavedRuc(data.ruc ?? "");
       setAddress(data.address ?? "");
       setPhone(formatParaguayPhone(data.phone ?? ""));
       setContactEmail(data.contactEmail ?? "");
@@ -318,6 +321,10 @@ export default function BusinessSettingsPage() {
       setRucError(t("femme.businessSettings.rucInvalid"));
       return;
     }
+    if (canEditFiscal && rucTrim !== savedRuc && hasWrongRucCheckDigit(rucTrim)) {
+      setRucError(t("femme.clients.rucCheckDigitInvalid"));
+      return;
+    }
     const phoneTrim = phone.trim();
     if (phoneTrim.length > 0 && !isCompleteParaguayPhone(phoneTrim)) {
       setPhoneError(t("femme.businessSettings.phoneInvalid"));
@@ -352,7 +359,9 @@ export default function BusinessSettingsPage() {
       await load();
     } catch (err) {
       const code = parseApiErrorMessage(err);
-      if (looksLikeRucValidationError(code)) {
+      if (code === "INVALID_RUC_CHECK_DIGIT") {
+        setRucError(t("femme.clients.rucCheckDigitInvalid"));
+      } else if (looksLikeRucValidationError(code)) {
         setRucError(t("femme.businessSettings.rucInvalid"));
       } else if (code === "LOGO_TOO_LARGE") {
         setLogoError(t("femme.apiErrors.LOGO_TOO_LARGE"));

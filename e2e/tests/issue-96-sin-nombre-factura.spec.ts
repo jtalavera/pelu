@@ -1,3 +1,4 @@
+import { rucFor } from "../fixtures/ruc";
 import { expect, test } from "@playwright/test";
 import { apiBaseUrl, apiPostJson, authHeaders, ensureActiveFiscalStampForInvoices, ensureCashSessionOpenApi, loginAsDemoApi, seedCategoryServiceProfessional, putBusinessProfileApi } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
@@ -46,7 +47,7 @@ test.describe("Issue #96 · 'Sin nombre' cuando no se solicita factura con RUC",
     // Client has a real profile name + RUC — both must NOT leak into the PDF once cleared.
     // RUC must be unique per run: the Client entity enforces per-tenant RUC uniqueness, and this
     // spec can run alongside others (e.g. issue-53) that also create a client with a RUC.
-    const clientRuc = `800${Date.now()}-6`;
+    const clientRuc = rucFor(`800${Date.now()}`);
     const client = await apiPostJson<{ id: number; fullName: string }>(
       request,
       token,

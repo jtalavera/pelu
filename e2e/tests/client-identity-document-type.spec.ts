@@ -1,3 +1,4 @@
+import { rucFor } from "../fixtures/ruc";
 import { expect, test } from "@playwright/test";
 import {
   apiGetJson,
@@ -127,7 +128,7 @@ test.describe("Selector de tipo de documento de identidad", () => {
     const token = await loginAsDemoApi(request);
     const fullName = `E2E Edit Doc ${Date.now()}`;
     // RUC must be unique per tenant: derive it from the clock so reruns never collide.
-    const ruc = `8${String(Date.now()).slice(-6)}-6`;
+    const ruc = rucFor(`8${String(Date.now()).slice(-6)}`);
     const client = await seedClient(request, token, fullName, undefined, ruc);
 
     await loginAsDemo(page);
