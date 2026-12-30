@@ -62,8 +62,11 @@ type Professional = {
 };
 type SalonService = { id: number; name: string; durationMinutes: number; active: boolean };
 type Client = { id: number; fullName: string };
-/** The client created from this dialog, to show «Nuevo» and where to complete the rest (HU-125). */
-type JustCreatedClient = { id: number; phone: string | null };
+/**
+ * The client chosen from this dialog: «Nuevo» and where to complete the rest (HU-125), or «Ya existía»
+ * when the phone and the CI / RUC were already on a ficha and that one was used (HU-144).
+ */
+type JustCreatedClient = { id: number; phone: string | null; existing: boolean };
 
 type FormErrors = {
   date?: string;
@@ -381,10 +384,16 @@ export function AppointmentFormModal({
                 data-testid="form-client-created-hint"
                 className="flex flex-wrap items-center gap-2 text-sm text-ink-3"
               >
-                <Badge variant="success">{t("femme.calendar.form.quickClient.newBadge")}</Badge>
+                <Badge variant="success">
+                  {justCreated.existing
+                    ? t("femme.calendar.form.quickClient.existingBadge")
+                    : t("femme.calendar.form.quickClient.newBadge")}
+                </Badge>
                 <span>
                   {justCreated.phone ? `${justCreated.phone} · ` : ""}
-                  {t("femme.calendar.form.quickClient.completeLater")}
+                  {justCreated.existing
+                    ? t("femme.calendar.form.quickClient.existingNote")
+                    : t("femme.calendar.form.quickClient.completeLater")}
                 </span>
               </p>
             ) : null}
@@ -629,7 +638,7 @@ export function AppointmentFormModal({
         onDone={(c: QuickClient, existing: boolean) => {
           setClients((prev) => (prev.some((x) => x.id === c.id) ? prev : [...prev, { id: c.id, fullName: c.fullName }]));
           setFormClientId(c.id);
-          setJustCreated(existing ? null : { id: c.id, phone: c.phone });
+          setJustCreated({ id: c.id, phone: c.phone, existing });
           setQuickClientName(null);
         }}
       />

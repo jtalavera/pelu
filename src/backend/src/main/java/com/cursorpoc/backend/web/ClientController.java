@@ -6,6 +6,7 @@ import com.cursorpoc.backend.service.ClientDuplicateService;
 import com.cursorpoc.backend.service.ClientService;
 import com.cursorpoc.backend.service.ClientSummaryService;
 import com.cursorpoc.backend.service.ClientTechnicalSheetService;
+import com.cursorpoc.backend.web.dto.ClientCreateResponse;
 import com.cursorpoc.backend.web.dto.ClientDuplicateDtos;
 import com.cursorpoc.backend.web.dto.ClientRequest;
 import com.cursorpoc.backend.web.dto.ClientResponse;
@@ -280,7 +281,7 @@ public class ClientController {
   }
 
   @PostMapping
-  public ClientResponse create(
+  public ClientCreateResponse create(
       @AuthenticationPrincipal FemmeUserPrincipal principal,
       @Valid @RequestBody ClientRequest request) {
     if (principal == null) {
@@ -288,9 +289,13 @@ public class ClientController {
     }
     log.info("POST /api/clients tenantId={}", principal.getTenantId());
     try {
-      ClientResponse result = clientService.create(principal.getTenantId(), request);
-      log.info("POST /api/clients tenantId={} status=200", principal.getTenantId());
-      return result;
+      ClientService.CreateResult result =
+          clientService.createOrReuse(principal.getTenantId(), request);
+      log.info(
+          "POST /api/clients tenantId={} status=200 existing={}",
+          principal.getTenantId(),
+          result.existing());
+      return new ClientCreateResponse(result.client(), result.existing());
     } catch (ResponseStatusException ex) {
       log.error(
           "POST /api/clients tenantId={} status={}", principal.getTenantId(), ex.getStatusCode());

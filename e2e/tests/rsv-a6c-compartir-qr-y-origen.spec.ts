@@ -29,6 +29,7 @@ import {
   resetBookingSettings,
   salonToday,
   setBookingFlagGlobally,
+  uniqueDocument,
   uniquePhone,
   uniqueSlug,
   type BookingShareApi,
@@ -277,6 +278,7 @@ test.describe("HU-RSV-10 · Compartir, QR y origen", () => {
     await page.getByTestId("public-booking-continue").click();
     await page.getByTestId("public-booking-name-input").fill("Clienta Pantalla Origen");
     await page.getByTestId("public-booking-phone-input").fill(phone);
+    await page.getByTestId("public-booking-document-input").fill(uniqueDocument());
     await page.getByTestId("public-booking-email-channel").check();
     await page.getByTestId("public-booking-email-input").fill(`pantalla-${Date.now()}@example.com`);
     await page.getByTestId("public-booking-terms").check();

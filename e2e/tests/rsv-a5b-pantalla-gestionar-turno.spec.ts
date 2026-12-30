@@ -25,6 +25,7 @@ import {
   salonToday,
   setBookingFlagGlobally,
   tokenOf,
+  uniqueDocument,
   uniquePhone,
   uniqueSlug,
   type PublicSlot,
@@ -173,6 +174,7 @@ test.describe("HU-RSV-06 · Pantalla del enlace de gestión", () => {
     await page.getByTestId("public-booking-continue").click();
     await page.getByTestId("public-booking-name-input").fill("Lucía Enlace");
     await page.getByTestId("public-booking-phone-input").fill(phone);
+    await page.getByTestId("public-booking-document-input").fill(uniqueDocument());
     await page.getByTestId("public-booking-email-input").fill("lucia-enlace@example.com");
     await page.getByTestId("public-booking-email-channel").check();
     await page.getByTestId("public-booking-terms").check();

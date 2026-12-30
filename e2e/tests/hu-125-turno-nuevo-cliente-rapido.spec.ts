@@ -7,8 +7,8 @@ import { bookingAppointmentDialog } from "../fixtures/ui";
 /**
  * HU-125 · «Nuevo turno»: crear un cliente sin salir del formulario.
  * La lista de clientes termina siempre en «+ Nuevo cliente» (o «Crear cliente «texto»» si ya se
- * escribió algo); abre un alta rápida (nombre, teléfono, correo) y, al guardar, el cliente queda
- * elegido en el turno. Si el teléfono ya existe se ofrece usar ese cliente.
+ * escribió algo); abre un alta rápida (nombre, teléfono, CI o RUC, correo) y, al guardar, el cliente queda
+ * elegido en el turno. HU-144: si el teléfono y el CI o RUC ya son de un cliente activo, se usa su ficha.
  */
 test.describe.configure({ mode: "serial" });
 
@@ -16,6 +16,11 @@ type ClientRow = { id: number; fullName: string; phone: string | null };
 
 /** The backend files client names in capitals. */
 const filed = (name: string) => name.toUpperCase();
+
+/** A CI nobody has (7 digits). */
+function freshCi(): string {
+  return String(Math.floor(1000000 + Math.random() * 8999999));
+}
 
 /** A phone nobody has: 0981 + 6 random digits, typed as digits (the field formats it). */
 function freshPhone(): { digits: string; formatted: string } {
@@ -112,55 +117,70 @@ test("AC-03 el alta rápida valida nombre, teléfono y correo con la regla y un 
   await expect(quick).toBeVisible();
 });
 
-test("AC-04 si el teléfono ya existe se avisa y se puede usar ese cliente (sin duplicarlo)", async ({ page, request }) => {
+test("AC-04 (HU-144) si el teléfono y el CI o RUC ya son de un cliente, se usa su ficha sin crear otra", async ({ page, request }) => {
   const admin = await loginAsDemoApi(request);
   const phone = freshPhone();
+  const ci = freshCi();
   const existingName = `E2E Existente ${Date.now()}`;
-  await seedClient(request, admin, existingName, phone.formatted);
+  const existing = await seedClient(request, admin, existingName, phone.formatted, undefined, ci);
+  const before = await apiGetJson<ClientRow[]>(request, admin, `/api/clients?q=${encodeURIComponent(phone.formatted)}`);
 
   const dlg = await openBookingForm(page);
   await dlg.locator("#form-client").click();
   await dlg.locator("#form-client").fill("Otra Persona Nueva");
   await page.getByTestId("form-client-create").click();
   await page.getByTestId("quick-client-phone").fill(phone.digits);
+  // The CI is written with dots: «4.123.456» is «4123456».
+  await page.getByTestId("quick-client-document").fill(`${ci.slice(0, 1)}.${ci.slice(1, 4)}.${ci.slice(4)}`);
   await page.getByTestId("quick-client-save").click();
 
-  const warning = page.getByTestId("quick-client-duplicate");
-  await expect(warning).toBeVisible();
-  await expect(warning).toContainText("A client with that phone already exists");
-  await expect(warning).toContainText(filed(existingName));
-  await expect(warning).toContainText(phone.formatted);
-  // While the warning shows, the plain save button gives way to the two choices.
-  await expect(page.getByTestId("quick-client-save")).toHaveCount(0);
-
-  await page.getByTestId("quick-client-use-existing").click();
+  // No question is asked: the ficha is used, the typed name is not filed, and the form says so.
   await expect(page.getByTestId("quick-client-dialog")).toBeHidden();
   await expect(dlg.locator("#form-client")).toHaveValue(filed(existingName));
-  // It is an existing client: no «New» note, and nobody named like the typed text was created.
-  await expect(dlg.getByTestId("form-client-created-hint")).toHaveCount(0);
+  await expect(dlg.getByTestId("form-client-created-hint")).toContainText("Already existed");
+  await expect(dlg.getByTestId("form-client-created-hint")).not.toContainText("You can add the RUC");
   const none = await apiGetJson<ClientRow[]>(request, admin, `/api/clients?q=${encodeURIComponent("Otra Persona Nueva")}`);
   expect(none.filter((r) => r.fullName === filed("Otra Persona Nueva"))).toHaveLength(0);
+  const after = await apiGetJson<ClientRow[]>(request, admin, `/api/clients?q=${encodeURIComponent(phone.formatted)}`);
+  expect(after).toHaveLength(before.length);
+  expect(after.map((r) => r.id)).toContain(existing.id);
 });
 
-test("AC-05 «Es otra persona, crear igual» crea un cliente aparte con el mismo teléfono", async ({ page, request }) => {
+test("AC-05 (HU-144) con el mismo teléfono pero otro CI, o sin CI, es otra persona: se crea una ficha nueva sin avisos", async ({ page, request }) => {
   const admin = await loginAsDemoApi(request);
   const phone = freshPhone();
-  await seedClient(request, admin, `E2E Gemelo ${Date.now()}`, phone.formatted);
-  const name = `E2E Otra ${Date.now()}`;
+  await seedClient(request, admin, `E2E Gemelo ${Date.now()}`, phone.formatted, undefined, freshCi());
 
+  for (const document of [freshCi(), ""]) {
+    const name = `E2E Otra ${Date.now()} ${document || "sin-ci"}`;
+    const dlg = await openBookingForm(page);
+    await dlg.locator("#form-client").click();
+    await dlg.locator("#form-client").fill(name);
+    await page.getByTestId("form-client-create").click();
+    await page.getByTestId("quick-client-phone").fill(phone.digits);
+    if (document) await page.getByTestId("quick-client-document").fill(document);
+    await page.getByTestId("quick-client-save").click();
+
+    await expect(page.getByTestId("quick-client-duplicate")).toHaveCount(0);
+    await expect(page.getByTestId("quick-client-dialog")).toBeHidden();
+    await expect(dlg.locator("#form-client")).toHaveValue(filed(name));
+    await expect(dlg.getByTestId("form-client-created-hint")).toContainText("New");
+    const rows = await apiGetJson<ClientRow[]>(request, admin, `/api/clients?q=${encodeURIComponent(name)}`);
+    expect(rows.filter((r) => r.fullName === filed(name))).toHaveLength(1);
+    await page.reload();
+  }
+});
+
+test("AC-03b (HU-144) el CI o RUC del alta rápida es opcional y, si se escribe mal, dice la regla con un ejemplo", async ({ page }) => {
   const dlg = await openBookingForm(page);
   await dlg.locator("#form-client").click();
-  await dlg.locator("#form-client").fill(name);
+  await dlg.locator("#form-client").fill("Documento Raro");
   await page.getByTestId("form-client-create").click();
-  await page.getByTestId("quick-client-phone").fill(phone.digits);
+  await expect(page.getByTestId("quick-client-document")).toBeVisible();
+  await page.getByTestId("quick-client-document").fill("41@23");
   await page.getByTestId("quick-client-save").click();
-  await page.getByTestId("quick-client-create-anyway").click();
-
-  await expect(page.getByTestId("quick-client-dialog")).toBeHidden();
-  await expect(dlg.locator("#form-client")).toHaveValue(filed(name));
-  await expect(dlg.getByTestId("form-client-created-hint")).toContainText("New");
-  const rows = await apiGetJson<ClientRow[]>(request, admin, `/api/clients?q=${encodeURIComponent(name)}`);
-  expect(rows.filter((r) => r.fullName === filed(name))).toHaveLength(1);
+  await expect(page.getByTestId("quick-client-document")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByTestId("quick-client-dialog").getByRole("alert")).toContainText("80000005-6");
 });
 
 test("AC-06 Cancelar y Escape cierran solo el alta rápida: el turno y lo cargado siguen ahí", async ({ page }) => {

@@ -5,10 +5,10 @@ import com.cursorpoc.backend.domain.ClientDuplicateDismissal;
 import com.cursorpoc.backend.repository.ClientDuplicateDismissalRepository;
 import com.cursorpoc.backend.repository.ClientMergeRepository;
 import com.cursorpoc.backend.repository.ClientRepository;
+import com.cursorpoc.backend.util.ClientIdentity;
 import com.cursorpoc.backend.util.PhoneNumberNormalizer;
 import com.cursorpoc.backend.web.dto.ClientDuplicateDtos;
 import com.cursorpoc.backend.web.dto.ClientResponse;
-import java.text.Normalizer;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -16,7 +16,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.slf4j.Logger;
@@ -27,8 +26,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * HU-112: finds fichas of the same person (same normalized name AND same normalized phone), lets
- * the salon dismiss a pair («No es la misma persona») and merges two fichas into one.
+ * HU-112: finds fichas of the same person (HU-144: same normalized phone AND same CI / RUC, the
+ * name never counts), lets the salon dismiss a pair («No es la misma persona») and merges two
+ * fichas into one.
  *
  * <p>A merge never deletes: the merged ficha is archived and points to the one kept. Turnos,
  * comprobantes, fichas de servicio, avisos, alergias and pruebas de parche move to the kept ficha.
@@ -55,35 +55,27 @@ public class ClientDuplicateService {
     this.clientService = clientService;
   }
 
-  /** Upper case, no accents, single spaces: «Juan Talavera» equals «JUAN TALAVERA». */
-  static String normalizeName(String name) {
-    String noMarks =
-        Normalizer.normalize(name == null ? "" : name, Normalizer.Form.NFD)
-            .replaceAll("\\p{M}", "");
-    return noMarks.trim().replaceAll("\\s+", " ").toUpperCase(Locale.ROOT);
-  }
-
-  /** The grouping key of a ficha, or null when it has no usable phone or no name. */
-  static String key(Client c) {
-    String name = normalizeName(c.getFullName());
-    if (name.isEmpty()) return null;
-    return PhoneNumberNormalizer.normalize(c.getPhone()).map(p -> name + "|" + p).orElse(null);
+  /** The pool split into groups of fichas that are the same person (same identity key). */
+  static List<List<Client>> groupByIdentity(List<Client> pool) {
+    Map<String, List<Client>> byKey = new LinkedHashMap<>();
+    for (Client c : pool) {
+      ClientIdentity.key(c).ifPresent(k -> byKey.computeIfAbsent(k, x -> new ArrayList<>()).add(c));
+    }
+    return new ArrayList<>(byKey.values());
   }
 
   @Transactional(readOnly = true)
   public ClientDuplicateDtos.Groups list(long tenantId) {
-    Map<String, List<Client>> byKey = new LinkedHashMap<>();
-    for (Client c : clients.findByTenant_IdAndActiveTrueAndGenericFalse(tenantId)) {
-      String k = key(c);
-      if (k != null) byKey.computeIfAbsent(k, x -> new ArrayList<>()).add(c);
-    }
+    // HU-144: fichas that share a phone+document key are the same person.
+    List<Client> pool = clients.findByTenant_IdAndActiveTrueAndGenericFalse(tenantId);
+    List<List<Client>> byIdentity = groupByIdentity(pool);
     Set<String> dismissed = new HashSet<>();
     for (ClientDuplicateDismissal d : dismissals.findByTenantId(tenantId)) {
       dismissed.add(d.getClientLowId() + ":" + d.getClientHighId());
     }
     Instant now = Instant.now();
     List<ClientDuplicateDtos.Group> groups = new ArrayList<>();
-    for (List<Client> same : byKey.values()) {
+    for (List<Client> same : byIdentity) {
       if (same.size() < 2) continue;
       same.sort(Comparator.comparing(Client::getId));
       // A ficha stays in the group while it has at least one partner it was not dismissed with.
@@ -122,9 +114,17 @@ public class ClientDuplicateService {
                       m.appointments() + m.invoices() + m.serviceRecords())
               .reversed()
               .thenComparing(m -> m.client().id()));
-      groups.add(
-          new ClientDuplicateDtos.Group(
-              members.get(0).client().fullName(), members.get(0).client().phone(), members));
+      ClientResponse first = members.get(0).client();
+      // The document the ficha shows: by its type; without a type, the RUC first.
+      String document =
+          "RUC".equals(first.identityDocumentType())
+              ? first.ruc()
+              : first.identityDocumentType() != null
+                  ? first.identityDocumentNumber()
+                  : (first.ruc() != null && !first.ruc().isBlank()
+                      ? first.ruc()
+                      : first.identityDocumentNumber());
+      groups.add(new ClientDuplicateDtos.Group(first.fullName(), first.phone(), document, members));
     }
     groups.sort(Comparator.comparing(ClientDuplicateDtos.Group::fullName));
     return new ClientDuplicateDtos.Groups(groups);
@@ -159,8 +159,7 @@ public class ClientDuplicateService {
     if (!keep.isActive() || !gone.isActive()) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "CLIENT_INACTIVE");
     }
-    String k1 = key(keep);
-    if (k1 == null || !k1.equals(key(gone))) {
+    if (!ClientIdentity.same(keep, gone)) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "CLIENTS_NOT_DUPLICATES");
     }
     String keepEmail = blankToNull(keep.getEmail());
