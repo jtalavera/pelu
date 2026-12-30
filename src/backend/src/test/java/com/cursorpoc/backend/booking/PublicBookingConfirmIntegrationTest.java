@@ -587,6 +587,22 @@ class PublicBookingConfirmIntegrationTest {
   }
 
   @Test
+  void aRucWithAWrongCheckDigitIsRefusedBeforeTheCodeIsSpent() {
+    String code = codeFor(phone, Channel.WHATSAPP, null);
+    assertRejected(
+        () ->
+            confirmService.confirm(
+                salon,
+                withDocument(confirmBody(phone, code, "Empresa SA", ana.getId(), slot), "80000005-7")),
+        HttpStatus.BAD_REQUEST,
+        "INVALID_RUC_CHECK_DIGIT");
+    // The same code still works with the right check digit.
+    confirmService.confirm(
+        salon, withDocument(confirmBody(phone, code, "Empresa SA", ana.getId(), slot), "80000005-6"));
+    assertThat(bookedOf(tenant)).hasSize(1);
+  }
+
+  @Test
   void byEmail_theClientLinksByPhoneAndDocument_andTheWhatsAppConsentBoxCountsForNothing() {
     Client existing = clientWithDocument("ANA GOMEZ", phone, DOCUMENT, "ana@example.com");
     String code = codeFor(phone, Channel.EMAIL, "ANA@example.com");

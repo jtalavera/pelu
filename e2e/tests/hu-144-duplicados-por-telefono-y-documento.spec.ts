@@ -21,7 +21,7 @@ import { loginAdminUi, PASSWORD, provisionCommissionWorld, type CommissionWorld 
  *           comparten nombre y teléfono → y el resto de la revisión en hu-112-clientes-posibles-duplicados.spec.ts
  *  AC11     la guarda de la fusión → hu-112 (AC7) y aquí (documentos distintos)
  *  AC12     español, tema oscuro y 360 px sin desplazamiento horizontal
- *  Extra    una ficha con RUC y CI solo cuenta el documento que muestra su pantalla
+ *  Extra    una ficha de tipo CI se reconoce por su CI y no por un RUC parecido (la regla de «el documento que muestra» con RUC y CI a la vez: ClientIdentityTest)
  */
 let w: CommissionWorld;
 let other: CommissionWorld;
@@ -206,7 +206,7 @@ test("AC10/11 · «Posibles duplicados» marca por teléfono y documento aunque 
   expect(await refuse.text()).toContain("CLIENTS_NOT_DUPLICATES");
 });
 
-test("Extra · una ficha con RUC y CI solo cuenta el documento que muestra: el RUC si su tipo es RUC, el CI si es CI", async ({ request }) => {
+test("Extra · una ficha de tipo CI se reconoce por su CI y no por un RUC parecido", async ({ request }) => {
   const phone = uniquePhone();
   const ci = uniqueCi();
   const ruc = `${ci}-3`;

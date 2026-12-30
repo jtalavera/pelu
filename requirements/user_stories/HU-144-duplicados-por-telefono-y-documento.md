@@ -122,6 +122,7 @@ falta conocer su teléfono y su documento y además poder leer su correo.
   teléfono + documento con el mismo cálculo (`ClientIdentity`).
 - `POST /api/clients` devuelve la ficha (mismos campos de siempre) más `existing: true` cuando se reutilizó; se registra
   en el log (`CLIENT create reused existing`) y queda en la auditoría como cualquier alta.
+- Un RUC con el dígito verificador mal escrito se rechaza igual que antes (`INVALID_RUC_CHECK_DIGIT`), tanto al crear un cliente (se revisa antes de buscar la ficha) como en la reserva online (antes de gastar el código).
 - Sin migración.
 
 ## Verificación

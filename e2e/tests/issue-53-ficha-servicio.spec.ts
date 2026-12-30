@@ -1,3 +1,4 @@
+import { rucFor } from "../fixtures/ruc";
 import { expect, test, type Page } from "@playwright/test";
 import {
   API_BASE,
@@ -213,7 +214,7 @@ test.describe("Issue #53 · Ficha de servicio", () => {
     const token = await loginAsDemoApi(request);
     // Unique per run: the Client entity enforces per-tenant RUC uniqueness, and this spec can
     // run alongside others (e.g. issue-96) that also create a client with a RUC.
-    const clientRuc = `800${Date.now()}-6`;
+    const clientRuc = rucFor(`800${Date.now()}`);
     const client = await seedClient(request, token, `E2E GenInv ${Date.now()}`, undefined, clientRuc);
     const record = await createServiceRecordApi(request, token, {
       clientId: client.id,

@@ -33,6 +33,7 @@ import com.cursorpoc.backend.repository.SalonServiceRepository;
 import com.cursorpoc.backend.repository.ServiceRecordRepository;
 import com.cursorpoc.backend.repository.TenantRepository;
 import com.cursorpoc.backend.stock.InvoiceStockEvent;
+import com.cursorpoc.backend.util.ParaguayRucValidator;
 import com.cursorpoc.backend.web.dto.InvoiceCorrectionRequest;
 import com.cursorpoc.backend.web.dto.InvoiceCreateRequest;
 import com.cursorpoc.backend.web.dto.InvoiceLineRequest;
@@ -562,6 +563,11 @@ public class InvoiceService implements ApplicationEventPublisherAware {
               : OCCASIONAL_CLIENT_DISPLAY_NAME);
     }
 
+    String documentType = request.clientIdentityDocumentTypeOverride();
+    if ((documentType == null || documentType.isBlank() || "RUC".equals(documentType))
+        && ParaguayRucValidator.hasWrongCheckDigit(request.clientRucOverride())) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RUC_CHECK_DIGIT");
+    }
     if (request.clientRucOverride() != null && !request.clientRucOverride().isBlank()) {
       invoice.setClientRucOverride(request.clientRucOverride().trim());
     }

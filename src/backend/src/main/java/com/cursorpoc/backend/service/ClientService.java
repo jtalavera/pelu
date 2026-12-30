@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
 import org.slf4j.Logger;
@@ -156,6 +157,9 @@ public class ClientService {
         && !ParaguayRucValidator.isValid(rucAndDocument[0])) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RUC_FORMAT");
     }
+    if (isRucFormatCheckApplicable(type) && ParaguayRucValidator.hasWrongCheckDigit(rucAndDocument[0])) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RUC_CHECK_DIGIT");
+    }
     String document = rucAndDocument[0] != null ? rucAndDocument[0] : rucAndDocument[1];
     Optional<Client> match = findActiveMatch(tenantId, blankToNull(request.phone()), document);
     if (match.isPresent()) {
@@ -202,6 +206,9 @@ public class ClientService {
 
     if (isRucFormatCheckApplicable(type) && ruc != null && !ParaguayRucValidator.isValid(ruc)) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RUC_FORMAT");
+    }
+    if (isRucFormatCheckApplicable(type) && ParaguayRucValidator.hasWrongCheckDigit(ruc)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RUC_CHECK_DIGIT");
     }
 
     ClientAcquisitionChannel channel = parseAcquisitionChannel(request.acquisitionChannel());
@@ -265,6 +272,12 @@ public class ClientService {
 
     if (isRucFormatCheckApplicable(type) && ruc != null && !ParaguayRucValidator.isValid(ruc)) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RUC_FORMAT");
+    }
+    // Only a RUC being changed: an old wrong one must not block editing the rest of the profile.
+    if (isRucFormatCheckApplicable(type)
+        && !Objects.equals(ruc, client.getRuc())
+        && ParaguayRucValidator.hasWrongCheckDigit(ruc)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RUC_CHECK_DIGIT");
     }
 
     ClientAcquisitionChannel channel = parseAcquisitionChannel(request.acquisitionChannel());

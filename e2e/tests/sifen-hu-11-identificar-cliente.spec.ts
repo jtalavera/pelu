@@ -1,3 +1,4 @@
+import { rucFor } from "../fixtures/ruc";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { goToInvoiceHistory, openInvoicePanel, openInvoiceSifenTab, searchInvoiceHistory } from "../fixtures/billing";
 import {
@@ -73,7 +74,7 @@ test.describe("SIFEN HU-11 · Identificar al cliente en una factura sin datos", 
     // checksum) — the shared literal "80000005-6" is also seeded as a client RUC by other spec
     // files (client-identity-document-type, issue-220), and collides with CLIENT_RUC_DUPLICATE
     // when the whole suite shares one tenant across a single run.
-    const ruc = `${Date.now()}-6`;
+    const ruc = rucFor(`${Date.now()}`);
     const client = await seedClient(
       request,
       token,

@@ -5,6 +5,7 @@ import com.cursorpoc.backend.booking.OnlineBookingBooker.Person;
 import com.cursorpoc.backend.booking.PublicBookingResolver.OpenSalon;
 import com.cursorpoc.backend.service.AuditLogService;
 import com.cursorpoc.backend.util.ClientIdentity;
+import com.cursorpoc.backend.util.ParaguayRucValidator;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import org.slf4j.Logger;
@@ -110,6 +111,11 @@ public class PublicBookingConfirmService {
     int length = ClientIdentity.normalizeDocument(text).map(String::length).orElse(0);
     if (!shape || length < DOCUMENT_MIN || length > DOCUMENT_MAX) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_DOCUMENT");
+    }
+    // A RUC is filed as a RUC, and the salon refuses one whose check digit is wrong: say so now,
+    // before the code is spent, instead of failing when the ficha is created.
+    if (ClientIdentity.looksLikeRuc(text) && ParaguayRucValidator.hasWrongCheckDigit(text)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RUC_CHECK_DIGIT");
     }
     return text;
   }

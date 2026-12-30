@@ -115,6 +115,21 @@ class ClientImportServiceTest {
 
   // AC-4: an invalid RUC format rejects only that row.
   @Test
+  void wrongRucCheckDigit_rejectsOnlyThatRow() {
+    byte[] bytes =
+        workbook(
+            CLIENT_HEADERS,
+            new String[] {"Maria Gonzalez", null, null, "80023456-7"},
+            new String[] {"Juan Perez", null, null, "80023456-1"});
+    ImportResult result = service.importClients(1L, bytes);
+
+    assertThat(result.failedCount()).isEqualTo(1);
+    assertThat(result.importedCount()).isEqualTo(1);
+    assertThat(result.rows().get(0).errorCode())
+        .isEqualTo(ClientImportService.ERROR_RUC_CHECK_DIGIT);
+  }
+
+  @Test
   void invalidRucFormat_rejectsOnlyThatRow() {
     byte[] bytes =
         workbook(

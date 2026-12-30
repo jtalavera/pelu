@@ -376,6 +376,19 @@ class ClientDuplicateIntegrationTest {
   }
 
   @Test
+  void anAltaWithARucWhoseCheckDigitIsWrongIsRefusedEvenIfItWouldReuseAFicha() {
+    Client existing = client(tenant, "EMPRESA SA", "0981 111 222", null, null);
+    existing.setRuc("80000005-6");
+    clients.save(existing);
+
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () ->
+                clientService.createOrReuse(
+                    tenant.getId(), request("Empresa", "0981 111 222", null, "80000005-7")))
+        .hasMessageContaining("INVALID_RUC_CHECK_DIGIT");
+  }
+
+  @Test
   void theAltaAnswerIsTheFichaFlatPlusExisting() throws Exception {
     Client existing = client(tenant, "ANDREA DUARTE", "(0982) 402-579", null);
 

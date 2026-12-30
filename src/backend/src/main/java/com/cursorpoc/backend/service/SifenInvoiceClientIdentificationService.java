@@ -249,6 +249,10 @@ public class SifenInvoiceClientIdentificationService {
           HttpStatus.BAD_REQUEST, "SIFEN_CLIENT_IDENTIFICATION_NAME_REQUIRED");
     }
 
+    if (ParaguayRucValidator.hasWrongCheckDigit(request.ruc())) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RUC_CHECK_DIGIT");
+    }
+
     switch (request.clientType()) {
       case COMPANY -> {
         // AC-03: a company requires a RUC in a correct format.

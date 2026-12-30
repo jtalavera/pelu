@@ -50,7 +50,7 @@ import { getDateLocale } from "../i18n/dateLocale";
 import { useLocalitySearch } from "../hooks/useLocalitySearch";
 import { formatParaguayPhone, isCompleteParaguayPhone } from "../lib/paraguayPhone";
 import { isValidEmail } from "../lib/validateEmail";
-import { validateRuc } from "../lib/validateRuc";
+import { hasWrongRucCheckDigit, validateRuc } from "../lib/validateRuc";
 import { useFeatureFlag } from "../hooks/useFeatureFlags";
 import { useTour } from "../tour/useTour";
 import { clientsSteps } from "../tour/steps/clients";
@@ -339,6 +339,9 @@ export default function ClientsPage() {
     const documentNumberTrim = isInnominado ? "" : identityDocumentNumber.trim();
     if (isRucType && documentNumberTrim && !validateRuc(documentNumberTrim)) {
       nextErr.identityDocumentNumber = t("femme.clients.rucInvalid");
+    }
+    if (isRucType && hasWrongRucCheckDigit(documentNumberTrim)) {
+      nextErr.identityDocumentNumber = t("femme.clients.rucCheckDigitInvalid");
     }
     if (phone.trim() && !isCompleteParaguayPhone(phone.trim()))
       nextErr.phone = t("femme.clients.phoneInvalid");

@@ -1,3 +1,4 @@
+import { rucFor } from "../fixtures/ruc";
 import { expect, test } from "@playwright/test";
 import { loginAsDemoApi, seedCategoryServiceProfessional, seedClient } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
@@ -49,7 +50,7 @@ test.describe("Issue #157 · Ajustes varios", () => {
     request,
   }) => {
     const token = await loginAsDemoApi(request);
-    const ruc = `800${Date.now()}-6`;
+    const ruc = rucFor(`800${Date.now()}`);
     const client = await seedClient(request, token, `E2E157 Billing ${Date.now()}`, undefined, ruc);
 
     await loginAsDemo(page);

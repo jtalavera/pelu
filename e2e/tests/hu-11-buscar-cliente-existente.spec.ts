@@ -1,3 +1,4 @@
+import { rucFor } from "../fixtures/ruc";
 import { expect, test } from "@playwright/test";
 import { apiPostJson, loginAsDemoApi, seedClient } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
@@ -40,7 +41,7 @@ test.describe("HU-11 · Buscar cliente existente", () => {
     const token = await loginAsDemoApi(request);
     const name = `E2E Meta ${Date.now()}`;
     const phone = `098${String(Date.now()).slice(-7)}`;
-    const ruc = `8${String(Date.now()).slice(-5)}-6`;
+    const ruc = rucFor(`8${String(Date.now()).slice(-5)}`);
     await apiPostJson(request, token, "/api/clients", {
       fullName: name,
       phone,
