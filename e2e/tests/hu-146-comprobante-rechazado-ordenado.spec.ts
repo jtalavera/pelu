@@ -19,17 +19,19 @@ import { goToInvoiceHistory, searchInvoiceHistory } from "../fixtures/billing";
  *  AC2  explicación a 14 px y motivo con el texto exacto de SIFEN
  *  AC3  «Corregir y reenviar» y «Anular comprobante» de 44 px; lado a lado en pantalla ancha, apilados en celular
  *  AC4  el formulario de anulación sigue el mismo tamaño y funciona
- *  AC5  el monto tiene su propia fila (monto a la izquierda, propina a la derecha) y «Factura» alinea con el nombre
+ *  AC5  el monto queda arriba a la derecha; si un nombre largo lo baja de línea, sigue en el borde derecho (nunca sangrado)
  *  AC6  tema oscuro y 360 px sin scroll de lado
  */
 const REASON = "TEST - Dígito Verificador del RUC del receptor incorrecto";
 
-async function seedRejected(request: APIRequestContext) {
+const LONG_NAME = "AGENCIA DE EVENTOS BRILLO S.R.L.";
+
+async function seedRejected(request: APIRequestContext, name = LONG_NAME) {
   const token = await loginAsDemoApi(request);
   await ensureActiveFiscalStampForInvoices(request, token);
   await ensureCashSessionOpenApi(request, token);
   const seed = await seedCategoryServiceProfessional(request, token);
-  const client = await seedClient(request, token, `AGENCIA DE EVENTOS BRILLO S.R.L. ${Date.now() % 100000}`);
+  const client = await seedClient(request, token, `${name} ${Date.now() % 100000}`);
   const invoice = await apiPostJson<{ id: number }>(request, token, "/api/invoices", {
     clientId: client.id,
     clientDisplayName: client.fullName,
@@ -46,23 +48,27 @@ async function seedRejected(request: APIRequestContext) {
   return client;
 }
 
-/** AC5: «Invoice» + amount on one row under the status, aligned with the name; the tip at the right of that row. */
-async function expectAmountRow(dialog: Locator, clientName: string, tipAtRight: boolean) {
-  const row = dialog.getByTestId("invoice-detail-amount-row");
-  await expect(row).toBeVisible();
-  const [rb, nb, lb, ab, tb, status] = [
-    (await row.boundingBox())!,
-    (await dialog.getByText(clientName).first().boundingBox())!,
-    (await row.getByText("Invoice", { exact: true }).boundingBox())!,
-    (await row.getByText("350.000", { exact: true }).boundingBox())!,
-    (await row.getByText("Register tip").boundingBox())!,
+/**
+ * AC5: «Invoice», the amount and the tip are one block whose right edge is the right edge of the content, whether the
+ * block sits beside the name or a long name pushed it to the next line. `wrapped` says which one is expected.
+ */
+async function expectAmountAtRight(dialog: Locator, wrapped: boolean) {
+  const block = dialog.getByTestId("invoice-detail-amount");
+  await expect(block).toBeVisible();
+  const [bb, lines, label, amount, tip, status] = [
+    (await block.boundingBox())!,
+    (await dialog.getByTestId("invoice-detail-lines").boundingBox())!,
+    (await block.getByText("Invoice", { exact: true }).boundingBox())!,
+    (await block.getByText("350.000", { exact: true }).boundingBox())!,
+    (await block.getByText("Register tip").boundingBox())!,
     (await dialog.getByTestId("invoice-status-line").boundingBox())!,
   ];
-  expect(Math.abs(lb.x - nb.x)).toBeLessThanOrEqual(1); // «Invoice» starts where the name starts
-  expect(ab.x).toBeGreaterThan(lb.x + lb.width - 1); // the amount follows the label on the same row
-  expect(Math.abs(ab.y + ab.height / 2 - (lb.y + lb.height / 2))).toBeLessThanOrEqual(14);
-  expect(rb.y).toBeGreaterThanOrEqual(status.y + status.height - 1); // below the status line, never beside the name
-  if (tipAtRight) expect(tb.x + tb.width).toBeGreaterThanOrEqual(rb.x + rb.width - 2);
+  const contentRight = lines.x + lines.width;
+  for (const edge of [bb.x + bb.width, label.x + label.width, amount.x + amount.width, tip.x + tip.width]) {
+    expect(Math.abs(edge - contentRight), "todo el bloque del monto termina en el borde derecho").toBeLessThanOrEqual(2);
+  }
+  if (wrapped) expect(bb.y).toBeGreaterThanOrEqual(status.y + status.height - 1); // below the status line
+  else expect(bb.y).toBeLessThan(status.y); // beside the name, at the top
 }
 
 async function openDetail(page: Page, clientName: string) {
@@ -81,8 +87,8 @@ async function openDetail(page: Page, clientName: string) {
 test.describe("HU-146 · Comprobante rechazado ordenado", () => {
   test.setTimeout(120_000);
 
-  test("AC1/AC2/AC3/AC5 · pantalla ancha: una caja con el motivo como cita, botones de 44 px lado a lado y el monto a la derecha", async ({ page, request }) => {
-    const client = await seedRejected(request);
+  test("AC1/AC2/AC3/AC5 · pantalla ancha: una caja con el motivo como cita, botones de 44 px lado a lado y el monto arriba a la derecha", async ({ page, request }) => {
+    const client = await seedRejected(request, "Ana Gómez");
     await page.setViewportSize({ width: 1280, height: 900 });
     const dialog = await openDetail(page, client.fullName);
     const box = dialog.getByTestId("sifen-tab-correct-resend");
@@ -116,8 +122,8 @@ test.describe("HU-146 · Comprobante rechazado ordenado", () => {
     const close = (await dialog.getByRole("button", { name: "Close" }).last().boundingBox())!;
     expect(Math.round(close.height)).toBe(44);
 
-    // AC5 · the amount has its own row: «Invoice 350.000» on the left, the tip on the right, aligned with the name.
-    await expectAmountRow(dialog, client.fullName, true);
+    // AC5 · a short name: the amount stays at the top right, beside it.
+    await expectAmountAtRight(dialog, false);
   });
 
   test("AC3/AC5/AC6 · celular (360 px): botones apilados a todo el ancho, monto a la izquierda y sin scroll de lado", async ({ page, request }) => {
@@ -138,8 +144,8 @@ test.describe("HU-146 · Comprobante rechazado ordenado", () => {
     expect(Math.abs(bc.width - bn.width)).toBeLessThanOrEqual(1);
     expect(bc.width).toBeGreaterThan(bb.width - 40); // the whole width of the box (minus its padding)
 
-    // AC5 · same row layout on the phone: «Invoice» starts where the name starts.
-    await expectAmountRow(dialog, client.fullName, false);
+    // AC5 · a long name on a phone pushes the amount to the next line: it stays at the right edge, not indented under the name.
+    await expectAmountAtRight(dialog, true);
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);

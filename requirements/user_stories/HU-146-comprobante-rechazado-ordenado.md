@@ -8,7 +8,7 @@
 - La caja «Resolver factura rechazada» (rosada) contenía otra caja roja con ícono para el motivo: dos rectángulos rojos anidados.
 - La explicación era pequeña y gris, y los botones «Corregir y reenviar» y «Anular comprobante» eran más bajos que los de
   «Cerrar» y «Más acciones» (30 px contra 44 px). El de anular, en rojo sólido, pesaba más que el principal.
-- El monto («Factura 350.000») flotaba a la derecha del nombre. Con un nombre largo, como «AGENCIA DE EVENTOS BRILLO S.R.L.», bajaba de línea y «Factura» quedaba alineada a la derecha sobre el número, con «+ Registrar propina» a la izquierda: parecía sangrado.
+- El monto («Factura 350.000») flotaba a la derecha del nombre. Con un nombre largo, como «AGENCIA DE EVENTOS BRILLO S.R.L.», bajaba de línea y quedaba contra el borde izquierdo: «Factura» sangrada sobre el número y «+ Registrar propina» a la izquierda.
 
 ## Criterios de aceptación
 
@@ -20,12 +20,12 @@
    más discreto que el principal) miden 44 px. En pantalla ancha van lado a lado; en celular, apilados a todo el ancho.
 4. **Formulario de anulación.** Al elegir «Anular comprobante», sus botones «Cancelar» y «Anular comprobante» siguen el mismo
    tamaño y la misma disposición. Funciona igual que antes.
-5. **Monto en su propia fila.** Debajo del estado va una fila con «Factura» y el monto a la izquierda y la propina («+ Registrar propina» o su pastilla) a la derecha. Es igual en cualquier ancho y para cualquier largo de nombre. «Factura» empieza en el mismo borde izquierdo que el nombre. Esto afecta el encabezado de todos los comprobantes.
+5. **Monto siempre en el borde derecho.** El monto («Factura 350.000» y la propina) sigue arriba a la derecha, al lado del nombre. Si un nombre largo lo empuja a la línea siguiente, queda igual contra el borde derecho, con «Factura», el monto y la propina alineados entre sí; nunca sangrado bajo el nombre. Con nombres cortos el encabezado no cambia de alto.
 6. **Claro, oscuro y 360 px.** Se ve bien en ambos temas y no aparece scroll de lado en 360 px.
 
 ## Fuera de alcance
 
-El resto del detalle (ítems, pagos, «Más acciones»), los demás estados de SIFEN y el contenido de los textos (no cambian claves de idioma). La fila del monto sí es nueva para todos los comprobantes; `hu-121`, `hu-107` y `hu-129` (propina) deben seguir pasando.
+El resto del detalle (ítems, pagos, «Más acciones»), los demás estados de SIFEN y el contenido de los textos (no cambian claves de idioma). El cambio del monto afecta el encabezado de todos los comprobantes (solo cuando el nombre lo empuja de línea); `hu-121`, `hu-107` y `hu-129` (propina) deben seguir pasando.
 
 ## Notas
 
