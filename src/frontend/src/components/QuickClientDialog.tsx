@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Input, Label, Modal } from "@design-system";
-import { femmeJson, femmePostJson } from "../api/femmeClient";
+import { femmePostJson } from "../api/femmeClient";
 import { translateApiError } from "../api/parseApiErrorMessage";
-import { digitsOnly, formatParaguayPhone, isCompleteParaguayPhone } from "../lib/paraguayPhone";
+import { formatParaguayPhone, isCompleteParaguayPhone } from "../lib/paraguayPhone";
 import { isValidEmail } from "../lib/validateEmail";
 import { FieldValidationError } from "./FieldValidationError";
 import { ACTION_BUTTON } from "./actionButtons";
@@ -23,21 +23,33 @@ type Props = {
   onDone: (client: QuickClient, existing: boolean) => void;
 };
 
-type Errors = { fullName?: string; phone?: string; email?: string };
+type Errors = { fullName?: string; phone?: string; document?: string; email?: string };
+
+/** What `POST /api/clients` answers: the ficha, and `existing` when it was already there (HU-144). */
+type CreatedClient = QuickClient & { existing?: boolean };
+
+/** A RUC (digits, hyphen, check digit) or a CI: letters/digits with dots, hyphens or spaces; 3–20 once cleaned. */
+function isValidDocument(raw: string): boolean {
+  const text = raw.trim();
+  if (!/^[\p{L}\p{N}.\- ]+$/u.test(text)) return false;
+  const length = text.replace(/[^\p{L}\p{N}]/gu, "").length;
+  return length >= 3 && length <= 20;
+}
 
 /**
- * HU-125 · «Nuevo cliente» from inside «Nuevo turno»: only what is needed to book (name, phone,
- * email). RUC and the rest are completed later in Clientes. If the phone already belongs to an
- * active client it says so and offers to use that one, so the same person is not filed twice.
+ * HU-125 · «Nuevo cliente» from inside «Nuevo turno»: only what is needed to book (name, phone, CI or
+ * RUC, email); the rest is completed later in Clientes. HU-144: when the phone AND the CI / RUC are
+ * already on an active ficha the server returns that one (nothing is created) and the dialog hands
+ * it to the turno, so the same person is not filed twice.
  */
 export function QuickClientDialog({ open, initialName, onClose, onDone }: Props) {
   const { t } = useTranslation();
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
+  const [documentNumber, setDocumentNumber] = useState("");
   const [email, setEmail] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [duplicate, setDuplicate] = useState<QuickClient | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -45,29 +57,12 @@ export function QuickClientDialog({ open, initialName, onClose, onDone }: Props)
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setFullName(initialName);
     setPhone("");
+    setDocumentNumber("");
     setEmail("");
     setErrors({});
     setSaveError(null);
-    setDuplicate(null);
     setSaving(false);
   }, [open, initialName]);
-
-  async function create() {
-    setSaving(true);
-    setSaveError(null);
-    try {
-      const created = await femmePostJson<QuickClient>("/api/clients", {
-        fullName: fullName.trim(),
-        phone: phone.trim() || null,
-        email: email.trim() || null,
-      });
-      onDone(created, false);
-    } catch (e) {
-      setSaveError(translateApiError(e, t, "femme.clients.saveError"));
-    } finally {
-      setSaving(false);
-    }
-  }
 
   async function save() {
     const next: Errors = {};
@@ -75,29 +70,33 @@ export function QuickClientDialog({ open, initialName, onClose, onDone }: Props)
     if (phone.trim() && !isCompleteParaguayPhone(phone.trim())) {
       next.phone = t("femme.clients.phoneInvalid");
     }
+    if (documentNumber.trim() && !isValidDocument(documentNumber)) {
+      next.document = t("femme.clients.documentInvalid");
+    }
     if (email.trim() && !isValidEmail(email.trim())) next.email = t("femme.clients.emailInvalid");
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
-    if (phone.trim() && !duplicate) {
-      setSaving(true);
-      try {
-        const rows = await femmeJson<QuickClient[]>(
-          `/api/clients?q=${encodeURIComponent(phone.trim())}&active=true`,
-        );
-        const wanted = digitsOnly(phone);
-        const found = rows.find((r) => r.phone && digitsOnly(r.phone) === wanted);
-        if (found) {
-          setDuplicate(found);
-          setSaving(false);
-          return;
-        }
-      } catch {
-        // The check is a courtesy: if it fails, saving goes on.
-      }
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const doc = documentNumber.trim();
+      // A RUC is written «digits-digit»; anything else is a CI / identity document.
+      const isRuc = /^\d+-\d+$/.test(doc);
+      const created = await femmePostJson<CreatedClient>("/api/clients", {
+        fullName: fullName.trim(),
+        phone: phone.trim() || null,
+        email: email.trim() || null,
+        ruc: isRuc ? doc : null,
+        identityDocumentNumber: doc && !isRuc ? doc : null,
+        identityDocumentType: doc ? (isRuc ? "RUC" : "CEDULA_PARAGUAYA") : null,
+      });
+      onDone(created, created.existing === true);
+    } catch (e) {
+      setSaveError(translateApiError(e, t, "femme.clients.saveError"));
+    } finally {
       setSaving(false);
     }
-    await create();
   }
 
   return (
@@ -151,7 +150,6 @@ export function QuickClientDialog({ open, initialName, onClose, onDone }: Props)
             onChange={(e) => {
               setPhone(formatParaguayPhone(e.target.value));
               setErrors((p) => ({ ...p, phone: undefined }));
-              setDuplicate(null);
             }}
             placeholder={t("femme.clients.phonePlaceholder")}
             aria-invalid={errors.phone ? "true" : "false"}
@@ -160,41 +158,31 @@ export function QuickClientDialog({ open, initialName, onClose, onDone }: Props)
           <FieldValidationError id="quick-client-phone-err">{errors.phone}</FieldValidationError>
         </div>
 
-        {duplicate ? (
-          <Alert variant="warning" data-testid="quick-client-duplicate">
-            <div className="flex flex-col gap-3">
-              <p role="alert" className="text-sm">
-                <strong>
-                  {t("femme.calendar.form.quickClient.duplicateTitle")}
-                </strong>{" "}
-                {t("femme.calendar.form.quickClient.duplicateWho", {
-                  name: duplicate.fullName,
-                  phone: duplicate.phone ?? "",
-                })}
-              </p>
-              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-                <Button
-                  type="button"
-                  data-testid="quick-client-use-existing"
-                  className={ACTION_BUTTON}
-                  onClick={() => onDone(duplicate, true)}
-                >
-                  {t("femme.calendar.form.quickClient.useExisting")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  data-testid="quick-client-create-anyway"
-                  className={ACTION_BUTTON}
-                  disabled={saving}
-                  onClick={() => void create()}
-                >
-                  {t("femme.calendar.form.quickClient.createAnyway")}
-                </Button>
-              </div>
-            </div>
-          </Alert>
-        ) : null}
+        <div>
+          <Label htmlFor="quick-client-document">
+            {t("femme.clients.document")}{" "}
+            <span className="font-normal text-ink-3">
+              ({t("femme.calendar.form.quickClient.optional")})
+            </span>
+          </Label>
+          <Input
+            id="quick-client-document"
+            data-testid="quick-client-document"
+            autoComplete="off"
+            value={documentNumber}
+            onChange={(e) => {
+              setDocumentNumber(e.target.value);
+              setErrors((p) => ({ ...p, document: undefined }));
+            }}
+            placeholder={t("femme.clients.documentPlaceholder")}
+            aria-invalid={errors.document ? "true" : "false"}
+            aria-describedby={errors.document ? "quick-client-document-err" : "quick-client-document-hint"}
+          />
+          <p id="quick-client-document-hint" className="mt-1 text-xs text-ink-3">
+            {t("femme.calendar.form.quickClient.documentHint")}
+          </p>
+          <FieldValidationError id="quick-client-document-err">{errors.document}</FieldValidationError>
+        </div>
 
         <div>
           <Label htmlFor="quick-client-email">
@@ -233,16 +221,14 @@ export function QuickClientDialog({ open, initialName, onClose, onDone }: Props)
           >
             {t("femme.calendar.form.cancel")}
           </Button>
-          {duplicate ? null : (
-            <Button
-              type="submit"
-              data-testid="quick-client-save"
-              className={ACTION_BUTTON}
-              disabled={saving}
-            >
-              {saving ? t("femme.clients.saving") : t("femme.calendar.form.quickClient.saveAndUse")}
-            </Button>
-          )}
+          <Button
+            type="submit"
+            data-testid="quick-client-save"
+            className={ACTION_BUTTON}
+            disabled={saving}
+          >
+            {saving ? t("femme.clients.saving") : t("femme.calendar.form.quickClient.saveAndUse")}
+          </Button>
         </div>
       </form>
     </Modal>

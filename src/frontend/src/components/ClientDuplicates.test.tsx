@@ -40,6 +40,7 @@ function member(id: number, email: string | null, appointments: number) {
 const group: DuplicateGroup = {
   fullName: "JUAN TALAVERA",
   phone: "(0971) 890-091",
+  document: "4123456",
   members: [member(1, "juan@ejemplo.com", 6), member(2, "j.talavera@ejemplo.com", 1)],
 };
 
@@ -68,7 +69,7 @@ describe("ClientDuplicates", () => {
     const onReview = vi.fn();
     const onDismiss = vi.fn();
     wrap(<DuplicateGroupCard group={group} busy={false} onReview={onReview} onDismiss={onDismiss} />);
-    expect(screen.getByText("Same name and same phone")).toBeTruthy();
+    expect(screen.getByText("Same phone and same document")).toBeTruthy();
     expect(screen.getByTestId("client-duplicate-member-1").textContent).toContain("6 appointments");
     expect(screen.getByTestId("client-duplicate-member-2").textContent).toContain("j.talavera@ejemplo.com");
     await userEvent.click(screen.getByTestId("client-duplicate-review"));

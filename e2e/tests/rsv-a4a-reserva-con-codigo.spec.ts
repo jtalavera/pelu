@@ -23,6 +23,7 @@ import {
   resetBookingSettings,
   salonToday,
   setBookingFlagGlobally,
+  uniqueDocument,
   uniquePhone,
   uniqueSlug,
   type PublicSlot,
@@ -49,7 +50,7 @@ import {
 //  5 límites ............. campo trampa, espera de reenvío y máximo de turnos futuros por celular
 //  6 confirmación ........ crea el turno; si ya no está libre, 409 con los tres horarios más cercanos; dos a la vez: gana una
 //  7 revalidaciones ...... pasado, fuera del horizonte, profesional que no atiende, servicio no reservable, «Cualquiera» no permitido
-//  8 clienta ............. se vincula solo si coinciden contacto verificado y nombre (y no se toca su ficha); si no, se crea con RESERVA_ONLINE
+//  8 clienta ............. se vincula solo si coinciden teléfono y CI o RUC (HU-144; el nombre no cuenta y no se toca su ficha); si no, se crea con RESERVA_ONLINE
 //  9 contacto del turno .. el aviso va al celular de la reserva (JUnit verifica los campos del turno)
 // 10 turno ............... PENDING o CONFIRMED según la configuración del salón; aparece en la agenda
 // 11 pantalla de éxito ... es de A4b (el enlace de gestión llega con A5)
@@ -434,26 +435,118 @@ test.describe("HU-RSV-05 · Reserva con código de verificación", () => {
 
   // ── 8 · clienta ────────────────────────────────────────────────────────────────────────────
 
-  test("AC8: se vincula a la clienta existente solo si coinciden celular y nombre, sin tocar su ficha", async ({ request }) => {
+  test("AC8 (HU-144): se vincula a la clienta existente solo si coinciden celular y CI o RUC, sin tocar su ficha", async ({ request }) => {
     const phone = uniquePhone();
-    const existing = await createClientApi(request, token, "Lucía Romero", phone);
+    const ci = uniqueDocument();
+    const existing = await createClientApi(request, token, "Lucía Romero", phone, ci);
     const slots = await slotsOf(request, salon.professionalId, addDays(day, 7));
 
-    const linked = await confirm(request, phone, await codeFor(request, phone), slots[0], { fullName: "LUCIA  romero", email: "otro@example.com", whatsappOptIn: true });
+    // Another name, same phone and CI: the name decides nothing, she is the client on file.
+    const linked = await confirm(request, phone, await codeFor(request, phone), slots[0], { fullName: "Lu Romero Benítez", document: ci, email: "otro@example.com", whatsappOptIn: true });
     expect(linked.status(), await linked.text()).toBe(200);
     const apt = (await appointmentsOf(request, addDays(day, 7))).find((a) => a.startAt.startsWith(slots[0].startAt.slice(0, 16)));
     expect(apt!.clientId).toBe(existing.id);
     const after = await getClientApi(request, token, existing.id);
     expect(after.whatsappOptIn).toBe(false); // her file was not touched
     expect(after.phone).toBe(phone);
+    expect(after.fullName).toBe("LUCÍA ROMERO");
 
-    // The same verified phone with ANOTHER name is a different person: a new client.
+    // The same verified phone and name with ANOTHER document is a different person: a new client.
     await sleep(2_200);
-    const other = await confirm(request, phone, await codeFor(request, phone), slots[2], { fullName: "Otra Persona" });
+    const other = await confirm(request, phone, await codeFor(request, phone), slots[2], { fullName: "Lucía Romero", document: uniqueDocument() });
     expect(other.status(), await other.text()).toBe(200);
     const apt2 = (await appointmentsOf(request, addDays(day, 7))).find((a) => a.startAt.startsWith(slots[2].startAt.slice(0, 16)));
     expect(apt2!.clientId).not.toBe(existing.id);
-    expect((await getClientApi(request, token, apt2!.clientId!)).fullName).toBe("OTRA PERSONA");
+    expect((await getClientApi(request, token, apt2!.clientId!)).fullName).toBe("LUCÍA ROMERO");
+  });
+
+  test("AC8 (HU-144): mismo CI con otro celular, o una ficha desactivada, no se reutilizan; un RUC se archiva como RUC", async ({ request }) => {
+    const phone = uniquePhone();
+    const ci = uniqueDocument();
+    const slots = await slotsOf(request, salon.professionalId, addDays(day, 10));
+    const clientOfSlot = async (slot: PublicSlot) => {
+      const a = (await appointmentsOf(request, addDays(day, 10))).find((x) => x.startAt.startsWith(slot.startAt.slice(0, 16)))!;
+      return a.clientId!;
+    };
+
+    // Same document, ANOTHER phone: not the same person.
+    const owner = await createClientApi(request, token, "Dueña del CI", uniquePhone(), ci);
+    const otherPhone = uniquePhone();
+    const r1 = await confirm(request, otherPhone, await codeFor(request, otherPhone), slots[0], { fullName: "Otra Persona", document: ci });
+    expect(r1.status(), await r1.text()).toBe(200);
+    expect(await clientOfSlot(slots[0])).not.toBe(owner.id);
+
+    // A deactivated ficha with the same phone and CI is not used: a new one is filed.
+    const gonePhone = uniquePhone();
+    const goneCi = uniqueDocument();
+    const gone = await createClientApi(request, token, "Ficha Desactivada", gonePhone, goneCi);
+    const off = await request.post(`${API_BASE}/api/clients/${gone.id}/deactivate`, { headers: authHeaders(token) });
+    expect(off.ok(), await off.text()).toBeTruthy();
+    await sleep(2_200);
+    const r2 = await confirm(request, gonePhone, await codeFor(request, gonePhone), slots[2], { fullName: "Ficha Desactivada", document: goneCi });
+    expect(r2.status(), await r2.text()).toBe(200);
+    expect(await clientOfSlot(slots[2])).not.toBe(gone.id);
+
+    // A document written like a RUC (digits-hyphen-digit) is filed as a RUC; any other is a CI.
+    const rucPhone = uniquePhone();
+    await sleep(2_200);
+    const r3 = await confirm(request, rucPhone, await codeFor(request, rucPhone), slots[4], { fullName: "Con RUC", document: "80000005-6" });
+    expect(r3.status(), await r3.text()).toBe(200);
+    const withRuc = await getClientApi(request, token, await clientOfSlot(slots[4]));
+    expect(withRuc.ruc).toBe("80000005-6");
+    const ciClient = await getClientApi(request, token, await clientOfSlot(slots[0]));
+    expect(ciClient.ruc).toBeNull();
+  });
+
+  test("AC8 (HU-144): con código por email solo se reutiliza la ficha si tiene ese mismo email (el código no prueba el celular)", async ({ request }) => {
+    const phone = uniquePhone();
+    const ci = uniqueDocument();
+    const existing = await apiPostJson<{ id: number }>(request, token, "/api/clients", {
+      fullName: "Marta Gómez",
+      phone,
+      email: "marta@example.com",
+      ruc: null,
+      identityDocumentNumber: ci,
+      identityDocumentType: "CEDULA_PARAGUAYA",
+    });
+    const slots = await slotsOf(request, salon.professionalId, addDays(day, 11));
+    const clientOfSlot = async (slot: PublicSlot) => {
+      const a = (await appointmentsOf(request, addDays(day, 11))).find((x) => x.startAt.startsWith(slot.startAt.slice(0, 16)))!;
+      return a.clientId!;
+    };
+
+    // Someone who knows her phone and CI, but receives the code at HIS email: her ficha is not used.
+    const intruder = await confirm(request, phone, await codeFor(request, phone, "EMAIL", "intruso@example.com"), slots[0], {
+      fullName: "Intruso",
+      document: ci,
+      email: "intruso@example.com",
+    });
+    expect(intruder.status(), await intruder.text()).toBe(200);
+    expect(await clientOfSlot(slots[0])).not.toBe(existing.id);
+
+    // She herself, with the code sent to the email on her ficha (any letter case): her ficha.
+    await sleep(2_200);
+    const herself = await confirm(request, phone, await codeFor(request, phone, "EMAIL", "Marta@Example.com"), slots[2], {
+      fullName: "Marta G.",
+      document: ci,
+      email: "Marta@Example.com",
+    });
+    expect(herself.status(), await herself.text()).toBe(200);
+    expect(await clientOfSlot(slots[2])).toBe(existing.id);
+  });
+
+  test("AC8 (HU-144): el CI o RUC es obligatorio y se rechaza lo mal escrito sin gastar el código", async ({ request }) => {
+    const phone = uniquePhone();
+    const slots = await slotsOf(request, salon.professionalId, addDays(day, 9));
+    const code = await codeFor(request, phone);
+    for (const bad of [undefined, "", "  ", "12", "41@23456"]) {
+      const res = await confirm(request, phone, code, slots[0], { document: bad });
+      expect(res.status(), `document=${String(bad)}`).toBe(400);
+      expect(await res.text()).toContain("INVALID_DOCUMENT");
+    }
+    // The same code still works with a valid document.
+    const ok = await confirm(request, phone, code, slots[0], { document: "4.123.456" });
+    expect(ok.status(), await ok.text()).toBe(200);
   });
 
   test("AC2/8: una clienta nueva queda con canal RESERVA_ONLINE y el consentimiento solo si marcó la casilla", async ({ request }) => {

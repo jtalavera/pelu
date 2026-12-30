@@ -32,6 +32,17 @@ function manageHref(url: string): string | null {
   }
 }
 
+/**
+ * HU-144: the CI or RUC (required). Letters, digits, dots, hyphens and spaces; 3 to 20 characters
+ * once those separators are removed. The server checks it again.
+ */
+function isValidDocument(raw: string): boolean {
+  const text = raw.trim();
+  if (!/^[\p{L}\p{N}.\- ]+$/u.test(text)) return false;
+  const length = text.replace(/[^\p{L}\p{N}]/gu, "").length;
+  return length >= 3 && length <= 20;
+}
+
 const EMAIL_PATTERN = /^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$/;
 type Channel = "WHATSAPP" | "EMAIL";
 type Step = "details" | "code" | "done";
@@ -71,6 +82,7 @@ export function PublicBookingCheckout({
   const [step, setStep] = useState<Step>("details");
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
+  const [documentNumber, setDocumentNumber] = useState("");
   const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
   const [optIn, setOptIn] = useState(false);
@@ -106,6 +118,7 @@ export function PublicBookingCheckout({
     () => ({
       fullName: fullName.trim().length < 2 ? t("femme.publicBooking.checkout.fullNameInvalid") : null,
       phone: phone.replace(/\D/g, "").length < 7 ? t("femme.publicBooking.checkout.phoneInvalid") : null,
+      document: isValidDocument(documentNumber) ? null : t("femme.publicBooking.checkout.documentInvalid"),
       email:
         needsEmail && emailText === ""
           ? t("femme.publicBooking.checkout.emailNeeded")
@@ -115,7 +128,7 @@ export function PublicBookingCheckout({
       note: note.length > NOTE_MAX ? t("femme.publicBooking.checkout.noteTooLong", { max: NOTE_MAX }) : null,
       terms: terms ? null : t("femme.publicBooking.checkout.termsRequired"),
     }),
-    [fullName, phone, emailText, needsEmail, note, terms, t],
+    [fullName, phone, documentNumber, emailText, needsEmail, note, terms, t],
   );
   const detailsValid = Object.values(errors).every((e) => e === null);
   const codeValid = /^\d{6}$/.test(code);
@@ -176,6 +189,7 @@ export function PublicBookingCheckout({
         startAt: at.startAt,
         fullName: fullName.trim(),
         phone: phone.trim(),
+        document: documentNumber.trim(),
         email: emailText || null,
         note: note.trim() || null,
         whatsappOptIn: optIn,
@@ -571,6 +585,27 @@ export function PublicBookingCheckout({
             {t("femme.publicBooking.checkout.phoneHint")}
           </Text>
           {showErrors ? <FieldValidationError id="pb-phone-error">{errors.phone}</FieldValidationError> : null}
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-1">
+          <Label htmlFor="pb-document" required>
+            {t("femme.publicBooking.checkout.document")}
+          </Label>
+          <Input
+            id="pb-document"
+            autoComplete="off"
+            value={documentNumber}
+            maxLength={30}
+            placeholder={t("femme.publicBooking.checkout.documentPlaceholder")}
+            invalid={showErrors && errors.document !== null}
+            aria-describedby={showErrors && errors.document ? "pb-document-error" : "pb-document-hint"}
+            onChange={(e) => setDocumentNumber(e.target.value)}
+            data-testid="public-booking-document-input"
+          />
+          <Text id="pb-document-hint" variant="muted" className="text-xs">
+            {t("femme.publicBooking.checkout.documentHint")}
+          </Text>
+          {showErrors ? <FieldValidationError id="pb-document-error">{errors.document}</FieldValidationError> : null}
         </div>
 
         <div className="flex min-w-0 flex-col gap-1">

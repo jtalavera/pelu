@@ -179,6 +179,8 @@ export type PublicConfirmRequest = {
   startAt: string;
   fullName: string;
   phone: string;
+  /** HU-144: the CI or RUC (required); with the phone it decides whether she is already a client. */
+  document: string;
   email?: string | null;
   note?: string | null;
   whatsappOptIn: boolean;

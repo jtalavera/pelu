@@ -297,12 +297,15 @@ export async function createClientApi(
   token: string,
   fullName: string,
   phone: string | null,
+  /** HU-144: the CI the ficha is filed with; with the phone it makes her «the same person» for the alta and the bookings. */
+  document: string | null = null,
 ): Promise<ClientDto> {
   return apiPostJson<ClientDto>(request, token, "/api/clients", {
     fullName,
     phone,
     email: null,
     ruc: null,
+    ...(document ? { identityDocumentNumber: document, identityDocumentType: "CEDULA_PARAGUAYA" } : {}),
   });
 }
 

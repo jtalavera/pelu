@@ -61,6 +61,8 @@ export type DuplicateMember = {
 export type DuplicateGroup = {
   fullName: string;
   phone: string | null;
+  /** HU-144: the CI / RUC the fichas share, as written on the ficha with the most history. */
+  document: string | null;
   members: DuplicateMember[];
 };
 

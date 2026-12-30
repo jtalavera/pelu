@@ -339,12 +339,15 @@ export async function seedClient(
   fullName: string,
   phone?: string,
   ruc?: string,
+  /** HU-144: the CI the ficha is filed with (with the phone it makes her «the same person»). */
+  ci?: string,
 ): Promise<{ id: number }> {
   return apiPostJson<{ id: number }>(request, token, "/api/clients", {
     fullName,
     phone: phone ?? null,
     email: null,
     ruc: ruc ?? null,
+    ...(ci ? { identityDocumentNumber: ci, identityDocumentType: "CEDULA_PARAGUAYA" } : {}),
   });
 }
 
@@ -487,4 +490,30 @@ export async function putProfessionalSchedules(
  */
 export function salonTodayYmd(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Asuncion", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+/**
+ * A visible-week hour that no other turno overlaps, so a test that needs exactly N turnos at one hour (or one turno on a
+ * full-width card) is not folded into a narrow card or a group by turnos other specs left behind.
+ */
+export async function freeWeekSlotIso(request: APIRequestContext, token: string): Promise<string> {
+  for (const hour of [20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8]) {
+    const first = new Date(calendarVisibleWeekSlotIso(hour, 0));
+    // The same hour on each later day of that same visible week, too: a shared database fills up over many runs.
+    for (let d = 0; d < 7; d++) {
+      const cand = addDaysDate(first, d);
+      if (startOfMondayWeek(cand).getTime() !== startOfMondayWeek(first).getTime()) break;
+      const start = cand.getTime();
+      const end = start + 60 * 60_000;
+      const around = await apiGetJson<Array<{ startAt: string; endAt: string; status: string }>>(
+        request,
+        token,
+        `/api/appointments?from=${encodeURIComponent(new Date(start - 8 * 3600_000).toISOString())}&to=${encodeURIComponent(new Date(end + 8 * 3600_000).toISOString())}`,
+      );
+      if (!around.some((a) => a.status !== "CANCELLED" && new Date(a.startAt).getTime() < end && new Date(a.endAt).getTime() > start)) {
+        return instantToOffsetIso(cand);
+      }
+    }
+  }
+  throw new Error("no free hour left in the visible week");
 }

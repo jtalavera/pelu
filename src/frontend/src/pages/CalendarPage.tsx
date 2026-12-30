@@ -152,8 +152,7 @@ function profColor(professionalId: number, professionals: Professional[]): ProfC
 type GlyphKind = "COMPLETED_CHARGED" | "COMPLETED" | "IN_PROGRESS" | "CONFIRMED" | "PENDING";
 
 /** Round 18px icon: filled green ✓ charged, amber ✓ completed (not charged), ● in progress, green ✓ confirmed, dashed ◔ pending. */
-function StatusGlyph({ kind }: { kind: GlyphKind }) {
-  const size = 18;
+function StatusGlyph({ kind, size = 18 }: { kind: GlyphKind; size?: number }) {
   const check = (
     <path d="M5 9.5l2.7 2.7L13 6.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
   );
@@ -197,18 +196,30 @@ function StatusGlyph({ kind }: { kind: GlyphKind }) {
   );
 }
 
+/** The glyph a turno shows for its status, or null for a status the grid draws no icon for. */
+function glyphKindOf(status: string, charged: boolean): GlyphKind | null {
+  if (status === "COMPLETED") return charged ? "COMPLETED_CHARGED" : "COMPLETED";
+  if (status === "IN_PROGRESS" || status === "CONFIRMED" || status === "PENDING") return status;
+  return null;
+}
+
+/** Order of the status counts on a group card. */
+const GROUP_COUNT_KINDS: GlyphKind[] = ["CONFIRMED", "PENDING", "IN_PROGRESS", "COMPLETED", "COMPLETED_CHARGED"];
+
 function StatusIcon({
   status,
   charged,
   apptId,
   label,
   doneLabel,
+  size = 18,
 }: {
   status: string;
   charged: boolean;
   apptId: number;
   label: string;
   doneLabel: string;
+  size?: number;
 }) {
   if (status === "COMPLETED") {
     return (
@@ -220,21 +231,21 @@ function StatusIcon({
         title={doneLabel}
         style={{ display: "inline-flex" }}
       >
-        <StatusGlyph kind={charged ? "COMPLETED_CHARGED" : "COMPLETED"} />
+        <StatusGlyph kind={charged ? "COMPLETED_CHARGED" : "COMPLETED"} size={size} />
       </span>
     );
   }
   if (status === "CONFIRMED") {
     return (
       <span role="img" data-testid={`confirmed-check-${apptId}`} aria-label={label} title={label} style={{ display: "inline-flex" }}>
-        <StatusGlyph kind="CONFIRMED" />
+        <StatusGlyph kind="CONFIRMED" size={size} />
       </span>
     );
   }
   if (status === "IN_PROGRESS" || status === "PENDING") {
     return (
       <span role="img" data-testid={`status-icon-${apptId}`} data-status={status} aria-label={label} title={label} style={{ display: "inline-flex" }}>
-        <StatusGlyph kind={status} />
+        <StatusGlyph kind={status} size={size} />
       </span>
     );
   }
@@ -1381,6 +1392,16 @@ export default function CalendarPage() {
                             const shortName = shortClientName(appt.clientName, t("femme.calendar.occasionalShort"));
                             // Half-width cards put the name on its own line so it is never squeezed out by the icons.
                             const narrow = slotCount > 1;
+                            const statusEl = (size: number) => (
+                              <StatusIcon
+                                status={appt.status}
+                                charged={charged}
+                                apptId={appt.id}
+                                label={t(`femme.calendar.status.${appt.status}`)}
+                                doneLabel={t(charged ? "femme.calendar.badge.charged" : "femme.calendar.badge.completed")}
+                                size={size}
+                              />
+                            );
                             const nameEl = (
                               <b
                                 data-testid={`calendar-appt-name-${appt.id}`}
@@ -1441,14 +1462,23 @@ export default function CalendarPage() {
                                 }}
                                 aria-label={`${clientLabel} – ${appt.serviceName}${appt.clientBirthdayOnDay ? ` – ${t("femme.calendar.clientBirthday")}` : ""}`}
                               >
+                                {/* HU-145: a narrow card (two side by side) leads with the status and the time, so the status is never
+                                    the part that gets cut. The bell and the birthday live in the hover detail and in the turno panel. */}
+                                {narrow && (
+                                  <span style={{ display: "flex", alignItems: "center", gap: 4, minWidth: 0 }}>
+                                    {statusEl(18)}
+                                    <span style={{ fontSize: 10.5, fontWeight: 700, color: "rgb(var(--fb-ink-2))", flex: "none" }}>
+                                      {timeLabel}
+                                    </span>
+                                  </span>
+                                )}
+                                {!narrow && (
                                 <span style={{ display: "flex", alignItems: "center", gap: 5, minWidth: 0, justifyContent: "space-between" }}>
                                   <span style={{ fontSize: 10.5, fontWeight: 600, color: "rgb(var(--fb-ink-2))", flex: "none" }}>
                                     {timeLabel}
                                   </span>
-                                  {!narrow && nameEl}
+                                  {nameEl}
                                   <span style={{ display: "flex", alignItems: "center", gap: 3, flex: "none" }}>
-                                    {/* Narrow cards only get a dot here; wide ones show the word on the second line, so no icon is ever cut. */}
-                                    {appt.source === "ONLINE" && narrow && <OnlineBadge appointmentId={appt.id} compact />}
                                     {appt.clientBirthdayOnDay && (
                                       <span
                                         role="img"
@@ -1484,16 +1514,16 @@ export default function CalendarPage() {
                                         </svg>
                                       </span>
                                     )}
-                                    <StatusIcon
-                                      status={appt.status}
-                                      charged={charged}
-                                      apptId={appt.id}
-                                      label={t(`femme.calendar.status.${appt.status}`)}
-                                      doneLabel={t(charged ? "femme.calendar.badge.charged" : "femme.calendar.badge.completed")}
-                                    />
+                                    {statusEl(18)}
                                   </span>
                                 </span>
-                                {narrow && <span style={{ display: "flex", marginTop: 1 }}>{nameEl}</span>}
+                                )}
+                                {narrow && (
+                                  <span style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 2 }}>
+                                    {nameEl}
+                                    {appt.source === "ONLINE" && <OnlineBadge appointmentId={appt.id} compact />}
+                                  </span>
+                                )}
                                 {!narrow && (
                                   <span style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 2, minWidth: 0 }}>
                                     {appt.source === "ONLINE" && (
@@ -1595,10 +1625,25 @@ export default function CalendarPage() {
                             const timeLabel = `${String(first.getHours()).padStart(2, "0")}:${String(first.getMinutes()).padStart(2, "0")}`;
                             const open = morePop?.dayKey === key && morePop.anchorId === g.anchorId;
                             const groupDimmed = searching && !g.members.some(matchesSearch);
-                            const names = g.members
-                              .slice(0, 3)
-                              .map((m) => shortClientName(m.clientName, t("femme.calendar.occasionalShort")).split(" ")[0])
-                              .join(", ");
+                            // HU-145: how many of the group are in each status, and one stripe segment per professional.
+                            const counts = new Map<GlyphKind, number>();
+                            for (const m of g.members) {
+                              const k = glyphKindOf(m.status, m.status === "COMPLETED" && m.invoiceId != null);
+                              if (k) counts.set(k, (counts.get(k) ?? 0) + 1);
+                            }
+                            const profIds = [...new Set(g.members.map((m) => m.professionalId))];
+                            const stripeBg =
+                              profIds.length === 1
+                                ? profColor(profIds[0], professionals).border
+                                : `linear-gradient(to bottom, ${profIds
+                                    .map((id, i) => `${profColor(id, professionals).border} ${(i * 100) / profIds.length}% ${((i + 1) * 100) / profIds.length}%`)
+                                    .join(", ")})`;
+                            const countLabel = (k: GlyphKind) =>
+                              k === "COMPLETED_CHARGED"
+                                ? t("femme.calendar.badge.charged")
+                                : k === "COMPLETED"
+                                  ? t("femme.calendar.badge.completed")
+                                  : t(`femme.calendar.status.${k}`);
                             const title = t("femme.calendar.groupTitle", { count: g.members.length, time: timeLabel });
                             return (
                               <div key={`more-${g.anchorId}`}>
@@ -1659,22 +1704,36 @@ export default function CalendarPage() {
                                       flexDirection: "column",
                                       justifyContent: "center",
                                       gap: 2,
-                                      padding: "3px 8px",
+                                      padding: "3px 8px 3px 11px",
                                       borderRadius: "var(--radius-md)",
                                       border: `1.5px solid ${open ? "rgb(var(--fb-primary))" : "rgb(var(--fb-primary-md))"}`,
                                       background: open ? "rgb(var(--fb-surface))" : "rgb(var(--fb-primary-lt))",
                                       overflow: "hidden",
                                     }}
                                   >
-                                    <b style={{ fontSize: 12.5, color: "rgb(var(--fb-primary))", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                                    <i
+                                      aria-hidden
+                                      data-testid="calendar-group-stripe"
+                                      style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 4, background: stripeBg }}
+                                    />
+                                    <b style={{ fontSize: 12.5, color: "rgb(var(--fb-primary-dk))", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                                       {title}
                                     </b>
-                                    <span style={{ fontSize: 11, color: "rgb(var(--fb-ink-2))", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                                      {names}…
-                                    </span>
-                                    <span aria-hidden style={{ display: "flex", gap: 3 }}>
-                                      {g.members.slice(0, 8).map((m) => (
-                                        <i key={m.id} style={{ width: 14, height: 4, borderRadius: 2, background: profColor(m.professionalId, professionals).border }} />
+                                    <span
+                                      data-testid="calendar-group-counts"
+                                      style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 2, fontSize: 12, fontWeight: 800, color: "rgb(var(--fb-ink))" }}
+                                    >
+                                      {GROUP_COUNT_KINDS.filter((k) => counts.has(k)).map((k) => (
+                                        <span
+                                          key={k}
+                                          data-testid={`calendar-group-count-${k}`}
+                                          title={countLabel(k)}
+                                          style={{ display: "inline-flex", alignItems: "center", gap: 2 }}
+                                        >
+                                          <StatusGlyph kind={k} size={15} />
+                                          <span aria-hidden>{counts.get(k)}</span>
+                                          <span className="sr-only">{`${counts.get(k)} ${countLabel(k)}`}</span>
+                                        </span>
                                       ))}
                                     </span>
                                   </span>
@@ -1739,9 +1798,6 @@ export default function CalendarPage() {
                                             cursor: "pointer",
                                           }}
                                         >
-                                          <span style={{ fontSize: 11, fontWeight: 600, color: "rgb(var(--fb-ink-2))" }}>
-                                            {`${String(mStart.getHours()).padStart(2, "0")}:${String(mStart.getMinutes()).padStart(2, "0")}`}
-                                          </span>
                                           <StatusIcon
                                             status={m.status}
                                             charged={mCharged}
@@ -1749,6 +1805,9 @@ export default function CalendarPage() {
                                             label={t(`femme.calendar.status.${m.status}`)}
                                             doneLabel={t(mCharged ? "femme.calendar.badge.charged" : "femme.calendar.badge.completed")}
                                           />
+                                          <span style={{ fontSize: 11, fontWeight: 700, color: "rgb(var(--fb-ink-2))" }}>
+                                            {`${String(mStart.getHours()).padStart(2, "0")}:${String(mStart.getMinutes()).padStart(2, "0")}`}
+                                          </span>
                                           <span style={{ minWidth: 0 }}>
                                             <b style={{ display: "block", fontSize: 12, wordBreak: "break-word" }}>{clientLabelOf(m)}</b>
                                             <span style={{ display: "block", fontSize: 11, color: "rgb(var(--fb-ink-3))", wordBreak: "break-word" }}>

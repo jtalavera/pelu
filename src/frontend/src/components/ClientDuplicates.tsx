@@ -66,6 +66,7 @@ export function DuplicateGroupCard({
           {t("femme.clients.duplicates.groupMeta", {
             name: group.fullName,
             phone: group.phone ?? t("femme.clients.noPhone"),
+            document: group.document ?? t("femme.clients.duplicates.none"),
             count: group.members.length,
           })}
         </p>
@@ -273,8 +274,8 @@ export function DuplicateReviewDialog({
         <div className="flex flex-col gap-4" data-testid="client-duplicate-dialog">
           <p className="text-sm text-ink-2">
             {t("femme.clients.duplicates.dialogIntro", {
-              name: group.fullName,
               phone: group.phone ?? t("femme.clients.noPhone"),
+              document: group.document ?? t("femme.clients.duplicates.none"),
             })}
           </p>
           {error ? (

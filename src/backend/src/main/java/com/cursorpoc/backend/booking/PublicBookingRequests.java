@@ -14,7 +14,9 @@ public final class PublicBookingRequests {
 
   /**
    * Confirms the booking with the code. {@code professionalId} null means «Cualquiera». {@code
-   * origin} is the optional {@code ?c=} of the link (RSV-10); an unknown one is ignored.
+   * origin} is the optional {@code ?c=} of the link (RSV-10); an unknown one is ignored. {@code
+   * document} is the person's CI or RUC (HU-144, required): with the phone it decides whether she
+   * is the client already on file.
    */
   public record Confirm(
       Long serviceId,
@@ -28,7 +30,8 @@ public final class PublicBookingRequests {
       Boolean termsAccepted,
       String code,
       String website,
-      String origin) {
+      String origin,
+      String document) {
 
     /** A confirmation without an origin link (the shape every caller used before RSV-10). */
     public Confirm(
@@ -55,6 +58,7 @@ public final class PublicBookingRequests {
           termsAccepted,
           code,
           website,
+          null,
           null);
     }
   }

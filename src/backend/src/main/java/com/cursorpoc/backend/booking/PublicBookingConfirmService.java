@@ -4,6 +4,8 @@ import com.cursorpoc.backend.booking.BookingOtpService.Channel;
 import com.cursorpoc.backend.booking.OnlineBookingBooker.Person;
 import com.cursorpoc.backend.booking.PublicBookingResolver.OpenSalon;
 import com.cursorpoc.backend.service.AuditLogService;
+import com.cursorpoc.backend.util.ClientIdentity;
+import com.cursorpoc.backend.util.ParaguayRucValidator;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import org.slf4j.Logger;
@@ -24,6 +26,8 @@ public class PublicBookingConfirmService {
   private static final Logger log = LoggerFactory.getLogger(PublicBookingConfirmService.class);
   private static final int NOTE_MAX = 200;
   private static final int NAME_MAX = 120;
+  private static final int DOCUMENT_MIN = 3;
+  private static final int DOCUMENT_MAX = 20;
 
   private final BookingOtpService otpService;
   private final OnlineBookingBooker booker;
@@ -60,6 +64,7 @@ public class PublicBookingConfirmService {
     if (note != null && note.length() > NOTE_MAX) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "NOTE_TOO_LONG");
     }
+    String document = requireDocument(r.document());
     if (!Boolean.TRUE.equals(r.termsAccepted())) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "TERMS_REQUIRED");
     }
@@ -76,6 +81,7 @@ public class PublicBookingConfirmService {
                 phone,
                 email,
                 note,
+                document,
                 Boolean.TRUE.equals(r.whatsappOptIn()),
                 BookingOrigin.parse(r.origin()).orElse(null)),
             r.serviceId(),
@@ -93,6 +99,25 @@ public class PublicBookingConfirmService {
         salon.tenantId(),
         result.appointmentId());
     return result.booked();
+  }
+
+  /**
+   * HU-144: the CI or RUC the person typed, trimmed. Letters, digits, dots, hyphens and spaces; 3
+   * to 20 characters once cleaned (a Paraguayan CI, a RUC with its check digit, a passport).
+   */
+  static String requireDocument(String raw) {
+    String text = raw == null ? "" : raw.trim().replaceAll("\\s+", " ");
+    boolean shape = text.matches("[\\p{L}\\p{N}.\\- ]+");
+    int length = ClientIdentity.normalizeDocument(text).map(String::length).orElse(0);
+    if (!shape || length < DOCUMENT_MIN || length > DOCUMENT_MAX) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_DOCUMENT");
+    }
+    // A RUC is filed as a RUC, and the salon refuses one whose check digit is wrong: say so now,
+    // before the code is spent, instead of failing when the ficha is created.
+    if (ClientIdentity.looksLikeRuc(text) && ParaguayRucValidator.hasWrongCheckDigit(text)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RUC_CHECK_DIGIT");
+    }
+    return text;
   }
 
   private static Channel parseChannel(String raw) {

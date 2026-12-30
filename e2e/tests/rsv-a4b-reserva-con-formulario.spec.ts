@@ -24,11 +24,12 @@ import {
   resetBookingSettings,
   salonToday,
   setBookingFlagGlobally,
+  uniqueDocument,
   uniquePhone,
   uniqueSlug,
   type PublicSlot,
 } from "../fixtures/booking";
-import { enableWhatsAppFlags, getClientApi, resetFake, restoreWhatsAppFlags, setManageLinks } from "../fixtures/whatsapp";
+import { createClientApi, enableWhatsAppFlags, getClientApi, resetFake, restoreWhatsAppFlags, setManageLinks } from "../fixtures/whatsapp";
 
 // HU-RSV-05 · La pantalla de la reserva: datos, código y confirmación (A4b). El API está en `rsv-a4a-…`.
 // requirements/user_stories/Especificacion_Reserva_Online_y_Ficha_Tecnica.md
@@ -83,9 +84,11 @@ test.describe("HU-RSV-05 · Pantalla de reserva con código", () => {
     await expect(page.getByTestId("public-booking-details-step")).toBeVisible();
   }
 
-  async function fill(page: Page, f: { name?: string; phone: string; email?: string; note?: string; optIn?: boolean; terms?: boolean; byEmail?: boolean }) {
+  async function fill(page: Page, f: { name?: string; phone: string; document?: string | null; email?: string; note?: string; optIn?: boolean; terms?: boolean; byEmail?: boolean }) {
     await page.getByTestId("public-booking-name-input").fill(f.name ?? "María Online");
     await page.getByTestId("public-booking-phone-input").fill(f.phone);
+    // HU-144: the CI or RUC is required; pass `document: null` to leave it empty.
+    if (f.document !== null) await page.getByTestId("public-booking-document-input").fill(f.document ?? uniqueDocument());
     if (f.email) await page.getByTestId("public-booking-email-input").fill(f.email);
     if (f.note) await page.getByTestId("public-booking-note-input").fill(f.note);
     if (f.byEmail) await page.getByTestId("public-booking-email-channel").check();
@@ -172,6 +175,8 @@ test.describe("HU-RSV-05 · Pantalla de reserva con código", () => {
 
     await expect(page.getByRole("alert").filter({ hasText: "first and last name, e.g. Maria Perez" })).toBeVisible();
     await expect(page.getByRole("alert").filter({ hasText: "e.g. 0981 123 456" })).toBeVisible();
+    // HU-144: the CI or RUC is required, with its rule and an example.
+    await expect(page.getByRole("alert").filter({ hasText: "Enter your CI or RUC" }).filter({ hasText: "80000005-6" })).toBeVisible();
     await expect(page.getByRole("alert").filter({ hasText: "Tick the box to continue" })).toBeVisible();
     await expect(page.getByTestId("public-booking-code-step")).toHaveCount(0);
 
@@ -260,6 +265,38 @@ test.describe("HU-RSV-05 · Pantalla de reserva con código", () => {
     const client = await getClientApi(request, token, appt!.clientId!);
     expect(client.whatsappOptIn).toBe(true);
     expect(client.whatsappOptInSource).toBe("ONLINE_BOOKING");
+  });
+
+  test("HU-144: una clienta que vuelve se reconoce por celular y CI (aunque escriba otro nombre); con otro CI es una ficha nueva", async ({ page, request }) => {
+    const phone = uniquePhone();
+    const ci = uniqueDocument();
+    const existing = await createClientApi(request, token, "Lucía Romero", phone, ci);
+
+    // 1. Same phone and CI, another name, the CI written with dots: the turno goes to HER ficha.
+    const spot = nextSpot();
+    await toForm(page, spot);
+    await fill(page, { phone, name: "Lu Romero Benítez", document: `${ci.slice(0, 1)}.${ci.slice(1, 4)}.${ci.slice(4)}`, email: "otro@example.com" });
+    await verify(page, request, phone);
+    await page.getByTestId("public-booking-confirm").click();
+    await expect(page.getByTestId("public-booking-done")).toBeVisible();
+    const latest = async (date: string) =>
+      (await appointmentsOf(request, date)).sort((a, b) => b.id - a.id)[0];
+    expect((await latest(spot.date))?.clientId).toBe(existing.id);
+    const after = await getClientApi(request, token, existing.id);
+    expect(after.fullName).toBe("LUCÍA ROMERO"); // her ficha was not touched
+    expect(after.phone).toBe(phone);
+
+    // 2. Same phone and name, ANOTHER CI: a different person, a new ficha.
+    const spot2 = nextSpot();
+    await page.goto("about:blank");
+    await toForm(page, spot2);
+    await fill(page, { phone, name: "Lucía Romero", document: uniqueDocument() });
+    await verify(page, request, phone);
+    await page.getByTestId("public-booking-confirm").click();
+    await expect(page.getByTestId("public-booking-done")).toBeVisible();
+    const second = await latest(spot2.date);
+    expect(second?.clientId).toBeTruthy();
+    expect(second?.clientId).not.toBe(existing.id);
   });
 
   test("AC3: «Prefiero email» exige el email, manda el código por email y se puede confirmar", async ({ page, request }) => {

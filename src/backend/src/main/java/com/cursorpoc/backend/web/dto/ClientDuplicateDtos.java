@@ -17,8 +17,11 @@ public final class ClientDuplicateDtos {
       String nextAppointmentAt,
       String createdAt) {}
 
-  /** Fichas that share the normalized name and the normalized phone. */
-  public record Group(String fullName, String phone, List<Member> members) {}
+  /**
+   * Fichas that share the normalized phone and the document (HU-144); {@code fullName} and {@code
+   * document} are those of the ficha with the most history, as written on it.
+   */
+  public record Group(String fullName, String phone, String document, List<Member> members) {}
 
   public record Groups(List<Group> groups) {}
 
