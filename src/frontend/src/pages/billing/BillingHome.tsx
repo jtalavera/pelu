@@ -295,23 +295,9 @@ export function BillingHome({
     }
   }
 
-  /** «Corregir y reenviar» for a comprobante that needs attention (shared by the table and the phone list). */
-  function correctResendButton(inv: InvoiceListItem): ReactNode {
-    if (deriveInvoiceState(inv) !== "attention" || inv.status !== "ISSUED") return null;
-    return (
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        data-testid={`today-row-correct-resend-${inv.id}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          setCorrectionInvoiceId(inv.id);
-        }}
-      >
-        {t("femme.billing.history.detail.sifen.correctResendButton")}
-      </Button>
-    );
+  /** «Corregir y reenviar» only exists for an issued comprobante that SIFEN rejected (needs attention). */
+  function canCorrectResend(inv: InvoiceListItem): boolean {
+    return deriveInvoiceState(inv) === "attention" && inv.status === "ISSUED";
   }
 
   /** An option label with its optional second line (why it is not available, what it does). */
@@ -332,6 +318,18 @@ export function BillingHome({
     // While this row prepares a KuDE its KuDE actions wait, so the same send cannot be started twice.
     const kudeDisabled = !shareable || kudeBusyId === inv.id;
     return [
+      // HU-147: the fix lives in the row menu (first option), not as a button that makes the row taller.
+      ...(canCorrectResend(inv)
+        ? [
+            {
+              id: "correct-resend",
+              label: t("femme.billing.history.detail.sifen.correctResendButton"),
+              icon: <ActionIcon name="refresh" />,
+              destructive: true,
+              onSelect: () => setCorrectionInvoiceId(inv.id),
+            },
+          ]
+        : []),
       {
         id: "whatsapp",
         label: menuLabel(t("femme.billing.history.detail.sifen.kudeWhatsappButton"), unavailable),
@@ -591,7 +589,6 @@ export function BillingHome({
                           cell: (inv) => (
                             <span className="flex flex-wrap items-center gap-2">
                               <InvoiceStatePill invoice={inv} />
-                              {correctResendButton(inv)}
                             </span>
                           ),
                         },
@@ -628,7 +625,6 @@ export function BillingHome({
                               {formatParaguayDateTime(inv.issuedAt, dateLocale)}
                             </span>
                           </div>
-                          {correctResendButton(inv)}
                         </div>
                       )}
                     />
