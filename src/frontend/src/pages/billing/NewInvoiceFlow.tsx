@@ -16,7 +16,7 @@ import {
   type ServiceRecordDetail,
 } from "../../api/serviceRecords";
 import { downloadSifenKude } from "../../api/downloadSifenKude";
-import { validateRuc } from "../../lib/validateRuc";
+import { hasWrongRucCheckDigit, validateRuc } from "../../lib/validateRuc";
 import { isValidEmail } from "../../lib/validateEmail";
 import { formatDocumentNumber, stripDocumentSeparators } from "../../lib/documentNumberMask";
 import { ClientSearchField, type ClientSelection } from "../../components/ClientSearchField";
@@ -859,6 +859,9 @@ export function NewInvoiceFlow({
       const numberTrim = isInnominado ? "" : stripDocumentSeparators(clientIdentityDocumentNumber.trim());
       if (isRucType && numberTrim && !validateRuc(numberTrim)) {
         newClientFieldErrors.documentNumber = t("femme.clients.rucInvalid");
+      }
+      if (isRucType && hasWrongRucCheckDigit(numberTrim)) {
+        newClientFieldErrors.documentNumber = t("femme.clients.rucCheckDigitInvalid");
       }
       // Issue #101: name is required only when a RUC is provided; a blank RUC allows a blank
       // name too (Issue #96: the PDF then prints "Sin nombre" for a selected client).

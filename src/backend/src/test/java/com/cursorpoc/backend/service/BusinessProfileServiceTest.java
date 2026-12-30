@@ -161,7 +161,7 @@ class BusinessProfileServiceTest {
     withFiscalData();
     for (var changed :
         java.util.List.of(
-            request("Otro nombre", "80000010-7", "LEGAL_ENTITY", "96021", "101"),
+            request("Otro nombre", "80000010-2", "LEGAL_ENTITY", "96021", "101"),
             request("Otro nombre", "80000005-6", "INDIVIDUAL", "96021", "101"),
             request("Otro nombre", "80000005-6", "LEGAL_ENTITY", "96022", "101"),
             request("Otro nombre", "80000005-6", "LEGAL_ENTITY", "96021", "102"),
@@ -181,11 +181,11 @@ class BusinessProfileServiceTest {
   @Test
   void update_platformAdmin_changesFiscalData() {
     withFiscalData();
-    var req = request("Salon Nuevo", "80000010-7", "INDIVIDUAL", "96022", "102");
+    var req = request("Salon Nuevo", "80000010-2", "INDIVIDUAL", "96022", "102");
 
     service.update(5L, req, true);
 
-    assertThat(profile.getRuc()).isEqualTo("80000010-7");
+    assertThat(profile.getRuc()).isEqualTo("80000010-2");
     assertThat(profile.getTaxpayerType())
         .isEqualTo(com.cursorpoc.backend.domain.enums.SifenTaxpayerType.INDIVIDUAL);
     assertThat(profile.getEconomicActivityCode()).isEqualTo("96022");

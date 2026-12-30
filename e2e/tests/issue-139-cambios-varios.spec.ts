@@ -1,3 +1,4 @@
+import { rucFor } from "../fixtures/ruc";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import {
   apiPostJson,
@@ -61,7 +62,7 @@ test.describe("Issue #139 · Cambios varios en sistema", () => {
     request,
   }) => {
     const token = await loginAsDemoApi(request);
-    const ruc = `800${Date.now()}-6`;
+    const ruc = rucFor(`800${Date.now()}`);
     await seedClient(request, token, `E2E139 RUC Dup A ${Date.now()}`, undefined, ruc);
 
     await loginAsDemo(page);

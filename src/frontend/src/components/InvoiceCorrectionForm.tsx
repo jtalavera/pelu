@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Alert, Button, Modal, Spinner, Text } from "@design-system";
 import { femmeJson, femmePostJson } from "../api/femmeClient";
 import { translateApiError } from "../api/parseApiErrorMessage";
-import { validateRuc } from "../lib/validateRuc";
+import { hasWrongRucCheckDigit, validateRuc } from "../lib/validateRuc";
 import { isValidEmail } from "../lib/validateEmail";
 import { maskMoneyInput, parseMaskedMoney } from "../lib/moneyInputMask";
 import { formatParaguayDateTime } from "../lib/paraguayDateTime";
@@ -264,6 +264,9 @@ export function InvoiceCorrectionForm({
     const numberTrim = isInnominado ? "" : clientFields.identityDocumentNumber.trim();
     if (isRuc && numberTrim && !validateRuc(numberTrim)) {
       errors.push(t("femme.clients.rucInvalid"));
+    }
+    if (isRuc && hasWrongRucCheckDigit(numberTrim)) {
+      errors.push(t("femme.clients.rucCheckDigitInvalid"));
     }
     if (isRuc && numberTrim && !clientFields.displayName.trim()) {
       errors.push(t("femme.billing.invoice.clientDisplayNameRequiredWithRuc"));

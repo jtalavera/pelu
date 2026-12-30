@@ -75,7 +75,7 @@ describe("TenantFiscalDataSection (Platform Admin)", () => {
   });
 
   it("opens the editing dialog with the current values and saves the trimmed reason", async () => {
-    api.save.mockResolvedValue({ ...filled, ruc: "80000010-1", lastChangedBy: "me@flowbit.com" });
+    api.save.mockResolvedValue({ ...filled, ruc: "80000010-2", lastChangedBy: "me@flowbit.com" });
     renderSection();
     await userEvent.click(await screen.findByTestId("tenant-fiscal-edit"));
     const dialog = await screen.findByRole("dialog");
@@ -83,14 +83,14 @@ describe("TenantFiscalDataSection (Platform Admin)", () => {
     const ruc = within(dialog).getByLabelText("RUC") as HTMLInputElement;
     expect(ruc.value).toBe("80000005-6");
     await userEvent.clear(ruc);
-    await userEvent.type(ruc, "80000010-1");
+    await userEvent.type(ruc, "80000010-2");
     await userEvent.type(within(dialog).getByLabelText("Reason for the change"), "  Corrección  ");
     await userEvent.click(screen.getByTestId("tenant-fiscal-save"));
     expect(api.save).toHaveBeenCalledWith(
       7,
-      expect.objectContaining({ ruc: "80000010-1", taxpayerType: "LEGAL_ENTITY", reason: "Corrección" }),
+      expect.objectContaining({ ruc: "80000010-2", taxpayerType: "LEGAL_ENTITY", reason: "Corrección" }),
     );
-    expect((await screen.findByTestId("tenant-fiscal-ruc")).textContent).toBe("80000010-1");
+    expect((await screen.findByTestId("tenant-fiscal-ruc")).textContent).toBe("80000010-2");
     expect(screen.getByTestId("tenant-fiscal-saved")).toBeTruthy();
   });
 

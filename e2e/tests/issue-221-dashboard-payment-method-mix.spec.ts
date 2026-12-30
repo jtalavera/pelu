@@ -1,3 +1,4 @@
+import { rucFor } from "../fixtures/ruc";
 import { expect, test } from "@playwright/test";
 import {
   apiGetJson,
@@ -92,7 +93,7 @@ test.describe("Issue #221 · Dashboard payment method mix chart", () => {
       token,
       `E2E221 PaymentMix ${suffix}`,
       undefined,
-      `${suffix}-1`,
+      rucFor(suffix),
     );
 
     const before = await fetchPaymentMethodMix(request, token);

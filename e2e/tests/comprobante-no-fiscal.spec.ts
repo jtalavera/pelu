@@ -64,7 +64,7 @@ async function issueRichInvoice(request: APIRequestContext, token: string): Prom
   return apiPostJson<Issued>(request, token, "/api/invoices", {
     clientId: null,
     clientDisplayName: `E2E NF ${suffix}`,
-    clientRucOverride: "3456789-1",
+    clientRucOverride: "3456789-5",
     discountType: "PERCENT",
     discountValue: 10,
     lines: [
@@ -137,7 +137,7 @@ test.describe("Comprobante no fiscal", () => {
     expect(pdfContainsText(buf, "Salón E2E Demo")).toBe(true);
     expect(pdfContainsText(buf, "RUC 80000005-6")).toBe(true);
     expect(pdfContainsText(buf, "Contado")).toBe(true);
-    expect(pdfContainsText(buf, "3456789-1")).toBe(true);
+    expect(pdfContainsText(buf, "3456789-5")).toBe(true);
     const stamp = (await listFiscalStamps(request, token)).find((s) => s.active)!;
     expect(pdfContainsText(buf, `N.º ${String(stamp.establishment).padStart(3, "0")}-${String(stamp.expeditionPoint).padStart(3, "0")}-${inv.invoiceNumberFormatted}`)).toBe(true);
     // Totals, the amount in words and the IVA breakdown by rate (7.200 + 1.800 = 9.000).

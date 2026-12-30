@@ -1,3 +1,4 @@
+import { hasWrongRucCheckDigit } from "../lib/validateRuc";
 import { useCallback, useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -717,6 +718,9 @@ export function InvoiceDetailModal({
       } else if (trimmedRuc && !isValidParaguayRuc(trimmedRuc)) {
         errors.ruc = t("femme.billing.history.detail.sifen.identifyClientRucInvalid");
       }
+    }
+    if (hasWrongRucCheckDigit(trimmedRuc)) {
+      errors.ruc = t("femme.clients.rucCheckDigitInvalid");
     }
     if (identifyClientType === "FOREIGN") {
       if (!trimmedAddress) {

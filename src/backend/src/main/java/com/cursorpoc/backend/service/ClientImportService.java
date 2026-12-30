@@ -56,6 +56,7 @@ public class ClientImportService {
 
   public static final String ERROR_FULL_NAME_REQUIRED = "IMPORT_ROW_FULL_NAME_REQUIRED";
   public static final String ERROR_RUC_INVALID = "IMPORT_ROW_RUC_INVALID";
+  public static final String ERROR_RUC_CHECK_DIGIT = "IMPORT_ROW_RUC_CHECK_DIGIT_INVALID";
   public static final String ERROR_ROW_FAILED = "IMPORT_ROW_FAILED";
 
   private static final String COL_NOMBRE_COMPLETO = "nombre_completo";
@@ -157,6 +158,9 @@ public class ClientImportService {
     String normalizedRuc = isBlank(ruc) ? null : ruc.trim();
     if (normalizedRuc != null && !ParaguayRucValidator.isValid(normalizedRuc)) {
       return ImportRowOutcome.rejected(excelRowNumber, ERROR_RUC_INVALID, fullName);
+    }
+    if (ParaguayRucValidator.hasWrongCheckDigit(normalizedRuc)) {
+      return ImportRowOutcome.rejected(excelRowNumber, ERROR_RUC_CHECK_DIGIT, fullName);
     }
 
     boolean active = !"NO".equalsIgnoreCase(activo == null ? "" : activo.trim());

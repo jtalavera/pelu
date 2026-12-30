@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -147,6 +148,9 @@ public class ClientService {
     if (isRucFormatCheckApplicable(type) && ruc != null && !ParaguayRucValidator.isValid(ruc)) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RUC_FORMAT");
     }
+    if (isRucFormatCheckApplicable(type) && ParaguayRucValidator.hasWrongCheckDigit(ruc)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RUC_CHECK_DIGIT");
+    }
 
     ClientAcquisitionChannel channel = parseAcquisitionChannel(request.acquisitionChannel());
     validateBirthday(request);
@@ -209,6 +213,12 @@ public class ClientService {
 
     if (isRucFormatCheckApplicable(type) && ruc != null && !ParaguayRucValidator.isValid(ruc)) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RUC_FORMAT");
+    }
+    // Only a RUC being changed: an old wrong one must not block editing the rest of the profile.
+    if (isRucFormatCheckApplicable(type)
+        && !Objects.equals(ruc, client.getRuc())
+        && ParaguayRucValidator.hasWrongCheckDigit(ruc)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RUC_CHECK_DIGIT");
     }
 
     ClientAcquisitionChannel channel = parseAcquisitionChannel(request.acquisitionChannel());

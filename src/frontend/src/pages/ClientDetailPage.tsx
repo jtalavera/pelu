@@ -53,7 +53,7 @@ import { formatAmountDecimal } from "../lib/formatMoney";
 import { formatParaguayPhone, isCompleteParaguayPhone, toLocalParaguayPhone, toWhatsAppPhone } from "../lib/paraguayPhone";
 import { buildWhatsAppUrl, isMobileDevice, WHATSAPP_WINDOW_NAME } from "../lib/whatsappShare";
 import { isValidEmail } from "../lib/validateEmail";
-import { validateRuc } from "../lib/validateRuc";
+import { hasWrongRucCheckDigit, validateRuc } from "../lib/validateRuc";
 import { WhatsAppConsentSwitch } from "../components/WhatsAppConsentSwitch";
 import { useFeatureFlag } from "../hooks/useFeatureFlags";
 import { useTour } from "../tour/useTour";
@@ -671,6 +671,10 @@ export function ClientDetailModal({
     const documentNumberTrim = isInnominado ? "" : identityDocumentNumber.trim();
     if (isRucType && documentNumberTrim && !validateRuc(documentNumberTrim)) {
       nextErr.identityDocumentNumber = t("femme.clients.rucInvalid");
+    }
+    // Only a changed RUC: an old wrong one must not block editing the rest of the profile.
+    if (isRucType && documentNumberTrim !== (client?.ruc ?? "") && hasWrongRucCheckDigit(documentNumberTrim)) {
+      nextErr.identityDocumentNumber = t("femme.clients.rucCheckDigitInvalid");
     }
     if (phone.trim() && !isCompleteParaguayPhone(phone.trim())) {
       nextErr.phone = t("femme.clients.phoneInvalid");

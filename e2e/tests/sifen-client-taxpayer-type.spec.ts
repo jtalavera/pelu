@@ -1,3 +1,4 @@
+import { rucFor } from "../fixtures/ruc";
 import { expect, test } from "@playwright/test";
 import {
   apiGetJson,
@@ -47,7 +48,7 @@ test.describe("SIFEN D205 · Tipo de contribuyente (Física/Jurídica)", () => {
     await expect(dlg.locator("#client-taxpayer-type")).toBeVisible();
 
     await dlg.locator("#client-taxpayer-type").selectOption("PERSONA_JURIDICA");
-    await dlg.locator("#client-identity-document-number").fill(`800${Date.now()}-6`);
+    await dlg.locator("#client-identity-document-number").fill(rucFor(`800${Date.now()}`));
     await dlg.getByRole("button", { name: "Save" }).click();
     await expect(dlg).toBeHidden();
 
@@ -65,7 +66,7 @@ test.describe("SIFEN D205 · Tipo de contribuyente (Física/Jurídica)", () => {
     request,
   }) => {
     const token = await loginAsDemoApi(request);
-    const ruc = `800${Date.now()}-6`;
+    const ruc = rucFor(`800${Date.now()}`);
     const client = await seedClient(
       request,
       token,
@@ -95,7 +96,7 @@ test.describe("SIFEN D205 · Tipo de contribuyente (Física/Jurídica)", () => {
     await ensureActiveFiscalStampForInvoices(request, token);
     await ensureCashSessionOpenApi(request, token);
     const seed = await seedCategoryServiceProfessional(request, token);
-    const ruc = `800${Date.now()}-6`;
+    const ruc = rucFor(`800${Date.now()}`);
     const clientName = `E2E TaxpayerType Billing ${Date.now()}`;
     const client = await seedClient(request, token, clientName, undefined, ruc);
     // Mark the client as Persona Jurídica via the API (equivalent to the edit-form flow above).
