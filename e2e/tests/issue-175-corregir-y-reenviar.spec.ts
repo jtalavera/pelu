@@ -7,8 +7,10 @@ import {
   authHeaders,
   ensureActiveFiscalStampForInvoices,
   ensureCashSessionOpenApi,
+  ensureValidSifenIssuerProfile,
   loginAsDemoApi,
   seedCategoryServiceProfessional,
+  seedClient,
   setTenantFeatureFlag,
 } from "../fixtures/api";
 import { loginAsDemo } from "../fixtures/auth";
@@ -234,6 +236,79 @@ test.describe("Issue #175 · SIFEN — corregir y reenviar una factura rechazada
     expect(approved.sifenSubmissionStatus).toBe("APPROVED");
     expect(approved.sifenControlNumber).toBe(cdcBefore);
   });
+
+  for (const before of ["pending", "refused by SIFEN", "resolved by hand"] as const) {
+  test(`with the inutilización ${before}, later rejections after a resend leave it pending again`, async ({
+    request,
+  }) => {
+    test.setTimeout(180_000);
+    const token = await loginAsDemoApi(request);
+    await ensureActiveFiscalStampForInvoices(request, token);
+    await ensureCashSessionOpenApi(request, token);
+    await ensureCertificate(request);
+    await ensureValidSifenIssuerProfile(request, token);
+
+    const seed = await seedCategoryServiceProfessional(request, token);
+    const client = await seedClient(request, token, `E2E Second Reject ${Date.now()}`);
+    const body = {
+      clientId: client.id,
+      clientDisplayName: client.fullName,
+      clientRucOverride: null,
+      clientIdentityDocumentOverride: null,
+      lines: [
+        {
+          serviceId: seed.serviceId,
+          description: seed.serviceFullName,
+          quantity: 1,
+          unitPrice: 55000,
+        },
+      ],
+      payments: [{ method: "CASH", amount: 55000 }],
+    };
+    const { id } = await apiPostJson<{ id: number }>(request, token, "/api/invoices", body);
+    const reject = `/api/admin/sifen-test-support/invoices/${id}/simulate-sifen-rejection`;
+    const voiding = async () => {
+      const list = await apiGetJson<{
+        content: { id: number; invoiceId: number; status: string }[];
+      }>(request, token, "/api/sifen/number-voiding?size=200");
+      return list.content.find((v) => v.invoiceId === id);
+    };
+
+    await post(request, reject);
+    // Second and third rejection.
+    for (let rejection = 2; rejection <= 3; rejection++) {
+      if (before !== "pending") {
+        await post(
+          request,
+          `/api/admin/sifen-test-support/invoices/${id}/fabricate-number-voiding-result/false`,
+        );
+      }
+      if (before === "resolved by hand") {
+        await apiPostJson(
+          request,
+          token,
+          `/api/sifen/number-voiding/${(await voiding())!.id}/resolve`,
+          { reasonCode: "OTHER", detail: "Resuelto en el portal de la SET" },
+        );
+      }
+      await apiPostJson(request, token, `/api/invoices/${id}/sifen/correct-and-resend`, body);
+      expect((await voiding())?.status).toBe("CANCELLED");
+      // Let the resend finish (SIFEN is unreachable here) so it cannot overwrite the rejection.
+      await expect
+        .poll(
+          async () =>
+            (await apiGetJson<InvoiceView>(request, token, `/api/invoices/${id}`))
+              .sifenSubmissionStatus,
+          { timeout: 45_000 },
+        )
+        .toBe("PENDING_VERIFICATION");
+
+      await post(request, reject);
+
+      expect((await voiding())?.status).toBe("PENDING");
+    }
+  });
+  }
 
   test("the backend rejects correct-and-resend for an invoice that is not REJECTED", async ({
     request,
