@@ -19,7 +19,7 @@ saber de un vistazo cuáles están confirmados, pendientes, en curso o cobrados 
    el turno sea online, tenga aviso enviado o sea cumpleaños de la clienta.
 2. **Qué se queda y qué se mueve.** El punto «Online» queda al final de la línea del nombre. La campana (aviso enviado) y el
    cumpleaños dejan de dibujarse en la tarjeta angosta; siguen en el detalle que se abre al pasar el mouse, en el panel del
-   turno y en el nombre accesible de la tarjeta. Las tarjetas de un solo turno (ancho completo) no cambian.
+   turno y en el nombre accesible de la tarjeta. Las tarjetas de un solo turno (ancho completo) no cambiaron en HU-145; HU-148 les pasó el estado a la izquierda.
 3. **Resumen del grupo.** La tarjeta de grupo (3 o más a la misma hora) muestra el título «N turnos · hora» y, debajo, cuántos
    hay en cada estado (confirmado, pendiente, en curso, realizado sin cobrar, cobrado), cada uno con su icono y su número; solo
    aparecen los estados que hay. Ya no lista nombres ni barritas.

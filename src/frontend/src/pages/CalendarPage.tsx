@@ -1474,8 +1474,10 @@ export default function CalendarPage() {
                                 )}
                                 {!narrow && (
                                 <span style={{ display: "flex", alignItems: "center", gap: 5, minWidth: 0, justifyContent: "space-between" }}>
-                                  <span style={{ fontSize: 10.5, fontWeight: 600, color: "rgb(var(--fb-ink-2))", flex: "none" }}>
-                                    {timeLabel}
+                                  {/* HU-148: every card leads with the status, then the time (same place as the narrow cards). */}
+                                  <span style={{ display: "flex", alignItems: "center", gap: 4, flex: "none" }}>
+                                    {statusEl(18)}
+                                    <span style={{ fontSize: 10.5, fontWeight: 600, color: "rgb(var(--fb-ink-2))" }}>{timeLabel}</span>
                                   </span>
                                   {nameEl}
                                   <span style={{ display: "flex", alignItems: "center", gap: 3, flex: "none" }}>
@@ -1514,7 +1516,6 @@ export default function CalendarPage() {
                                         </svg>
                                       </span>
                                     )}
-                                    {statusEl(18)}
                                   </span>
                                 </span>
                                 )}
