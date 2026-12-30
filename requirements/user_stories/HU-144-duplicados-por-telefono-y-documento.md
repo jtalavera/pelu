@@ -54,7 +54,7 @@ Dos fichas **activas** (no la «cliente ocasional», no una archivada por fusió
 2. **Teléfono y documento coinciden → su ficha.** Si hay una ficha activa del salón con el mismo teléfono y el mismo documento,
    el turno queda en esa ficha aunque el nombre escrito sea distinto; no se crea ninguna ficha y la ficha no cambia (ni
    nombre, ni email, ni WhatsApp).
-3. **Solo uno coincide → ficha nueva.** Mismo teléfono con otro documento, o mismo documento con otro teléfono, o el mismo nombre
+3. **Solo uno coincide → ficha nueva.** (Con código por email, además, la ficha debe tener ese email: ver «Riesgo y cómo se cierra».) Mismo teléfono con otro documento, o mismo documento con otro teléfono, o el mismo nombre
    y teléfono con otro documento: se crea una ficha nueva (canal «Reserva online») con su documento: RUC si tiene forma
    `dígitos-dígito`, CI en cualquier otro caso. La clienta no ve ninguna diferencia.
 4. **El turno conserva su contacto**, el mismo salón no ve fichas de otro, y una ficha desactivada o archivada por fusión no se
@@ -94,12 +94,16 @@ Dos fichas **activas** (no la «cliente ocasional», no una archivada por fusió
   qué hace el alta cuando coinciden **ambos** teléfono y documento. Dos altas simultáneas idénticas podrían crear dos
   fichas; la revisión de duplicados las detecta.
 
-## Riesgo a tener presente
+## Riesgo y cómo se cierra
 
-Si la clienta pide el código **por email**, su teléfono no queda verificado: quien conozca el teléfono **y** el documento de
-otra persona podría dejar un turno en la ficha de esa persona. No se modifica ningún dato de la ficha y el turno guarda el
-contacto que se escribió, pero el turno aparece en su historial. Con el código por WhatsApp el teléfono sí está verificado.
-Si molesta, se puede exigir que el email verificado coincida con el de la ficha cuando el código fue por email.
+El código por **WhatsApp** prueba el teléfono: va al celular escrito. El código por **email** solo prueba el email, no el
+celular. Sin más, quien conociera el teléfono y el documento de otra persona podría recibir el código en su propio email y
+dejar un turno en la ficha de ella.
+
+Por eso, cuando el código se envió **por email**, la ficha existente solo se reutiliza si tiene **ese mismo email** (sin
+distinguir mayúsculas). Si el email es otro, o la ficha no tiene email, se crea una ficha nueva (que luego puede aparecer
+en «Posibles duplicados» para fusionarla). Con WhatsApp no cambia nada. Para dejar un turno en la ficha de otra persona haría
+falta conocer su teléfono y su documento y además poder leer su correo.
 
 ## Cambios en historias anteriores
 

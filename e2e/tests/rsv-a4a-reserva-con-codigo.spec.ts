@@ -498,6 +498,43 @@ test.describe("HU-RSV-05 · Reserva con código de verificación", () => {
     expect(ciClient.ruc).toBeNull();
   });
 
+  test("AC8 (HU-144): con código por email solo se reutiliza la ficha si tiene ese mismo email (el código no prueba el celular)", async ({ request }) => {
+    const phone = uniquePhone();
+    const ci = uniqueDocument();
+    const existing = await apiPostJson<{ id: number }>(request, token, "/api/clients", {
+      fullName: "Marta Gómez",
+      phone,
+      email: "marta@example.com",
+      ruc: null,
+      identityDocumentNumber: ci,
+      identityDocumentType: "CEDULA_PARAGUAYA",
+    });
+    const slots = await slotsOf(request, salon.professionalId, addDays(day, 11));
+    const clientOfSlot = async (slot: PublicSlot) => {
+      const a = (await appointmentsOf(request, addDays(day, 11))).find((x) => x.startAt.startsWith(slot.startAt.slice(0, 16)))!;
+      return a.clientId!;
+    };
+
+    // Someone who knows her phone and CI, but receives the code at HIS email: her ficha is not used.
+    const intruder = await confirm(request, phone, await codeFor(request, phone, "EMAIL", "intruso@example.com"), slots[0], {
+      fullName: "Intruso",
+      document: ci,
+      email: "intruso@example.com",
+    });
+    expect(intruder.status(), await intruder.text()).toBe(200);
+    expect(await clientOfSlot(slots[0])).not.toBe(existing.id);
+
+    // She herself, with the code sent to the email on her ficha (any letter case): her ficha.
+    await sleep(2_200);
+    const herself = await confirm(request, phone, await codeFor(request, phone, "EMAIL", "Marta@Example.com"), slots[2], {
+      fullName: "Marta G.",
+      document: ci,
+      email: "Marta@Example.com",
+    });
+    expect(herself.status(), await herself.text()).toBe(200);
+    expect(await clientOfSlot(slots[2])).toBe(existing.id);
+  });
+
   test("AC8 (HU-144): el CI o RUC es obligatorio y se rechaza lo mal escrito sin gastar el código", async ({ request }) => {
     const phone = uniquePhone();
     const slots = await slotsOf(request, salon.professionalId, addDays(day, 9));

@@ -615,6 +615,56 @@ class PublicBookingConfirmIntegrationTest {
   }
 
   @Test
+  void byEmail_aFichaWithAnotherEmailOrNone_isNotReused_becauseTheCodeOnlyProvedTheEmail() {
+    Client withOtherEmail = clientWithDocument("ANA GOMEZ", phone, DOCUMENT, "ana@example.com");
+    String code = codeFor(phone, Channel.EMAIL, "intruso@example.com");
+    confirmService.confirm(salon, emailBody(code, "intruso@example.com"));
+    Appointment first = bookedOf(tenant).get(0);
+    assertThat(first.getClient().getId()).isNotEqualTo(withOtherEmail.getId());
+
+    // A ficha with no email on file cannot be vouched for by an email code either.
+    String otherPhone = "+595981" + (100000 + (int) (Math.random() * 899999));
+    Client noEmail = clientWithDocument("LUZ DIAZ", otherPhone, DOCUMENT, null);
+    String code2 = codeFor(otherPhone, Channel.EMAIL, "luz@example.com");
+    var body2 =
+        new PublicBookingRequests.Confirm(
+            corte.getId(),
+            ana.getId(),
+            slot.plusSeconds(3600).toString(),
+            "Luz",
+            otherPhone,
+            "luz@example.com",
+            null,
+            false,
+            true,
+            code2,
+            null,
+            null,
+            DOCUMENT);
+    confirmService.confirm(salon, body2);
+    assertThat(
+            bookedOf(tenant).stream().anyMatch(a -> a.getClient().getId().equals(noEmail.getId())))
+        .isFalse();
+  }
+
+  private PublicBookingRequests.Confirm emailBody(String code, String email) {
+    return new PublicBookingRequests.Confirm(
+        corte.getId(),
+        ana.getId(),
+        slot.toString(),
+        "Ana G.",
+        phone,
+        email,
+        null,
+        false,
+        true,
+        code,
+        null,
+        null,
+        DOCUMENT);
+  }
+
+  @Test
   void aDeactivatedClientWithTheSamePhoneAndDocumentIsNotReused() {
     Client old = clientWithDocument("MARIA PEREZ", phone, DOCUMENT, null);
     old.setActive(false);

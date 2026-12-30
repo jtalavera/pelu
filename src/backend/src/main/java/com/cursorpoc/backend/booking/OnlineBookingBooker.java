@@ -23,6 +23,7 @@ import com.cursorpoc.backend.web.dto.ClientRequest;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.function.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -144,7 +145,7 @@ public class OnlineBookingBooker {
 
     // WhatsApp consent only counts when the phone itself was verified by a WhatsApp code.
     boolean optIn = person.optIn() && verified.channel() == Channel.WHATSAPP;
-    Client client = linkOrCreateClient(tenantId, person, optIn);
+    Client client = linkOrCreateClient(tenantId, person, optIn, verified);
 
     Appointment appt = new Appointment();
     appt.setTenant(tenants.getReferenceById(tenantId));
@@ -218,8 +219,17 @@ public class OnlineBookingBooker {
    * new client is created with the channel {@code RESERVA_ONLINE}, carrying the phone, the email,
    * the document and the consent given here.
    */
-  private Client linkOrCreateClient(long tenantId, Person person, boolean optIn) {
-    var existing = clientService.findActiveMatch(tenantId, person.phone(), person.document());
+  private Client linkOrCreateClient(
+      long tenantId, Person person, boolean optIn, Verified verified) {
+    // A WhatsApp code proves the phone. An email code only proves the email, so then the ficha must
+    // also carry that same email: otherwise anyone who knows a phone and a document could put a
+    // turno in someone else's ficha.
+    Predicate<Client> proof =
+        verified.channel() == Channel.EMAIL
+            ? c -> c.getEmail() != null && c.getEmail().equalsIgnoreCase(verified.email())
+            : c -> true;
+    var existing =
+        clientService.findActiveMatch(tenantId, person.phone(), person.document(), proof);
     if (existing.isPresent()) {
       log.info(
           "BOOKING online linked to the existing client tenantId={} clientId={}",

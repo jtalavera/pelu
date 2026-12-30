@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -170,6 +171,12 @@ public class ClientService {
    * Fichas archived by a merge are inactive, so they are never found.
    */
   public Optional<Client> findActiveMatch(long tenantId, String phone, String document) {
+    return findActiveMatch(tenantId, phone, document, c -> true);
+  }
+
+  /** Same, among the fichas that also pass {@code extra} (e.g. the email proof of a booking). */
+  public Optional<Client> findActiveMatch(
+      long tenantId, String phone, String document, Predicate<Client> extra) {
     Optional<String> wanted = ClientIdentity.key(phone, document);
     Optional<String> e164 = PhoneNumberNormalizer.normalize(phone);
     if (wanted.isEmpty() || e164.isEmpty()) return Optional.empty();
@@ -177,6 +184,7 @@ public class ClientService {
     String tail = digits.length() <= 7 ? digits : digits.substring(digits.length() - 7);
     return clientRepository.findActiveByPhoneTail(tenantId, tail).stream()
         .filter(c -> ClientIdentity.key(c).equals(wanted))
+        .filter(extra)
         .min(Comparator.comparing(Client::getId));
   }
 
