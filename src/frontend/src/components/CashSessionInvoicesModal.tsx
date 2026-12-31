@@ -61,15 +61,19 @@ function SummaryTile({
   return (
     <div
       data-testid={testId}
-      className={`flex min-w-0 flex-col gap-1 rounded-card border p-4 ${
+      className={`flex min-w-0 flex-col gap-0.5 rounded-card border p-3 sm:gap-1 sm:p-4 ${
         primary ? "border-primary bg-primary-lt" : "border-line bg-surface"
       }`}
     >
-      <span className="text-sm font-bold text-ink-3">{label}</span>
-      <b className={`font-heading font-extrabold tabular-nums text-ink ${primary ? "text-2xl" : "text-xl"}`}>
+      <span className="text-xs font-bold text-ink-3 sm:text-sm">{label}</span>
+      <b
+        className={`mt-auto font-heading text-lg font-extrabold tabular-nums text-ink sm:mt-0 ${
+          primary ? "sm:text-2xl" : "sm:text-xl"
+        }`}
+      >
         {value}
       </b>
-      <span className="text-xs leading-snug text-ink-3">{hint}</span>
+      <span className="hidden text-xs leading-snug text-ink-3 sm:block">{hint}</span>
     </div>
   );
 }
@@ -185,7 +189,7 @@ export function CashSessionInvoicesModal({
         )}
         {data && (
           <>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
               <SummaryTile
                 primary
                 testId="cash-detail-card-expected"
@@ -289,52 +293,81 @@ export function CashSessionInvoicesModal({
                         data-testid="cash-detail-row"
                         data-invoice-id={r.invoiceId}
                         data-tip-only={r.tipOnly ? "true" : "false"}
-                        className={`flex flex-col gap-1.5 border-t border-line px-4 py-3 text-sm first:border-t-0 ${GRID}`}
+                        className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 border-t border-line px-4 py-3 text-sm first:border-t-0 ${GRID}`}
                       >
-                        <span className="font-mono text-ink-3" data-testid="cash-detail-row-number">
-                          {r.invoiceNumberFormatted}
-                        </span>
-                        <span className="text-ink-3">
-                          {r.issuedAt ? formatParaguayDateTime(r.issuedAt, dateLocale) : "—"}
-                        </span>
-                        <span className="min-w-0 font-bold text-ink">
-                          <span className="block truncate">{r.clientDisplayName ?? "—"}</span>
+                        {/* HU-151: on a phone the row is a small card (client + collected / number · date · method /
+                            billed + tip); from md up the same cells fall into the table columns via `order`. */}
+                        <span className="col-start-1 row-start-1 min-w-0 font-bold text-ink md:order-3 md:col-auto md:row-auto">
+                          <span className="block break-words md:truncate">{r.clientDisplayName ?? "—"}</span>
                           {r.tipOnly && (
                             <span className="text-xs font-semibold text-ink-3" data-testid="cash-detail-row-tip-only">
                               {t("femme.billing.cashDetail.tipOnlyBadge")}
                             </span>
                           )}
                         </span>
-                        <span className="text-ink-3" data-testid="cash-detail-row-methods">
-                          {r.payments.map((p) => methodLabel(p.method)).join(" + ")}
+                        <span className="col-start-2 row-start-1 text-right md:order-7 md:col-auto md:row-auto">
+                          <span className="block text-[11px] font-bold leading-tight text-ink-3 md:hidden">
+                            {t("femme.billing.cashDetail.columns.collected")}
+                          </span>
+                          <span
+                            className="font-extrabold tabular-nums text-ink max-md:text-base"
+                            data-testid="cash-detail-row-collected"
+                          >
+                            {formatAmountDecimal(r.collected)}
+                          </span>
                         </span>
-                        <span className="tabular-nums text-ink md:text-right">
-                          {r.tipOnly ? "—" : formatAmountDecimal(r.total)}
-                        </span>
-                        <span className="flex flex-wrap items-center gap-1.5 md:flex-col md:items-end">
-                          {num(r.issuanceTip) > 0 && (
-                            <StatusPill tone="success" data-testid="cash-detail-row-tip-issuance">
-                              {t("femme.billing.cashDetail.tipWithInvoice", {
-                                amount: formatAmountDecimal(r.issuanceTip),
-                              })}
-                            </StatusPill>
-                          )}
-                          {num(r.lateTip) > 0 && (
-                            <StatusPill tone="warning" data-testid="cash-detail-row-tip-late">
-                              {t("femme.billing.cashDetail.tipLate", { amount: formatAmountDecimal(r.lateTip) })}
-                            </StatusPill>
-                          )}
-                          {num(r.issuanceTip) === 0 && num(r.lateTip) === 0 && (
-                            <span className="text-ink-3" aria-label={t("femme.billing.cashDetail.noTip")}>
-                              —
+                        <span className="col-span-2 row-start-2 flex flex-wrap items-baseline text-[12.5px] text-ink-3 md:contents md:text-sm">
+                          <span className="whitespace-nowrap md:contents">
+                            <span className="md:order-1 md:font-mono" data-testid="cash-detail-row-number">
+                              {r.invoiceNumberFormatted}
                             </span>
-                          )}
+                          </span>
+                          <span className="whitespace-nowrap md:contents">
+                            <span aria-hidden className="whitespace-pre md:hidden">
+                              {" · "}
+                            </span>
+                            <span className="md:order-2">
+                              {r.issuedAt ? formatParaguayDateTime(r.issuedAt, dateLocale) : "—"}
+                            </span>
+                          </span>
+                          <span className="whitespace-nowrap md:contents">
+                            <span aria-hidden className="whitespace-pre md:hidden">
+                              {" · "}
+                            </span>
+                            <span className="md:order-4" data-testid="cash-detail-row-methods">
+                              {r.payments.map((p) => methodLabel(p.method)).join(" + ")}
+                            </span>
+                          </span>
                         </span>
-                        <span
-                          className="font-extrabold tabular-nums text-ink md:text-right"
-                          data-testid="cash-detail-row-collected"
-                        >
-                          {formatAmountDecimal(r.collected)}
+                        <span className="col-span-2 row-start-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] text-ink-3 md:contents md:text-sm">
+                          <span className="tabular-nums text-ink-3 md:order-5 md:text-right md:text-ink">
+                            <span className="md:hidden">{t("femme.billing.cashDetail.columns.billed")} </span>
+                            <span className="font-bold text-ink md:font-normal">
+                              {r.tipOnly ? "—" : formatAmountDecimal(r.total)}
+                            </span>
+                          </span>
+                          <span className="flex flex-wrap items-center gap-1.5 md:order-6 md:flex-col md:items-end">
+                            {num(r.issuanceTip) > 0 && (
+                              <StatusPill tone="success" data-testid="cash-detail-row-tip-issuance">
+                                {t("femme.billing.cashDetail.tipWithInvoice", {
+                                  amount: formatAmountDecimal(r.issuanceTip),
+                                })}
+                              </StatusPill>
+                            )}
+                            {num(r.lateTip) > 0 && (
+                              <StatusPill tone="warning" data-testid="cash-detail-row-tip-late">
+                                {t("femme.billing.cashDetail.tipLate", { amount: formatAmountDecimal(r.lateTip) })}
+                              </StatusPill>
+                            )}
+                            {num(r.issuanceTip) === 0 && num(r.lateTip) === 0 && (
+                              <span className="text-ink-3" aria-label={t("femme.billing.cashDetail.noTip")}>
+                                <span aria-hidden className="max-md:hidden">
+                                  —
+                                </span>
+                                <span className="md:hidden">{t("femme.billing.cashDetail.noTip")}</span>
+                              </span>
+                            )}
+                          </span>
                         </span>
                       </li>
                     ))}
@@ -352,19 +385,34 @@ export function CashSessionInvoicesModal({
                 )}
                 <div
                   data-testid="cash-detail-total"
-                  className={`flex flex-col gap-1 border-t border-line bg-line/40 px-4 py-3 text-sm font-extrabold text-ink ${GRID}`}
+                  className={`grid grid-cols-3 gap-x-2 gap-y-1.5 border-t border-line bg-line/40 px-4 py-3 text-sm font-extrabold text-ink ${GRID}`}
                 >
-                  <span className="md:col-span-4">
+                  <span className="col-span-3 md:col-span-4">
                     {t("femme.billing.cashDetail.total", { count: data.invoiceCount })}
                   </span>
-                  <span className="tabular-nums md:text-right" data-testid="cash-detail-total-billed">
-                    {formatAmountDecimal(data.totalInvoiced)}
+                  <span className="text-left md:text-right">
+                    <span className="block text-[11px] font-bold text-ink-3 md:hidden">
+                      {t("femme.billing.cashDetail.columns.billed")}
+                    </span>
+                    <span className="tabular-nums" data-testid="cash-detail-total-billed">
+                      {formatAmountDecimal(data.totalInvoiced)}
+                    </span>
                   </span>
-                  <span className="tabular-nums md:text-right" data-testid="cash-detail-total-tips">
-                    {formatAmountDecimal(num(data.totalIssuanceTips) + num(data.totalLateTips))}
+                  <span className="text-center md:text-right">
+                    <span className="block text-[11px] font-bold text-ink-3 md:hidden">
+                      {t("femme.billing.cashDetail.columns.tips")}
+                    </span>
+                    <span className="tabular-nums" data-testid="cash-detail-total-tips">
+                      {formatAmountDecimal(num(data.totalIssuanceTips) + num(data.totalLateTips))}
+                    </span>
                   </span>
-                  <span className="tabular-nums md:text-right" data-testid="cash-detail-total-collected">
-                    {formatAmountDecimal(data.totalCollected)}
+                  <span className="text-right">
+                    <span className="block text-[11px] font-bold text-ink-3 md:hidden">
+                      {t("femme.billing.cashDetail.columns.collected")}
+                    </span>
+                    <span className="tabular-nums" data-testid="cash-detail-total-collected">
+                      {formatAmountDecimal(data.totalCollected)}
+                    </span>
                   </span>
                 </div>
               </div>

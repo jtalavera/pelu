@@ -4455,6 +4455,7 @@
           "method": "Payment method",
           "billed": "Billed",
           "tip": "Tip",
+          "tips": "Tips",
           "collected": "Collected"
         },
         "tipWithInvoice": "{{amount}} with the invoice",

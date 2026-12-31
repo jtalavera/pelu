@@ -4455,6 +4455,7 @@
           "method": "Medio de pago",
           "billed": "Facturado",
           "tip": "Propina",
+          "tips": "Propinas",
           "collected": "Cobrado"
         },
         "tipWithInvoice": "{{amount}} con la factura",
