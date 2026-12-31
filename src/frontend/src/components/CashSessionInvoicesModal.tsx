@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useStableMinHeight } from "../hooks/useStableMinHeight";
 import { Alert, Button, Input, Modal, Spinner, Text } from "@design-system";
 import { ACTION_BUTTON } from "./actionButtons";
 import { StatusPill } from "./StatusPill";
@@ -92,6 +93,8 @@ export function CashSessionInvoicesModal({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterKey>("all");
+  // HU-150: the list never gets shorter than it has been, so the (centered) dialog does not move when a filter leaves fewer rows.
+  const listBox = useStableMinHeight<HTMLDivElement>();
   const [query, setQuery] = useState("");
   const [visible, setVisible] = useState(PAGE_SIZE);
 
@@ -262,7 +265,7 @@ export function CashSessionInvoicesModal({
                 {t("femme.billing.cashDetail.empty")}
               </Text>
             ) : (
-              <div className="overflow-hidden rounded-card border border-line">
+              <div ref={listBox} className="flex flex-col overflow-hidden rounded-card border border-line">
                 <div
                   className={`hidden bg-line/40 px-4 py-3 text-xs font-extrabold uppercase tracking-wide text-ink-3 ${GRID}`}
                 >
@@ -275,11 +278,11 @@ export function CashSessionInvoicesModal({
                   <span className="text-right">{t("femme.billing.cashDetail.columns.collected")}</span>
                 </div>
                 {shown.length === 0 ? (
-                  <p className="px-4 py-6 text-sm text-ink-3" data-testid="cash-detail-empty-filtered">
+                  <p className="flex-1 px-4 py-6 text-sm text-ink-3" data-testid="cash-detail-empty-filtered">
                     {t("femme.billing.cashDetail.emptyFiltered")}
                   </p>
                 ) : (
-                  <ul>
+                  <ul className="flex-1">
                     {shown.map((r) => (
                       <li
                         key={`${r.invoiceId}-${r.tipOnly ? "tip" : "inv"}`}
