@@ -49,26 +49,22 @@ async function seedRejected(request: APIRequestContext, name = LONG_NAME) {
 }
 
 /**
- * AC5: «Invoice», the amount and the tip are one block whose right edge is the right edge of the content, whether the
- * block sits beside the name or a long name pushed it to the next line. `wrapped` says which one is expected.
+ * AC5 (HU-149): «Invoice» + the amount sit in a band of their own under the status line, whatever the name length, with the
+ * tip chip at the right edge of the same band. See hu-149-detalle-comprobante-monto-en-franja.spec.ts for the full check.
  */
-async function expectAmountAtRight(dialog: Locator, wrapped: boolean) {
+async function expectAmountBand(dialog: Locator) {
   const block = dialog.getByTestId("invoice-detail-amount");
   await expect(block).toBeVisible();
-  const [bb, lines, label, amount, tip, status] = [
+  const [bb, lines, label, tip, status] = [
     (await block.boundingBox())!,
     (await dialog.getByTestId("invoice-detail-lines").boundingBox())!,
     (await block.getByText("Invoice", { exact: true }).boundingBox())!,
-    (await block.getByText("350.000", { exact: true }).boundingBox())!,
     (await block.getByText("Register tip").boundingBox())!,
     (await dialog.getByTestId("invoice-status-line").boundingBox())!,
   ];
-  const contentRight = lines.x + lines.width;
-  for (const edge of [bb.x + bb.width, label.x + label.width, amount.x + amount.width, tip.x + tip.width]) {
-    expect(Math.abs(edge - contentRight), "todo el bloque del monto termina en el borde derecho").toBeLessThanOrEqual(2);
-  }
-  if (wrapped) expect(bb.y).toBeGreaterThanOrEqual(status.y + status.height - 1); // below the status line
-  else expect(bb.y).toBeLessThan(status.y); // beside the name, at the top
+  expect(Math.abs(label.x - lines.x), "«Factura» arranca en el borde izquierdo").toBeLessThanOrEqual(2);
+  expect(Math.abs(tip.x + tip.width - (lines.x + lines.width)), "la propina termina en el borde derecho").toBeLessThanOrEqual(2);
+  expect(bb.y).toBeGreaterThanOrEqual(status.y + status.height - 1); // below the status line
 }
 
 async function openDetail(page: Page, clientName: string) {
@@ -122,11 +118,11 @@ test.describe("HU-146 · Comprobante rechazado ordenado", () => {
     const close = (await dialog.getByRole("button", { name: "Close" }).last().boundingBox())!;
     expect(Math.round(close.height)).toBe(44);
 
-    // AC5 · a short name: the amount stays at the top right, beside it.
-    await expectAmountAtRight(dialog, false);
+    // AC5 · a short name: the amount band sits under the status line.
+    await expectAmountBand(dialog);
   });
 
-  test("AC3/AC5/AC6 · celular (360 px): botones apilados a todo el ancho, monto a la izquierda y sin scroll de lado", async ({ page, request }) => {
+  test("AC3/AC5/AC6 · celular (360 px): botones apilados a todo el ancho, monto en su franja y sin scroll de lado", async ({ page, request }) => {
     const client = await seedRejected(request);
     await page.setViewportSize({ width: 360, height: 800 });
     const dialog = await openDetail(page, client.fullName);
@@ -144,8 +140,8 @@ test.describe("HU-146 · Comprobante rechazado ordenado", () => {
     expect(Math.abs(bc.width - bn.width)).toBeLessThanOrEqual(1);
     expect(bc.width).toBeGreaterThan(bb.width - 40); // the whole width of the box (minus its padding)
 
-    // AC5 · a long name on a phone pushes the amount to the next line: it stays at the right edge, not indented under the name.
-    await expectAmountAtRight(dialog, true);
+    // AC5 · a long name on a phone: the same amount band, no gap and no indent.
+    await expectAmountBand(dialog);
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);

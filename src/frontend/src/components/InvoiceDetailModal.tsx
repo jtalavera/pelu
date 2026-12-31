@@ -1960,8 +1960,8 @@ export function InvoiceDetailModal({
 
         return (
           <div className="flex flex-col gap-4" data-testid="invoice-detail-view">
-            {/* Header: who, when, what SIFEN is doing (one soft line), the invoice amount and its tip chip */}
-            <div className="flex flex-wrap items-start justify-between gap-3">
+            {/* Header: who, when and what SIFEN is doing (one soft line); then the invoice amount and its tip chip in their own band. */}
+            <div className="flex flex-col gap-3">
               <div className="min-w-0">
                 <div className="break-words font-heading text-lg font-extrabold text-ink">
                   {invoice.clientDisplayName || t("femme.billing.invoice.noName")}
@@ -1979,25 +1979,30 @@ export function InvoiceDetailModal({
                   </span>
                 )}
               </div>
-              {/* HU-146: the amount stays at the top right, beside the name. When a long name pushes it to the
-                  next line it still sits at the right edge (ml-auto), never indented under the name. */}
-              <div className="ml-auto flex flex-col items-end" data-testid="invoice-detail-amount">
+              {/* HU-149: the amount never competes with the name for the line (a long name used to push it down and leave a
+                  gap): it lives in a band of its own, «Factura» + amount at the left and the tip chip at the right. */}
+              <div
+                className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 border-t border-line pt-2.5"
+                data-testid="invoice-detail-amount"
+              >
                 <span className="text-xs font-semibold text-ink-3">
                   {t("femme.billing.history.detail.invoiceLabel")}
                 </span>
                 <span className="font-heading text-2xl font-extrabold tabular-nums text-ink">
                   {formatAmountDecimal(invoice.total)}
                 </span>
-                {/* HU-121: the tip is not part of the invoice: a soft chip under the amount opens who got it. */}
-                <InvoiceTipsPanel
-                  variant="line"
-                  invoiceId={invoice.id}
-                  initialTips={initialTips}
-                  served={servedProfessionals(invoice.lines)}
-                  onGoToCash={onClose}
-                  onChanged={onTipsChanged}
-                  onTipsChange={setInitialTips}
-                />
+                {/* HU-121: the tip is not part of the invoice: a soft chip beside the amount opens who got it. */}
+                <div className="ml-auto">
+                  <InvoiceTipsPanel
+                    variant="line"
+                    invoiceId={invoice.id}
+                    initialTips={initialTips}
+                    served={servedProfessionals(invoice.lines)}
+                    onGoToCash={onClose}
+                    onChanged={onTipsChanged}
+                    onTipsChange={setInitialTips}
+                  />
+                </div>
               </div>
             </div>
             {invoice.status === "VOIDED" && invoice.voidReason && (
